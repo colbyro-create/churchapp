@@ -1,3 +1,4 @@
+import { SignOutButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -46,17 +47,30 @@ export default async function HomePage() {
 				</p>
 			</div>
 
-			<div className="w-full rounded-lg border bg-card p-4 shadow-sm">
-				<p className="font-medium">
-					{user.firstName} {user.lastName}
-				</p>
-				<p className="text-muted-foreground text-sm">{user.email}</p>
-				<p className="mt-2 text-sm">
-					Role:{" "}
-					<span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-						{user.role}
+			<div className="flex w-full items-start justify-between gap-4 rounded-lg border bg-card p-4 shadow-sm">
+				<div>
+					<p className="font-medium">
+						{user.firstName} {user.lastName}
+					</p>
+					<p className="text-muted-foreground text-sm">{user.email}</p>
+					<p className="mt-2 text-sm">
+						Role:{" "}
+						<span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
+							{user.role}
+						</span>
+					</p>
+				</div>
+				{user.clerkId ? (
+					<SignOutButton>
+						<Button type="button" variant="outline" size="sm">
+							Sign out
+						</Button>
+					</SignOutButton>
+				) : (
+					<span className="text-muted-foreground text-xs italic">
+						dev stub — no sign-out
 					</span>
-				</p>
+				)}
 			</div>
 
 			{user.personId ? (

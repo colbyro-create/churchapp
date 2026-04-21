@@ -134,7 +134,7 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 ## Current status (update as we progress)
 
-**Phase 8 complete — Clerk auth integrated end-to-end. MVP is feature-complete locally; only Phase 9 (deploy) remains.**
+**Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**
 
 - ✅ `/docs` complete (six planning docs).
 - ✅ `CLAUDE.md` (this file) written.
@@ -148,8 +148,32 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 - ✅ **Integration tests** — `*.integration.test.ts` files run against a real `churchapp_test` Postgres (separate DB on the same local container). Per-test `TRUNCATE ... RESTART IDENTITY CASCADE` + reseed via `resetTestDb`. 29 tests across people, identity, and service-planning modules cover allow paths, resource-scoped denials (member-on-other), the reorder parked-sentinel swap, and audit side effects. First run caught a real bug — the old swap used `Date.now()` as a sentinel, which overflows INT4. Fixed to a bounded-random negative.
 - ✅ Phase 7: **Admin slivers.** `/admin/users` (list users, change roles — self-lockout protected), `/admin/audit` (append-only log viewer). `src/modules/identity/` module (schema, queries, actions + 5 unit tests + 4 integration tests). `src/modules/audit/queries.ts`. Admin layout nav + landing updated.
 - ✅ **Playwright smoke test** — `e2e/mvp-smoke.spec.ts`. Single test walks the MVP journey: admin assigns Mike Thompson to Guitarist → switches to member via `dev-auth-as` cookie → confirms Vocalist assignment on `/` → switches back to admin and verifies Confirmed on the plan. `getCurrentUser()` gained a cookie override (dev mode only) so the test can switch roles without restarting the server.
-- ✅ Phase 8: **Clerk auth integrated.** `@clerk/nextjs` + svix. `src/proxy.ts` gates routes (passes through when Clerk keys absent OR `dev-auth-as` cookie set). `ClerkProvider` is conditional on `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. `/sign-in` + `/sign-up` host Clerk's components. `getCurrentUser()` resolves by Clerk session → local `users` row, with **lazy sync** on first request if the webhook hasn't landed. `POST /api/webhooks/clerk` handles `user.created/updated/deleted` with svix signature verification. Verified end-to-end: real signup via Clerk → lazy sync created local users row → SQL promote to admin → admin nav appeared on refresh.
-- ⬜ Phase 9: Deploy (Neon + R2 + Vercel).
+- ✅ Phase 8: **Clerk auth integrated.** `@clerk/nextjs` + svix. `src/proxy.ts` gates routes (passes through when Clerk keys absent OR `dev-auth-as` cookie set). `ClerkProvider` is conditional on `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. `/sign-in` + `/sign-up` host Clerk's components. `getCurrentUser()` resolves by Clerk session → local `users` row, with **lazy sync** on first request if the webhook hasn't landed. `POST /api/webhooks/clerk` handles `user.created/updated/deleted` with svix signature verification. Verified locally end-to-end.
+- 🟡 Phase 9 (partial): **Deploy.**
+  - ✅ Git: public repo at `github.com/colbyro-create/churchapp`. All 38 commits re-authored to `Colby Olivier <colbyro@icloud.com>` via `git rebase --root --exec 'git commit --amend --no-edit --reset-author'`.
+  - ✅ **Neon** (Postgres): project live; `prisma migrate deploy` applied the `init` migration; `pnpm db:seed:prod` seeded config data (2 campuses, 3 ministries, 4 team positions — no sample users/plans). Prod connection uses the **direct** URL (role=`neondb_owner`, no `-pooler`) for migrations; Vercel uses the **pooled** URL for runtime.
+  - ✅ **Vercel**: deployed at `churchapp-eight.vercel.app`. Deployment Protection off. Build runs `prisma generate && next build`. All env vars wired: `DATABASE_URL`, `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `NEXT_PUBLIC_CLERK_SIGN_IN_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_URL`, `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`, `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL`.
+  - 🟡 **Clerk on Vercel**: currently wired to the **dev Clerk instance** (`pk_test_` / `sk_test_` keys) after Clerk prod instance setup proved to need a custom domain. Sign-up fails on the live site because the Vercel origin isn't on the Clerk dev instance's allowed hosts.
+  - ⬜ **Clerk webhook**: not registered. Lazy-sync covers new users; webhook becomes important when Clerk prod is set up properly.
+  - ⬜ **R2**: not set up. No file-upload features live yet, so zero blocker.
+
+### Resuming Phase 9 — pick one path
+
+**Path 1 (quick, ~1 min)**: get the live site working with dev Clerk keys.
+1. Open Clerk dashboard → your dev instance (`pk_test_...`) → **Configure → Paths** (or **Domains** / **Allowed origins**).
+2. Add `https://churchapp-eight.vercel.app` as an allowed origin.
+3. Visit the site, sign up. Lazy-sync creates your local `users` row.
+4. Promote yourself to admin on Neon:
+   ```bash
+   DATABASE_URL="<neon direct url>" pnpm exec prisma db execute --stdin --schema prisma/schema.prisma <<< "UPDATE users SET role='admin' WHERE email='colbyro@icloud.com';"
+   ```
+
+**Path 2 (proper, 1–2 hrs)**: set up a real production Clerk instance.
+1. Buy a domain (Namecheap / Cloudflare, ~$10–15/yr).
+2. Add the domain to Vercel → Settings → Domains → follow DNS instructions.
+3. In Clerk prod instance (`pk_live_...`) → Configure → add that domain + follow the production deploy flow.
+4. Swap Vercel env back to `pk_live_` / `sk_live_` keys; redeploy.
+5. Register the Clerk webhook against `https://<your-domain>/api/webhooks/clerk` → paste the `whsec_` signing secret into Vercel env → redeploy.
 
 ### Test commands
 

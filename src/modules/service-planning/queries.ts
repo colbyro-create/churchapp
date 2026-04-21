@@ -29,10 +29,22 @@ export type ServicePlanRow = {
 	itemCount: number;
 };
 
+export type PlanItemRow = {
+	id: string;
+	orderIndex: number;
+	itemType: "song" | "scripture" | "segment" | "note" | "announcement";
+	title: string;
+	notes: string | null;
+	durationSeconds: number | null;
+	refScripture: string | null;
+	refSongId: string | null;
+};
+
 export type ServicePlanDetail = ServicePlanRow & {
 	notes: string | null;
 	createdAt: Date;
 	updatedAt: Date;
+	items: PlanItemRow[];
 };
 
 /** Plans visible to the planner-home list. Throws Forbidden for members. */
@@ -121,6 +133,19 @@ export async function getServicePlan(
 			assignments: {
 				select: { personId: true },
 			},
+			items: {
+				orderBy: { orderIndex: "asc" },
+				select: {
+					id: true,
+					orderIndex: true,
+					itemType: true,
+					title: true,
+					notes: true,
+					durationSeconds: true,
+					refScripture: true,
+					refSongId: true,
+				},
+			},
 			_count: { select: { items: true, assignments: true } },
 		},
 	});
@@ -139,6 +164,7 @@ export async function getServicePlan(
 		createdAt: plan.createdAt,
 		updatedAt: plan.updatedAt,
 		event: plan.event,
+		items: plan.items,
 		assignmentCount: plan._count.assignments,
 		itemCount: plan._count.items,
 	};

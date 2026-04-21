@@ -77,7 +77,7 @@ Indexes: `U(clerk_id)`, `U(email)`, `IX(role)`, `IX(deleted_at)`.
 | `name` | `String` | NN | |
 | `slug` | `String` | U, NN | URL-friendly identifier. |
 | `address` | `String?` | | |
-| `timezone` | `String` | NN, default `'America/Denver'` | IANA tz. Used to render service times. |
+| `timezone` | `String` | NN, default `'America/Chicago'` | IANA tz. Used to render service times. |
 | `is_default` | `Boolean` | NN, default `false` | Exactly one campus marked default. Enforced in app. |
 | `is_active` | `Boolean` | NN, default `true` | |
 

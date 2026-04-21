@@ -1,6 +1,17 @@
 // Church App — Prisma schema.
-// Phase 0 placeholder: generator + datasource only. Models arrive in Phase 1
-// per docs/02-domain-and-data-model.md.
+//
+// Source of truth for entities, invariants, and indexes:
+//   docs/02-domain-and-data-model.md
+//
+// Naming conventions:
+//   • TypeScript side: camelCase model and field names.
+//   • Database side:   snake_case via @map / @@map. Prisma's client uses the
+//                      JS names; SQL migrations and raw queries see snake_case.
+//
+// Soft delete: user-content entities carry `deletedAt`. Reference / config
+// entities use `isActive` instead. See docs/02 § "Soft delete strategy".
+//
+// Migrations: additive only during MVP. Do NOT drop/rename without approval.
 
 generator client {
   provider = "prisma-client-js"
@@ -9,4 +20,375 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+// ═══ ENUMS ═══════════════════════════════════════════════════════════════════
+
+enum Role {
+  admin
+  planner
+  member
+}
+
+enum Gender {
+  male
+  female
+  unspecified
+}
+
+enum MaritalStatus {
+  single
+  married
+  divorced
+  widowed
+  unspecified
+}
+
+enum EventType {
+  service
+  gathering
+  // `class` is a reserved word in JavaScript, so we expose `classSession` on the
+  // TS client but keep the DB value short (`class`).
+  classSession @map("class")
+  meeting
+  other
+}
+
+enum PlanStatus {
+  draft
+  scheduled
+  completed
+}
+
+enum PlanItemType {
+  song
+  scripture
+  segment
+  note
+  announcement
+}
+
+enum AssignmentStatus {
+  unconfirmed
+  confirmed
+  declined
+}
+
+enum AttachmentKind {
+  chart
+  lyrics
+  audio
+  video
+  other
+}
+
+// ═══ IDENTITY ════════════════════════════════════════════════════════════════
+
+model User {
+  id        String    @id @default(cuid())
+  // Nullable during dev-stub phase. Phase 8 makes this NOT NULL once Clerk
+  // sync is in place — that migration is NOT destructive for existing dev data
+  // because seeded users will have clerkId set at that point.
+  clerkId   String?   @unique @map("clerk_id")
+  email     String    @unique
+  firstName String    @map("first_name")
+  lastName  String    @map("last_name")
+  role      Role
+  campusId  String?   @map("campus_id")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  campus              Campus?          @relation(fields: [campusId], references: [id])
+  person              Person?
+  createdEvents       Event[]          @relation("EventCreator")
+  createdServicePlans ServicePlan[]    @relation("ServicePlanCreator")
+  uploadedAttachments SongAttachment[]
+  auditEntries        AuditLog[]
+
+  @@index([role])
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model Person {
+  id            String         @id @default(cuid())
+  userId        String?        @unique @map("user_id")
+  campusId      String         @map("campus_id")
+  firstName     String         @map("first_name")
+  lastName      String         @map("last_name")
+  // `email` on Person is intentionally NOT unique — households may share one.
+  email         String?
+  phone         String?
+  birthdate     DateTime?      @db.Date
+  gender        Gender?
+  maritalStatus MaritalStatus? @map("marital_status")
+  // Object key in the private bucket. Never a URL.
+  photoR2Key    String?        @map("photo_r2_key")
+  householdId   String?        @map("household_id")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  deletedAt     DateTime?      @map("deleted_at")
+
+  user                   User?                   @relation(fields: [userId], references: [id])
+  campus                 Campus                  @relation(fields: [campusId], references: [id])
+  household              Household?              @relation("HouseholdMembers", fields: [householdId], references: [id])
+  primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
+  servicePlanAssignments ServicePlanAssignment[]
+
+  @@index([campusId])
+  @@index([householdId])
+  @@index([email])
+  @@index([deletedAt])
+  @@index([lastName, firstName])
+  @@map("people")
+}
+
+model Household {
+  id              String    @id @default(cuid())
+  name            String
+  campusId        String    @map("campus_id")
+  primaryPersonId String?   @map("primary_person_id")
+  address         String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  campus        Campus   @relation(fields: [campusId], references: [id])
+  primaryPerson Person?  @relation("HouseholdPrimary", fields: [primaryPersonId], references: [id])
+  members       Person[] @relation("HouseholdMembers")
+
+  @@index([campusId])
+  @@index([primaryPersonId])
+  @@index([deletedAt])
+  @@map("households")
+}
+
+// ═══ CAMPUSES ════════════════════════════════════════════════════════════════
+
+model Campus {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  address   String?
+  // IANA timezone. Renderers use this to display service times. App-default is
+  // America/Chicago; override per campus when adding new sites in other tzs.
+  timezone  String   @default("America/Chicago")
+  // Exactly one Campus has isDefault=true at any time. Enforced in the campus
+  // action (not the DB) for MVP — see docs/05-feature-specs.md § Campuses.
+  isDefault Boolean  @default(false) @map("is_default")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users      User[]
+  people     Person[]
+  households Household[]
+  events     Event[]
+  ministries Ministry[]
+
+  @@index([isActive])
+  @@map("campuses")
+}
+
+// ═══ MINISTRIES ══════════════════════════════════════════════════════════════
+
+model Ministry {
+  id               String   @id @default(cuid())
+  name             String
+  slug             String   @unique
+  description      String?
+  // Nullable: ministries can be church-wide (e.g., "Worship" spans campuses).
+  campusId         String?  @map("campus_id")
+  parentMinistryId String?  @map("parent_ministry_id")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  campus         Campus?        @relation(fields: [campusId], references: [id])
+  parentMinistry Ministry?      @relation("MinistryHierarchy", fields: [parentMinistryId], references: [id])
+  subMinistries  Ministry[]     @relation("MinistryHierarchy")
+  teamPositions  TeamPosition[]
+
+  @@index([campusId])
+  @@index([parentMinistryId])
+  @@index([isActive])
+  @@map("ministries")
+}
+
+model TeamPosition {
+  id                String   @id @default(cuid())
+  name              String
+  slug              String   @unique
+  defaultMinistryId String?  @map("default_ministry_id")
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  defaultMinistry Ministry?               @relation(fields: [defaultMinistryId], references: [id])
+  assignments     ServicePlanAssignment[]
+
+  @@index([defaultMinistryId])
+  @@index([isActive])
+  @@map("team_positions")
+}
+
+// ═══ EVENTS + SERVICE PLANS ══════════════════════════════════════════════════
+
+model Event {
+  id              String    @id @default(cuid())
+  name            String
+  description     String?
+  eventType       EventType @map("event_type")
+  campusId        String    @map("campus_id")
+  location        String?
+  // Stored in UTC. Rendered in campus timezone at display time.
+  startsAt        DateTime  @map("starts_at")
+  endsAt          DateTime? @map("ends_at")
+  createdByUserId String    @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  campus      Campus       @relation(fields: [campusId], references: [id])
+  createdBy   User         @relation("EventCreator", fields: [createdByUserId], references: [id])
+  servicePlan ServicePlan?
+
+  @@index([campusId, startsAt])
+  @@index([eventType])
+  @@index([startsAt])
+  @@index([deletedAt])
+  @@map("events")
+}
+
+model ServicePlan {
+  id              String     @id @default(cuid())
+  // 1:1 with Event. Guaranteed by @unique on eventId.
+  eventId         String     @unique @map("event_id")
+  title           String
+  notes           String?
+  status          PlanStatus @default(draft)
+  createdByUserId String     @map("created_by_user_id")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  deletedAt       DateTime?  @map("deleted_at")
+
+  event       Event                   @relation(fields: [eventId], references: [id])
+  createdBy   User                    @relation("ServicePlanCreator", fields: [createdByUserId], references: [id])
+  items       ServicePlanItem[]
+  assignments ServicePlanAssignment[]
+
+  @@index([status])
+  @@index([deletedAt])
+  @@map("service_plans")
+}
+
+model ServicePlanItem {
+  id              String       @id @default(cuid())
+  planId          String       @map("plan_id")
+  // Integer position within the plan. Unique per plan. Simple swap on reorder —
+  // no fractional indexing in MVP. See docs/02 § entity notes for rationale.
+  orderIndex      Int          @map("order_index")
+  itemType        PlanItemType @map("item_type")
+  title           String
+  notes           String?
+  durationSeconds Int?         @map("duration_seconds")
+  refSongId       String?      @map("ref_song_id")
+  // Free text for MVP ("John 3:16"); not a structured reference.
+  refScripture    String?      @map("ref_scripture")
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  plan    ServicePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  refSong Song?       @relation(fields: [refSongId], references: [id])
+
+  @@unique([planId, orderIndex])
+  @@index([planId])
+  @@index([itemType])
+  @@map("service_plan_items")
+}
+
+model ServicePlanAssignment {
+  id             String           @id @default(cuid())
+  planId         String           @map("plan_id")
+  teamPositionId String           @map("team_position_id")
+  personId       String           @map("person_id")
+  status         AssignmentStatus @default(unconfirmed)
+  notes          String?
+  respondedAt    DateTime?        @map("responded_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @updatedAt @map("updated_at")
+
+  plan         ServicePlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  teamPosition TeamPosition @relation(fields: [teamPositionId], references: [id])
+  person       Person       @relation(fields: [personId], references: [id])
+
+  // Two people cannot hold the same position on the same plan. Relax later with
+  // a `is_backup` flag if we support backups.
+  @@unique([planId, teamPositionId])
+  @@index([personId])
+  @@index([status])
+  @@map("service_plan_assignments")
+}
+
+// ═══ SONGS (NEAR — schema included so ServicePlanItem.refSongId is valid) ════
+
+model Song {
+  id               String    @id @default(cuid())
+  title            String
+  author           String?
+  ccliNumber       String?   @map("ccli_number")
+  defaultKey       String?   @map("default_key")
+  tempoBpm         Int?      @map("tempo_bpm")
+  arrangementNotes String?   @map("arrangement_notes")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  deletedAt        DateTime? @map("deleted_at")
+
+  attachments      SongAttachment[]
+  referencingItems ServicePlanItem[]
+
+  @@index([ccliNumber])
+  @@index([title])
+  @@index([deletedAt])
+  @@map("songs")
+}
+
+model SongAttachment {
+  id               String         @id @default(cuid())
+  songId           String         @map("song_id")
+  filename         String
+  r2Key            String         @map("r2_key")
+  kind             AttachmentKind
+  uploadedByUserId String         @map("uploaded_by_user_id")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  song       Song @relation(fields: [songId], references: [id], onDelete: Cascade)
+  uploadedBy User @relation(fields: [uploadedByUserId], references: [id])
+
+  @@index([songId])
+  @@index([kind])
+  @@map("song_attachments")
+}
+
+// ═══ AUDIT (append-only) ═════════════════════════════════════════════════════
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  actorUserId String   @map("actor_user_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  // Small payload. IDs over names/emails. No PII dumping.
+  metadata    Json?
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  actor User @relation(fields: [actorUserId], references: [id])
+
+  @@index([actorUserId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@index([action])
+  @@map("audit_log")
 }

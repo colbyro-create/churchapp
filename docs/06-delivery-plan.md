@@ -184,11 +184,11 @@ A pull request that adds a server action without adding a row to this file fails
 
 Seed produces:
 
-- 2 campuses (`Main`, `North`). `Main` is default.
-- 3 users with deterministic `clerk_id` placeholders and matching `Person` rows: `admin@dev.local` (admin), `planner@dev.local` (planner), `member@dev.local` (member).
-- 5 additional `Person` rows with no login (for picker UI).
-- 1 Ministry (`Worship`), 4 TeamPositions (Worship Leader, Vocalist, Guitarist, Sound Tech).
-- 1 Event with attached ServicePlan on the next Sunday, 3 items (opening song, scripture, closing song), 2 assignments filled.
+- 2 campuses (`Main`, `North`), both timezone `America/Chicago`. `Main` is default.
+- 3 users and matching `Person` rows: `admin@dev.local` (admin), `planner@dev.local` (planner), `member@dev.local` (member). `clerk_id` is null until Phase 8.
+- 5 additional `Person` rows with no login (for picker UI), 3 of them in a seeded `Household` ("The Thompson Family").
+- 3 Ministries: `Worship`, `Kids`, `Youth`. 4 TeamPositions default-owned by Worship (Worship Leader, Vocalist, Guitarist, Sound Tech).
+- 1 Event (service type) with attached ServicePlan on the next upcoming Sunday at 10:00 AM campus-local, 3 items (opening song, scripture, closing song), 2 assignments (planner as Worship Leader, member as Vocalist).
 
 The seed must be idempotent — run twice, same state.
 

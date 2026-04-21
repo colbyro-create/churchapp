@@ -134,7 +134,7 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 ## Current status (update as we progress)
 
-**Phase 3 complete — first real modules (Campuses + People) with admin UI, create/edit/delete flows, audit logging, shared ActionResult + action-boundary wrapper, 96 tests total.**
+**Phase 8 complete — Clerk auth integrated end-to-end. MVP is feature-complete locally; only Phase 9 (deploy) remains.**
 
 - ✅ `/docs` complete (six planning docs).
 - ✅ `CLAUDE.md` (this file) written.
@@ -148,6 +148,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 - ✅ **Integration tests** — `*.integration.test.ts` files run against a real `churchapp_test` Postgres (separate DB on the same local container). Per-test `TRUNCATE ... RESTART IDENTITY CASCADE` + reseed via `resetTestDb`. 29 tests across people, identity, and service-planning modules cover allow paths, resource-scoped denials (member-on-other), the reorder parked-sentinel swap, and audit side effects. First run caught a real bug — the old swap used `Date.now()` as a sentinel, which overflows INT4. Fixed to a bounded-random negative.
 - ✅ Phase 7: **Admin slivers.** `/admin/users` (list users, change roles — self-lockout protected), `/admin/audit` (append-only log viewer). `src/modules/identity/` module (schema, queries, actions + 5 unit tests + 4 integration tests). `src/modules/audit/queries.ts`. Admin layout nav + landing updated.
 - ✅ **Playwright smoke test** — `e2e/mvp-smoke.spec.ts`. Single test walks the MVP journey: admin assigns Mike Thompson to Guitarist → switches to member via `dev-auth-as` cookie → confirms Vocalist assignment on `/` → switches back to admin and verifies Confirmed on the plan. `getCurrentUser()` gained a cookie override (dev mode only) so the test can switch roles without restarting the server.
+- ✅ Phase 8: **Clerk auth integrated.** `@clerk/nextjs` + svix. `src/proxy.ts` gates routes (passes through when Clerk keys absent OR `dev-auth-as` cookie set). `ClerkProvider` is conditional on `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`. `/sign-in` + `/sign-up` host Clerk's components. `getCurrentUser()` resolves by Clerk session → local `users` row, with **lazy sync** on first request if the webhook hasn't landed. `POST /api/webhooks/clerk` handles `user.created/updated/deleted` with svix signature verification. Verified end-to-end: real signup via Clerk → lazy sync created local users row → SQL promote to admin → admin nav appeared on refresh.
+- ⬜ Phase 9: Deploy (Neon + R2 + Vercel).
 
 ### Test commands
 
@@ -156,11 +158,12 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 - `pnpm test:integration` — runs integration tests (applies migrations, then `vitest`)
 - `pnpm test:e2e` — runs Playwright smoke (own Next dev server on port 3001 + test DB)
 - `pnpm test:all` — all three suites in sequence
-- ⬜ Phase 5: Order of service.
-- ⬜ Phase 6: Assignments + member view.
-- ⬜ Phase 7: Admin slivers.
-- ⬜ Phase 8: Clerk integration (retires the stub).
-- ⬜ Phase 9: Deploy (Neon + R2 + Vercel).
+
+### Auth notes
+
+- **Dev stub still active** when `dev-auth-as` cookie is set (non-prod). This is how Playwright and ad-hoc role switching works even with Clerk keys present.
+- **Clerk webhook is optional in dev.** `CLERK_WEBHOOK_SECRET` can be unset — the webhook endpoint refuses payloads when the secret is absent, but lazy-sync in `getCurrentUser()` covers new users on first request. Webhook becomes important at deploy time (Phase 9) for a stable Vercel URL.
+- **Bootstrap an admin on a fresh DB:** sign up via `/sign-up`, then `UPDATE users SET role='admin' WHERE email='...'` against Postgres. After that, use `/admin/users` for all subsequent role changes.
 
 ### How to run things now
 

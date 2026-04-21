@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 
 // Every authed page is per-user — skip static prerendering at build time.
 export const dynamic = "force-dynamic";
@@ -12,7 +14,7 @@ export default async function HomePage() {
 			<div>
 				<h1 className="font-semibold text-3xl tracking-tight">Church App</h1>
 				<p className="mt-2 text-muted-foreground text-sm">
-					Phase 0 — bootstrap. Signed in via dev auth stub. Change{" "}
+					Phase 2 — auth + permissions. Signed in via dev auth stub. Change{" "}
 					<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
 						DEV_AUTH_AS
 					</code>{" "}
@@ -33,6 +35,37 @@ export default async function HomePage() {
 					</span>
 				</p>
 			</div>
+
+			<nav className="flex flex-col gap-2">
+				<p className="text-muted-foreground text-xs uppercase tracking-wide">
+					Permission-gated links (proof-of-life for <code>can()</code>)
+				</p>
+				{can(user, "audit.read") ? (
+					<Link
+						href="/admin/audit"
+						className="text-sm underline underline-offset-4"
+					>
+						Audit log (admin only)
+					</Link>
+				) : (
+					<p className="text-muted-foreground text-sm italic">
+						Audit log hidden — your role lacks <code>audit.read</code>.
+					</p>
+				)}
+				{can(user, "serviceplan.create") ? (
+					<Link
+						href="/services/new"
+						className="text-sm underline underline-offset-4"
+					>
+						Create service (admin or planner)
+					</Link>
+				) : (
+					<p className="text-muted-foreground text-sm italic">
+						Create-service hidden — your role lacks{" "}
+						<code>serviceplan.create</code>.
+					</p>
+				)}
+			</nav>
 
 			<Button type="button">shadcn button smoke test</Button>
 		</main>

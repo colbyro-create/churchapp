@@ -26,36 +26,40 @@ export type AppUser = {
 	personId: string | null;
 };
 
+// IDs match `prisma/seed.ts` so the dev-stub user resolves to a real row once
+// the seeded DB is running. If you haven't run `pnpm db:seed`, the stub still
+// returns a user object — UI can render — but any query by user.id/personId
+// will return nothing. Seed before doing DB-backed work.
 const DEV_USERS: Record<AppRole, AppUser> = {
 	admin: {
-		id: "dev-user-admin",
+		id: "seed-user-admin",
 		clerkId: null,
 		role: "admin",
 		firstName: "Dev",
 		lastName: "Admin",
 		email: "admin@dev.local",
-		campusId: null,
-		personId: null,
+		campusId: "seed-campus-main",
+		personId: "seed-person-admin",
 	},
 	planner: {
-		id: "dev-user-planner",
+		id: "seed-user-planner",
 		clerkId: null,
 		role: "planner",
 		firstName: "Dev",
 		lastName: "Planner",
 		email: "planner@dev.local",
-		campusId: null,
-		personId: null,
+		campusId: "seed-campus-main",
+		personId: "seed-person-planner",
 	},
 	member: {
-		id: "dev-user-member",
+		id: "seed-user-member",
 		clerkId: null,
 		role: "member",
 		firstName: "Dev",
 		lastName: "Member",
 		email: "member@dev.local",
-		campusId: null,
-		personId: null,
+		campusId: "seed-campus-main",
+		personId: "seed-person-member",
 	},
 };
 

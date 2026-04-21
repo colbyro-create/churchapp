@@ -134,20 +134,36 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 ## Current status (update as we progress)
 
-**Phase 2.5 complete — planning docs + CLAUDE.md written. No code yet.**
+**Phase 2 complete — auth error classes, permission matrix, `can()` / `requirePermission()`, 74-test matrix suite, UI-side `can()` smoke on the home page.**
 
 - ✅ `/docs` complete (six planning docs).
 - ✅ `CLAUDE.md` (this file) written.
-- ⬜ Phase 0: Bootstrap. Repo init, Next.js scaffold, pnpm, shadcn, Docker Postgres, dev auth stub, first Prisma migration.
-- ⬜ Phase 1: Data foundation (Prisma schema MVP + NEAR, seed).
-- ⬜ Phase 2: Auth + permissions (`getCurrentUser` stub + `requirePermission`).
-- ⬜ Phase 3: Campuses + People.
+- ✅ Phase 0: Bootstrap. Next.js 16 + shadcn + Biome + Docker Postgres/MinIO + Prisma 6 + dev auth stub + "Hi, dev-user" page.
+- ✅ Phase 1: Data foundation. Full MVP+NEAR Prisma schema, `init` migration, deterministic seed (2 campuses, 3 ministries, 4 positions, 3 users, 8 people, 1 household, 1 service plan with items + assignments).
+- ✅ Phase 2: Auth + permissions. `requirePermission`/`can` in `src/lib/auth/permissions.ts`; error classes in `src/lib/auth/errors.ts`; 74 tests over the full (role × permission) matrix + resource-scoped edge cases.
+- ⬜ Phase 3: Campuses + People UI (first real module, first server actions).
 - ⬜ Phase 4: Events + ServicePlan skeleton.
 - ⬜ Phase 5: Order of service.
 - ⬜ Phase 6: Assignments + member view.
 - ⬜ Phase 7: Admin slivers.
 - ⬜ Phase 8: Clerk integration (retires the stub).
 - ⬜ Phase 9: Deploy (Neon + R2 + Vercel).
+
+### How to run things now
+
+```bash
+docker compose up -d            # start Postgres + MinIO
+pnpm dev                        # Next at :3000
+pnpm db:migrate                 # apply schema changes
+pnpm db:seed                    # deterministic fixtures
+pnpm db:studio                  # GUI
+pnpm test                       # Vitest, watch
+pnpm test:run                   # Vitest, single run
+pnpm typecheck                  # tsc --noEmit
+pnpm check                      # Biome lint + format
+```
+
+Dev-stub user matches seed IDs (`seed-user-admin` / `seed-person-admin` etc.). Change role via `DEV_AUTH_AS` in `.env.local` → restart dev.
 
 ### External services status
 

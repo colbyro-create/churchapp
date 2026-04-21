@@ -16,7 +16,9 @@
 		"db:generate": "prisma generate",
 		"db:studio": "dotenv -e .env.local -- prisma studio",
 		"db:reset": "dotenv -e .env.local -- prisma migrate reset",
-		"db:seed": "dotenv -e .env.local -- tsx prisma/seed.ts"
+		"db:seed": "dotenv -e .env.local -- tsx prisma/seed.ts",
+		"test": "vitest",
+		"test:run": "vitest run"
 	},
 	"dependencies": {
 		"@prisma/client": "^6.19.3",
@@ -41,7 +43,8 @@
 		"prisma": "^6.19.3",
 		"tailwindcss": "^4",
 		"tsx": "^4.21.0",
-		"typescript": "^5"
+		"typescript": "^5",
+		"vitest": "^4.1.4"
 	},
 	"pnpm": {
 		"onlyBuiltDependencies": [

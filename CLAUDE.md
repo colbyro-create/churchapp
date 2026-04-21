@@ -1,0 +1,168 @@
+# CLAUDE.md — Church App
+
+Durable context for Claude Code. Read this first. For depth, see `/docs`.
+
+## Project
+
+Single-church management web app. Staff + member tool. Inspired conceptually by Planning Center, but **not multi-tenant** — one church, one org, ever.
+
+**Current phase:** **MVP — service planning, end-to-end.** A planner can create a service, build an order of service, and assign people to positions; a member can log in, see their plans, and respond. Nothing else is in scope for MVP. Non-goals are explicit in [docs/01-product-overview.md](./docs/01-product-overview.md#non-goals-explicit) — do not quietly drift.
+
+## Stack (pinned)
+
+- Next.js 16 (App Router) + React 19 + TypeScript
+- Tailwind CSS + shadcn/ui (components **copied in** to `src/components/ui/`)
+- Prisma ORM + Postgres (Docker locally, Neon in prod)
+- Clerk for auth (deferred — dev stub until Phase 8)
+- Zod for validation, React Hook Form for forms
+- Vitest (unit/integration), Playwright (e2e)
+- Vercel (deploy), Cloudflare R2 (file storage — MinIO locally)
+- Package manager: **pnpm**
+
+**Do not swap any of these without stopping and asking.** See [docs/03-architecture.md § Do not introduce without asking](./docs/03-architecture.md#what-we-are-deferring-and-why).
+
+## Architecture rules
+
+- **Modular monolith.** Code organized by bounded context in `src/modules/*`. See [docs/03-architecture.md § Module boundaries](./docs/03-architecture.md#module-boundaries).
+- **Server-first.** React Server Components by default. Server Actions for mutations. No client-side data-fetching library (no TanStack Query, no SWR, no Redux/Zustand). Queries run in Server Components.
+- **Authorization is server-side and always.** Every server action and every user-scoped query calls `requirePermission(user, '<perm>', resource?)` at entry. UI `can(...)` is cosmetic only.
+- **Business logic out of UI.** Components render; modules decide. If a React component is making DB calls or branching on permission matrices, refactor.
+- **No multitenancy.** No `org_id`. If a future "serve multiple churches" need arises, that's a rewrite.
+- **Campuses are first-class.** Every Person, Event, Ministry has a `campus_id`. Queries assume it.
+- **Clerk is auth only.** Roles and all app-specific data live in the local `users` table. Never fetch authorization data from Clerk in the request path. See [docs/04-permissions-and-roles.md § Identity model](./docs/04-permissions-and-roles.md#identity-model--clerk-as-identity-provider-only).
+
+## Coding conventions
+
+### Folder layout (see `/docs/03-architecture.md` for the full tree)
+
+```
+src/
+  app/                   Next.js routes (thin layer)
+  modules/<context>/
+    actions.ts           server actions (mutations)
+    queries.ts           server-side reads
+    schema.ts            Zod schemas
+    components/          module-specific UI
+    __tests__/
+  lib/
+    db.ts                Prisma client singleton
+    auth/
+      get-current-user.ts
+      permissions.ts     matrix + requirePermission + can
+    storage/             S3 client (MinIO dev, R2 prod)
+    audit/log.ts         audit(action, entity, metadata)
+prisma/
+  schema.prisma
+  seed.ts                deterministic
+```
+
+### Naming
+
+- Actions: `createServicePlan`, `addPlanItem`, `respondToAssignment` (verb + noun).
+- Queries: `listPlansForPlanner`, `getPlanDetail`, `findPersonById`.
+- Zod schemas: `createServicePlanSchema`.
+- Types: `PlanListRow`, `PlanDetail` (intent-named, not entity-named).
+
+### Server actions vs route handlers
+
+- **Server Actions (`actions.ts`)** — all mutations. Called from forms or action props.
+- **Route handlers (`src/app/api/**`)** — only for webhooks (Clerk), presigned URLs, health check. No CRUD route handlers.
+
+### Validation
+
+- **Zod at every trust boundary.** First statement of every server action: `schema.parse(input)`.
+- Shared primitive schemas (id, email, phone) in `src/lib/zod/shared.ts`.
+- React Hook Form uses the same Zod schema via `@hookform/resolvers/zod`.
+
+### Error shape
+
+Actions return:
+
+```ts
+type ActionResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: { code: 'VALIDATION'|'FORBIDDEN'|'NOT_FOUND'|'CONFLICT'|'UNKNOWN'; message: string; issues?: ZodIssue[] } };
+```
+
+Internally-thrown `ForbiddenError`, `NotFoundError`, and `ZodError` are caught at the action boundary and converted.
+
+### Permissions
+
+Call `requirePermission(user, 'resource.action', resource?)` at the top of every action and user-scoped query. Matrix lives in `src/lib/auth/permissions.ts`. See [docs/04-permissions-and-roles.md § Permission matrix](./docs/04-permissions-and-roles.md#permission-matrix-mvp) for the table. MVP roles: `admin`, `planner`, `member`.
+
+### Soft delete
+
+User-content entities (users, people, households, events, service_plans, songs) soft-delete via `deleted_at`. Reference/config entities (campuses, ministries, team_positions) use `is_active` instead. Every `queries.ts` filters `deleted_at IS NULL` by default. See [docs/02-domain-and-data-model.md § Soft delete strategy](./docs/02-domain-and-data-model.md#soft-delete-strategy).
+
+### Audit logging
+
+One table (`audit_log`), one helper (`audit(...)`). Call it from sensitive actions only — deletions, role changes, plan create/delete, assignment create/delete. Do not build a framework. See [docs/03-architecture.md § Audit logging](./docs/03-architecture.md#audit-logging).
+
+### Migrations
+
+- Additive only during MVP (add tables/columns/indexes). **No drops, renames, or type changes without asking.**
+- Every migration that touches seeded data updates `prisma/seed.ts` in the same commit.
+- Seed is deterministic — same input, same output.
+
+## Do **not** do this without stopping and asking
+
+- Swap any pinned stack item (Next.js, Prisma, Clerk, Postgres, R2, shadcn).
+- Introduce a client state management library (Zustand, Redux, Jotai) or data-fetching library (TanStack Query, SWR).
+- Introduce a queue (BullMQ, Inngest, Trigger) — use `after()` + Vercel cron for MVP.
+- Introduce an ORM other than Prisma.
+- Introduce an auth provider other than Clerk.
+- Write a destructive migration (drop column, rename table, change column type).
+- Add a new server action without a matching permission-matrix row and permission test.
+- Build a feature listed as MVP non-goal in [docs/01-product-overview.md](./docs/01-product-overview.md#non-goals-explicit).
+- Call `clerkClient.users.getUser()` in application code to fetch role/permission data.
+- Store file URLs in the database (store R2 object keys only).
+- Proxy file bytes through the Next.js server (always use presigned URLs).
+
+### The 30-minute rule
+
+If a decision would take more than **~30 minutes to reverse later** — schema shape, auth model, module boundaries, core service choices — **stop and ask before committing**. Small reversible changes: just do them.
+
+## Where to find things
+
+- **Deep planning context:** `/docs/01-*` through `/docs/06-*`.
+- **Data model + ERD:** [docs/02-domain-and-data-model.md](./docs/02-domain-and-data-model.md).
+- **Architecture + env setup:** [docs/03-architecture.md](./docs/03-architecture.md).
+- **Permissions + matrix:** [docs/04-permissions-and-roles.md](./docs/04-permissions-and-roles.md).
+- **Prisma schema:** `prisma/schema.prisma` (not yet created — Phase 1).
+- **Permission helpers:** `src/lib/auth/permissions.ts` (not yet created — Phase 2).
+- **Seed:** `prisma/seed.ts` (not yet created — Phase 1).
+
+## Current status (update as we progress)
+
+**Phase 2.5 complete — planning docs + CLAUDE.md written. No code yet.**
+
+- ✅ `/docs` complete (six planning docs).
+- ✅ `CLAUDE.md` (this file) written.
+- ⬜ Phase 0: Bootstrap. Repo init, Next.js scaffold, pnpm, shadcn, Docker Postgres, dev auth stub, first Prisma migration.
+- ⬜ Phase 1: Data foundation (Prisma schema MVP + NEAR, seed).
+- ⬜ Phase 2: Auth + permissions (`getCurrentUser` stub + `requirePermission`).
+- ⬜ Phase 3: Campuses + People.
+- ⬜ Phase 4: Events + ServicePlan skeleton.
+- ⬜ Phase 5: Order of service.
+- ⬜ Phase 6: Assignments + member view.
+- ⬜ Phase 7: Admin slivers.
+- ⬜ Phase 8: Clerk integration (retires the stub).
+- ⬜ Phase 9: Deploy (Neon + R2 + Vercel).
+
+### External services status
+
+- **Clerk:** NOT active. Dev stub in use — `getCurrentUser()` returns a seeded dev user; switch roles via `DEV_AUTH_AS` env var. Enable Clerk in Phase 8.
+- **Neon:** NOT active. Local Postgres via Docker (planned for Phase 0).
+- **Cloudflare R2:** NOT active. Local MinIO via Docker (when first file-upload feature ships).
+- **Vercel:** NOT active. Local `next dev` only.
+
+When any external service is needed, **stop and walk the user through signup** — see [docs/06-delivery-plan.md § Service onboarding protocol](./docs/06-delivery-plan.md) and the prompt's service-onboarding rules.
+
+## If you're a future session reading this cold
+
+1. Read this file top-to-bottom.
+2. Skim `docs/01` and `docs/06` to orient on scope and current phase.
+3. Before changing any module: read that module's section in `docs/05-feature-specs.md`.
+4. Before adding a server action: check the matrix in `docs/04-permissions-and-roles.md` — if a row doesn't exist for your action, add one and add a test.
+5. Before writing a migration: confirm it's additive. If not, ask.
+6. Do the simplest thing that works. Explicit > clever.

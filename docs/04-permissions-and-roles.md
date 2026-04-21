@@ -1,0 +1,182 @@
+# 04 — Permissions and Roles
+
+## Goals
+
+Permissions in this app are **authoritative at the server**. The client decides what to *show*; the server decides what to *allow*. Both matter, but only the server guarantees anything.
+
+Design goals, in priority order:
+
+1. **Simple enough to implement in MVP** with 3 roles and a small permission list.
+2. **Expressive enough to grow** to per-campus, per-ministry scoping without a schema rewrite.
+3. **Centralized**: a single helper (`requirePermission`) is the chokepoint. Avoid sprinkling `if (user.role === 'admin')` across the codebase.
+4. **Enforced at the data-access layer**, not just at route handlers or UI.
+
+## Identity model — Clerk as identity provider only
+
+The app uses Clerk for **authentication only**. Everything else lives locally.
+
+### What Clerk owns
+- Sign-up, sign-in, password reset, MFA, session management.
+- The canonical user ID (`clerk_id`).
+- Basic profile fields Clerk captures (email, name, profile image URL).
+
+### What the app owns
+- The `users` table: the app's local mirror, keyed by `clerk_id` (unique).
+- Roles, permissions, campus/ministry assignments.
+- All profile fields beyond Clerk's basics (phone, birthdate, household, etc. — these live on `Person`, not `User`).
+
+### Sync mechanism
+- **Clerk webhook** → `POST /api/webhooks/clerk`.
+  - On `user.created`: insert row into `users` table.
+  - On `user.updated`: update mirrored fields (email, name).
+  - On `user.deleted`: mark row deleted (soft delete) + revoke sessions.
+- **Never call `clerkClient.users.getUser()` in application code** to fetch role/permission data. That data is local. Calling Clerk on every request for authorization data is slow, pointless, and couples our authorization layer to Clerk's uptime.
+
+### The only Clerk calls in normal request flow
+- `auth()` from `@clerk/nextjs/server` to resolve the current `clerk_id` from the session cookie.
+- `getCurrentUser()` (app helper) takes that `clerk_id`, queries the local `users` table, and returns the app's user object (with role, campus, etc.).
+
+See [03-architecture.md](./03-architecture.md) for the dev-mode stub (`getCurrentUser` returns a seeded dev user when Clerk env vars are absent).
+
+## MVP roles
+
+**Only three roles are implemented in MVP.** Adding more roles is a data change, not a schema change — see *Extensibility* below.
+
+| Role | Intent | Can do (summary) |
+|---|---|---|
+| `admin` | Full access. Senior staff. | Everything. |
+| `planner` | Service planner / worship pastor. | Create/edit services, build order of service, assign people. Cannot delete people or change roles. |
+| `member` | Regular attender with a login. | Read-only access to plans they're assigned to. Edit their own profile and assignment responses. |
+
+Two more roles are **deliberately deferred**:
+- `staff` — non-planner staff with broader read access than members. Not needed for MVP.
+- `ministry_leader` — scoped leader over one or more ministries. Requires per-ministry scoping, which we don't need in MVP.
+- `volunteer` — effectively absorbed into `member` for MVP.
+
+Adding any of these later is additive: add the enum value (or migrate `role` to a lookup table, see *Extensibility*), add matrix rows, ship.
+
+## Permission matrix (MVP)
+
+Permissions are named `<resource>.<action>`. The helper signature is `requirePermission(user, permission, resource?)`.
+
+Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition holds.
+
+| Permission | admin | planner | member | Notes |
+|---|:---:|:---:|:---:|---|
+| `people.read` | ✅ | ✅ | ✅ | Everyone can see the directory in MVP. Post-MVP: scope by campus. |
+| `people.create` | ✅ | ✅ | ❌ | |
+| `people.update` | ✅ | ✅ | 🔒 | Member can update **their own** Person record only. |
+| `people.delete` | ✅ | ❌ | ❌ | Soft delete. Hard delete admin-only via a separate path. |
+| `household.read` | ✅ | ✅ | ✅ | |
+| `household.manage` | ✅ | ✅ | ❌ | create/update/delete |
+| `campus.read` | ✅ | ✅ | ✅ | |
+| `campus.manage` | ✅ | ❌ | ❌ | |
+| `event.read` | ✅ | ✅ | ✅ | |
+| `event.create` | ✅ | ✅ | ❌ | |
+| `event.update` | ✅ | ✅ | ❌ | |
+| `event.delete` | ✅ | ❌ | ❌ | |
+| `serviceplan.read` | ✅ | ✅ | 🔒 | Member: only plans they're assigned to. |
+| `serviceplan.create` | ✅ | ✅ | ❌ | |
+| `serviceplan.update` | ✅ | ✅ | ❌ | |
+| `serviceplan.delete` | ✅ | ❌ | ❌ | |
+| `serviceplan.assign` | ✅ | ✅ | ❌ | Add/remove people on plan positions. |
+| `assignment.respond` | ✅ | ✅ | 🔒 | Member: only their own assignment. |
+| `user.role_change` | ✅ | ❌ | ❌ | Sensitive — audit-logged. |
+| `audit.read` | ✅ | ❌ | ❌ | |
+
+### Enforcement rules
+
+1. **Every server action calls `requirePermission` at entry.** Non-negotiable.
+2. **Every query that returns data visible to the user calls `requirePermission` at entry.** Server components are not exempt — a server component is still a server entry point.
+3. **For resource-scoped permissions** (🔒 rows), the resource is passed as the third argument and the helper evaluates the condition.
+4. **UI should ask `can(user, permission, resource)` to decide whether to render** controls. `can` is a pure predicate version of `requirePermission` — same logic, no throw. Hiding a button you can't use is a UX courtesy; it is *not* a security boundary.
+
+## The `requirePermission` helper
+
+Minimal sketch (real implementation lives in `src/lib/auth/permissions.ts`):
+
+```ts
+// Types
+type Permission =
+  | 'people.read' | 'people.create' | 'people.update' | 'people.delete'
+  | 'household.read' | 'household.manage'
+  | 'campus.read' | 'campus.manage'
+  | 'event.read' | 'event.create' | 'event.update' | 'event.delete'
+  | 'serviceplan.read' | 'serviceplan.create' | 'serviceplan.update'
+  | 'serviceplan.delete' | 'serviceplan.assign'
+  | 'assignment.respond'
+  | 'user.role_change'
+  | 'audit.read';
+
+type AppUser = { id: string; role: 'admin' | 'planner' | 'member'; campusId: string | null; personId: string | null };
+
+// Pure predicate — for UI and for the throwing wrapper
+export function can(user: AppUser, permission: Permission, resource?: unknown): boolean { /* matrix + resource checks */ }
+
+// Throwing wrapper — for server actions and server queries
+export function requirePermission(user: AppUser, permission: Permission, resource?: unknown): void {
+  if (!can(user, permission, resource)) {
+    throw new ForbiddenError(permission);
+  }
+}
+```
+
+The matrix itself is a table of `(role, permission) → boolean | (user, resource) => boolean`. Resource-conditional permissions reference a small set of named predicates (`isOwnPerson`, `isAssignedToPlan`, `isOwnAssignment`, etc.) so they can be reviewed in one place.
+
+### Why a matrix, not a decorator / policy-class-per-entity
+
+- A flat matrix is **readable**: you can review the whole authorization model in one file.
+- Matrix entries are **easy to test** (one parametrized test covers all rows).
+- Decorators and policy classes (Rails/CASL-style) are worth it at ~30+ permissions across 10+ resource types. MVP has ~20 permissions across 6 resources.
+- If the matrix ever gets unwieldy, **migrating matrix → CASL is a straightforward refactor** because all callers go through `requirePermission`. We're not locking ourselves in.
+
+## Scope boundaries (campus, ministry, team)
+
+Scoping is **designed-for but not implemented** in MVP.
+
+- `users.campus_id` exists in the schema (see [02-domain-and-data-model.md](./02-domain-and-data-model.md)).
+- The matrix has placeholders for campus-scoped rows (e.g., a future `planner` role that can only plan services for their own campus).
+- Ministry-level scoping (e.g., a worship ministry leader) becomes relevant when multi-event volunteer scheduling ships.
+
+For MVP:
+- A `planner` can plan services across **all** campuses.
+- Every Person, Event, and Plan has a `campus_id`, so the scoping can be layered on later without a schema change.
+
+## Risky actions — require extra handling
+
+Certain actions are high-impact or irreversible. They have three additional requirements beyond normal permission checks:
+
+1. **Audit-logged** (see [03-architecture.md § Audit logging](./03-architecture.md#audit-logging)).
+2. **Require a confirmation step in the UI** (typed confirmation or a modal with consequences spelled out).
+3. **Must not be exposed via API without an explicit CSRF-protected form or `action` call.** No bare GET-triggered state changes. (Next.js server actions are POST + CSRF-protected by framework — this is satisfied by default as long as we don't reach for custom route handlers.)
+
+### MVP risky actions
+- `user.role_change` — promoting a member to admin or planner.
+- `people.delete` (even soft delete) — a person record anchors many FKs.
+- `event.delete` / `serviceplan.delete` — cascading effects on assignments.
+- Bulk imports / bulk edits — once implemented.
+
+### Post-MVP risky actions
+- Any donation create/edit/void.
+- Any checkin correction (affects reported attendance).
+- Bulk messaging (email/SMS to many people).
+
+## Extensibility — adding roles later
+
+Two paths, in order of preference:
+
+1. **Add an enum value.** Fine for the first few additions. Prisma migration is one line.
+2. **Migrate `users.role` from enum to FK on a `roles` table.** Do this when roles need metadata (descriptions shown in UI, per-role permission overrides managed in-app instead of in code). Migration is non-destructive: add `roles` table, add `role_id` column, backfill from enum, swap references, drop enum in a later migration. The permission matrix in code continues to work — only the user object's role property changes from string to object.
+
+Adding per-campus or per-ministry scoping:
+- Add `user_campus_roles` or `user_ministry_roles` join tables when needed.
+- `requirePermission` gains a scope parameter. Existing single-role path keeps working.
+- Not designed-in-detail now because YAGNI; the `users.campus_id` hint is enough.
+
+## What a new engineer must know in 60 seconds
+
+1. **Auth = Clerk. Authorization = our local `users` table + matrix.** Never fetch auth data from Clerk at request time.
+2. **Call `requirePermission(user, 'resource.action', resource?)` at the top of every server action and every query that returns user-visible data.** If you didn't call it, you have a bug.
+3. **The matrix lives in `src/lib/auth/permissions.ts`.** Read it before adding new actions.
+4. **The UI uses `can(...)` to hide controls.** That's cosmetic, not security.
+5. **`admin` gets everything. `planner` gets service-planning write access. `member` gets read-only + their own stuff.** For MVP, that's the model.

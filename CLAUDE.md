@@ -134,14 +134,14 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 ## Current status (update as we progress)
 
-**Phase 2 complete — auth error classes, permission matrix, `can()` / `requirePermission()`, 74-test matrix suite, UI-side `can()` smoke on the home page.**
+**Phase 3 complete — first real modules (Campuses + People) with admin UI, create/edit/delete flows, audit logging, shared ActionResult + action-boundary wrapper, 96 tests total.**
 
 - ✅ `/docs` complete (six planning docs).
 - ✅ `CLAUDE.md` (this file) written.
 - ✅ Phase 0: Bootstrap. Next.js 16 + shadcn + Biome + Docker Postgres/MinIO + Prisma 6 + dev auth stub + "Hi, dev-user" page.
 - ✅ Phase 1: Data foundation. Full MVP+NEAR Prisma schema, `init` migration, deterministic seed (2 campuses, 3 ministries, 4 positions, 3 users, 8 people, 1 household, 1 service plan with items + assignments).
 - ✅ Phase 2: Auth + permissions. `requirePermission`/`can` in `src/lib/auth/permissions.ts`; error classes in `src/lib/auth/errors.ts`; 74 tests over the full (role × permission) matrix + resource-scoped edge cases.
-- ⬜ Phase 3: Campuses + People UI (first real module, first server actions).
+- ✅ Phase 3: **Campuses** module + admin UI at `/admin/campuses`; **People** module + directory/detail/create/edit/delete at `/people`; shared `src/lib/actions/result.ts` (ActionResult + toActionError) and `src/lib/audit/log.ts` (audit helper). Module pattern locked: `_verbNoun(user, input)` internal + `verbNounFormAction(formData)` server-action wrapper.
 - ⬜ Phase 4: Events + ServicePlan skeleton.
 - ⬜ Phase 5: Order of service.
 - ⬜ Phase 6: Assignments + member view.

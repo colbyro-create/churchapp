@@ -12,6 +12,7 @@
 // docs/04-permissions-and-roles.md § "Identity model".
 
 import "server-only";
+import { cookies } from "next/headers";
 
 export type AppRole = "admin" | "planner" | "member";
 
@@ -67,6 +68,23 @@ function isAppRole(value: string | undefined): value is AppRole {
 	return value === "admin" || value === "planner" || value === "member";
 }
 
+/**
+ * In dev-stub mode, an optional `dev-auth-as` cookie overrides the
+ * DEV_AUTH_AS env var. The cookie is what Playwright and manual testers
+ * use to switch roles without restarting the server. Never honored in
+ * production (the production guard below throws before we read the cookie).
+ */
+async function readDevAuthCookie(): Promise<string | undefined> {
+	try {
+		const store = await cookies();
+		return store.get("dev-auth-as")?.value;
+	} catch {
+		// `cookies()` throws outside a request context (e.g., seed scripts or
+		// one-off Prisma queries). Fall back to the env var.
+		return undefined;
+	}
+}
+
 export async function getCurrentUser(): Promise<AppUser> {
 	const clerkConfigured = Boolean(process.env.CLERK_SECRET_KEY);
 
@@ -84,10 +102,11 @@ export async function getCurrentUser(): Promise<AppUser> {
 		);
 	}
 
-	const raw = process.env.DEV_AUTH_AS ?? "admin";
+	const cookieRole = await readDevAuthCookie();
+	const raw = cookieRole ?? process.env.DEV_AUTH_AS ?? "admin";
 	if (!isAppRole(raw)) {
 		throw new Error(
-			`getCurrentUser: DEV_AUTH_AS="${raw}" is not valid. Use admin, planner, or member.`,
+			`getCurrentUser: "${raw}" is not a valid role. Use admin, planner, or member.`,
 		);
 	}
 	return DEV_USERS[raw];

@@ -38,14 +38,19 @@ export default async function HomePage() {
 
 			<nav className="flex flex-col gap-2">
 				<p className="text-muted-foreground text-xs uppercase tracking-wide">
-					Permission-gated links (proof-of-life for <code>can()</code>)
+					Permission-gated links
 				</p>
+				{user.role === "admin" && (
+					<Link href="/admin" className="text-sm underline underline-offset-4">
+						Admin console
+					</Link>
+				)}
 				{can(user, "audit.read") ? (
 					<Link
 						href="/admin/audit"
 						className="text-sm underline underline-offset-4"
 					>
-						Audit log (admin only)
+						Audit log (admin only — dead link until Phase 7)
 					</Link>
 				) : (
 					<p className="text-muted-foreground text-sm italic">
@@ -57,7 +62,7 @@ export default async function HomePage() {
 						href="/services/new"
 						className="text-sm underline underline-offset-4"
 					>
-						Create service (admin or planner)
+						Create service (dead link until Phase 4)
 					</Link>
 				) : (
 					<p className="text-muted-foreground text-sm italic">

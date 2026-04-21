@@ -13,7 +13,10 @@ export type AppErrorCode =
 	| "FORBIDDEN"
 	| "NOT_FOUND"
 	| "VALIDATION"
-	| "CONFLICT";
+	| "CONFLICT"
+	// Catch-all for unmapped errors (e.g., Prisma internals). Action boundaries
+	// log the original error before returning UNKNOWN so we retain diagnostics.
+	| "UNKNOWN";
 
 /** No authenticated user. Thrown from `getCurrentUser` when session is missing. */
 export class UnauthorizedError extends Error {

@@ -15,6 +15,7 @@ export default defineConfig({
 	test: {
 		environment: "node",
 		include: ["src/**/*.test.ts", "src/**/*.test.tsx"],
+		setupFiles: ["./vitest.setup.ts"],
 		// Each test file gets a fresh module graph; prevents state leaking.
 		isolate: true,
 	},

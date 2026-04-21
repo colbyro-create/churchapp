@@ -145,6 +145,14 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 - ✅ Phase 4: **Service planning skeleton** at `/services`. Create/edit/delete service (= Event + ServicePlan created atomically). Timezone helpers in `src/lib/date/campus-tz.ts` + tests covering CDT/CST + DST edges. Detail page shows placeholder sections for Phase 5 (items) and Phase 6 (team).
 - ✅ Phase 5: **Order of service** — `src/modules/service-planning/items/{schema,actions,components}.ts`. Add/update/remove/reorder (up-down via parked-sentinel swap) + hard-delete on remove per docs/02. Total-runtime helper (`formatDuration`, `sumDurations`) with its own test. Detail page now renders real item list with inline add form and per-row reorder/edit/remove controls; item-edit page at `/services/[id]/items/[itemId]/edit`.
 - ✅ Phase 6: **Assignments + member view** — closes the MVP loop. `src/modules/service-planning/assignments/` with assign (upsert on `@@unique(planId, teamPositionId)`, resets status on replace), unassign, respond (resource-scoped `assignment.respond`). `listMyAssignments` drives the home page's member view. Plan detail Team section is live with inline Assign form. End-to-end journey: admin creates/assigns → member lands on `/`, confirms without leaving home.
+- ✅ **Integration tests** — `*.integration.test.ts` files run against a real `churchapp_test` Postgres (separate DB on the same local container). Per-test `TRUNCATE ... RESTART IDENTITY CASCADE` + reseed via `resetTestDb`. 25 tests across people + service-planning modules cover allow paths, resource-scoped denials (member-on-other), the reorder parked-sentinel swap, and audit side effects. First run caught a real bug — the old swap used `Date.now()` as a sentinel, which overflows INT4. Fixed to a bounded-random negative.
+
+### Test commands
+
+- `pnpm test:run` — fast unit tests (default; excludes integration)
+- `pnpm test:db:init` — one-time: creates `churchapp_test` inside Docker Postgres
+- `pnpm test:integration` — runs integration tests (applies migrations, then `vitest`)
+- `pnpm test:all` — both suites in sequence
 - ⬜ Phase 5: Order of service.
 - ⬜ Phase 6: Assignments + member view.
 - ⬜ Phase 7: Admin slivers.

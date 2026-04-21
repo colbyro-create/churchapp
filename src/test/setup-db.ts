@@ -1,0 +1,51 @@
+// Integration-test DB helpers.
+//
+// Integration tests run against a dedicated `churchapp_test` database on the
+// same local Postgres container. Before each test, `resetTestDb()` wipes all
+// rows via TRUNCATE ... RESTART IDENTITY CASCADE (fast; FK cycles handled by
+// CASCADE) and re-runs the deterministic seed.
+//
+// The shared `db` client from @/lib/db is used — it reads DATABASE_URL at
+// process start. Integration-test scripts (`pnpm test:integration`) load
+// .env.test.local before vitest boots so `db` points at the test DB.
+//
+// CONCURRENCY: these helpers assume single-threaded test execution. The
+// integration vitest runs pass `--no-file-parallelism` so files don't
+// compete for the same DB state.
+
+import { db } from "@/lib/db";
+import { seedDatabase } from "../../prisma/seed-fixtures";
+
+/** Tables in dependency order (children before parents). TRUNCATE CASCADE
+ *  handles the FK graph, but an explicit list keeps the intent visible. */
+const TABLES = [
+	"audit_log",
+	"service_plan_assignments",
+	"service_plan_items",
+	"service_plans",
+	"events",
+	"song_attachments",
+	"songs",
+	"team_positions",
+	"ministries",
+	"people",
+	"households",
+	"users",
+	"campuses",
+] as const;
+
+/**
+ * Truncate every table and reseed. Use in `beforeEach`. Cheap enough at MVP
+ * scale (<20 rows total) that per-test isolation is worth it.
+ */
+export async function resetTestDb(): Promise<void> {
+	// Quote identifiers so the generated SQL is unambiguous. Postgres-specific.
+	const list = TABLES.map((t) => `"${t}"`).join(", ");
+	await db.$executeRawUnsafe(`TRUNCATE TABLE ${list} RESTART IDENTITY CASCADE`);
+	await seedDatabase(db);
+}
+
+/** Call in `afterAll` to release the connection pool cleanly. */
+export async function disconnectTestDb(): Promise<void> {
+	await db.$disconnect();
+}

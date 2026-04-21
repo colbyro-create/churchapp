@@ -229,9 +229,14 @@ export async function _reorderPlanItem(
 		if (!adjacent) return { id: parsed.id, swappedWith: null };
 
 		// Two rows can't share (planId, orderIndex). Park current at a
-		// negative sentinel, assign its old index to the adjacent row, then
-		// give the adjacent's old index to current.
-		const parked = -(Date.now() + Math.floor(Math.random() * 1000));
+		// negative sentinel (real orderIndexes are always positive), assign
+		// its old index to the adjacent row, then give the adjacent's old
+		// index to current.
+		//
+		// The parked value must fit in INT4 (Postgres `Int`). We use a random
+		// negative in [-2^31+1, -1] — ample space to avoid collisions with
+		// another concurrent reorder parking on the same plan.
+		const parked = -(Math.floor(Math.random() * 2_000_000_000) + 1);
 		await tx.servicePlanItem.update({
 			where: { id: current.id },
 			data: { orderIndex: parked },

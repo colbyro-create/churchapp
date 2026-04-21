@@ -7,10 +7,20 @@
 //   • Explicit IDs (`seed-*` prefix) so tests and manual debugging can find
 //     rows by known keys.
 //
-// The one calculated value is the service `startsAt`: the next upcoming
-// Sunday at ~10:00 AM campus-local (stored as 15:00 UTC, which is 10 AM CDT
-// for most of the year). Re-running on a later day pushes the event forward;
-// within the same day, output is identical.
+// Two modes, controlled by `opts.includeDevFixtures`:
+//   • **true** (default, dev + tests): full fixture set — campuses, ministries,
+//     team positions, three dev users + their Person rows, the Thompson
+//     household, five unlinked people, and a sample Sunday service plan with
+//     items and assignments.
+//   • **false** (prod-safe): config data only — campuses, ministries, team
+//     positions. No users, no persons, no plans. The admin signs up via
+//     Clerk, gets bootstrapped to admin via SQL, then creates real data
+//     through the UI.
+//
+// When includeDevFixtures is true, the one calculated value is the service
+// `startsAt`: the next upcoming Sunday at ~10:00 AM campus-local (stored as
+// 15:00 UTC, which is 10 AM CDT for most of the year). Re-running on a later
+// day pushes the event forward; within the same day, output is identical.
 
 import type { PrismaClient } from "@prisma/client";
 import {
@@ -33,9 +43,26 @@ export function nextSundayAt10Chicago(now: Date = new Date()): Date {
 	return sunday;
 }
 
-export type SeedSummary = { startsAt: Date };
+export type SeedOptions = {
+	/**
+	 * Include dev users, persons, household, and the sample service plan.
+	 * Default true. Set to false for production seeding — campuses +
+	 * ministries + team positions only.
+	 */
+	includeDevFixtures?: boolean;
+};
 
-export async function seedDatabase(db: PrismaClient): Promise<SeedSummary> {
+export type SeedSummary = {
+	/** Non-null only when `includeDevFixtures` is true. */
+	startsAt: Date | null;
+	includeDevFixtures: boolean;
+};
+
+export async function seedDatabase(
+	db: PrismaClient,
+	opts: SeedOptions = {},
+): Promise<SeedSummary> {
+	const includeDevFixtures = opts.includeDevFixtures ?? true;
 	// ─── Campuses ──────────────────────────────────────────────────────────
 	const mainCampus = await db.campus.upsert({
 		where: { slug: "main" },
@@ -115,6 +142,11 @@ export async function seedDatabase(db: PrismaClient): Promise<SeedSummary> {
 				defaultMinistryId: worship.id,
 			},
 		});
+	}
+
+	// Config-only early exit. Everything below is dev + test sample data.
+	if (!includeDevFixtures) {
+		return { startsAt: null, includeDevFixtures: false };
 	}
 
 	// ─── Users ────────────────────────────────────────────────────────────
@@ -369,5 +401,5 @@ export async function seedDatabase(db: PrismaClient): Promise<SeedSummary> {
 		},
 	});
 
-	return { startsAt };
+	return { startsAt, includeDevFixtures: true };
 }

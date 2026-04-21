@@ -1,6 +1,9 @@
-// CLI wrapper around prisma/seed-fixtures.ts. This file is what
-// `pnpm db:seed` runs; the reusable fixtures live alongside so
-// integration tests can call `seedDatabase(db)` directly.
+// CLI wrapper around prisma/seed-fixtures.ts. This is the DEV seed entrypoint
+// (`pnpm db:seed`). Includes full sample data: users, persons, household,
+// service plan with items and assignments.
+//
+// For PRODUCTION seeding (config data only — campuses, ministries, team
+// positions), use `pnpm db:seed:prod` → prisma/seed-prod.ts.
 
 import { PrismaClient } from "@prisma/client";
 import { seedDatabase } from "./seed-fixtures";
@@ -17,9 +20,11 @@ async function main(): Promise<void> {
 		console.log("  Users:          3 (admin, planner, member)");
 		console.log("  Persons:        8 (3 linked, 5 unlinked)");
 		console.log("  Household:      1 (The Thompson Family)");
-		console.log(
-			`  Service:        1 plan + 3 items + 2 assignments at ${startsAt.toISOString()}`,
-		);
+		if (startsAt) {
+			console.log(
+				`  Service:        1 plan + 3 items + 2 assignments at ${startsAt.toISOString()}`,
+			);
+		}
 	} finally {
 		await db.$disconnect();
 	}

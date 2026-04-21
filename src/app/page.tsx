@@ -39,6 +39,14 @@ export default async function HomePage() {
 				<p className="text-muted-foreground text-xs uppercase tracking-wide">
 					Navigation
 				</p>
+				{can(user, "serviceplan.read") && (
+					<Link
+						href="/services"
+						className="text-sm underline underline-offset-4"
+					>
+						Services
+					</Link>
+				)}
 				<Link href="/people" className="text-sm underline underline-offset-4">
 					People directory
 				</Link>
@@ -55,14 +63,6 @@ export default async function HomePage() {
 						Admin console
 					</Link>
 				)}
-				{can(user, "serviceplan.create") ? (
-					<Link
-						href="/services/new"
-						className="text-muted-foreground text-sm italic"
-					>
-						Create service (dead link until Phase 4)
-					</Link>
-				) : null}
 			</nav>
 		</main>
 	);

@@ -40,11 +40,27 @@ export type PlanItemRow = {
 	refSongId: string | null;
 };
 
+export type PlanAssignmentRow = {
+	id: string;
+	status: "unconfirmed" | "confirmed" | "declined";
+	notes: string | null;
+	respondedAt: Date | null;
+	teamPosition: { id: string; name: string };
+	person: { id: string; firstName: string; lastName: string };
+};
+
+export type TeamPositionRow = {
+	id: string;
+	name: string;
+	slug: string;
+};
+
 export type ServicePlanDetail = ServicePlanRow & {
 	notes: string | null;
 	createdAt: Date;
 	updatedAt: Date;
 	items: PlanItemRow[];
+	assignments: PlanAssignmentRow[];
 };
 
 /** Plans visible to the planner-home list. Throws Forbidden for members. */
@@ -131,7 +147,17 @@ export async function getServicePlan(
 				},
 			},
 			assignments: {
-				select: { personId: true },
+				orderBy: { teamPosition: { name: "asc" } },
+				select: {
+					id: true,
+					status: true,
+					notes: true,
+					respondedAt: true,
+					teamPosition: { select: { id: true, name: true } },
+					person: {
+						select: { id: true, firstName: true, lastName: true },
+					},
+				},
 			},
 			items: {
 				orderBy: { orderIndex: "asc" },
@@ -153,7 +179,7 @@ export async function getServicePlan(
 
 	requirePermission(user, "serviceplan.read", {
 		id: plan.id,
-		assignedPersonIds: plan.assignments.map((a) => a.personId),
+		assignedPersonIds: plan.assignments.map((a) => a.person.id),
 	});
 
 	return {
@@ -165,7 +191,23 @@ export async function getServicePlan(
 		updatedAt: plan.updatedAt,
 		event: plan.event,
 		items: plan.items,
+		assignments: plan.assignments,
 		assignmentCount: plan._count.assignments,
 		itemCount: plan._count.items,
 	};
+}
+
+/**
+ * All active TeamPositions, sorted by name. Used by the Assign form on
+ * /services/[id]. Reading the roster is not security-sensitive (any authed
+ * user can see what positions exist), so this query is unguarded.
+ */
+export async function listActiveTeamPositions(
+	_user: AppUser,
+): Promise<TeamPositionRow[]> {
+	return db.teamPosition.findMany({
+		where: { isActive: true },
+		orderBy: { name: "asc" },
+		select: { id: true, name: true, slug: true },
+	});
 }

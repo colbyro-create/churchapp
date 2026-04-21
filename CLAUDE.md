@@ -142,7 +142,7 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 - ✅ Phase 1: Data foundation. Full MVP+NEAR Prisma schema, `init` migration, deterministic seed (2 campuses, 3 ministries, 4 positions, 3 users, 8 people, 1 household, 1 service plan with items + assignments).
 - ✅ Phase 2: Auth + permissions. `requirePermission`/`can` in `src/lib/auth/permissions.ts`; error classes in `src/lib/auth/errors.ts`; 74 tests over the full (role × permission) matrix + resource-scoped edge cases.
 - ✅ Phase 3: **Campuses** module + admin UI at `/admin/campuses`; **People** module + directory/detail/create/edit/delete at `/people`; shared `src/lib/actions/result.ts` (ActionResult + toActionError) and `src/lib/audit/log.ts` (audit helper). Module pattern locked: `_verbNoun(user, input)` internal + `verbNounFormAction(formData)` server-action wrapper.
-- ⬜ Phase 4: Events + ServicePlan skeleton.
+- ✅ Phase 4: **Service planning skeleton** at `/services`. Create/edit/delete service (= Event + ServicePlan created atomically). Timezone helpers in `src/lib/date/campus-tz.ts` + tests covering CDT/CST + DST edges. Detail page shows placeholder sections for Phase 5 (items) and Phase 6 (team).
 - ⬜ Phase 5: Order of service.
 - ⬜ Phase 6: Assignments + member view.
 - ⬜ Phase 7: Admin slivers.

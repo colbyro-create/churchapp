@@ -1,6 +1,6 @@
 # 07 — Heart City Church: Phase 1 Plan
 
-> **Status:** Plan only. No code has been changed for Phase 1 yet. The open questions at the bottom need answers before coding starts.
+> **Status:** Plan only. No code has been changed for Phase 1 yet. All open questions are answered (see § 7); next step is Step 0, the Supabase switch.
 >
 > **Supersedes** the earlier MVP scope in [01-product-overview.md](./01-product-overview.md) and the Clerk / Neon / R2 choices in [03-architecture.md](./03-architecture.md) and [04-permissions-and-roles.md](./04-permissions-and-roles.md). Those docs stay as history for the service-planning code that already exists. Where they disagree with this doc, **this doc wins**.
 >
@@ -83,7 +83,7 @@ src/app/
   auth/            sign-in, magic-link callback, two-step setup
 ```
 
-Each app has its own PWA manifest and icon so they install as two separate home-screen apps. The church domain is **heartcitychurch.net** (public website stays where it is). Proposed app addresses (to confirm — see Q2): `leaders.heartcitychurch.net` and `my.heartcitychurch.net`, both pointing at the same Vercel project; the proxy (`src/proxy.ts`) routes by hostname.
+Each app has its own PWA manifest and icon so they install as two separate home-screen apps. The church domain is **heartcitychurch.net** (public WordPress website stays where it is). App addresses (agreed): `leaders.heartcitychurch.net` and `my.heartcitychurch.net`, both pointing at the same Vercel project; the proxy (`src/proxy.ts`) routes by hostname.
 
 ### 3.2 Sign-in with Supabase Auth, roles stay local
 
@@ -106,11 +106,11 @@ Same principle as before with Clerk: **Supabase Auth proves who you are; our own
    - A migration test fails the build if any table is missing RLS.
    - Storage buckets are private; photos are served only via short-lived signed URLs made on the server after a permission check.
 3. **Audit log** — extended to record **views** (not just changes) of sensitive data: private notes, children's records, and later medical/allergy notes.
-4. **Extra protection for children** — people **18 and under** are only visible to their own household, admins, and leaders with the relevant module permission. Children's records are excluded from CSV export unless the admin explicitly ticks a box (which is audit-logged).
+4. **Extra protection for children** — people **18 and under** are only visible to their own household, **admins and staff**. Leaders and volunteers never see children's records. Children's records are excluded from CSV export unless the admin explicitly ticks a box (which is audit-logged).
 
 ### 3.4 Roles and per-module permissions
 
-Roles from the brief: **admin, staff, leader, volunteer, member**. The existing `planner` role stays in the database (no destructive change) and is treated as *leader with Services access* (see Q4).
+Roles from the brief: **admin, staff, leader, volunteer, member**. The existing `planner` role stays in the database (no destructive change) and is treated as *leader with Services access* (agreed).
 
 | Role | Default access |
 |---|---|
@@ -148,7 +148,7 @@ Every module points at the **one shared `people` and `households` tables**. Noth
 
 | Change | Notes |
 |---|---|
-| `calendars` | Name, color, requires approval yes/no |
+| `calendars` | Name, color, requires approval yes/no (toggled per calendar by an admin). Events on an approval calendar are approved by **anyone with manage-level Calendar access** (admins always have it). |
 | `events` + columns | `calendar_id`, `recurrence_rule` (standard RRULE text), `recurrence_parent_id` + `original_starts_at` (for "edit just this one"), `approval_status` (pending / approved / rejected), `approved_by_user_id`, `all_day`, `public_slug` |
 | `resources` | Rooms and equipment; type, capacity |
 | `event_resources` | Bookings; the server checks for overlapping bookings and warns |
@@ -192,7 +192,7 @@ I'll give exact click-by-click steps when we reach each one. Rough list:
 
 1. **Supabase** — create an account at supabase.com, create a project called "heart-city" in the US East region, and send me (through the secure settings form, never in chat) the connection details. Start on the **Free plan** while we build with fake data; upgrade to **Pro (~$25/month)** before real member data goes in, for daily backups and no auto-pausing. (Agreed.)
 2. **Resend** — create an account, add `heartcitychurch.net`, and copy the DNS records it shows into wherever the domain is managed. Resend's records sit on a `send.` sub-name, so they **don't interfere with your existing @heartcitychurch.net mailboxes**. I'll double-check your current email records before you add anything.
-3. **Domain** — add two subdomains (see Q2) in Vercel → Settings → Domains, then add the DNS records Vercel shows.
+3. **Domain** — add `leaders.heartcitychurch.net` and `my.heartcitychurch.net` in Vercel → Settings → Domains, then add the records Vercel shows in **GoDaddy** → My Products → heartcitychurch.net → DNS. Adding these two sub-addresses does **not** touch the WordPress website or email. (I'll first confirm the DNS really lives at GoDaddy and not at WordPress — if the domain's nameservers point to WordPress, the records go there instead.)
 4. **Vercel** — replace the Clerk and Neon settings with the Supabase and Resend ones (I'll list each name).
 5. **GitHub** — nothing new; you'll review and merge pull requests.
 
@@ -202,15 +202,15 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 
 ---
 
-## 7. Open questions — please answer before coding starts
+## 7. Questions and answers
 
 1. ~~**Brand.**~~ ✅ Answered — heart "HC" logo; teal `#0197B2`, black, white. See [§ Brand](#brand).
-2. 🟡 **Addresses.** Domain is `heartcitychurch.net`. Still to confirm: OK to use `leaders.heartcitychurch.net` for the leader app and `my.heartcitychurch.net` for the congregation app? And who manages the domain's DNS (GoDaddy, Google, Cloudflare, your web designer…)?
+2. ✅ **Addresses:** `leaders.heartcitychurch.net` and `my.heartcitychurch.net`. Domain at GoDaddy; website on WordPress.
 3. ✅ **Where people live today:** Planning Center Online. Import is built around its People CSV export.
-4. **The old "planner" role.** OK to treat existing planners as *leaders with Services access*?
+4. ✅ **Old "planner" role:** treated as leader with Services access.
 5. ✅ **Membership statuses:** Visitor, Member, Serve Team.
 6. ✅ **Member directory:** none. Members see only their own information (and their own household).
-7. 🟡 **Children:** 18 and under gets extra protection ✅. Still to confirm: should group/ministry leaders see kids' records, or only admins and staff?
-8. **Event approvals.** Who approves events, and which calendars need approval (e.g. anything booking the sanctuary)?
-9. **Email sender.** What "from" name and address should app emails use (e.g. "Heart City Church" &lt;hello@heartcitychurch.net&gt;)? And where should replies go?
+7. ✅ **Children:** 18 and under get extra protection; only admins and staff can see their records.
+8. ✅ **Event approvals:** anyone with admin (manage-level) access to Calendar/Events. Admins choose which calendars require approval.
+9. ✅ **Email sender:** "Heart City Church" &lt;info@heartcitychurch.net&gt;; replies go to the same address.
 10. ✅ **Supabase plan:** Free while building, Pro before real people are imported.

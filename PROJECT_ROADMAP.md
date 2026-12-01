@@ -20,11 +20,12 @@ The detailed build plan for the current phase is in [docs/07-heart-city-phase1-p
 | Database, sign-in, photo storage | **Supabase** (Postgres, Auth, Storage, Row Level Security). Replaces Neon, Clerk and Cloudflare R2. |
 | Database code | **Keep Prisma** and the existing permission helper (`requirePermission`) and its tests. |
 | Existing service-planning screens | **Kept**, and moved under **Browse → Services**. |
-| Domain | **heartcitychurch.net** (website + staff email already live there). Apps proposed at `leaders.` and `my.` sub-addresses. |
+| Domain | **heartcitychurch.net** (website + staff email already live there). Website on WordPress; DNS at GoDaddy. Apps at `leaders.heartcitychurch.net` and `my.heartcitychurch.net`. App email from `info@heartcitychurch.net`. |
 | Current system | **Planning Center Online** — people come across via CSV import. |
 | Membership statuses | Visitor, Member, Serve Team. |
 | Member privacy | Members see **only their own information and household**. No member directory. |
-| Children | People **18 and under** get extra protection. |
+| Children | People **18 and under** get extra protection: only admins and staff see their records. |
+| Event approvals | Anyone with admin (manage-level) access to Calendar/Events. |
 | Supabase plan | Free while building; Pro (~$25/month) before real data is imported. |
 | Locations | **One location.** Campus data stays in the database (one campus row) but every campus picker is hidden. |
 | Hosting / email | Vercel; Resend for email. |

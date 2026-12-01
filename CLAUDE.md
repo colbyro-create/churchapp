@@ -142,6 +142,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 ## Current status (update as we progress)
 
+**Heart City Step 0 (Supabase switch):** code ready — `directUrl` in Prisma, RLS-on-every-table migration + `rls.integration.test.ts`, `scripts/vercel-build.mjs` runs `migrate deploy` + `seed-prod` on Vercel **production** builds only, prod seed is single-campus. See docs/07 § 8. The Phase 9 notes below (Neon/Clerk) are history.
+
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**
 
 - ✅ `/docs` complete (six planning docs).

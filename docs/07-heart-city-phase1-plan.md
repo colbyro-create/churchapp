@@ -41,6 +41,26 @@ A church platform for Heart City Church (Angleton, TX): one church, one location
 
 **Why this is a good trade:** Supabase gives us database, sign-in, files and Row Level Security in one dashboard and one bill, which is much easier for a non-developer to look after than three separate services. Keeping Prisma means none of the existing working code has to be rewritten.
 
+### Brand
+
+The logo is an outlined heart with a slanted "HC" monogram inside. Church colors are **teal, black and white**.
+
+| Token | Hex | Use |
+|---|---|---|
+| `brand` (teal) | `#0197B2` | Logo, icons, accents, links and buttons **on the dark theme** (5.6:1 contrast on near-black; passes accessibility) |
+| `brand-strong` (darker teal) | `#016E82` | Buttons and links **on the light theme** and white text on teal (5.9:1 against white). Plain `#0197B2` on white is only 3.5:1, so it's used there for icons and large headings only. |
+| black | `#000000` (UI surfaces use a soft near-black, e.g. `#0B0F12`) | Dark theme background, light theme text |
+| white | `#FFFFFF` | Light theme background, dark theme text |
+
+Logo files (transparent backgrounds) in `public/brand/`:
+
+| File | What it is |
+|---|---|
+| `logo-teal.png`, `logo-black.png`, `logo-white.png` | Originals as supplied (portrait page with padding) |
+| `mark-teal.png`, `mark-black.png`, `mark-white.png` | Same logos trimmed to a square — use these for the nav, sign-in page, app icons and share images |
+
+Rules: teal or white logo on the dark theme, teal or black logo on the light theme. Leader and congregation PWA icons both use the heart mark; the congregation icon gets a teal background with the white mark so the two apps are easy to tell apart on a home screen. Never stretch or recolor the mark beyond these three colors.
+
 ---
 
 ## 3. How the pieces fit
@@ -182,7 +202,7 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 
 ## 7. Open questions — please answer before coding starts
 
-1. **Brand.** Can you share the logo file and church colors (hex codes if you have them, or a photo of something branded)?
+1. ~~**Brand.**~~ ✅ Answered — heart "HC" logo; teal `#0197B2`, black, white. See [§ Brand](#brand).
 2. **Addresses.** What's the church domain? OK to use `leaders.<domain>` for the leader app and `my.<domain>` for the congregation app?
 3. **Where do your people live today?** A spreadsheet, another church system, or nothing yet? This decides how the CSV import is shaped.
 4. **The old "planner" role.** OK to treat existing planners as *leaders with Services access*?

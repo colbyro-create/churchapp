@@ -23,6 +23,7 @@ The detailed build plan for the current phase is in [docs/07-heart-city-phase1-p
 | Existing service-planning screens | **Kept**, and moved under **Browse → Services**. |
 | Locations | **One location.** Campus data stays in the database (one campus row) but every campus picker is hidden. |
 | Hosting / email | Vercel; Resend for email. |
+| Brand | Heart-and-"HC" logo. Colors: **teal `#0197B2`**, black, white. Logo files are in `public/brand/` (see [docs/07 § Brand](./docs/07-heart-city-phase1-plan.md#brand)). |
 | Code changes | GitHub pull requests only. Nothing is pushed straight to `main`. |
 
 ---

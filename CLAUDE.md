@@ -1,5 +1,13 @@
 # CLAUDE.md — Church App
 
+> **⚠️ READ FIRST — direction has changed (Heart City Church, Phase 1).**
+> The project is now the **Heart City Church Platform** (one church, one location, Angleton TX): a leader app + a congregation app on one shared database.
+> - **Current plan:** [docs/07-heart-city-phase1-plan.md](./docs/07-heart-city-phase1-plan.md) — Phase 1 = People + Calendar/Registrations. All its questions are answered; next is Step 0 (Supabase switch).
+> - **Full roadmap + later phases (do not build yet):** [PROJECT_ROADMAP.md](./PROJECT_ROADMAP.md).
+> - **Decided:** switch to **Supabase** (Postgres + Auth + Storage, replacing Neon, Clerk and R2); **keep Prisma** and the existing `requirePermission` tests; church owns its domain (email via Resend); existing service-planning screens stay under **Browse → Services**; **one location** — keep `campus_id` columns, hide all campus pickers. **Brand:** teal `#0197B2` (`#016E82` for text/buttons on light backgrounds), black, white; logo files in `public/brand/` (use the square `mark-*.png` files in the UI).
+> - **Also decided:** domain `heartcitychurch.net`; migrating from **Planning Center Online** (CSV import); statuses Visitor / Member / Serve Team; members see only their own info + household (no directory); **18 and under** = protected child (admins + staff only); apps at `leaders.` / `my.heartcitychurch.net` (DNS at GoDaddy, website on WordPress); email from `info@heartcitychurch.net`; event approvers = manage-level Calendar access; legacy `planner` = leader + Services; Supabase Free → Pro before real data.
+> - Where the rest of this file (or docs/01–06) conflicts with docs/07, **docs/07 wins**. The sections below describe the existing service-planning MVP and remain accurate for that code.
+
 Durable context for Claude Code. Read this first. For depth, see `/docs`.
 
 ## Project

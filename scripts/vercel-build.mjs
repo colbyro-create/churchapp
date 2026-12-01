@@ -9,7 +9,10 @@
 // deployment.
 
 import { execSync } from "node:child_process";
-import { resolveDatabaseUrl } from "../src/lib/database-url.mjs";
+import {
+	describeDatabaseUrl,
+	resolveDatabaseUrl,
+} from "../src/lib/database-url.mjs";
 
 function run(cmd) {
 	console.log(`\n$ ${cmd}`);
@@ -27,6 +30,7 @@ if (process.env.VERCEL_ENV === "production") {
 	}
 	// Child processes (migrate, seed) read DATABASE_URL from the environment;
 	// give them the same derived runtime URL the app uses.
+	console.log(`\nDatabase connection: ${describeDatabaseUrl(process.env)}`);
 	const runtimeUrl = resolveDatabaseUrl(process.env);
 	if (runtimeUrl) process.env.DATABASE_URL = runtimeUrl;
 	run("prisma migrate deploy");

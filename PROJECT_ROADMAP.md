@@ -19,8 +19,13 @@ The detailed build plan for the current phase is in [docs/07-heart-city-phase1-p
 |---|---|
 | Database, sign-in, photo storage | **Supabase** (Postgres, Auth, Storage, Row Level Security). Replaces Neon, Clerk and Cloudflare R2. |
 | Database code | **Keep Prisma** and the existing permission helper (`requirePermission`) and its tests. |
-| Domain | The church owns its domain. It will host both apps and send email (via Resend). |
 | Existing service-planning screens | **Kept**, and moved under **Browse → Services**. |
+| Domain | **heartcitychurch.net** (website + staff email already live there). Apps proposed at `leaders.` and `my.` sub-addresses. |
+| Current system | **Planning Center Online** — people come across via CSV import. |
+| Membership statuses | Visitor, Member, Serve Team. |
+| Member privacy | Members see **only their own information and household**. No member directory. |
+| Children | People **18 and under** get extra protection. |
+| Supabase plan | Free while building; Pro (~$25/month) before real data is imported. |
 | Locations | **One location.** Campus data stays in the database (one campus row) but every campus picker is hidden. |
 | Hosting / email | Vercel; Resend for email. |
 | Brand | Heart-and-"HC" logo. Colors: **teal `#0197B2`**, black, white. Logo files are in `public/brand/` (see [docs/07 § Brand](./docs/07-heart-city-phase1-plan.md#brand)). |

@@ -83,7 +83,7 @@ src/app/
   auth/            sign-in, magic-link callback, two-step setup
 ```
 
-Each app has its own PWA manifest and icon so they install as two separate home-screen apps. Proposed addresses (to confirm — see Q2): `leaders.<church-domain>` and `my.<church-domain>`, both pointing at the same Vercel project; the proxy (`src/proxy.ts`) routes by hostname.
+Each app has its own PWA manifest and icon so they install as two separate home-screen apps. The church domain is **heartcitychurch.net** (public website stays where it is). Proposed app addresses (to confirm — see Q2): `leaders.heartcitychurch.net` and `my.heartcitychurch.net`, both pointing at the same Vercel project; the proxy (`src/proxy.ts`) routes by hostname.
 
 ### 3.2 Sign-in with Supabase Auth, roles stay local
 
@@ -91,7 +91,7 @@ Same principle as before with Clerk: **Supabase Auth proves who you are; our own
 
 - `users.clerk_id` gets a sibling column `auth_user_id` (Supabase's user id). Additive migration; the Clerk column is left unused and dropped later only with approval.
 - `getCurrentUser()` reads the Supabase session cookie (`@supabase/ssr`), looks up the local `users` row, and returns role + permissions. Lazy-sync on first sign-in, same as today.
-- Leader-app accounts are **invite-only**: an admin sends an invite from Account settings; the invite email comes from Resend on the church domain.
+- Leader-app accounts are **invite-only**: an admin sends an invite from Account settings; the invite email comes from Resend on heartcitychurch.net.
 - Members can self-sign-up in the congregation app, then get matched to an existing person record (by email) or create one.
 - **Two-step verification (TOTP)** is required for admin and staff, optional for others. Enforced in `getCurrentUser()`: a staff session without a verified second factor can only reach the two-step setup page.
 - Login rate limiting: Supabase's built-in auth limits, plus our own limit on sign-in and magic-link requests.
@@ -106,7 +106,7 @@ Same principle as before with Clerk: **Supabase Auth proves who you are; our own
    - A migration test fails the build if any table is missing RLS.
    - Storage buckets are private; photos are served only via short-lived signed URLs made on the server after a permission check.
 3. **Audit log** — extended to record **views** (not just changes) of sensitive data: private notes, children's records, and later medical/allergy notes.
-4. **Extra protection for children** — people under 18 are only visible to their own household, admins, and leaders with the relevant module permission. Children's records are excluded from CSV export unless the admin explicitly ticks a box (which is audit-logged).
+4. **Extra protection for children** — people **18 and under** are only visible to their own household, admins, and leaders with the relevant module permission. Children's records are excluded from CSV export unless the admin explicitly ticks a box (which is audit-logged).
 
 ### 3.4 Roles and per-module permissions
 
@@ -118,7 +118,7 @@ Roles from the brief: **admin, staff, leader, volunteer, member**. The existing 
 | staff | Read all people; edit people; manage calendar and registrations; approve events. No role changes. |
 | leader | Only the modules they're granted (e.g. Services, Calendar), plus people connected to those modules. |
 | volunteer | Their own schedule and profile; read-only access to the modules they serve in. |
-| member | Congregation app only: own profile and household, events, registrations. |
+| member | Congregation app only: **their own information and their own household only** — no member directory. Events and registrations. |
 
 **Per-module permissions:** a new `module_grants` table (`user_id`, `module`, `level` = view / edit / manage). The role gives sensible defaults; grants add access for a specific person. `requirePermission()` checks role, then grants. Everything stays in one matrix file with tests for every role × permission.
 
@@ -134,7 +134,7 @@ Every module points at the **one shared `people` and `households` tables**. Noth
 |---|---|
 | `people` + columns | `anniversary`, `membership_status_id`, `join_date`, `photo_key` (Supabase Storage key, never a URL), `address` fields |
 | `household_members` | `household_id`, `person_id`, `role` (head, spouse, adult, child, other). Lets a person's family role live on the join, and leaves room for blended families later. Existing `people.household_id` stays in sync during the transition. |
-| `membership_statuses` | Configurable list (see Q5) |
+| `membership_statuses` | Configurable list, seeded with **Visitor, Member, Serve Team**. Note: *Serve Team* is a membership status (what someone is to the church); *volunteer* is a sign-in role (what they can do in the app). A Serve Team person gets the volunteer role only once they're invited to the leader app. |
 | `tags`, `person_tags` | Bulk tagging |
 | `custom_field_definitions`, `custom_field_values` | Admin-defined fields (text, number, date, choice, yes/no) |
 | `person_notes` | Leader-only private notes. Every read is audit-logged. |
@@ -176,7 +176,7 @@ Each step is one or a few small PRs with a plain-language summary. Tests ship wi
 | **2. New shell** | Dark/light theme, pill nav (bottom tabs on phone), My Dashboard with placeholder cards, Browse 3×3 grid with "Coming soon" tiles, Services moved under Browse, campus pickers hidden, PWA manifests | The new look |
 | **3. Roles** | `staff`/`leader`/`volunteer` roles, module grants, matrix + tests | Account settings → roles |
 | **4. Profiles & households** | New profile fields, photos, household roles, member self-edit of family, private notes with view audit | Richer People pages |
-| **5. Lists & tools** | Filters, saved searches, tags + bulk tagging, custom fields, CSV import/export | People list tools |
+| **5. Lists & tools** | Filters, saved searches, tags + bulk tagging, custom fields, CSV export; **CSV import shaped for Planning Center People exports** (column mapping, duplicate check by name + email, households kept together, dry-run preview before anything is saved) | People list tools; your Planning Center data comes across |
 | **6. Stats & dashboard** | Headcounts, new people, status and age breakdowns, missing-info report; birthday/anniversary/new-profile/my-schedule cards | Real dashboard data |
 | **7. Calendar** | Calendars + colors, month/week/day/agenda, click-to-create, drag-to-move, recurring events | Calendar tile |
 | **8. Rooms & approvals** | Resources, conflict warnings, approval queue | Approval list |
@@ -190,25 +190,27 @@ Each step is one or a few small PRs with a plain-language summary. Tests ship wi
 
 I'll give exact click-by-click steps when we reach each one. Rough list:
 
-1. **Supabase** — create an account at supabase.com, create a project called "heart-city" in the US East region, and send me (through the secure settings form, never in chat) the connection details. Recommend the **Pro plan (~$25/month)** before real member data goes in, for daily backups and no auto-pausing.
-2. **Resend** — create an account, add the church domain, and copy the DNS records it shows into wherever the domain is managed.
+1. **Supabase** — create an account at supabase.com, create a project called "heart-city" in the US East region, and send me (through the secure settings form, never in chat) the connection details. Start on the **Free plan** while we build with fake data; upgrade to **Pro (~$25/month)** before real member data goes in, for daily backups and no auto-pausing. (Agreed.)
+2. **Resend** — create an account, add `heartcitychurch.net`, and copy the DNS records it shows into wherever the domain is managed. Resend's records sit on a `send.` sub-name, so they **don't interfere with your existing @heartcitychurch.net mailboxes**. I'll double-check your current email records before you add anything.
 3. **Domain** — add two subdomains (see Q2) in Vercel → Settings → Domains, then add the DNS records Vercel shows.
 4. **Vercel** — replace the Clerk and Neon settings with the Supabase and Resend ones (I'll list each name).
 5. **GitHub** — nothing new; you'll review and merge pull requests.
 
 Old services to switch off once the new ones work: Clerk and Neon (no real data was stored there — only setup data).
 
+**Moving off Planning Center:** export People (and later Services) from Planning Center as CSV and bring it in with the import tool in step 5. Run both side by side until you're comfortable; nothing in Planning Center is changed.
+
 ---
 
 ## 7. Open questions — please answer before coding starts
 
 1. ~~**Brand.**~~ ✅ Answered — heart "HC" logo; teal `#0197B2`, black, white. See [§ Brand](#brand).
-2. **Addresses.** What's the church domain? OK to use `leaders.<domain>` for the leader app and `my.<domain>` for the congregation app?
-3. **Where do your people live today?** A spreadsheet, another church system, or nothing yet? This decides how the CSV import is shaped.
+2. 🟡 **Addresses.** Domain is `heartcitychurch.net`. Still to confirm: OK to use `leaders.heartcitychurch.net` for the leader app and `my.heartcitychurch.net` for the congregation app? And who manages the domain's DNS (GoDaddy, Google, Cloudflare, your web designer…)?
+3. ✅ **Where people live today:** Planning Center Online. Import is built around its People CSV export.
 4. **The old "planner" role.** OK to treat existing planners as *leaders with Services access*?
-5. **Membership statuses.** Which ones do you use? (e.g. Guest, Regular Attender, Member, Inactive)
-6. **Member directory.** Should members be able to look up other members' phone/email in the congregation app, or only see their own family?
-7. **Children.** Is "under 18" the right cutoff for extra protection? Should group/ministry leaders see kids' records?
+5. ✅ **Membership statuses:** Visitor, Member, Serve Team.
+6. ✅ **Member directory:** none. Members see only their own information (and their own household).
+7. 🟡 **Children:** 18 and under gets extra protection ✅. Still to confirm: should group/ministry leaders see kids' records, or only admins and staff?
 8. **Event approvals.** Who approves events, and which calendars need approval (e.g. anything booking the sanctuary)?
-9. **Email sender.** What "from" name and address should emails use (e.g. "Heart City Church" &lt;hello@domain&gt;)?
-10. **Supabase plan.** OK to start on Free while we build with fake data, and move to Pro (~$25/month) before importing real people?
+9. **Email sender.** What "from" name and address should app emails use (e.g. "Heart City Church" &lt;hello@heartcitychurch.net&gt;)? And where should replies go?
+10. ✅ **Supabase plan:** Free while building, Pro before real people are imported.

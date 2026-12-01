@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveDatabaseUrl } from "./database-url.mjs";
+import { describeDatabaseUrl, resolveDatabaseUrl } from "./database-url.mjs";
 
 const SESSION =
 	"postgresql://postgres.abcdefgh:s3cretPass@aws-0-us-east-1.pooler.supabase.com:5432/postgres";
@@ -50,5 +50,43 @@ describe("resolveDatabaseUrl", () => {
 				DIRECT_URL: "nope",
 			}),
 		).toBe("postgresql://a@b/c");
+	});
+
+	const DIRECT_DB =
+		"postgresql://postgres:s3cretPass@db.abcdefgh.supabase.co:5432/postgres";
+
+	it("falls back to DIRECT_URL when DATABASE_URL contains a space (non-pooler DIRECT_URL)", () => {
+		expect(
+			resolveDatabaseUrl({
+				DIRECT_URL: DIRECT_DB,
+				DATABASE_URL: `postgresql://x@y:6543/postgres ${DIRECT_DB}`,
+			}),
+		).toBe(DIRECT_DB);
+	});
+
+	it("prefers a clean DATABASE_URL over a non-pooler DIRECT_URL", () => {
+		const pooled =
+			"postgresql://postgres.abcdefgh:p@aws-0-us-east-1.pooler.supabase.com:6543/postgres?pgbouncer=true";
+		expect(
+			resolveDatabaseUrl({ DIRECT_URL: DIRECT_DB, DATABASE_URL: pooled }),
+		).toBe(pooled);
+	});
+
+	it("trims a clean DATABASE_URL", () => {
+		expect(resolveDatabaseUrl({ DATABASE_URL: " postgresql://a@b/c\n" })).toBe(
+			"postgresql://a@b/c",
+		);
+	});
+
+	it("describes the choice without the password", () => {
+		const text = describeDatabaseUrl({
+			DIRECT_URL: DIRECT_DB,
+			DATABASE_URL: "broken value",
+		});
+		expect(text).toBe("DIRECT_URL → db.abcdefgh.supabase.co:5432");
+		expect(text).not.toContain("s3cret");
+		expect(describeDatabaseUrl({ DIRECT_URL: SESSION })).toBe(
+			"derived-from-DIRECT_URL → aws-0-us-east-1.pooler.supabase.com:6543",
+		);
 	});
 });

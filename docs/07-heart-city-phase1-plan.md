@@ -102,8 +102,9 @@ Same principle as before with Clerk: **Supabase Auth proves who you are; our own
 1. **`requirePermission()` in every server action and query** — the main gate, as today. Every new action gets a matrix row and a test.
 2. **Row Level Security on every table** — the safety net. Plan:
    - RLS is switched **on** for every table, with **no policies** for Supabase's public `anon` and `authenticated` roles. Result: the browser can never read or write the database directly, even if someone grabs the public Supabase key.
-   - Prisma connects as a dedicated server-only database role. All access goes through our server code, where `requirePermission()` runs.
-   - A migration test fails the build if any table is missing RLS.
+   - Prisma connects as the tables' owner (Supabase's `postgres` role, via the poolers), which bypasses RLS. All access goes through our server code, where `requirePermission()` runs. A narrower dedicated database role is a later hardening step.
+   - The project was created with **Data API off** and **RLS on new tables automatically**, so Supabase's public API can't reach the tables at all.
+   - `src/lib/db-security/__tests__/rls.integration.test.ts` fails the test suite if any table is missing RLS. New tables need `ALTER TABLE ... ENABLE ROW LEVEL SECURITY;` in their migration.
    - Storage buckets are private; photos are served only via short-lived signed URLs made on the server after a permission check.
 3. **Audit log** — extended to record **views** (not just changes) of sensitive data: private notes, children's records, and later medical/allergy notes.
 4. **Extra protection for children** — people **18 and under** are only visible to their own household, **admins and staff**. Leaders and volunteers never see children's records. Children's records are excluded from CSV export unless the admin explicitly ticks a box (which is audit-logged).
@@ -171,7 +172,7 @@ Each step is one or a few small PRs with a plain-language summary. Tests ship wi
 
 | Step | What ships | You'll see |
 |---|---|---|
-| **0. Supabase switch** | Supabase project; Prisma pointed at it; migrations applied; RLS-on-every-table migration + test; storage buckets | Same app, new database |
+| **0. Supabase switch** ✅ code ready | Supabase project; Prisma pointed at it; migrations applied; RLS-on-every-table migration + test; storage buckets | Same app, new database |
 | **1. Sign-in** | Supabase Auth replaces Clerk: password, magic link, invites, two-step for staff, rate limit; Resend email from church domain | New sign-in page with our branding |
 | **2. New shell** | Dark/light theme, pill nav (bottom tabs on phone), My Dashboard with placeholder cards, Browse 3×3 grid with "Coming soon" tiles, Services moved under Browse, campus pickers hidden, PWA manifests | The new look |
 | **3. Roles** | `staff`/`leader`/`volunteer` roles, module grants, matrix + tests | Account settings → roles |
@@ -214,3 +215,14 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 8. ✅ **Event approvals:** anyone with admin (manage-level) access to Calendar/Events. Admins choose which calendars require approval.
 9. ✅ **Email sender:** "Heart City Church" &lt;info@heartcitychurch.net&gt;; replies go to the same address.
 10. ✅ **Supabase plan:** Free while building, Pro before real people are imported.
+
+---
+
+## 8. Step 0 notes — how the Supabase database is wired
+
+- **Two connection strings** (both from Supabase → **Connect**):
+  - `DATABASE_URL` — **Transaction pooler** (port 6543) with `?pgbouncer=true&connection_limit=1` added. Used by the running app.
+  - `DIRECT_URL` — **Session pooler** (port 5432). Used only to apply migrations. (Supabase's "Direct connection" is IPv6-only on the Free plan and Vercel can't reach it, hence the session pooler.)
+- **Migrations run on Vercel production builds only** (`scripts/vercel-build.mjs`): `prisma generate` → `prisma migrate deploy` → `tsx prisma/seed-prod.ts` → `next build`. Preview builds for pull requests skip the database entirely. A failed migration fails the build and the previous deployment stays live.
+- **Production seed** is config only and idempotent: one campus ("Heart City Church"), ministries, team positions.
+- **Local dev/test** set `DIRECT_URL` to the same value as `DATABASE_URL`.

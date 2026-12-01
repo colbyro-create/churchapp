@@ -70,23 +70,29 @@ export async function seedDatabase(
 		create: {
 			id: "seed-campus-main",
 			slug: "main",
-			name: "Main Campus",
+			// Heart City Church has exactly one location. Dev/test fixtures keep
+			// the generic name (tests reference it); prod gets the real one.
+			name: includeDevFixtures ? "Main Campus" : "Heart City Church",
 			timezone: "America/Chicago",
 			isDefault: true,
 		},
 	});
 
-	await db.campus.upsert({
-		where: { slug: "north" },
-		update: {},
-		create: {
-			id: "seed-campus-north",
-			slug: "north",
-			name: "North Campus",
-			timezone: "America/Chicago",
-			isDefault: false,
-		},
-	});
+	// A second campus exists only in dev/test fixtures (campus-scoping tests
+	// use it). Production is single-location — see docs/07 decision D5.
+	if (includeDevFixtures) {
+		await db.campus.upsert({
+			where: { slug: "north" },
+			update: {},
+			create: {
+				id: "seed-campus-north",
+				slug: "north",
+				name: "North Campus",
+				timezone: "America/Chicago",
+				isDefault: false,
+			},
+		});
+	}
 
 	// ─── Ministries ────────────────────────────────────────────────────────
 	const worship = await db.ministry.upsert({

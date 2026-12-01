@@ -1,0 +1,131 @@
+# Heart City Church Platform — Project Roadmap
+
+Church management platform for **Heart City Church (Angleton, TX)**. One church, one location. Modeled on how Planning Center works, but simpler, faster and our own — our name, our logo, our icons. We never copy another product's artwork.
+
+**Two apps, one shared backend and database:**
+
+1. **Leader app** (staff and volunteers): the full management tools.
+2. **Congregation app** (members): my profile and family, events and registrations, groups, my schedule, and later giving.
+
+Both are responsive web apps that install on phones (PWA). Mobile-first.
+
+The detailed build plan for the current phase is in [docs/07-heart-city-phase1-plan.md](./docs/07-heart-city-phase1-plan.md).
+
+---
+
+## Decisions already made
+
+| Decision | Choice |
+|---|---|
+| Database, sign-in, photo storage | **Supabase** (Postgres, Auth, Storage, Row Level Security). Replaces Neon, Clerk and Cloudflare R2. |
+| Database code | **Keep Prisma** and the existing permission helper (`requirePermission`) and its tests. |
+| Domain | The church owns its domain. It will host both apps and send email (via Resend). |
+| Existing service-planning screens | **Kept**, and moved under **Browse → Services**. |
+| Locations | **One location.** Campus data stays in the database (one campus row) but every campus picker is hidden. |
+| Hosting / email | Vercel; Resend for email. |
+| Code changes | GitHub pull requests only. Nothing is pushed straight to `main`. |
+
+---
+
+## Status at a glance
+
+| Area | Status |
+|---|---|
+| Services: plans, order of service, team assignments, member responses | ✅ Built (earlier MVP). Moves under Browse → Services. |
+| Admin: users, roles, audit log viewer | ✅ Built (earlier MVP). Will be folded into Account settings. |
+| **Phase 1A — People** | 🔜 Building now |
+| **Phase 1B — Calendar + Registrations** | 🔜 Building now |
+| Everything in "Later phases" below | ⏸️ Not built yet. Database is designed so these slot in without a rewrite. Shown as **"Coming soon"** tiles on Browse. |
+
+---
+
+## Phase 1 — building now
+
+### 1A People
+- Sign in with email/password or a magic link. Admin and staff accounts are invite-only.
+- Profiles: name, photo, email, phone, address, birthday, anniversary, membership status, join date, tags, custom fields, and leader-only private notes.
+- Households/families with roles (adult, child, etc.). Members can update their own family.
+- Lists and filters, saved searches, bulk tagging, CSV import/export (admin only).
+- Roles: **admin, staff, leader, volunteer, member**, with per-module permissions.
+- Admin stats: headcounts, new people, status and age breakdowns, missing-info reports.
+- Home dashboard cards: upcoming birthdays and anniversaries, new profiles, my schedule, workflow cards (placeholder), plans forecast (placeholder).
+
+### 1B Calendar + Registrations
+- Google-Calendar feel: month/week/day/agenda views, click-to-create, drag-to-move, color-coded calendars, recurring events.
+- Rooms and resources with conflict warnings; event approval flow.
+- Registration built into event creation: capacity, waitlist, deadlines, custom questions, per-person or per-family signups, confirmation emails.
+- Optional cost field is **shown but no payments are processed** yet.
+- Registrants link to people and households.
+- Sharing: branded social-media images (square + story sizes), public link, iCal feed.
+
+### Design direction
+- **Leader app:** floating centered pill nav — Home, Tasks, Notifications, Browse, Search (bottom tab bar on phones). Page title with icon top-left; initials avatar with "…" menu top-right.
+- **Home = "My Dashboard":** responsive 3-column grid of rounded cards (colored icon, title, content, "View more" link, "Updated [time]" footer, friendly empty states).
+- **Browse:** 3×3 grid of large tiles with colored rounded-square icons — Calendar, Check-Ins, Giving, Groups, People, Publishing, Registrations, Services, Account settings. Unbuilt modules say "Coming soon."
+- Dark theme by default with a light-mode toggle, soft rounded corners, initials avatars when there's no photo.
+- **Congregation app:** same visual language, simpler. Bottom tabs: Home, Events, Family, Groups, Profile (Give later).
+
+---
+
+## Later phases — do NOT build yet
+
+The database keeps **one shared people/household table that every module references**. Each module below adds its own tables pointing at `people` and `households`; none of them gets a separate copy of people.
+
+### Workflows & forms (People)
+- Step-by-step follow-up workflows (new guest, prayer follow-up, volunteer onboarding).
+- Custom forms.
+- Engagement dashboard.
+- Mass email and text from lists.
+- Prayer requests.
+
+### Groups
+- Group types, memberships and leaders.
+- Meeting events and attendance.
+- Announcements and group chat.
+- Join-request forms.
+- Semester/season scheduling (6- or 8-week sessions).
+- Leader permissions.
+
+### Services (extends what's already built)
+- Service types and weekly plans.
+- Plan items (songs, sermon, announcements, media).
+- Song library with keys, arrangements and CCLI info.
+- Teams and positions; volunteer scheduling with accept/decline.
+- Blockout dates and balanced-scheduling warnings.
+- Rehearsal times, templates, plan matrix view, printable run sheets, reminders.
+
+### Check-Ins
+- Kiosk/tablet stations; locations and rooms.
+- Security-code matching of parent and child; label printing.
+- Allergy and medical alerts (extra-protected data).
+- Pre-check-in from the congregation app; volunteer check-in.
+- Attendance history, headcounts and reports.
+
+### Giving (Overflow)
+- Sync donors, gifts, funds, recurring gifts and statements via Overflow's API and webhooks.
+- **Never store card data.** The giving form stays on Overflow's side.
+
+### Publishing
+- Sermon/media library.
+- Custom pages.
+- Announcements feed in the congregation app.
+- Push notifications.
+
+### Later still
+- Background-check integration.
+- Music stand / chord charts.
+- Text-message credits.
+- Resource and facility reports.
+
+---
+
+## Security (applies to every phase — non-negotiable)
+
+- Row Level Security on every table; least-privilege roles.
+- Audit log for **views and changes** of sensitive data.
+- Two-step verification for staff.
+- Rate-limited logins.
+- No secrets in code.
+- Validate all input.
+- Children's data (and later medical/allergy notes) gets extra protection.
+- Automated permission tests for every new action.

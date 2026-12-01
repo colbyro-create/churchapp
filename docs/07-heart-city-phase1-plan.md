@@ -1,0 +1,194 @@
+# 07 — Heart City Church: Phase 1 Plan
+
+> **Status:** Plan only. No code has been changed for Phase 1 yet. The open questions at the bottom need answers before coding starts.
+>
+> **Supersedes** the earlier MVP scope in [01-product-overview.md](./01-product-overview.md) and the Clerk / Neon / R2 choices in [03-architecture.md](./03-architecture.md) and [04-permissions-and-roles.md](./04-permissions-and-roles.md). Those docs stay as history for the service-planning code that already exists. Where they disagree with this doc, **this doc wins**.
+>
+> The full feature list and later phases are in [PROJECT_ROADMAP.md](../PROJECT_ROADMAP.md).
+
+---
+
+## 1. What we're building, in one paragraph
+
+A church platform for Heart City Church (Angleton, TX): one church, one location. Two apps share one database — a **leader app** for staff and volunteers, and a **congregation app** for members — both installable on phones. Phase 1 adds **People** (profiles, households, roles, lists, stats, dashboard) and **Calendar + Registrations** (calendar views, rooms, approvals, sign-ups, sharing). The service-planning screens that already work stay, moved under **Browse → Services**.
+
+---
+
+## 2. Decisions already made
+
+| # | Decision | What it means in practice |
+|---|---|---|
+| D1 | **Switch to Supabase** for database, sign-in and photo storage | Supabase Postgres replaces Neon. Supabase Auth replaces Clerk. Supabase Storage replaces Cloudflare R2. |
+| D2 | **Keep Prisma** and the existing permission tests | All server code keeps talking to the database through Prisma. `requirePermission()` stays the single gatekeeper; its 74 matrix tests and 29 integration tests are kept and extended. |
+| D3 | **The church owns its domain** | Both apps live on the church's domain. Email (sign-in links, confirmations) is sent from it via Resend. This also removes the custom-domain blocker that stalled the old Clerk setup. |
+| D4 | **Existing service-planning screens stay** under Browse → Services | `/services` routes and the `service-planning` module keep working; they get the new look and a Browse tile. |
+| D5 | **One location** | The `campuses` table and `campus_id` columns stay (removing them would be a destructive migration). We seed exactly one campus and hide every campus picker. Code defaults `campus_id` to that one campus. |
+
+### Stack after the switch
+
+| Layer | Before | After |
+|---|---|---|
+| Framework | Next.js 16 + React 19 + TS | **unchanged** |
+| UI | Tailwind + shadcn/ui | **unchanged** (+ dark theme default, light toggle) |
+| Database | Neon Postgres | **Supabase Postgres** |
+| ORM | Prisma | **unchanged** |
+| Sign-in | Clerk | **Supabase Auth** (email+password, magic link, TOTP two-step for staff) |
+| Files | Cloudflare R2 (MinIO locally) | **Supabase Storage** (private buckets, signed URLs) |
+| Email | — | **Resend** (also used as Supabase Auth's email sender) |
+| Hosting | Vercel | **unchanged** |
+| Tests | Vitest + Playwright | **unchanged** |
+| Package manager / lint | pnpm / Biome | **unchanged** |
+
+**Why this is a good trade:** Supabase gives us database, sign-in, files and Row Level Security in one dashboard and one bill, which is much easier for a non-developer to look after than three separate services. Keeping Prisma means none of the existing working code has to be rewritten.
+
+---
+
+## 3. How the pieces fit
+
+### 3.1 One codebase, two apps
+
+One Next.js project, two route groups:
+
+```
+src/app/
+  (leader)/        leader app: Home, Tasks, Notifications, Browse, Search
+    browse/
+    people/
+    calendar/
+    registrations/
+    services/      ← existing service-planning screens move here
+    settings/      ← existing /admin/users and /admin/audit fold in here
+  (congregation)/  member app: Home, Events, Family, Groups, Profile
+  (public)/        public event pages, iCal feeds, share images
+  auth/            sign-in, magic-link callback, two-step setup
+```
+
+Each app has its own PWA manifest and icon so they install as two separate home-screen apps. Proposed addresses (to confirm — see Q2): `leaders.<church-domain>` and `my.<church-domain>`, both pointing at the same Vercel project; the proxy (`src/proxy.ts`) routes by hostname.
+
+### 3.2 Sign-in with Supabase Auth, roles stay local
+
+Same principle as before with Clerk: **Supabase Auth proves who you are; our own `users` table says what you can do.**
+
+- `users.clerk_id` gets a sibling column `auth_user_id` (Supabase's user id). Additive migration; the Clerk column is left unused and dropped later only with approval.
+- `getCurrentUser()` reads the Supabase session cookie (`@supabase/ssr`), looks up the local `users` row, and returns role + permissions. Lazy-sync on first sign-in, same as today.
+- Leader-app accounts are **invite-only**: an admin sends an invite from Account settings; the invite email comes from Resend on the church domain.
+- Members can self-sign-up in the congregation app, then get matched to an existing person record (by email) or create one.
+- **Two-step verification (TOTP)** is required for admin and staff, optional for others. Enforced in `getCurrentUser()`: a staff session without a verified second factor can only reach the two-step setup page.
+- Login rate limiting: Supabase's built-in auth limits, plus our own limit on sign-in and magic-link requests.
+- The dev stub (`dev-auth-as` cookie) stays for local development and Playwright only.
+
+### 3.3 Security layers: permissions first, Row Level Security underneath
+
+1. **`requirePermission()` in every server action and query** — the main gate, as today. Every new action gets a matrix row and a test.
+2. **Row Level Security on every table** — the safety net. Plan:
+   - RLS is switched **on** for every table, with **no policies** for Supabase's public `anon` and `authenticated` roles. Result: the browser can never read or write the database directly, even if someone grabs the public Supabase key.
+   - Prisma connects as a dedicated server-only database role. All access goes through our server code, where `requirePermission()` runs.
+   - A migration test fails the build if any table is missing RLS.
+   - Storage buckets are private; photos are served only via short-lived signed URLs made on the server after a permission check.
+3. **Audit log** — extended to record **views** (not just changes) of sensitive data: private notes, children's records, and later medical/allergy notes.
+4. **Extra protection for children** — people under 18 are only visible to their own household, admins, and leaders with the relevant module permission. Children's records are excluded from CSV export unless the admin explicitly ticks a box (which is audit-logged).
+
+### 3.4 Roles and per-module permissions
+
+Roles from the brief: **admin, staff, leader, volunteer, member**. The existing `planner` role stays in the database (no destructive change) and is treated as *leader with Services access* (see Q4).
+
+| Role | Default access |
+|---|---|
+| admin | Everything, including role changes, CSV import/export, audit log. |
+| staff | Read all people; edit people; manage calendar and registrations; approve events. No role changes. |
+| leader | Only the modules they're granted (e.g. Services, Calendar), plus people connected to those modules. |
+| volunteer | Their own schedule and profile; read-only access to the modules they serve in. |
+| member | Congregation app only: own profile and household, events, registrations. |
+
+**Per-module permissions:** a new `module_grants` table (`user_id`, `module`, `level` = view / edit / manage). The role gives sensible defaults; grants add access for a specific person. `requirePermission()` checks role, then grants. Everything stays in one matrix file with tests for every role × permission.
+
+---
+
+## 4. Database additions (all additive)
+
+Every module points at the **one shared `people` and `households` tables**. Nothing gets its own copy of a person.
+
+### 1A People
+
+| Change | Notes |
+|---|---|
+| `people` + columns | `anniversary`, `membership_status_id`, `join_date`, `photo_key` (Supabase Storage key, never a URL), `address` fields |
+| `household_members` | `household_id`, `person_id`, `role` (head, spouse, adult, child, other). Lets a person's family role live on the join, and leaves room for blended families later. Existing `people.household_id` stays in sync during the transition. |
+| `membership_statuses` | Configurable list (see Q5) |
+| `tags`, `person_tags` | Bulk tagging |
+| `custom_field_definitions`, `custom_field_values` | Admin-defined fields (text, number, date, choice, yes/no) |
+| `person_notes` | Leader-only private notes. Every read is audit-logged. |
+| `saved_searches` | Owner, name, filter JSON, shared yes/no |
+| `invites` | Email, role, invited by, expires at, accepted at |
+| `module_grants` | Per-module permissions (see 3.4) |
+| `users` + `auth_user_id`, `mfa_required` | Supabase Auth link |
+| `Role` enum + `staff`, `leader`, `volunteer` | Additive enum values |
+
+### 1B Calendar + Registrations
+
+| Change | Notes |
+|---|---|
+| `calendars` | Name, color, requires approval yes/no |
+| `events` + columns | `calendar_id`, `recurrence_rule` (standard RRULE text), `recurrence_parent_id` + `original_starts_at` (for "edit just this one"), `approval_status` (pending / approved / rejected), `approved_by_user_id`, `all_day`, `public_slug` |
+| `resources` | Rooms and equipment; type, capacity |
+| `event_resources` | Bookings; the server checks for overlapping bookings and warns |
+| `registrations` | One per event: capacity, waitlist on/off, opens/closes at, per-person or per-family, optional display-only `cost_cents` |
+| `registration_questions` | Text, choice, yes/no; required flag; sort order |
+| `registrants` | `person_id`, `household_id` (for family signups), status (confirmed / waitlisted / cancelled), position on waitlist |
+| `registration_answers` | Registrant × question |
+
+The existing `events` / `service_plans` link is untouched, so services show up on the calendar automatically.
+
+### Designed for, not built
+
+Later modules (Groups, Check-Ins, Workflows, Giving via Overflow, Publishing) each add their own tables pointing at `people` / `households` / `events`. Nothing in Phase 1 blocks them. Check-ins' medical/allergy notes will go in their own table with stricter rules than the rest of `people`.
+
+---
+
+## 5. Build order (small pull requests)
+
+Each step is one or a few small PRs with a plain-language summary. Tests ship with each step.
+
+| Step | What ships | You'll see |
+|---|---|---|
+| **0. Supabase switch** | Supabase project; Prisma pointed at it; migrations applied; RLS-on-every-table migration + test; storage buckets | Same app, new database |
+| **1. Sign-in** | Supabase Auth replaces Clerk: password, magic link, invites, two-step for staff, rate limit; Resend email from church domain | New sign-in page with our branding |
+| **2. New shell** | Dark/light theme, pill nav (bottom tabs on phone), My Dashboard with placeholder cards, Browse 3×3 grid with "Coming soon" tiles, Services moved under Browse, campus pickers hidden, PWA manifests | The new look |
+| **3. Roles** | `staff`/`leader`/`volunteer` roles, module grants, matrix + tests | Account settings → roles |
+| **4. Profiles & households** | New profile fields, photos, household roles, member self-edit of family, private notes with view audit | Richer People pages |
+| **5. Lists & tools** | Filters, saved searches, tags + bulk tagging, custom fields, CSV import/export | People list tools |
+| **6. Stats & dashboard** | Headcounts, new people, status and age breakdowns, missing-info report; birthday/anniversary/new-profile/my-schedule cards | Real dashboard data |
+| **7. Calendar** | Calendars + colors, month/week/day/agenda, click-to-create, drag-to-move, recurring events | Calendar tile |
+| **8. Rooms & approvals** | Resources, conflict warnings, approval queue | Approval list |
+| **9. Registrations** | Capacity, waitlist, deadlines, questions, per-person/family, confirmation emails, display-only cost | Sign-up forms |
+| **10. Sharing** | Public event page, iCal feed, square + story share images | Share button |
+| **11. Congregation app** | Home, Events, Family, Profile tabs (Groups as "Coming soon") | Members can install it |
+
+---
+
+## 6. What you'll need to set up (on your iPad)
+
+I'll give exact click-by-click steps when we reach each one. Rough list:
+
+1. **Supabase** — create an account at supabase.com, create a project called "heart-city" in the US East region, and send me (through the secure settings form, never in chat) the connection details. Recommend the **Pro plan (~$25/month)** before real member data goes in, for daily backups and no auto-pausing.
+2. **Resend** — create an account, add the church domain, and copy the DNS records it shows into wherever the domain is managed.
+3. **Domain** — add two subdomains (see Q2) in Vercel → Settings → Domains, then add the DNS records Vercel shows.
+4. **Vercel** — replace the Clerk and Neon settings with the Supabase and Resend ones (I'll list each name).
+5. **GitHub** — nothing new; you'll review and merge pull requests.
+
+Old services to switch off once the new ones work: Clerk and Neon (no real data was stored there — only setup data).
+
+---
+
+## 7. Open questions — please answer before coding starts
+
+1. **Brand.** Can you share the logo file and church colors (hex codes if you have them, or a photo of something branded)?
+2. **Addresses.** What's the church domain? OK to use `leaders.<domain>` for the leader app and `my.<domain>` for the congregation app?
+3. **Where do your people live today?** A spreadsheet, another church system, or nothing yet? This decides how the CSV import is shaped.
+4. **The old "planner" role.** OK to treat existing planners as *leaders with Services access*?
+5. **Membership statuses.** Which ones do you use? (e.g. Guest, Regular Attender, Member, Inactive)
+6. **Member directory.** Should members be able to look up other members' phone/email in the congregation app, or only see their own family?
+7. **Children.** Is "under 18" the right cutoff for extra protection? Should group/ministry leaders see kids' records?
+8. **Event approvals.** Who approves events, and which calendars need approval (e.g. anything booking the sanctuary)?
+9. **Email sender.** What "from" name and address should emails use (e.g. "Heart City Church" &lt;hello@domain&gt;)?
+10. **Supabase plan.** OK to start on Free while we build with fake data, and move to Pro (~$25/month) before importing real people?

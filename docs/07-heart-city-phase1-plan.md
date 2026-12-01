@@ -220,9 +220,9 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 
 ## 8. Step 0 notes — how the Supabase database is wired
 
-- **Two connection strings** (both from Supabase → **Connect**):
-  - `DATABASE_URL` — **Transaction pooler** (port 6543) with `?pgbouncer=true&connection_limit=1` added. Used by the running app.
-  - `DIRECT_URL` — **Session pooler** (port 5432). Used only to apply migrations. (Supabase's "Direct connection" is IPv6-only on the Free plan and Vercel can't reach it, hence the session pooler.)
+- **One connection string to set in Vercel: `DIRECT_URL`** = Supabase → **Connect** → **Session pooler** (port 5432), password filled in. (Supabase's "Direct connection" is IPv6-only on the Free plan and Vercel can't reach it, hence the session pooler.)
+  - The runtime URL is **derived** from it by `src/lib/database-url.mjs`: same host/user/password on port **6543** (transaction pooler) with `pgbouncer=true&connection_limit=1`. Used by `src/lib/db.ts` and by the build script for migrate + seed.
+  - Any `DATABASE_URL` set in Vercel is ignored while `DIRECT_URL` points at Supabase's pooler. (Why: a stray space pasted into DATABASE_URL broke the first deploy; one string is harder to get wrong than two.)
 - **Migrations run on Vercel production builds only** (`scripts/vercel-build.mjs`): `prisma generate` → `prisma migrate deploy` → `tsx prisma/seed-prod.ts` → `next build`. Preview builds for pull requests skip the database entirely. A failed migration fails the build and the previous deployment stays live.
 - **Production seed** is config only and idempotent: one campus ("Heart City Church"), ministries, team positions.
 - **Local dev/test** set `DIRECT_URL` to the same value as `DATABASE_URL`.

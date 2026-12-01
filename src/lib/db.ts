@@ -10,12 +10,19 @@
 
 import "server-only";
 import { PrismaClient } from "@prisma/client";
+import { resolveDatabaseUrl } from "./database-url.mjs";
 
 const globalForPrisma = globalThis as unknown as {
 	prisma?: PrismaClient;
 };
 
-export const db = globalForPrisma.prisma ?? new PrismaClient();
+// On Supabase the runtime URL is derived from DIRECT_URL (see
+// database-url.mjs); locally it is DATABASE_URL as before.
+const datasourceUrl = resolveDatabaseUrl(process.env);
+
+export const db =
+	globalForPrisma.prisma ??
+	new PrismaClient(datasourceUrl ? { datasourceUrl } : undefined);
 
 if (process.env.NODE_ENV !== "production") {
 	globalForPrisma.prisma = db;

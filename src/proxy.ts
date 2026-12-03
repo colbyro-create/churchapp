@@ -1,6 +1,12 @@
 // Next.js middleware — route-level auth gate.
 //
-// Three modes, in priority order:
+// Modes, in priority order:
+//
+//   0. **Supabase Auth** (NEXT_PUBLIC_SUPABASE_URL + anon key set).
+//      Refreshes the session cookie on every request; public routes
+//      (sign-in, /auth/*, webhooks) pass through; everything else needs a
+//      verified Supabase user or is redirected to /sign-in?next=…
+//      The dev-stub cookie still short-circuits outside production.
 //
 //   1. **Clerk not configured** (`CLERK_SECRET_KEY` unset).
 //      Passthrough — the app runs entirely on the dev-stub via DEV_AUTH_AS.
@@ -20,6 +26,14 @@
 
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { type NextRequest, NextResponse } from "next/server";
+import { getSupabaseConfig } from "@/lib/supabase/config";
+import { refreshSupabaseSession } from "@/lib/supabase/proxy-session";
+
+const SUPABASE_PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/api/webhooks/"];
+
+function isSupabasePublicPath(pathname: string): boolean {
+	return SUPABASE_PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
+}
 
 const isPublicRoute = createRouteMatcher([
 	"/sign-in(.*)",
@@ -45,6 +59,29 @@ export default async function middleware(
 	req: NextRequest,
 	event: Parameters<typeof clerkHandler>[1],
 ) {
+	const supabase = getSupabaseConfig();
+	if (supabase) {
+		if (
+			process.env.NODE_ENV !== "production" &&
+			req.cookies.get("dev-auth-as")?.value
+		) {
+			return NextResponse.next();
+		}
+		const { response, userId } = await refreshSupabaseSession(req, supabase);
+		if (userId || isSupabasePublicPath(req.nextUrl.pathname)) {
+			return response;
+		}
+		const signIn = new URL("/sign-in", req.url);
+		const next = req.nextUrl.pathname + req.nextUrl.search;
+		if (next !== "/") signIn.searchParams.set("next", next);
+		const redirect = NextResponse.redirect(signIn);
+		// Keep any refreshed/cleared auth cookies on the redirect.
+		for (const cookie of response.cookies.getAll()) {
+			redirect.cookies.set(cookie);
+		}
+		return redirect;
+	}
+
 	// If Clerk isn't configured at all, skip it entirely. This keeps early
 	// dev and Playwright (e2e env has no Clerk keys) working.
 	if (!process.env.CLERK_SECRET_KEY) {

@@ -7,9 +7,17 @@
 @theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
-	--font-sans: var(--font-sans);
+	--font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-geist-mono);
-	--font-heading: var(--font-sans);
+	--font-heading: var(--font-montserrat), var(--font-inter), sans-serif;
+	/* Heart City brand palette (rebranding kit, Dec 2026) */
+	--color-hc-deep: #0b2e36;
+	--color-hc-teal: #0197b2;
+	--color-hc-teal-dark: #016e82;
+	--color-hc-coral: #f26b4f;
+	--color-hc-sand: #f5efe6;
+	--color-hc-sun: #f5b841;
+	--color-hc-ink: #0d1416;
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -49,72 +57,74 @@
 }
 
 :root {
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.145 0 0);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.145 0 0);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.145 0 0);
-	--primary: oklch(0.205 0 0);
-	--primary-foreground: oklch(0.985 0 0);
-	--secondary: oklch(0.97 0 0);
-	--secondary-foreground: oklch(0.205 0 0);
-	--muted: oklch(0.97 0 0);
-	--muted-foreground: oklch(0.556 0 0);
-	--accent: oklch(0.97 0 0);
-	--accent-foreground: oklch(0.205 0 0);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.922 0 0);
-	--input: oklch(0.922 0 0);
-	--ring: oklch(0.708 0 0);
-	--chart-1: oklch(0.87 0 0);
-	--chart-2: oklch(0.556 0 0);
-	--chart-3: oklch(0.439 0 0);
-	--chart-4: oklch(0.371 0 0);
-	--chart-5: oklch(0.269 0 0);
-	--radius: 0.625rem;
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.145 0 0);
-	--sidebar-primary: oklch(0.205 0 0);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.97 0 0);
-	--sidebar-accent-foreground: oklch(0.205 0 0);
-	--sidebar-border: oklch(0.922 0 0);
-	--sidebar-ring: oklch(0.708 0 0);
+	/* Light theme — Sand/White surfaces, Deep Water text, dark teal actions */
+	--background: #f4f6f7;
+	--foreground: #0b2e36;
+	--card: #ffffff;
+	--card-foreground: #0b2e36;
+	--popover: #ffffff;
+	--popover-foreground: #0b2e36;
+	--primary: #016e82;
+	--primary-foreground: #ffffff;
+	--secondary: #e6eef0;
+	--secondary-foreground: #0b2e36;
+	--muted: #e9eff1;
+	--muted-foreground: #4a6268;
+	--accent: #f5efe6;
+	--accent-foreground: #0b2e36;
+	--destructive: #c4412a;
+	--border: #c9dade;
+	--input: #c9dade;
+	--ring: #0197b2;
+	--chart-1: #0197b2;
+	--chart-2: #f26b4f;
+	--chart-3: #f5b841;
+	--chart-4: #0b2e36;
+	--chart-5: #7fb9c4;
+	--radius: 0.875rem;
+	--sidebar: #ffffff;
+	--sidebar-foreground: #0b2e36;
+	--sidebar-primary: #016e82;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #e6eef0;
+	--sidebar-accent-foreground: #0b2e36;
+	--sidebar-border: #c9dade;
+	--sidebar-ring: #0197b2;
 }
 
 .dark {
-	--background: oklch(0.145 0 0);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.205 0 0);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.205 0 0);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.922 0 0);
-	--primary-foreground: oklch(0.205 0 0);
-	--secondary: oklch(0.269 0 0);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.269 0 0);
-	--muted-foreground: oklch(0.708 0 0);
-	--accent: oklch(0.269 0 0);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.556 0 0);
-	--chart-1: oklch(0.87 0 0);
-	--chart-2: oklch(0.556 0 0);
-	--chart-3: oklch(0.439 0 0);
-	--chart-4: oklch(0.371 0 0);
-	--chart-5: oklch(0.269 0 0);
-	--sidebar: oklch(0.205 0 0);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.488 0.243 264.376);
-	--sidebar-primary-foreground: oklch(0.985 0 0);
-	--sidebar-accent: oklch(0.269 0 0);
-	--sidebar-accent-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.556 0 0);
+	/* Dark theme (default) — near-black ink with Deep Water cards, teal actions */
+	--background: #0d1416;
+	--foreground: #f4f6f7;
+	--card: #122a31;
+	--card-foreground: #f4f6f7;
+	--popover: #122a31;
+	--popover-foreground: #f4f6f7;
+	--primary: #0197b2;
+	--primary-foreground: #ffffff;
+	--secondary: #1a363e;
+	--secondary-foreground: #f4f6f7;
+	--muted: #163037;
+	--muted-foreground: #9fb6bb;
+	--accent: #1a363e;
+	--accent-foreground: #f4f6f7;
+	--destructive: #f26b4f;
+	--border: rgb(201 218 222 / 12%);
+	--input: rgb(201 218 222 / 18%);
+	--ring: #0197b2;
+	--chart-1: #0197b2;
+	--chart-2: #f26b4f;
+	--chart-3: #f5b841;
+	--chart-4: #f5efe6;
+	--chart-5: #7fb9c4;
+	--sidebar: #0b2e36;
+	--sidebar-foreground: #f4f6f7;
+	--sidebar-primary: #0197b2;
+	--sidebar-primary-foreground: #ffffff;
+	--sidebar-accent: #1a363e;
+	--sidebar-accent-foreground: #f4f6f7;
+	--sidebar-border: rgb(201 218 222 / 12%);
+	--sidebar-ring: #0197b2;
 }
 
 @layer base {
@@ -127,4 +137,25 @@
 	html {
 		@apply font-sans;
 	}
+	h1,
+	h2,
+	h3 {
+		font-family: var(--font-heading);
+	}
+}
+
+/* Soft brand glow behind auth screens: teal top-left, coral bottom-right. */
+.hc-auth-backdrop {
+	background-color: var(--background);
+	background-image:
+		radial-gradient(
+			60rem 40rem at -10% -10%,
+			rgb(1 151 178 / 22%),
+			transparent 60%
+		),
+		radial-gradient(
+			40rem 30rem at 110% 110%,
+			rgb(242 107 79 / 14%),
+			transparent 60%
+		);
 }

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { signOutAction } from "@/modules/auth/actions";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 
@@ -60,7 +61,13 @@ export default async function HomePage() {
 						</span>
 					</p>
 				</div>
-				{user.clerkId ? (
+				{user.authUserId ? (
+					<form action={signOutAction}>
+						<Button type="submit" variant="outline" size="sm">
+							Sign out
+						</Button>
+					</form>
+				) : user.clerkId ? (
 					<SignOutButton>
 						<Button type="button" variant="outline" size="sm">
 							Sign out

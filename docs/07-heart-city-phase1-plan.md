@@ -227,3 +227,13 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Migrations run on Vercel production builds only** (`scripts/vercel-build.mjs`): `prisma generate` → `prisma migrate deploy` → `tsx prisma/seed-prod.ts` → `next build`. Preview builds for pull requests skip the database entirely. A failed migration fails the build and the previous deployment stays live.
 - **Production seed** is config only and idempotent: one campus ("Heart City Church"), ministries, team positions.
 - **Local dev/test** set `DIRECT_URL` to the same value as `DATABASE_URL`.
+
+## 9. Step 1 notes — Supabase sign-in (part 1)
+
+- **Switch-over is automatic and safe.** Sign-in uses Supabase only when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (or `…_PUBLISHABLE_KEY`) are both set. Until then the old Clerk path keeps working, so a deploy without the keys never locks anyone out.
+- **Sign-in page** (`/sign-in`): "Email me a link" (default) and "Password". Branded with the rebrand palette and Montserrat/Inter. Errors are generic so the form can't reveal who has an account. Supabase's built-in auth rate limits apply; a 429 shows "too many attempts".
+- **Email links** land on `/auth/confirm`, which swaps the one-time token for a session cookie. `?next=` is restricted to same-site paths (`safeNextPath`).
+- **Proxy** refreshes the Supabase session on every request and redirects signed-out visitors to `/sign-in?next=…`. Public: `/sign-in`, `/auth/*`, `/api/webhooks/*`. The `dev-auth-as` cookie still works outside production.
+- **Linking to the local `users` row** (`users.auth_user_id`, additive migration `20261203000000`): rules in `src/lib/auth/auth-link.ts` (unit-tested) — already linked → use it; same **confirmed** email on an unclaimed row → link (how invited staff / imported members claim their record; audited as `user.auth_linked`); otherwise create a new **member** (audited as `user.self_signup`). Unconfirmed emails never claim or create a row; a row linked to someone else is never re-linked; deleted rows are refused. Roles always come from our table.
+- **Sign-in actions have no permission-matrix row** on purpose: they run before anyone is signed in and touch no app data.
+- **Still to do in Step 1:** invite-only staff accounts (admin sends invite), TOTP two-step verification required for admin/staff, our own sign-in attempt limiter + audit of failed attempts, Resend SMTP from `info@heartcitychurch.net`, member account claim by email for imported people, removing Clerk once Supabase is live.

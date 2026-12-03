@@ -89,19 +89,22 @@ enum AttachmentKind {
 // ═══ IDENTITY ════════════════════════════════════════════════════════════════
 
 model User {
-  id        String    @id @default(cuid())
+  id         String    @id @default(cuid())
   // Nullable during dev-stub phase. Phase 8 makes this NOT NULL once Clerk
   // sync is in place — that migration is NOT destructive for existing dev data
   // because seeded users will have clerkId set at that point.
-  clerkId   String?   @unique @map("clerk_id")
-  email     String    @unique
-  firstName String    @map("first_name")
-  lastName  String    @map("last_name")
-  role      Role
-  campusId  String?   @map("campus_id")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @updatedAt @map("updated_at")
-  deletedAt DateTime? @map("deleted_at")
+  clerkId    String?   @unique @map("clerk_id")
+  // Supabase Auth user id (auth.users.id). Set the first time this person
+  // signs in through Supabase. Roles stay in this table — never in Supabase.
+  authUserId String?   @unique @map("auth_user_id")
+  email      String    @unique
+  firstName  String    @map("first_name")
+  lastName   String    @map("last_name")
+  role       Role
+  campusId   String?   @map("campus_id")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
 
   campus              Campus?          @relation(fields: [campusId], references: [id])
   person              Person?

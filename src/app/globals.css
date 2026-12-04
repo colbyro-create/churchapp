@@ -10,6 +10,7 @@
 	--font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 	--font-mono: var(--font-geist-mono);
 	--font-heading: var(--font-montserrat), var(--font-inter), sans-serif;
+	--font-serif: var(--font-source-serif), Georgia, serif;
 	/* Heart City brand palette (rebranding kit, Dec 2026) */
 	--color-hc-deep: #0b2e36;
 	--color-hc-teal: #0197b2;
@@ -144,18 +145,20 @@
 	}
 }
 
-/* Soft brand glow behind auth screens: teal top-left, coral bottom-right. */
+/* Auth screens: Deep Water with the faint repeating HC pattern (Brand
+   Collection p.10) and a soft teal glow. */
 .hc-auth-backdrop {
-	background-color: var(--background);
+	background-color: var(--color-hc-deep);
 	background-image:
 		radial-gradient(
-			60rem 40rem at -10% -10%,
-			rgb(1 151 178 / 22%),
-			transparent 60%
+			50rem 32rem at 50% -10%,
+			rgb(1 151 178 / 28%),
+			transparent 65%
 		),
-		radial-gradient(
-			40rem 30rem at 110% 110%,
-			rgb(242 107 79 / 14%),
-			transparent 60%
-		);
+		linear-gradient(rgb(11 46 54 / 91%), rgb(11 46 54 / 91%)),
+		url("/brand/hc-pattern-tile.svg");
+	background-size:
+		auto,
+		auto,
+		120px 96px;
 }

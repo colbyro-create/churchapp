@@ -63,7 +63,7 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 	await page.goto("/");
 
 	await expect(
-		page.getByRole("heading", { name: "My upcoming assignments" }),
+		page.getByRole("heading", { name: "My schedule" }),
 	).toBeVisible();
 
 	// The member is pre-seeded to Vocalist on Sunday AM. The home list should
@@ -73,12 +73,12 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 	});
 	await expect(assignmentRow).toBeVisible();
 	await expect(assignmentRow).toContainText("Vocalist");
-	await expect(assignmentRow).toContainText("Unconfirmed");
+	await expect(assignmentRow).toContainText("Needs reply");
 
-	await assignmentRow.getByRole("button", { name: "Confirm" }).click();
+	await assignmentRow.getByRole("button", { name: "Accept" }).click();
 
 	// Post-action: the status pill should now read Confirmed, and the
-	// Confirm button is hidden (the UI only shows actions that would
+	// Accept/Decline buttons are hidden (the UI only shows actions that would
 	// change state).
 	await expect(
 		page.getByRole("listitem").filter({ hasText: "Sunday AM" }),

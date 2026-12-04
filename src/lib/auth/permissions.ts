@@ -39,7 +39,9 @@ export type Permission =
 	| "user.role_change"
 	| "audit.read"
 	/** Change your OWN sign-in password (self-service; no resource). */
-	| "account.password_change";
+	| "account.password_change"
+	/** See leader dashboard cards: birthdays, new profiles, plans forecast. */
+	| "dashboard.leader_cards";
 
 // ─── Resource shapes (only the fields predicates actually read) ─────────────
 
@@ -101,6 +103,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.role_change": true,
 		"audit.read": true,
 		"account.password_change": true,
+		"dashboard.leader_cards": true,
 	},
 	planner: {
 		"people.read": true,
@@ -124,6 +127,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.role_change": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"dashboard.leader_cards": true,
 	},
 	member: {
 		"people.read": true,
@@ -147,6 +151,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.role_change": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"dashboard.leader_cards": false,
 	},
 };
 

@@ -146,6 +146,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Heart City Step 1 (sign-in), part 1:** Supabase Auth sign-in page (magic link + password), `/auth/confirm`, session refresh + redirect in `src/proxy.ts`, `users.auth_user_id` + linking rules (`src/lib/auth/auth-link.ts`), brand tokens/fonts in `globals.css` + `layout.tsx` (dark by default). **Live in production (Dec 4, 2026).** Clerk is removed; sign-in also accepts the 6-digit code from the email. See docs/07 § 9 for what's left.
 
+**Heart City Step 2 (leader shell + My Dashboard):** `src/app/(app)/` route group with floating pill nav / phone tab bar, account menu with light/dark toggle, card-grid Home, 3×3 Browse tiles. New permission `dashboard.leader_cards`. See docs/07 § 10.
+
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**
 
 - ✅ `/docs` complete (six planning docs).

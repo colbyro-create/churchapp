@@ -84,6 +84,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `user.role_change` | ✅ | ❌ | ❌ | Sensitive — audit-logged. |
 | `audit.read` | ✅ | ❌ | ❌ | |
 | `account.password_change` | ✅ | ✅ | ✅ | Self-service: change your own sign-in password (Supabase Auth). Heart City Step 1. |
+| `dashboard.leader_cards` | ✅ | ✅ | ❌ | Leader Home cards (birthdays, new profiles, plans forecast). Non-admins never see people 18 and under there. Heart City Step 2. |
 
 ### Enforcement rules
 

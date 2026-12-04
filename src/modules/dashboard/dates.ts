@@ -1,0 +1,57 @@
+// Pure date helpers for dashboard cards (unit-tested; no DB).
+// Birthdates are stored as calendar dates (@db.Date → midnight UTC), so all
+// math here uses UTC month/day.
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whole years old on `today`. */
+export function ageOn(birthdate: Date, today: Date): number {
+	let age = today.getUTCFullYear() - birthdate.getUTCFullYear();
+	const beforeBirthday =
+		today.getUTCMonth() < birthdate.getUTCMonth() ||
+		(today.getUTCMonth() === birthdate.getUTCMonth() &&
+			today.getUTCDate() < birthdate.getUTCDate());
+	if (beforeBirthday) age -= 1;
+	return age;
+}
+
+/** People 18 and under are protected (docs/07): only admins/staff see them. */
+export function isProtectedMinor(birthdate: Date | null, today: Date): boolean {
+	if (!birthdate) return false;
+	return ageOn(birthdate, today) <= 18;
+}
+
+/**
+ * Days from `today` until the next birthday (0 = today). Feb 29 birthdays
+ * fall on Feb 28 in non-leap years.
+ */
+export function daysUntilNextBirthday(birthdate: Date, today: Date): number {
+	const start = Date.UTC(
+		today.getUTCFullYear(),
+		today.getUTCMonth(),
+		today.getUTCDate(),
+	);
+	const next = (year: number) => {
+		const month = birthdate.getUTCMonth();
+		let day = birthdate.getUTCDate();
+		const isLeap = (y: number) =>
+			(y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+		if (month === 1 && day === 29 && !isLeap(year)) day = 28;
+		return Date.UTC(year, month, day);
+	};
+	let candidate = next(today.getUTCFullYear());
+	if (candidate < start) candidate = next(today.getUTCFullYear() + 1);
+	return Math.round((candidate - start) / DAY_MS);
+}
+
+/** "Today", "Tomorrow", or "Dec 12". */
+export function formatUpcomingDay(daysAway: number, today: Date): string {
+	if (daysAway === 0) return "Today";
+	if (daysAway === 1) return "Tomorrow";
+	const d = new Date(today.getTime() + daysAway * DAY_MS);
+	return d.toLocaleDateString("en-US", {
+		month: "short",
+		day: "numeric",
+		timeZone: "UTC",
+	});
+}

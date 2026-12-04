@@ -17,15 +17,14 @@ export default async function PeopleListPage({
 	const people = await listPeople(user, { search: q });
 
 	return (
-		<main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-8">
-			<div className="flex items-baseline gap-6">
+		<main className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+			<div className="flex items-center gap-6">
 				<Link
-					href="/"
+					href="/browse"
 					className="text-muted-foreground text-sm hover:underline"
 				>
-					← Home
+					← Browse
 				</Link>
-				<h1 className="font-semibold text-2xl tracking-tight">People</h1>
 				{can(user, "people.create") && (
 					<div className="ml-auto">
 						<Button asChild size="sm">
@@ -64,36 +63,31 @@ export default async function PeopleListPage({
 						: "No people yet. Run pnpm db:seed to populate, or add one."}
 				</p>
 			) : (
-				<table className="w-full border-collapse text-sm">
-					<thead>
-						<tr className="border-b text-left text-muted-foreground text-xs uppercase tracking-wide">
-							<th className="py-2 pr-4 font-medium">Name</th>
-							<th className="py-2 pr-4 font-medium">Email</th>
-							<th className="py-2 pr-4 font-medium">Phone</th>
-							<th className="py-2 pr-4 font-medium">Campus</th>
-						</tr>
-					</thead>
-					<tbody>
-						{people.map((p) => (
-							<tr key={p.id} className="border-b last:border-b-0">
-								<td className="py-3 pr-4 font-medium">
-									<Link href={`/people/${p.id}`} className="hover:underline">
+				<ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+					{people.map((p) => (
+						<li key={p.id}>
+							<Link
+								href={`/people/${p.id}`}
+								className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50"
+							>
+								<span
+									aria-hidden
+									className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
+								>
+									{(p.firstName[0] ?? "") + (p.lastName[0] ?? "")}
+								</span>
+								<div className="min-w-0 flex-1">
+									<p className="truncate font-medium">
 										{p.lastName}, {p.firstName}
-									</Link>
-								</td>
-								<td className="py-3 pr-4 text-muted-foreground">
-									{p.email ?? "—"}
-								</td>
-								<td className="py-3 pr-4 text-muted-foreground">
-									{p.phone ?? "—"}
-								</td>
-								<td className="py-3 pr-4 text-muted-foreground">
-									{p.campus.name}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
+									</p>
+									<p className="truncate text-muted-foreground text-sm">
+										{[p.email, p.phone].filter(Boolean).join(" · ") || "—"}
+									</p>
+								</div>
+							</Link>
+						</li>
+					))}
+				</ul>
 			)}
 		</main>
 	);

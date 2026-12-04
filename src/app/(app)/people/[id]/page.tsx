@@ -30,7 +30,7 @@ export default async function PersonDetailPage({
 	const canDelete = can(user, "people.delete");
 
 	return (
-		<main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-8">
+		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
 			<div className="flex items-baseline gap-6">
 				<Link
 					href="/people"

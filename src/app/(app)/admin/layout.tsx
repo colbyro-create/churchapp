@@ -22,27 +22,26 @@ export default async function AdminLayout({
 	}
 
 	return (
-		<div className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-8">
-			<header className="flex items-baseline gap-6 border-b pb-4">
-				<Link
-					href="/"
-					className="text-sm text-muted-foreground hover:underline"
-				>
-					← Home
-				</Link>
-				<h1 className="font-semibold text-2xl tracking-tight">Admin</h1>
-				<nav className="ml-auto flex gap-4 text-sm">
-					<Link href="/admin/campuses" className="hover:underline">
-						Campuses
+		<div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+			<nav
+				aria-label="Account settings"
+				className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm"
+			>
+				{[
+					{ href: "/admin", label: "Overview" },
+					{ href: "/admin/users", label: "Users & roles" },
+					{ href: "/admin/audit", label: "Audit log" },
+					{ href: "/admin/campuses", label: "Location" },
+				].map((t) => (
+					<Link
+						key={t.href}
+						href={t.href}
+						className="shrink-0 rounded-full border border-border bg-card px-3.5 py-1.5 font-medium text-muted-foreground hover:border-primary hover:text-foreground"
+					>
+						{t.label}
 					</Link>
-					<Link href="/admin/users" className="hover:underline">
-						Users
-					</Link>
-					<Link href="/admin/audit" className="hover:underline">
-						Audit log
-					</Link>
-				</nav>
-			</header>
+				))}
+			</nav>
 			{children}
 		</div>
 	);

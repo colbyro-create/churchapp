@@ -36,15 +36,19 @@ export default async function HomePage() {
 	return (
 		<main className="mx-auto flex min-h-screen max-w-2xl flex-col items-start gap-6 p-8">
 			<div>
-				<h1 className="font-semibold text-3xl tracking-tight">Church App</h1>
-				<p className="mt-2 text-muted-foreground text-sm">
-					Signed in via dev auth stub. Change{" "}
-					<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
-						DEV_AUTH_AS
-					</code>{" "}
-					in <code className="font-mono text-xs">.env.local</code> to switch
-					roles.
-				</p>
+				<h1 className="font-bold text-3xl tracking-tight">
+					Welcome{user.firstName ? `, ${user.firstName}` : ""}
+				</h1>
+				{user.authUserId ? null : (
+					<p className="mt-2 text-muted-foreground text-sm">
+						Signed in via dev auth stub. Change{" "}
+						<code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">
+							DEV_AUTH_AS
+						</code>{" "}
+						in <code className="font-mono text-xs">.env.local</code> to switch
+						roles.
+					</p>
+				)}
 			</div>
 
 			<div className="flex w-full items-start justify-between gap-4 rounded-lg border bg-card p-4 shadow-sm">

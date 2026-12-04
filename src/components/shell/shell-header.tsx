@@ -1,0 +1,195 @@
+"use client";
+
+import {
+	KeyRound,
+	LogOut,
+	Moon,
+	MoreHorizontal,
+	Settings,
+	Sun,
+	UserRound,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { HcMark } from "@/components/brand/hc-mark";
+import { signOutAction } from "@/modules/auth/actions";
+import { titleForPath } from "./nav-config";
+
+export type ShellUser = {
+	initials: string;
+	name: string;
+	email: string;
+	role: string;
+	isAdmin: boolean;
+	personId: string | null;
+	canSignOut: boolean;
+};
+
+function setTheme(theme: "light" | "dark") {
+	document.documentElement.classList.toggle("dark", theme === "dark");
+	// biome-ignore lint/suspicious/noDocumentCookie: tiny preference cookie, read server-side to avoid a flash.
+	document.cookie = `hc-theme=${theme}; path=/; max-age=31536000; samesite=lax`;
+}
+
+export function ShellHeader({ user }: { user: ShellUser }) {
+	const pathname = usePathname();
+	const { title, icon: Icon } = titleForPath(pathname);
+	const [open, setOpen] = useState(false);
+	const [dark, setDark] = useState(true);
+	const menuRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		setDark(document.documentElement.classList.contains("dark"));
+	}, []);
+
+	useEffect(() => {
+		if (!open) return;
+		const onDown = (e: PointerEvent) => {
+			if (!menuRef.current?.contains(e.target as Node)) setOpen(false);
+		};
+		const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+		document.addEventListener("pointerdown", onDown);
+		document.addEventListener("keydown", onKey);
+		return () => {
+			document.removeEventListener("pointerdown", onDown);
+			document.removeEventListener("keydown", onKey);
+		};
+	}, [open]);
+
+	// Close the menu after navigating.
+	const [lastPath, setLastPath] = useState(pathname);
+	if (pathname !== lastPath) {
+		setLastPath(pathname);
+		setOpen(false);
+	}
+
+	return (
+		<header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+			<div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
+				<Link href="/" aria-label="Heart City Church home" className="shrink-0">
+					<HcMark className="h-6 w-auto text-hc-teal" title="" />
+				</Link>
+				<span className="h-6 w-px bg-border" aria-hidden="true" />
+				<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl">
+					<Icon className="size-5 shrink-0 text-hc-teal" aria-hidden="true" />
+					<span className="truncate">{title}</span>
+				</h1>
+
+				<div ref={menuRef} className="relative ml-auto">
+					<button
+						type="button"
+						onClick={() => setOpen((v) => !v)}
+						aria-haspopup="menu"
+						aria-expanded={open}
+						aria-label="Account menu"
+						className="flex items-center gap-1.5 rounded-full border bg-card py-1 pr-2 pl-1 transition-colors hover:bg-accent"
+					>
+						<span className="flex size-8 items-center justify-center rounded-full bg-hc-teal font-semibold text-sm text-white">
+							{user.initials}
+						</span>
+						<MoreHorizontal
+							className="size-4 text-muted-foreground"
+							aria-hidden="true"
+						/>
+					</button>
+
+					{open ? (
+						<div
+							role="menu"
+							className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border bg-popover p-1.5 text-sm shadow-2xl"
+						>
+							<div className="px-3 py-2.5">
+								<p className="truncate font-semibold">{user.name}</p>
+								<p className="truncate text-muted-foreground text-xs">
+									{user.email}
+								</p>
+								<p className="mt-1 text-muted-foreground text-xs capitalize">
+									{user.role}
+								</p>
+							</div>
+							<div className="my-1 h-px bg-border" />
+							{user.personId ? (
+								<MenuLink href={`/people/${user.personId}`} icon={UserRound}>
+									My profile
+								</MenuLink>
+							) : null}
+							{user.canSignOut ? (
+								<MenuLink href="/account/password" icon={KeyRound}>
+									Set or change password
+								</MenuLink>
+							) : null}
+							{user.isAdmin ? (
+								<MenuLink href="/admin" icon={Settings}>
+									Account settings
+								</MenuLink>
+							) : null}
+							<button
+								type="button"
+								role="menuitem"
+								onClick={() => {
+									const next = dark ? "light" : "dark";
+									setTheme(next);
+									setDark(!dark);
+								}}
+								className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
+							>
+								{dark ? (
+									<Sun
+										className="size-4 text-muted-foreground"
+										aria-hidden="true"
+									/>
+								) : (
+									<Moon
+										className="size-4 text-muted-foreground"
+										aria-hidden="true"
+									/>
+								)}
+								{dark ? "Light mode" : "Dark mode"}
+							</button>
+							{user.canSignOut ? (
+								<>
+									<div className="my-1 h-px bg-border" />
+									<form action={signOutAction}>
+										<button
+											type="submit"
+											role="menuitem"
+											className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
+										>
+											<LogOut
+												className="size-4 text-muted-foreground"
+												aria-hidden="true"
+											/>
+											Sign out
+										</button>
+									</form>
+								</>
+							) : null}
+						</div>
+					) : null}
+				</div>
+			</div>
+		</header>
+	);
+}
+
+function MenuLink({
+	href,
+	icon: Icon,
+	children,
+}: {
+	href: string;
+	icon: typeof Settings;
+	children: React.ReactNode;
+}) {
+	return (
+		<Link
+			href={href}
+			role="menuitem"
+			className="flex items-center gap-2.5 rounded-xl px-3 py-2 hover:bg-accent"
+		>
+			<Icon className="size-4 text-muted-foreground" aria-hidden="true" />
+			{children}
+		</Link>
+	);
+}

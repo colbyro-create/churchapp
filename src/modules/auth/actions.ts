@@ -2,8 +2,10 @@
 
 // Sign-in / sign-out server actions (Supabase Auth).
 //
-// These run BEFORE anyone is signed in, so they have no requirePermission
-// call and no permission-matrix row — that's deliberate (docs/07 § 3.2).
+// The sign-in / reset actions run BEFORE anyone is signed in, so they have no
+// requirePermission call and no permission-matrix row — that's deliberate
+// (docs/07 § 3.2). changePasswordAction runs signed in and checks
+// `account.password_change`.
 // They never touch app data: Supabase checks the credentials, and the local
 // user row (with its role) is resolved later by getCurrentUser().
 //
@@ -12,10 +14,15 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { audit } from "@/lib/audit/log";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { requirePermission } from "@/lib/auth/permissions";
 import { safeNextPath } from "@/lib/auth/safe-redirect";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
 	type AuthFormState,
+	changePasswordSchema,
+	requestPasswordResetSchema,
 	sendMagicLinkSchema,
 	signInWithPasswordSchema,
 	verifyEmailCodeSchema,
@@ -66,7 +73,7 @@ export async function signInWithPasswordAction(
 		return {
 			status: "error",
 			message:
-				"That email and password don't match. Try again or use an email link.",
+				"That email and password don't match. Try again, or tap “Forgot password?”.",
 		};
 	}
 	redirect(safeNextPath(parsed.data.next));
@@ -162,4 +169,93 @@ export async function signOutAction(): Promise<void> {
 	const supabase = await createSupabaseServerClient();
 	await supabase.auth.signOut();
 	redirect("/sign-in");
+}
+
+/** Email a "reset your password" link. Same answer whether or not the address has an account. */
+export async function requestPasswordResetAction(
+	_prev: AuthFormState,
+	formData: FormData,
+): Promise<AuthFormState> {
+	const parsed = requestPasswordResetSchema.safeParse({
+		email: formData.get("email"),
+	});
+	if (!parsed.success) {
+		return { status: "error", message: firstIssue(parsed.error) };
+	}
+	const origin = await siteOrigin();
+	const supabase = await createSupabaseServerClient();
+	const { error } = await supabase.auth.resetPasswordForEmail(
+		parsed.data.email,
+		{ redirectTo: `${origin}/auth/confirm?next=/account/password` },
+	);
+	if (error) {
+		console.error("[auth] password reset send failed", {
+			status: error.status,
+			code: error.code,
+			message: error.message,
+		});
+		if (error.status === 429) {
+			return {
+				status: "error",
+				message:
+					"Too many emails sent recently. Please wait a while and try again.",
+			};
+		}
+	}
+	return {
+		status: "sent",
+		email: parsed.data.email,
+		message: `If ${parsed.data.email} has an account, a reset link is on its way. Open it on this device.`,
+	};
+}
+
+/** Set or change the signed-in person's own password. */
+export async function changePasswordAction(
+	_prev: AuthFormState,
+	formData: FormData,
+): Promise<AuthFormState> {
+	const parsed = changePasswordSchema.safeParse({
+		password: formData.get("password"),
+		confirm: formData.get("confirm"),
+	});
+	if (!parsed.success) {
+		return { status: "error", message: firstIssue(parsed.error) };
+	}
+	try {
+		const user = await getCurrentUser();
+		requirePermission(user, "account.password_change");
+		if (!user.authUserId) {
+			return {
+				status: "error",
+				message: "Passwords can only be set on a real signed-in account.",
+			};
+		}
+		const supabase = await createSupabaseServerClient();
+		const { error } = await supabase.auth.updateUser({
+			password: parsed.data.password,
+		});
+		if (error) {
+			return {
+				status: "error",
+				message:
+					error.code === "same_password"
+						? "That's already your password — choose a new one."
+						: error.code === "weak_password"
+							? "That password is too easy to guess. Try a longer one."
+							: "Couldn't save the password. Please sign in again and retry.",
+			};
+		}
+		await audit({
+			actorUserId: user.id,
+			action: "user.password_changed",
+			entityType: "User",
+			entityId: user.id,
+		});
+		return { status: "sent", message: "Password saved." };
+	} catch {
+		return {
+			status: "error",
+			message: "Please sign in again, then set your password.",
+		};
+	}
 }

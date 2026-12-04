@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	changePasswordSchema,
 	sendMagicLinkSchema,
 	signInWithPasswordSchema,
 	verifyEmailCodeSchema,
@@ -51,5 +52,24 @@ describe("auth schemas", () => {
 		expect(
 			verifyEmailCodeSchema.safeParse({ email: "a@b.co", code: "123" }).success,
 		).toBe(false);
+	});
+
+	it("requires matching passwords of at least 8 characters", () => {
+		expect(
+			changePasswordSchema.safeParse({ password: "short", confirm: "short" })
+				.success,
+		).toBe(false);
+		expect(
+			changePasswordSchema.safeParse({
+				password: "long enough",
+				confirm: "different!",
+			}).success,
+		).toBe(false);
+		expect(
+			changePasswordSchema.safeParse({
+				password: "long enough",
+				confirm: "long enough",
+			}).success,
+		).toBe(true);
 	});
 });

@@ -64,6 +64,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.respond": true,
 		"user.role_change": true,
 		"audit.read": true,
+		"account.password_change": true,
+		"dashboard.leader_cards": true,
 	},
 	planner: {
 		"people.read": true,
@@ -86,6 +88,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.respond": true,
 		"user.role_change": false,
 		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": true,
 	},
 	member: {
 		"people.read": true,
@@ -108,6 +112,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.respond": "scoped",
 		"user.role_change": false,
 		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": false,
 	},
 };
 

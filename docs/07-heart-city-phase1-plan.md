@@ -252,3 +252,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Email code sign-in.** After "Email me a link" the page asks for the **code from the email** (`verifyEmailCodeAction` → `verifyOtp({ type: "email" })`). This works on any device; the link only works in the browser that asked for it (PKCE). iOS offers the code automatically (`autocomplete="one-time-code"`).
 - **Supabase email templates must include the code:** Authentication → Emails → Templates → "Magic Link" (and "Confirm signup") should contain `{{ .Token }}`.
 - Magic-link send failures are logged server-side (`[auth] magic link send failed`) — visible in Vercel → Logs.
+- **Password first (Dec 4, 2026).** The sign-in page leads with email + password; "Email me a sign-in code" is the alternative. "Forgot password?" sends a reset link (lands on `/account/password`). Signed-in people can set or change their password at `/account/password` (`changePasswordAction`, permission `account.password_change`, audited as `user.password_changed`). Reason: Supabase's built-in email allows only ~2 emails/hour until Resend SMTP is connected.
+
+## 10. Step 2 notes — leader shell + My Dashboard (Dec 4, 2026)
+
+- **Shell.** Signed-in pages live in the `src/app/(app)/` route group. `layout.tsx` renders `ShellHeader` (HC mark, page icon + title, initials avatar with "…" menu: profile, set/change password, account settings for admins, light/dark toggle via the `hc-theme` cookie, sign out) and `LeaderNav` (bottom tab bar on phones, floating centered pill on tablet/desktop: Home, Tasks, Notifications, Browse, Search). Config in `src/components/shell/nav-config.ts`.
+- **Home = My Dashboard.** Card grid (`DashboardCard`, `EmptyState`): My schedule (accept/decline inline), then leader-only cards — Birthdays, New profiles, Plans forecast, Workflows (placeholder) — then My profile. Leader cards need the new permission `dashboard.leader_cards` (admin + leader); queries in `src/modules/dashboard/queries.ts`. **Children (18 and under) are left out of leader cards unless the viewer is an admin.**
+- **Browse.** 3×3 tiles: Calendar, Check-Ins, Giving, Groups, People, Publishing, Registrations, Services, Account settings. Only People, Services and Account settings open today (and only for people allowed); the rest say "Coming soon".
+- Tasks and Notifications are "Coming soon" pages; Search sends leaders to the People search.
+- **Still to polish:** inner pages (People, Services, Admin) keep their old "← Home" headers inside the new shell.

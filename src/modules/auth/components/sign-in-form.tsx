@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+	requestPasswordResetAction,
 	sendMagicLinkAction,
 	signInWithPasswordAction,
 	verifyEmailCodeAction,
@@ -12,120 +13,190 @@ import type { AuthFormState } from "../schema";
 
 const IDLE: AuthFormState = { status: "idle" };
 
-type Mode = "link" | "password";
+type Mode = "password" | "code" | "reset";
+
+const inputClass = "h-11 rounded-xl px-3.5";
+
+function ErrorNote({ message }: { message?: string }) {
+	return (
+		<p
+			role="alert"
+			className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-destructive text-sm"
+		>
+			{message}
+		</p>
+	);
+}
+
+function EmailField({ autoFocus }: { autoFocus?: boolean }) {
+	return (
+		<div className="flex flex-col gap-1.5 text-sm">
+			<label htmlFor="signin-email" className="font-medium">
+				Email
+			</label>
+			<Input
+				id="signin-email"
+				name="email"
+				type="email"
+				autoComplete="username"
+				inputMode="email"
+				autoCapitalize="none"
+				required
+				autoFocus={autoFocus}
+				placeholder="you@example.com"
+				className={inputClass}
+			/>
+		</div>
+	);
+}
 
 export function SignInForm({ next }: { next?: string }) {
-	const [mode, setMode] = useState<Mode>("link");
-	const [linkState, linkAction, linkPending] = useActionState(
-		sendMagicLinkAction,
-		IDLE,
-	);
+	const [mode, setMode] = useState<Mode>("password");
 	const [pwState, pwAction, pwPending] = useActionState(
 		signInWithPasswordAction,
 		IDLE,
 	);
+	const [codeState, codeAction, codePending] = useActionState(
+		sendMagicLinkAction,
+		IDLE,
+	);
+	const [resetState, resetAction, resetPending] = useActionState(
+		requestPasswordResetAction,
+		IDLE,
+	);
 
-	const state = mode === "link" ? linkState : pwState;
-	const pending = mode === "link" ? linkPending : pwPending;
+	if (mode === "code" && codeState.status === "sent" && codeState.email) {
+		return <CodeStep email={codeState.email} next={next} />;
+	}
 
-	if (mode === "link" && linkState.status === "sent" && linkState.email) {
-		return <CodeStep email={linkState.email} next={next} />;
+	if (mode === "reset") {
+		if (resetState.status === "sent") {
+			return (
+				<div role="status" className="flex flex-col gap-4 text-center">
+					<h2 className="font-bold text-xl">Check your email</h2>
+					<p className="text-muted-foreground text-sm">{resetState.message}</p>
+					<Button
+						type="button"
+						variant="ghost"
+						onClick={() => setMode("password")}
+					>
+						Back to sign in
+					</Button>
+				</div>
+			);
+		}
+		return (
+			<form action={resetAction} className="flex flex-col gap-4" noValidate>
+				<div className="flex flex-col gap-1 text-center">
+					<h2 className="font-bold text-xl">Reset your password</h2>
+					<p className="text-muted-foreground text-sm">
+						We&rsquo;ll email you a link to choose a new one.
+					</p>
+				</div>
+				<EmailField autoFocus />
+				{resetState.status === "error" ? (
+					<ErrorNote message={resetState.message} />
+				) : null}
+				<Button
+					type="submit"
+					disabled={resetPending}
+					className="h-11 rounded-full font-semibold text-base"
+				>
+					{resetPending ? "One moment…" : "Email me a reset link"}
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					onClick={() => setMode("password")}
+				>
+					Back to sign in
+				</Button>
+			</form>
+		);
+	}
+
+	if (mode === "code") {
+		return (
+			<form action={codeAction} className="flex flex-col gap-4" noValidate>
+				<input type="hidden" name="next" value={next ?? ""} />
+				<div className="flex flex-col gap-1 text-center">
+					<h2 className="font-bold text-xl">Sign in with an email code</h2>
+					<p className="text-muted-foreground text-sm">
+						We&rsquo;ll email you a one-time code. No password needed.
+					</p>
+				</div>
+				<EmailField autoFocus />
+				{codeState.status === "error" ? (
+					<ErrorNote message={codeState.message} />
+				) : null}
+				<Button
+					type="submit"
+					disabled={codePending}
+					className="h-11 rounded-full font-semibold text-base"
+				>
+					{codePending ? "One moment…" : "Email me a code"}
+				</Button>
+				<Button
+					type="button"
+					variant="ghost"
+					onClick={() => setMode("password")}
+				>
+					Sign in with a password instead
+				</Button>
+			</form>
+		);
 	}
 
 	return (
-		<div className="flex flex-col gap-5">
-			<div
-				role="tablist"
-				aria-label="Sign-in method"
-				className="grid grid-cols-2 rounded-full bg-muted p-1 text-sm"
-			>
-				{(
-					[
-						["link", "Email me a link"],
-						["password", "Password"],
-					] as const
-				).map(([value, label]) => (
-					<button
-						key={value}
-						type="button"
-						role="tab"
-						aria-selected={mode === value}
-						onClick={() => setMode(value)}
-						className={`rounded-full px-3 py-2 font-medium transition-colors ${
-							mode === value
-								? "bg-primary text-primary-foreground shadow-sm"
-								: "text-muted-foreground hover:text-foreground"
-						}`}
-					>
-						{label}
-					</button>
-				))}
-			</div>
-
-			<form
-				action={mode === "link" ? linkAction : pwAction}
-				className="flex flex-col gap-4"
-				noValidate
-			>
-				<input type="hidden" name="next" value={next ?? ""} />
-				<div className="flex flex-col gap-1.5 text-sm">
-					<label htmlFor="signin-email" className="font-medium">
-						Email
+		<form action={pwAction} className="flex flex-col gap-4" noValidate>
+			<input type="hidden" name="next" value={next ?? ""} />
+			<EmailField />
+			<div className="flex flex-col gap-1.5 text-sm">
+				<div className="flex items-baseline justify-between">
+					<label htmlFor="signin-password" className="font-medium">
+						Password
 					</label>
-					<Input
-						id="signin-email"
-						name="email"
-						type="email"
-						autoComplete="email"
-						inputMode="email"
-						required
-						placeholder="you@example.com"
-						className="h-11 rounded-xl px-3.5"
-					/>
-				</div>
-				{mode === "password" ? (
-					<div className="flex flex-col gap-1.5 text-sm">
-						<label htmlFor="signin-password" className="font-medium">
-							Password
-						</label>
-						<Input
-							id="signin-password"
-							name="password"
-							type="password"
-							autoComplete="current-password"
-							required
-							className="h-11 rounded-xl px-3.5"
-						/>
-					</div>
-				) : null}
-
-				{state.status === "error" ? (
-					<p
-						role="alert"
-						className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-destructive text-sm"
+					<button
+						type="button"
+						onClick={() => setMode("reset")}
+						className="text-primary text-xs underline-offset-4 hover:underline"
 					>
-						{state.message}
-					</p>
-				) : null}
-
-				<Button
-					type="submit"
-					disabled={pending}
-					className="h-11 rounded-full font-semibold text-base"
-				>
-					{pending
-						? "One moment…"
-						: mode === "link"
-							? "Send me a sign-in link"
-							: "Sign in"}
-				</Button>
-				<p className="text-center text-muted-foreground text-xs">
-					{mode === "link"
-						? "No password needed — we'll email you a secure link."
-						: "Forgot it? Switch to “Email me a link” to get in."}
-				</p>
-			</form>
-		</div>
+						Forgot password?
+					</button>
+				</div>
+				<Input
+					id="signin-password"
+					name="password"
+					type="password"
+					autoComplete="current-password"
+					required
+					className={inputClass}
+				/>
+			</div>
+			{pwState.status === "error" ? (
+				<ErrorNote message={pwState.message} />
+			) : null}
+			<Button
+				type="submit"
+				disabled={pwPending}
+				className="h-11 rounded-full font-semibold text-base"
+			>
+				{pwPending ? "Signing in…" : "Sign in"}
+			</Button>
+			<div className="flex items-center gap-3 text-muted-foreground text-xs">
+				<span className="h-px flex-1 bg-border" />
+				or
+				<span className="h-px flex-1 bg-border" />
+			</div>
+			<Button
+				type="button"
+				variant="outline"
+				onClick={() => setMode("code")}
+				className="h-11 rounded-full"
+			>
+				Email me a sign-in code
+			</Button>
+		</form>
 	);
 }
 

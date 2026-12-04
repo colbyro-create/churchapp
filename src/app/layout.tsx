@@ -5,6 +5,7 @@ import {
 	Montserrat,
 	Source_Serif_4,
 } from "next/font/google";
+import { cookies } from "next/headers";
 import "./globals.css";
 
 // Brand fonts (match heartcitychurch.net): Montserrat headings, Inter body.
@@ -34,15 +35,18 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#0b2e36" };
 
-export default function RootLayout({
+export default async function RootLayout({
 	children,
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
+	// Dark by default; "hc-theme=light" (set from the account menu) switches.
+	const theme =
+		(await cookies()).get("hc-theme")?.value === "light" ? "" : "dark";
 	return (
 		<html
 			lang="en"
-			className={`dark ${inter.variable} ${montserrat.variable} ${sourceSerif.variable} ${geistMono.variable} h-full antialiased`}
+			className={`${theme} ${inter.variable} ${montserrat.variable} ${sourceSerif.variable} ${geistMono.variable} h-full antialiased`}
 		>
 			<body className="flex min-h-full flex-col">{children}</body>
 		</html>

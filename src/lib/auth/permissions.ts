@@ -37,7 +37,9 @@ export type Permission =
 	| "serviceplan.assign"
 	| "assignment.respond"
 	| "user.role_change"
-	| "audit.read";
+	| "audit.read"
+	/** Change your OWN sign-in password (self-service; no resource). */
+	| "account.password_change";
 
 // ─── Resource shapes (only the fields predicates actually read) ─────────────
 
@@ -98,6 +100,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.respond": true,
 		"user.role_change": true,
 		"audit.read": true,
+		"account.password_change": true,
 	},
 	planner: {
 		"people.read": true,
@@ -120,6 +123,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.respond": true,
 		"user.role_change": false,
 		"audit.read": false,
+		"account.password_change": true,
 	},
 	member: {
 		"people.read": true,
@@ -142,6 +146,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.respond": isOwnAssignment,
 		"user.role_change": false,
 		"audit.read": false,
+		"account.password_change": true,
 	},
 };
 

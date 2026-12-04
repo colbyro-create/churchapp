@@ -28,6 +28,21 @@ export const verifyEmailCodeSchema = z.object({
 	next: z.string().optional(),
 });
 
+export const requestPasswordResetSchema = z.object({ email });
+
+export const changePasswordSchema = z
+	.object({
+		password: z
+			.string()
+			.min(8, "Use at least 8 characters.")
+			.max(72, "Use 72 characters or fewer."),
+		confirm: z.string(),
+	})
+	.refine((v) => v.password === v.confirm, {
+		message: "The two passwords don't match.",
+		path: ["confirm"],
+	});
+
 export type AuthFormState = {
 	status: "idle" | "error" | "sent";
 	message?: string;

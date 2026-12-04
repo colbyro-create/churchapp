@@ -61,11 +61,19 @@ export default async function HomePage() {
 					</p>
 				</div>
 				{user.authUserId ? (
-					<form action={signOutAction}>
-						<Button type="submit" variant="outline" size="sm">
-							Sign out
-						</Button>
-					</form>
+					<div className="flex flex-col items-end gap-2">
+						<form action={signOutAction}>
+							<Button type="submit" variant="outline" size="sm">
+								Sign out
+							</Button>
+						</form>
+						<Link
+							href="/account/password"
+							className="text-primary text-xs underline-offset-4 hover:underline"
+						>
+							Set or change password
+						</Link>
+					</div>
 				) : (
 					<span className="text-muted-foreground text-xs italic">
 						dev stub — no sign-out

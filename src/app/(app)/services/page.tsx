@@ -18,15 +18,14 @@ export default async function ServicesListPage() {
 	const plans = await listServicePlans(user);
 
 	return (
-		<main className="mx-auto flex min-h-screen max-w-4xl flex-col gap-6 p-8">
-			<div className="flex items-baseline gap-6">
+		<main className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+			<div className="flex items-center gap-6">
 				<Link
-					href="/"
+					href="/browse"
 					className="text-muted-foreground text-sm hover:underline"
 				>
-					← Home
+					← Browse
 				</Link>
-				<h1 className="font-semibold text-2xl tracking-tight">Services</h1>
 				{can(user, "serviceplan.create") && (
 					<div className="ml-auto">
 						<Button asChild size="sm">
@@ -41,47 +40,33 @@ export default async function ServicesListPage() {
 					No upcoming services. Create one to get started.
 				</p>
 			) : (
-				<table className="w-full border-collapse text-sm">
-					<thead>
-						<tr className="border-b text-left text-muted-foreground text-xs uppercase tracking-wide">
-							<th className="py-2 pr-4 font-medium">When</th>
-							<th className="py-2 pr-4 font-medium">Service</th>
-							<th className="py-2 pr-4 font-medium">Campus</th>
-							<th className="py-2 pr-4 font-medium">Status</th>
-							<th className="py-2 pr-4 font-medium">Items · Team</th>
-						</tr>
-					</thead>
-					<tbody>
-						{plans.map((plan) => (
-							<tr key={plan.id} className="border-b last:border-b-0">
-								<td className="py-3 pr-4 font-medium">
-									<Link
-										href={`/services/${plan.id}`}
-										className="hover:underline"
-									>
+				<ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+					{plans.map((plan) => (
+						<li key={plan.id}>
+							<Link
+								href={`/services/${plan.id}`}
+								className="flex items-center gap-4 px-4 py-3 hover:bg-muted/50"
+							>
+								<div className="min-w-0 flex-1">
+									<p className="truncate font-medium">{plan.title}</p>
+									<p className="text-muted-foreground text-sm">
 										{formatInCampusTz(
 											plan.event.startsAt,
 											plan.event.campus.timezone,
 											"datetime",
 										)}
-									</Link>
-								</td>
-								<td className="py-3 pr-4">{plan.title}</td>
-								<td className="py-3 pr-4 text-muted-foreground">
-									{plan.event.campus.name}
-								</td>
-								<td className="py-3 pr-4">
-									<span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-										{STATUS_LABEL[plan.status]}
-									</span>
-								</td>
-								<td className="py-3 pr-4 text-muted-foreground text-xs">
-									{plan.itemCount} items · {plan.assignmentCount} assignments
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
+									</p>
+									<p className="text-muted-foreground text-xs">
+										{plan.itemCount} items · {plan.assignmentCount} on the team
+									</p>
+								</div>
+								<span className="shrink-0 rounded-full bg-muted px-2.5 py-0.5 font-medium text-xs">
+									{STATUS_LABEL[plan.status]}
+								</span>
+							</Link>
+						</li>
+					))}
+				</ul>
 			)}
 		</main>
 	);

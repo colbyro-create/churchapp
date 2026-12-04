@@ -31,7 +31,7 @@ export default async function EditServicePage({
 	const tz = plan.event.campus.timezone;
 
 	return (
-		<main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-8">
+		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
 			<div>
 				<Link
 					href={`/services/${plan.id}`}
@@ -43,7 +43,7 @@ export default async function EditServicePage({
 					Edit service
 				</h1>
 				<p className="text-muted-foreground text-xs">
-					Times are interpreted in the currently-selected campus's timezone.
+					Times are Central (Angleton).
 				</p>
 			</div>
 
@@ -60,24 +60,30 @@ export default async function EditServicePage({
 					<Input id="svc-name" name="name" defaultValue={plan.title} required />
 				</div>
 
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-campus" className="font-medium text-sm">
-						Campus
-					</label>
-					<select
-						id="svc-campus"
-						name="campusId"
-						required
-						defaultValue={plan.event.campus.id}
-						className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-					>
-						{campuses.map((c) => (
-							<option key={c.id} value={c.id}>
-								{c.name} ({c.timezone}){!c.isActive ? " — inactive" : ""}
-							</option>
-						))}
-					</select>
-				</div>
+				{/* One location: the campus picker only appears if a second
+				    campus is ever added (docs/07 — keep campus_id, hide pickers). */}
+				{campuses.length <= 1 ? (
+					<input type="hidden" name="campusId" value={plan.event.campus.id} />
+				) : (
+					<div className="flex flex-col gap-1">
+						<label htmlFor="svc-campus" className="font-medium text-sm">
+							Campus
+						</label>
+						<select
+							id="svc-campus"
+							name="campusId"
+							required
+							defaultValue={plan.event.campus.id}
+							className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+						>
+							{campuses.map((c) => (
+								<option key={c.id} value={c.id}>
+									{c.name} ({c.timezone}){!c.isActive ? " — inactive" : ""}
+								</option>
+							))}
+						</select>
+					</div>
+				)}
 
 				<div className="flex flex-col gap-1">
 					<label htmlFor="svc-startsAt" className="font-medium text-sm">

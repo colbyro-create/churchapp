@@ -79,26 +79,32 @@ export default async function ServicePlanDetailPage({
 		: [[], []];
 
 	return (
-		<main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-6 p-8">
-			<div className="flex items-baseline gap-6">
+		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+			<div className="flex flex-col gap-2">
 				<Link
 					href="/services"
 					className="text-muted-foreground text-sm hover:underline"
 				>
 					← Services
 				</Link>
-				<h1 className="font-semibold text-2xl tracking-tight">{plan.title}</h1>
-				<div className="ml-auto flex gap-2">
-					{canEdit && (
-						<Button asChild size="sm" variant="outline">
-							<Link href={`/services/${plan.id}/edit`}>Edit</Link>
-						</Button>
-					)}
-					{canDelete && <DeleteServiceButton id={plan.id} label={plan.title} />}
+				<div className="flex flex-wrap items-center gap-3">
+					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
+						{plan.title}
+					</h1>
+					<div className="ml-auto flex gap-2">
+						{canEdit && (
+							<Button asChild size="sm" variant="outline">
+								<Link href={`/services/${plan.id}/edit`}>Edit</Link>
+							</Button>
+						)}
+						{canDelete && (
+							<DeleteServiceButton id={plan.id} label={plan.title} />
+						)}
+					</div>
 				</div>
 			</div>
 
-			<dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 rounded-lg border bg-card p-4 text-sm shadow-sm">
+			<dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 rounded-2xl border bg-card p-4 text-sm">
 				<dt className="text-muted-foreground">When</dt>
 				<dd>{formatInCampusTz(plan.event.startsAt, tz, "long")}</dd>
 
@@ -110,9 +116,6 @@ export default async function ServicePlanDetailPage({
 						<span className="text-muted-foreground">—</span>
 					)}
 				</dd>
-
-				<dt className="text-muted-foreground">Campus</dt>
-				<dd>{plan.event.campus.name}</dd>
 
 				<dt className="text-muted-foreground">Location</dt>
 				<dd>
@@ -137,7 +140,7 @@ export default async function ServicePlanDetailPage({
 			</dl>
 
 			<section className="flex flex-col gap-3">
-				<div className="flex items-baseline gap-3">
+				<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
 					<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
 						Order of service · {plan.items.length}{" "}
 						{plan.items.length === 1 ? "item" : "items"}
@@ -152,7 +155,7 @@ export default async function ServicePlanDetailPage({
 						No items yet. Add one below.
 					</p>
 				) : (
-					<ol className="flex flex-col gap-1 rounded-lg border bg-card p-2 text-sm shadow-sm">
+					<ol className="flex flex-col gap-1 rounded-2xl border bg-card p-2 text-sm">
 						{plan.items.map((item, idx) => (
 							<li
 								key={item.id}
@@ -161,11 +164,14 @@ export default async function ServicePlanDetailPage({
 								<span className="w-6 text-center font-mono text-muted-foreground text-xs">
 									{idx + 1}
 								</span>
-								<span className="w-24 shrink-0 rounded bg-muted px-1.5 py-0.5 text-center font-mono text-xs">
+								<span className="hidden w-24 shrink-0 rounded bg-muted px-1.5 py-0.5 text-center font-mono text-xs sm:inline-block">
 									{ITEM_TYPE_LABEL[item.itemType]}
 								</span>
 								<div className="flex min-w-0 flex-1 flex-col">
 									<span className="truncate font-medium">{item.title}</span>
+									<span className="text-muted-foreground text-xs sm:hidden">
+										{ITEM_TYPE_LABEL[item.itemType]}
+									</span>
 									{item.refScripture ? (
 										<span className="truncate text-muted-foreground text-xs">
 											{item.refScripture}

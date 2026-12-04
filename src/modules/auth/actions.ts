@@ -95,6 +95,14 @@ export async function sendMagicLinkAction(
 			emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}`,
 		},
 	});
+	if (error) {
+		// Shown in Vercel → Logs. Never shown to the visitor (no account hints).
+		console.error("[auth] magic link send failed", {
+			status: error.status,
+			code: error.code,
+			message: error.message,
+		});
+	}
 	if (error?.status === 429) {
 		return {
 			status: "error",

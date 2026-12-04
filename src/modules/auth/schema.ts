@@ -19,7 +19,18 @@ export const sendMagicLinkSchema = z.object({
 	next: z.string().optional(),
 });
 
+export const verifyEmailCodeSchema = z.object({
+	email,
+	code: z
+		.string()
+		.transform((v) => v.replace(/\s+/g, ""))
+		.pipe(z.string().regex(/^\d{6,10}$/, "Enter the code from the email.")),
+	next: z.string().optional(),
+});
+
 export type AuthFormState = {
 	status: "idle" | "error" | "sent";
 	message?: string;
+	/** The address a link/code was sent to (so the code step can use it). */
+	email?: string;
 };

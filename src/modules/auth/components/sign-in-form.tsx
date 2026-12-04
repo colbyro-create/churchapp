@@ -3,7 +3,11 @@
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { sendMagicLinkAction, signInWithPasswordAction } from "../actions";
+import {
+	sendMagicLinkAction,
+	signInWithPasswordAction,
+	verifyEmailCodeAction,
+} from "../actions";
 import type { AuthFormState } from "../schema";
 
 const IDLE: AuthFormState = { status: "idle" };
@@ -24,23 +28,8 @@ export function SignInForm({ next }: { next?: string }) {
 	const state = mode === "link" ? linkState : pwState;
 	const pending = mode === "link" ? linkPending : pwPending;
 
-	if (mode === "link" && linkState.status === "sent") {
-		return (
-			<div role="status" className="flex flex-col gap-4 text-center">
-				<div className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-hc-teal/15 text-2xl text-hc-teal">
-					✉
-				</div>
-				<h2 className="font-bold text-xl">Check your email</h2>
-				<p className="text-muted-foreground text-sm">{linkState.message}</p>
-				<Button
-					type="button"
-					variant="ghost"
-					onClick={() => window.location.reload()}
-				>
-					Use a different email
-				</Button>
-			</div>
-		);
+	if (mode === "link" && linkState.status === "sent" && linkState.email) {
+		return <CodeStep email={linkState.email} next={next} />;
 	}
 
 	return (
@@ -136,6 +125,71 @@ export function SignInForm({ next }: { next?: string }) {
 						: "Forgot it? Switch to “Email me a link” to get in."}
 				</p>
 			</form>
+		</div>
+	);
+}
+
+/**
+ * After the email is sent: type the code from it (works on any device), or
+ * tap the link in the email (works when opened in this same browser).
+ */
+function CodeStep({ email, next }: { email: string; next?: string }) {
+	const [state, action, pending] = useActionState(verifyEmailCodeAction, IDLE);
+	return (
+		<div className="flex flex-col gap-5">
+			<div className="flex flex-col gap-1.5 text-center">
+				<h2 className="font-bold text-xl">Check your email</h2>
+				<p className="text-muted-foreground text-sm">
+					We sent a sign-in code to{" "}
+					<span className="font-medium text-foreground">{email}</span>. It can
+					take a minute — check spam too.
+				</p>
+			</div>
+			<form action={action} className="flex flex-col gap-4" noValidate>
+				<input type="hidden" name="email" value={email} />
+				<input type="hidden" name="next" value={next ?? ""} />
+				<div className="flex flex-col gap-1.5 text-sm">
+					<label htmlFor="signin-code" className="font-medium">
+						Code from the email
+					</label>
+					<Input
+						id="signin-code"
+						name="code"
+						inputMode="numeric"
+						autoComplete="one-time-code"
+						pattern="[0-9]*"
+						maxLength={12}
+						autoFocus
+						placeholder="123456"
+						className="h-12 rounded-xl px-3.5 text-center font-semibold text-xl tracking-[0.4em]"
+					/>
+				</div>
+				{state.status === "error" ? (
+					<p
+						role="alert"
+						className="rounded-xl bg-destructive/10 px-3.5 py-2.5 text-destructive text-sm"
+					>
+						{state.message}
+					</p>
+				) : null}
+				<Button
+					type="submit"
+					disabled={pending}
+					className="h-11 rounded-full font-semibold text-base"
+				>
+					{pending ? "Checking…" : "Sign in"}
+				</Button>
+			</form>
+			<p className="text-center text-muted-foreground text-xs">
+				Or tap the button in the email on this device.
+			</p>
+			<Button
+				type="button"
+				variant="ghost"
+				onClick={() => window.location.reload()}
+			>
+				Use a different email
+			</Button>
 		</div>
 	);
 }

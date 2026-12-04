@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { sendMagicLinkSchema, signInWithPasswordSchema } from "../schema";
+import {
+	sendMagicLinkSchema,
+	signInWithPasswordSchema,
+	verifyEmailCodeSchema,
+} from "../schema";
 
 describe("auth schemas", () => {
 	it("normalises email to trimmed lower case", () => {
@@ -28,6 +32,24 @@ describe("auth schemas", () => {
 				email: "a@b.co",
 				password: "x".repeat(201),
 			}).success,
+		).toBe(false);
+	});
+
+	it("accepts a 6-digit code, ignoring spaces", () => {
+		const parsed = verifyEmailCodeSchema.parse({
+			email: "a@b.co",
+			code: "123 456",
+		});
+		expect(parsed.code).toBe("123456");
+	});
+
+	it("rejects codes that aren't digits or are too short", () => {
+		expect(
+			verifyEmailCodeSchema.safeParse({ email: "a@b.co", code: "12ab56" })
+				.success,
+		).toBe(false);
+		expect(
+			verifyEmailCodeSchema.safeParse({ email: "a@b.co", code: "123" }).success,
 		).toBe(false);
 	});
 });

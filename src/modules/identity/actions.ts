@@ -1,7 +1,7 @@
 // Identity writes.
 //
-// MVP: only `_updateUserRole`. Create/delete paths will live here when Clerk
-// lands in Phase 8 (webhook upserts into `users` by `clerk_id`).
+// MVP: only `_updateUserRole`. User rows are created/linked on first
+// Supabase sign-in (see src/lib/auth/auth-link.ts); invites come next.
 //
 // Self-lockout protection: an admin cannot change their own role. The check
 // is at the module boundary — if an admin demotes themselves and they're the

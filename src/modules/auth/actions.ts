@@ -18,6 +18,7 @@ import {
 	type AuthFormState,
 	sendMagicLinkSchema,
 	signInWithPasswordSchema,
+	verifyEmailCodeSchema,
 } from "./schema";
 
 async function siteOrigin(): Promise<string> {
@@ -112,8 +113,49 @@ export async function sendMagicLinkAction(
 	// Same answer whether or not the address has an account.
 	return {
 		status: "sent",
-		message: `If ${parsed.data.email} can sign in, a link is on its way. Check your inbox (and spam folder).`,
+		email: parsed.data.email,
+		message: `If ${parsed.data.email} can sign in, an email is on its way. Check your inbox (and spam folder).`,
 	};
+}
+
+/**
+ * Sign in with the one-time code from the sign-in email. Works on any device
+ * — unlike the link, it doesn't need to be opened in the same browser that
+ * asked for it.
+ */
+export async function verifyEmailCodeAction(
+	_prev: AuthFormState,
+	formData: FormData,
+): Promise<AuthFormState> {
+	const parsed = verifyEmailCodeSchema.safeParse({
+		email: formData.get("email"),
+		code: formData.get("code"),
+		next: formData.get("next") ?? undefined,
+	});
+	if (!parsed.success) {
+		return {
+			status: "error",
+			email: String(formData.get("email") ?? ""),
+			message: firstIssue(parsed.error),
+		};
+	}
+	const supabase = await createSupabaseServerClient();
+	const { error } = await supabase.auth.verifyOtp({
+		email: parsed.data.email,
+		token: parsed.data.code,
+		type: "email",
+	});
+	if (error) {
+		return {
+			status: "error",
+			email: parsed.data.email,
+			message:
+				error.status === 429
+					? "Too many attempts. Please wait a few minutes and try again."
+					: "That code didn't work. It may have expired — check the newest email or send a new one.",
+		};
+	}
+	redirect(safeNextPath(parsed.data.next));
 }
 
 export async function signOutAction(): Promise<void> {

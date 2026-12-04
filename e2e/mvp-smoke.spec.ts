@@ -5,9 +5,8 @@
 //      the pre-seeded Vocalist assignment. Member confirms it.
 //   3. Back as admin, verify the Vocalist status now reads Confirmed.
 //
-// No real auth — this runs against the dev stub with a cookie override. When
-// Clerk lands in Phase 8, this test adapts by using Clerk's test helpers
-// instead of the cookie.
+// No real auth — this runs against the dev stub with a cookie override
+// (honored outside production only).
 
 import { expect, test } from "@playwright/test";
 

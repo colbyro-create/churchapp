@@ -1,8 +1,8 @@
-// Sign-in. Uses Supabase Auth when it's configured; until the Supabase keys
-// are added in Vercel, the previous Clerk screen is shown instead.
+// Sign-in (Supabase Auth). Without the Supabase keys (local dev) the app
+// runs on the dev stub, so this page just says so.
 
-import { SignIn } from "@clerk/nextjs";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { safeNextPath } from "@/lib/auth/safe-redirect";
 import { isSupabaseAuthEnabled } from "@/lib/supabase/config";
 import { AuthShell } from "@/modules/auth/components/auth-shell";
@@ -20,9 +20,15 @@ export default async function SignInPage({
 
 	if (!isSupabaseAuthEnabled()) {
 		return (
-			<main className="flex min-h-screen items-center justify-center p-8">
-				<SignIn />
-			</main>
+			<AuthShell>
+				<p className="text-center text-muted-foreground text-sm">
+					Sign-in isn&rsquo;t set up on this copy of the app (no Supabase keys).
+					You&rsquo;re using the developer stand-in account.{" "}
+					<Link href="/" className="text-primary underline">
+						Go to the app
+					</Link>
+				</p>
+			</AuthShell>
 		);
 	}
 

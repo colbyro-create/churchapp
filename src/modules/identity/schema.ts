@@ -1,8 +1,7 @@
 // Zod input schemas for identity actions.
 //
-// Phase 7 exposes only `updateUserRole`. Create/delete flow through Clerk
-// (Phase 8) + the webhook that mirrors Clerk changes into the local `users`
-// table. This schema stays minimal intentionally.
+// Phase 7 exposes only `updateUserRole`. Rows are created on first Supabase
+// sign-in. This schema stays minimal intentionally.
 
 import { z } from "zod";
 

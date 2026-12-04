@@ -1,4 +1,3 @@
-import { SignOutButton } from "@clerk/nextjs";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -67,12 +66,6 @@ export default async function HomePage() {
 							Sign out
 						</Button>
 					</form>
-				) : user.clerkId ? (
-					<SignOutButton>
-						<Button type="button" variant="outline" size="sm">
-							Sign out
-						</Button>
-					</SignOutButton>
 				) : (
 					<span className="text-muted-foreground text-xs italic">
 						dev stub — no sign-out

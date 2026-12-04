@@ -245,3 +245,10 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Pattern:** repeating HC (`public/brand/hc-pattern-tile.svg`), used faintly behind the sign-in screen.
 - **Type:** Montserrat ExtraBold headlines, SemiBold details/buttons; Inter body; Source Serif 4 Italic for scripture and the tagline "There's a place for you here."
 - The earlier heart-HC PNGs in `public/brand/` are superseded and no longer used in the UI.
+
+### Step 1 cleanup (Dec 4, 2026)
+
+- **Clerk removed** (code, `/sign-up`, Clerk webhook, `@clerk/nextjs`, `svix`). Supabase is the only sign-in; without its keys (local dev/tests) the dev stub runs, and the stub is hard-disabled in production. The `users.clerk_id` column stays (additive-only migrations) but is unused.
+- **Email code sign-in.** After "Email me a link" the page asks for the **code from the email** (`verifyEmailCodeAction` → `verifyOtp({ type: "email" })`). This works on any device; the link only works in the browser that asked for it (PKCE). iOS offers the code automatically (`autocomplete="one-time-code"`).
+- **Supabase email templates must include the code:** Authentication → Emails → Templates → "Magic Link" (and "Confirm signup") should contain `{{ .Token }}`.
+- Magic-link send failures are logged server-side (`[auth] magic link send failed`) — visible in Vercel → Logs.

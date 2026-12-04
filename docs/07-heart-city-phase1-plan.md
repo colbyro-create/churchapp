@@ -237,3 +237,11 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Linking to the local `users` row** (`users.auth_user_id`, additive migration `20261203000000`): rules in `src/lib/auth/auth-link.ts` (unit-tested) — already linked → use it; same **confirmed** email on an unclaimed row → link (how invited staff / imported members claim their record; audited as `user.auth_linked`); otherwise create a new **member** (audited as `user.self_signup`). Unconfirmed emails never claim or create a row; a row linked to someone else is never re-linked; deleted rows are refused. Roles always come from our table.
 - **Sign-in actions have no permission-matrix row** on purpose: they run before anyone is signed in and touch no app data.
 - **Still to do in Step 1:** invite-only staff accounts (admin sends invite), TOTP two-step verification required for admin/staff, our own sign-in attempt limiter + audit of failed attempts, Resend SMTP from `info@heartcitychurch.net`, member account claim by email for imported people, removing Clerk once Supabase is live.
+
+### Brand update (Brand Collection, Dec 2026)
+
+- **Logo:** the italic "HC" mark (H flows into the C, swoosh underneath), traced from the Brand Collection PDF into `src/components/brand/hc-mark.tsx` (`HcMark`, `HcLogo` = mark + "heart city church" wordmark in Montserrat) and `public/brand/hc-mark-{teal,white,deep}.svg`. Browser/app icon: `src/app/icon.svg` + `apple-icon.png` (teal mark on Deep Water).
+- **Color rules:** teal mark + white text on Deep Water; all white on Teal; Deep Water on Coral, Sunshine, Sand and White.
+- **Pattern:** repeating HC (`public/brand/hc-pattern-tile.svg`), used faintly behind the sign-in screen.
+- **Type:** Montserrat ExtraBold headlines, SemiBold details/buttons; Inter body; Source Serif 4 Italic for scripture and the tagline "There's a place for you here."
+- The earlier heart-HC PNGs in `public/brand/` are superseded and no longer used in the UI.

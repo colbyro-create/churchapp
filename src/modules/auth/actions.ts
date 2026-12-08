@@ -12,12 +12,12 @@
 // Error messages are generic on purpose so the form can't be used to find
 // out which emails have accounts. Supabase rate-limits these endpoints.
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit/log";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { safeNextPath } from "@/lib/auth/safe-redirect";
+import { siteOrigin } from "@/lib/site-origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
 	type AuthFormState,
@@ -27,19 +27,6 @@ import {
 	signInWithPasswordSchema,
 	verifyEmailCodeSchema,
 } from "./schema";
-
-async function siteOrigin(): Promise<string> {
-	const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-	if (configured && URL.canParse(configured)) {
-		return new URL(configured).origin;
-	}
-	const h = await headers();
-	const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-	const proto =
-		h.get("x-forwarded-proto") ??
-		(host.startsWith("localhost") ? "http" : "https");
-	return `${proto}://${host}`;
-}
 
 function firstIssue(error: { issues: { message: string }[] }): string {
 	return error.issues[0]?.message ?? "Check the form and try again.";

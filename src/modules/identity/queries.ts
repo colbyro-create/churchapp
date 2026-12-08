@@ -48,3 +48,32 @@ export async function listUsers(user: AppUser): Promise<UserRow[]> {
 		) as ModuleGrants,
 	}));
 }
+
+export type InviteRow = {
+	id: string;
+	email: string;
+	role: AppRole;
+	createdAt: Date;
+	expiresAt: Date;
+	invitedBy: { firstName: string; lastName: string };
+};
+
+/** Invites that can still be used (not accepted, revoked or expired). */
+export async function listPendingInvites(
+	user: AppUser,
+	now: Date = new Date(),
+): Promise<InviteRow[]> {
+	requirePermission(user, "user.invite");
+	return db.invite.findMany({
+		where: { acceptedAt: null, revokedAt: null, expiresAt: { gt: now } },
+		orderBy: { createdAt: "desc" },
+		select: {
+			id: true,
+			email: true,
+			role: true,
+			createdAt: true,
+			expiresAt: true,
+			invitedBy: { select: { firstName: true, lastName: true } },
+		},
+	});
+}

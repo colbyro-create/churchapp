@@ -40,3 +40,19 @@ export const setModuleGrantsSchema = z.object({
 	}),
 });
 export type SetModuleGrantsInput = z.infer<typeof setModuleGrantsSchema>;
+
+/** Roles an admin can invite into. Members sign themselves up. */
+export const inviteRoleSchema = z.enum([
+	"admin",
+	"staff",
+	"leader",
+	"volunteer",
+]);
+
+export const createInviteSchema = z.object({
+	email: z.string().trim().toLowerCase().email("Enter a valid email address"),
+	role: inviteRoleSchema,
+});
+export type CreateInviteInput = z.infer<typeof createInviteSchema>;
+
+export const revokeInviteSchema = z.object({ inviteId: z.string().min(1) });

@@ -2,12 +2,12 @@
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { NotFoundError } from "@/lib/auth/errors";
-import type { AppRole, AppUser } from "@/lib/auth/get-current-user";
+import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
-import { _updateUserRole } from "../actions";
+import { _setModuleGrants, _updateUserRole } from "../actions";
 
-function seededUser(role: AppRole): AppUser {
+function seededUser(role: "admin" | "planner" | "member"): AppUser {
 	const byRole = {
 		admin: { id: "seed-user-admin", personId: "seed-person-admin" },
 		planner: { id: "seed-user-planner", personId: "seed-person-planner" },
@@ -93,5 +93,69 @@ describe("_updateUserRole", () => {
 		await expect(
 			_updateUserRole(admin, { userId: "no-such-user", newRole: "planner" }),
 		).rejects.toThrow(NotFoundError);
+	});
+});
+
+describe("_setModuleGrants", () => {
+	const none = {
+		people: "none",
+		services: "none",
+		calendar: "none",
+		registrations: "none",
+	} as const;
+
+	it("admin grants, changes and removes access, with one audit row per save", async () => {
+		const admin = seededUser("admin");
+		await _setModuleGrants(admin, {
+			userId: "seed-user-member",
+			grants: { ...none, services: "edit", calendar: "view" },
+		});
+		let rows = await db.moduleGrant.findMany({
+			where: { userId: "seed-user-member" },
+			orderBy: { module: "asc" },
+		});
+		expect(rows.map((r) => [r.module, r.level])).toEqual([
+			["services", "edit"],
+			["calendar", "view"],
+		]);
+
+		await _setModuleGrants(admin, {
+			userId: "seed-user-member",
+			grants: { ...none, services: "manage" },
+		});
+		rows = await db.moduleGrant.findMany({
+			where: { userId: "seed-user-member" },
+		});
+		expect(rows.map((r) => [r.module, r.level])).toEqual([
+			["services", "manage"],
+		]);
+
+		const audits = await db.auditLog.findMany({
+			where: { action: "user.grants_changed", entityId: "seed-user-member" },
+		});
+		expect(audits).toHaveLength(2);
+	});
+
+	it("saving the same access twice writes no second audit row", async () => {
+		const admin = seededUser("admin");
+		const input = {
+			userId: "seed-user-member",
+			grants: { ...none, people: "view" },
+		};
+		await _setModuleGrants(admin, input);
+		const second = await _setModuleGrants(admin, input);
+		expect(second.changed).toBe(false);
+		expect(
+			await db.auditLog.count({ where: { action: "user.grants_changed" } }),
+		).toBe(1);
+	});
+
+	it("non-admins cannot change access", async () => {
+		await expect(
+			_setModuleGrants(seededUser("planner"), {
+				userId: "seed-user-member",
+				grants: { ...none, services: "manage" },
+			}),
+		).rejects.toMatchObject({ code: "FORBIDDEN" });
 	});
 });

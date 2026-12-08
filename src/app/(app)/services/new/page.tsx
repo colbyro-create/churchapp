@@ -19,7 +19,7 @@ export default async function NewServicePage() {
 	const defaultCampus = campuses.find((c) => c.isDefault) ?? campuses[0];
 
 	return (
-		<main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-8">
+		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
 			<div>
 				<Link
 					href="/services"
@@ -31,8 +31,7 @@ export default async function NewServicePage() {
 					New service
 				</h1>
 				<p className="text-muted-foreground text-xs">
-					Creates an event + an attached service plan. Times are interpreted in
-					the selected campus's timezone.
+					Creates an event + an attached service plan.
 				</p>
 			</div>
 
@@ -53,24 +52,34 @@ export default async function NewServicePage() {
 					/>
 				</div>
 
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-campus" className="font-medium text-sm">
-						Campus
-					</label>
-					<select
-						id="svc-campus"
+				{/* One location: the campus picker only appears if a second
+				    campus is ever added (docs/07 — keep campus_id, hide pickers). */}
+				{campuses.length <= 1 ? (
+					<input
+						type="hidden"
 						name="campusId"
-						required
-						defaultValue={defaultCampus?.id ?? ""}
-						className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-					>
-						{campuses.map((c) => (
-							<option key={c.id} value={c.id}>
-								{c.name} ({c.timezone})
-							</option>
-						))}
-					</select>
-				</div>
+						value={defaultCampus?.id ?? ""}
+					/>
+				) : (
+					<div className="flex flex-col gap-1">
+						<label htmlFor="svc-campus" className="font-medium text-sm">
+							Campus
+						</label>
+						<select
+							id="svc-campus"
+							name="campusId"
+							required
+							defaultValue={defaultCampus?.id ?? ""}
+							className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+						>
+							{campuses.map((c) => (
+								<option key={c.id} value={c.id}>
+									{c.name} ({c.timezone})
+								</option>
+							))}
+						</select>
+					</div>
+				)}
 
 				<div className="flex flex-col gap-1">
 					<label htmlFor="svc-startsAt" className="font-medium text-sm">

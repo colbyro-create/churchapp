@@ -43,7 +43,10 @@ describe("_updateUserRole — validation (admin, no DB hit)", () => {
 
 	it("rejects unknown role", async () => {
 		await expect(
-			_updateUserRole(admin, { userId: "seed-user-member", newRole: "staff" }),
+			_updateUserRole(admin, {
+				userId: "seed-user-member",
+				newRole: "superuser",
+			}),
 		).rejects.toThrow(ZodError);
 	});
 

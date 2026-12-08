@@ -15,7 +15,7 @@ export default async function SearchPage({
 }) {
 	const user = await getCurrentUser();
 	const { q } = await searchParams;
-	const canSearchPeople = can(user, "dashboard.leader_cards");
+	const canSearchPeople = can(user, "people.read");
 	if (q?.trim() && canSearchPeople) {
 		redirect(`/people?q=${encodeURIComponent(q.trim())}`);
 	}

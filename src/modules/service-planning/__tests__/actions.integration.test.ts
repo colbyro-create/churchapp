@@ -11,14 +11,14 @@
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError } from "@/lib/auth/errors";
-import type { AppRole, AppUser } from "@/lib/auth/get-current-user";
+import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _createService, _softDeleteService, _updateService } from "../actions";
 import { _assignPerson, _respondToAssignment } from "../assignments/actions";
 import { _addPlanItem, _reorderPlanItem } from "../items/actions";
 
-function seededUser(role: AppRole): AppUser {
+function seededUser(role: "admin" | "planner" | "member"): AppUser {
 	const byRole = {
 		admin: { id: "seed-user-admin", personId: "seed-person-admin" },
 		planner: { id: "seed-user-planner", personId: "seed-person-planner" },

@@ -6,7 +6,7 @@
 
 import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
-import { requirePermission } from "@/lib/auth/permissions";
+import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { daysUntilNextBirthday, isProtectedMinor } from "./dates";
 
@@ -26,13 +26,14 @@ export type PlanForecastRow = {
 	assignmentCount: number;
 };
 
-const canSeeMinors = (user: AppUser) => user.role === "admin";
+const canSeeMinors = (user: AppUser) => can(user, "people.read_minors");
 
 export async function listUpcomingBirthdays(
 	user: AppUser,
 	{ withinDays = 30, today = new Date() } = {},
 ): Promise<BirthdayRow[]> {
 	requirePermission(user, "dashboard.leader_cards");
+	requirePermission(user, "people.read");
 	const people = await db.person.findMany({
 		where: { deletedAt: null, birthdate: { not: null } },
 		select: { id: true, firstName: true, lastName: true, birthdate: true },
@@ -54,6 +55,7 @@ export async function listNewProfiles(
 	{ withinDays = 30, today = new Date() } = {},
 ): Promise<{ total: number; recent: NewProfileRow[] }> {
 	requirePermission(user, "dashboard.leader_cards");
+	requirePermission(user, "people.read");
 	const since = new Date(today.getTime() - withinDays * 24 * 60 * 60 * 1000);
 	const people = await db.person.findMany({
 		where: { deletedAt: null, createdAt: { gte: since } },
@@ -85,6 +87,7 @@ export async function listPlansForecast(
 	{ today = new Date() } = {},
 ): Promise<PlanForecastRow[]> {
 	requirePermission(user, "dashboard.leader_cards");
+	requirePermission(user, "serviceplan.read");
 	const plans = await db.servicePlan.findMany({
 		where: {
 			deletedAt: null,

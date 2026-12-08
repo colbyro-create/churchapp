@@ -10,8 +10,9 @@ export default async function BrowsePage() {
 	const user = await getCurrentUser();
 	// A tile links only when its module exists AND this person may open it.
 	const allowed: Record<string, boolean> = {
-		people: can(user, "dashboard.leader_cards"),
-		services: can(user, "serviceplan.create"),
+		// No resource → true only with directory-wide / module-wide access.
+		people: can(user, "people.read"),
+		services: can(user, "serviceplan.read"),
 		account: user.role === "admin",
 	};
 	return (

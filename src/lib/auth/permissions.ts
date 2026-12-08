@@ -13,12 +13,20 @@
 // docs/04 § "Why a matrix, not a decorator / policy-class-per-entity".
 
 import { ForbiddenError } from "./errors";
-import type { AppRole, AppUser } from "./get-current-user";
+import type {
+	AppModule,
+	AppRole,
+	AppUser,
+	GrantLevel,
+} from "./get-current-user";
 
 // ─── Permissions ────────────────────────────────────────────────────────────
 
 export type Permission =
+	/** Directory-wide without a resource; members/volunteers: self + own household (scoped). */
 	| "people.read"
+	/** See people 18 and under outside your own household (admins + staff only). */
+	| "people.read_minors"
 	| "people.create"
 	| "people.update"
 	| "people.delete"
@@ -48,6 +56,16 @@ export type Permission =
 /** Shape required to evaluate resource-scoped `people.update` (member → own). */
 export type PersonResource = { id: string; userId: string | null };
 
+/**
+ * Shape for resource-scoped `people.read` / `household.read`: the person and
+ * the ids of everyone in their household (empty if none). Allowed when the
+ * viewer is that person or lives in that household.
+ */
+export type PersonReadResource = {
+	id: string;
+	householdPersonIds: ReadonlyArray<string>;
+};
+
 /** Shape required to evaluate resource-scoped `serviceplan.read` (member → assigned). */
 export type PlanResource = {
 	id: string;
@@ -58,14 +76,40 @@ export type PlanResource = {
 export type AssignmentResource = { personId: string };
 
 // ─── Matrix ─────────────────────────────────────────────────────────────────
+//
+// Roles (docs/07 § 3.4): admin, staff, leader, volunteer, member, plus legacy
+// `planner` (= leader with Services access, kept as fixed booleans).
+// Leaders and volunteers get module access from `user.grants` (module_grants
+// table); volunteers are capped at read-only whatever their grant says.
 
 type ResourcePredicate = (user: AppUser, resource: unknown) => boolean;
 type MatrixEntry = boolean | ResourcePredicate;
+
+const LEVEL_RANK: Record<GrantLevel, number> = { view: 1, edit: 2, manage: 3 };
+
+/** True when the user holds at least `level` on `module`. Ignores the resource. */
+const grant =
+	(module: AppModule, level: GrantLevel): ResourcePredicate =>
+	(user) => {
+		const held = user.grants?.[module];
+		return held !== undefined && LEVEL_RANK[held] >= LEVEL_RANK[level];
+	};
+
+const anyOf =
+	(...preds: ResourcePredicate[]): ResourcePredicate =>
+	(user, resource) =>
+		preds.some((p) => p(user, resource));
 
 const isOwnPerson: ResourcePredicate = (user, resource) => {
 	const r = resource as PersonResource | undefined;
 	if (!r) return false;
 	return r.userId !== null && r.userId === user.id;
+};
+
+const isSelfOrHousehold: ResourcePredicate = (user, resource) => {
+	const r = resource as PersonReadResource | undefined;
+	if (!r || user.personId === null) return false;
+	return r.id === user.personId || r.householdPersonIds.includes(user.personId);
 };
 
 const isAssignedToPlan: ResourcePredicate = (user, resource) => {
@@ -83,6 +127,7 @@ const isOwnAssignment: ResourcePredicate = (user, resource) => {
 const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 	admin: {
 		"people.read": true,
+		"people.read_minors": true,
 		"people.create": true,
 		"people.update": true,
 		"people.delete": true,
@@ -105,8 +150,37 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
 	},
+	// Read all people; edit people; manage calendar (and later registrations).
+	// Services by grant. No role changes, no audit log.
+	staff: {
+		"people.read": true,
+		"people.read_minors": true,
+		"people.create": true,
+		"people.update": true,
+		"people.delete": false,
+		"household.read": true,
+		"household.manage": true,
+		"campus.read": true,
+		"campus.manage": false,
+		"event.read": true,
+		"event.create": true,
+		"event.update": true,
+		"event.delete": true,
+		"serviceplan.read": true,
+		"serviceplan.create": grant("services", "edit"),
+		"serviceplan.update": grant("services", "edit"),
+		"serviceplan.delete": grant("services", "manage"),
+		"serviceplan.assign": grant("services", "edit"),
+		"assignment.respond": anyOf(isOwnAssignment, grant("services", "edit")),
+		"user.role_change": false,
+		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": true,
+	},
+	// Legacy role: leader with Services access. Fixed booleans, never minors.
 	planner: {
 		"people.read": true,
+		"people.read_minors": false,
 		"people.create": true,
 		"people.update": true,
 		"people.delete": false,
@@ -129,12 +203,71 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
 	},
-	member: {
-		"people.read": true,
+	// Only the modules they're granted. Services editors can see people so
+	// they can schedule them. Never minors outside their own household.
+	leader: {
+		"people.read": anyOf(
+			isSelfOrHousehold,
+			grant("people", "view"),
+			grant("services", "edit"),
+		),
+		"people.read_minors": false,
+		"people.create": grant("people", "edit"),
+		"people.update": anyOf(isOwnPerson, grant("people", "edit")),
+		"people.delete": false,
+		"household.read": anyOf(isSelfOrHousehold, grant("people", "view")),
+		"household.manage": grant("people", "edit"),
+		"campus.read": true,
+		"campus.manage": false,
+		"event.read": true,
+		"event.create": grant("calendar", "edit"),
+		"event.update": grant("calendar", "edit"),
+		"event.delete": grant("calendar", "manage"),
+		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
+		"serviceplan.create": grant("services", "edit"),
+		"serviceplan.update": grant("services", "edit"),
+		"serviceplan.delete": grant("services", "manage"),
+		"serviceplan.assign": grant("services", "edit"),
+		"assignment.respond": anyOf(isOwnAssignment, grant("services", "edit")),
+		"user.role_change": false,
+		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": true,
+	},
+	// Own schedule + profile; read-only access to modules they serve in.
+	volunteer: {
+		"people.read": anyOf(isSelfOrHousehold, grant("people", "view")),
+		"people.read_minors": false,
 		"people.create": false,
 		"people.update": isOwnPerson,
 		"people.delete": false,
-		"household.read": true,
+		"household.read": isSelfOrHousehold,
+		"household.manage": false,
+		"campus.read": true,
+		"campus.manage": false,
+		"event.read": true,
+		"event.create": false,
+		"event.update": false,
+		"event.delete": false,
+		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
+		"serviceplan.create": false,
+		"serviceplan.update": false,
+		"serviceplan.delete": false,
+		"serviceplan.assign": false,
+		"assignment.respond": isOwnAssignment,
+		"user.role_change": false,
+		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": false,
+	},
+	// Own information and own household only — no directory.
+	member: {
+		"people.read": isSelfOrHousehold,
+		"people.read_minors": false,
+		"people.create": false,
+		"people.update": isOwnPerson,
+		"people.delete": false,
+		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"campus.read": true,
 		"campus.manage": false,

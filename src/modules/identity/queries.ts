@@ -6,7 +6,11 @@
 // If a more granular `user.read` permission ever appears, swap it in.
 
 import "server-only";
-import type { AppRole, AppUser } from "@/lib/auth/get-current-user";
+import type {
+	AppRole,
+	AppUser,
+	ModuleGrants,
+} from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 
@@ -18,11 +22,12 @@ export type UserRow = {
 	role: AppRole;
 	createdAt: Date;
 	person: { id: string } | null;
+	grants: ModuleGrants;
 };
 
 export async function listUsers(user: AppUser): Promise<UserRow[]> {
 	requirePermission(user, "user.role_change");
-	return db.user.findMany({
+	const rows = await db.user.findMany({
 		where: { deletedAt: null },
 		orderBy: [{ role: "asc" }, { email: "asc" }],
 		select: {
@@ -33,6 +38,13 @@ export async function listUsers(user: AppUser): Promise<UserRow[]> {
 			role: true,
 			createdAt: true,
 			person: { select: { id: true } },
+			moduleGrants: { select: { module: true, level: true } },
 		},
 	});
+	return rows.map(({ moduleGrants, ...row }) => ({
+		...row,
+		grants: Object.fromEntries(
+			moduleGrants.map((g) => [g.module, g.level]),
+		) as ModuleGrants,
+	}));
 }

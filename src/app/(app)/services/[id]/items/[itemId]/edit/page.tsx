@@ -60,7 +60,7 @@ export default async function EditPlanItemPage({
 		: null;
 
 	return (
-		<main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 p-8">
+		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
 			<div>
 				<Link
 					href={`/services/${planId}`}

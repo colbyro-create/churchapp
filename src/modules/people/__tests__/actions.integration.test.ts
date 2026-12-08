@@ -7,13 +7,13 @@
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError, NotFoundError } from "@/lib/auth/errors";
-import type { AppRole, AppUser } from "@/lib/auth/get-current-user";
+import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _createPerson, _softDeletePerson, _updatePerson } from "../actions";
 
 // Seeded user/person IDs are stable; see prisma/seed-fixtures.ts.
-function seededUser(role: AppRole): AppUser {
+function seededUser(role: "admin" | "planner" | "member"): AppUser {
 	const byRole = {
 		admin: { id: "seed-user-admin", personId: "seed-person-admin" },
 		planner: { id: "seed-user-planner", personId: "seed-person-planner" },

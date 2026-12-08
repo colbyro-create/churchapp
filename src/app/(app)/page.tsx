@@ -59,12 +59,15 @@ export default async function HomePage() {
 	const user = await getCurrentUser();
 	const now = new Date();
 	const leader = can(user, "dashboard.leader_cards");
+	// Leader cards also need access to the data behind them.
+	const seesPeople = leader && can(user, "people.read");
+	const seesPlans = leader && can(user, "serviceplan.read");
 
 	const [myAssignments, birthdays, newProfiles, forecast] = await Promise.all([
 		listMyAssignments(user),
-		leader ? listUpcomingBirthdays(user, { today: now }) : null,
-		leader ? listNewProfiles(user, { today: now }) : null,
-		leader ? listPlansForecast(user, { today: now }) : null,
+		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
+		seesPeople ? listNewProfiles(user, { today: now }) : null,
+		seesPlans ? listPlansForecast(user, { today: now }) : null,
 	]);
 	const updated = `Updated ${now.toLocaleTimeString("en-US", {
 		hour: "numeric",

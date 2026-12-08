@@ -2,11 +2,14 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { AppRole, ModuleGrants } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { siteOrigin } from "@/lib/site-origin";
 import {
+	revokeInviteFormAction,
 	setModuleGrantsFormAction,
 	updateUserRoleFormAction,
 } from "@/modules/identity/actions";
-import { listUsers } from "@/modules/identity/queries";
+import { InviteForm } from "@/modules/identity/components/invite-form";
+import { listPendingInvites, listUsers } from "@/modules/identity/queries";
 import { APP_MODULES } from "@/modules/identity/schema";
 
 export const dynamic = "force-dynamic";
@@ -110,7 +113,16 @@ function GrantsForm({
 
 export default async function AdminUsersPage() {
 	const viewer = await getCurrentUser();
-	const users = await listUsers(viewer);
+	const [users, invites, origin] = await Promise.all([
+		listUsers(viewer),
+		listPendingInvites(viewer),
+		siteOrigin(),
+	]);
+	const dateFmt = new Intl.DateTimeFormat("en-US", {
+		month: "short",
+		day: "numeric",
+		timeZone: "America/Chicago",
+	});
 
 	return (
 		<main className="flex flex-col gap-4">
@@ -122,6 +134,54 @@ export default async function AdminUsersPage() {
 					admin.
 				</p>
 			</div>
+
+			<section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+				<div>
+					<h3 className="font-heading font-semibold">Invite someone</h3>
+					<p className="text-muted-foreground text-sm">
+						Staff, leaders and volunteers join by invite. When they sign in with
+						this email, their account gets the role you pick here. Invites last
+						14 days.
+					</p>
+				</div>
+				<InviteForm origin={origin} />
+				{invites.length > 0 ? (
+					<div className="flex flex-col gap-2 border-border border-t pt-3">
+						<p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+							Waiting to join
+						</p>
+						<ul className="flex flex-col gap-2">
+							{invites.map((i) => (
+								<li
+									key={i.id}
+									className="flex flex-wrap items-center gap-2 text-sm"
+								>
+									<span className="min-w-0 flex-1 truncate">{i.email}</span>
+									<span
+										className={`rounded-full px-2.5 py-0.5 font-medium text-xs ${ROLE_CLASS[i.role]}`}
+									>
+										{ROLE_LABEL[i.role]}
+									</span>
+									<span className="text-muted-foreground text-xs">
+										until {dateFmt.format(i.expiresAt)}
+									</span>
+									<form action={revokeInviteFormAction}>
+										<input type="hidden" name="inviteId" value={i.id} />
+										<Button
+											type="submit"
+											size="sm"
+											variant="ghost"
+											aria-label={`Cancel invite for ${i.email}`}
+										>
+											Cancel
+										</Button>
+									</form>
+								</li>
+							))}
+						</ul>
+					</div>
+				) : null}
+			</section>
 
 			<ul className="flex flex-col gap-3">
 				{users.map((u) => {

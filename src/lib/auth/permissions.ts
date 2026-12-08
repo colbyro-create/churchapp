@@ -45,6 +45,8 @@ export type Permission =
 	| "serviceplan.assign"
 	| "assignment.respond"
 	| "user.role_change"
+	/** Invite someone to a leader-app role by email (admin only). */
+	| "user.invite"
 	| "audit.read"
 	/** Change your OWN sign-in password (self-service; no resource). */
 	| "account.password_change"
@@ -146,6 +148,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.assign": true,
 		"assignment.respond": true,
 		"user.role_change": true,
+		"user.invite": true,
 		"audit.read": true,
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
@@ -173,6 +176,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.assign": grant("services", "edit"),
 		"assignment.respond": anyOf(isOwnAssignment, grant("services", "edit")),
 		"user.role_change": false,
+		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
@@ -199,6 +203,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.assign": true,
 		"assignment.respond": true,
 		"user.role_change": false,
+		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
@@ -230,6 +235,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.assign": grant("services", "edit"),
 		"assignment.respond": anyOf(isOwnAssignment, grant("services", "edit")),
 		"user.role_change": false,
+		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
@@ -256,6 +262,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.assign": false,
 		"assignment.respond": isOwnAssignment,
 		"user.role_change": false,
+		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
 		"dashboard.leader_cards": false,
@@ -282,6 +289,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.assign": false,
 		"assignment.respond": isOwnAssignment,
 		"user.role_change": false,
+		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
 		"dashboard.leader_cards": false,

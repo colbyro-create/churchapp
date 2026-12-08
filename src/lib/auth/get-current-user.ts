@@ -24,6 +24,7 @@ import { cookies } from "next/headers";
 import { audit } from "@/lib/audit/log";
 import { decideAuthLink } from "@/lib/auth/auth-link";
 import { UnauthorizedError } from "@/lib/auth/errors";
+import { provisionUserFromAuth } from "@/lib/auth/provision-user";
 import { db } from "@/lib/db";
 import { isSupabaseAuthEnabled } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -184,28 +185,15 @@ async function resolveSupabaseBackedUser(): Promise<AppUser> {
 	} else if (decision.kind === "create") {
 		const meta = (authUser.user_metadata ?? {}) as Record<string, unknown>;
 		const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-		row = await db.$transaction(async (tx) => {
-			const created = await tx.user.create({
-				data: {
-					authUserId: authUser.id,
-					email,
-					firstName: text(meta.first_name),
-					lastName: text(meta.last_name),
-					role: "member",
-				},
-				select: USER_SELECT,
-			});
-			await audit(
-				{
-					actorUserId: created.id,
-					action: "user.self_signup",
-					entityType: "User",
-					entityId: created.id,
-				},
-				tx,
-			);
-			return created;
-		});
+		row = await provisionUserFromAuth(
+			{
+				authUserId: authUser.id,
+				email,
+				firstName: text(meta.first_name),
+				lastName: text(meta.last_name),
+			},
+			USER_SELECT,
+		);
 	} else {
 		throw new UnauthorizedError();
 	}

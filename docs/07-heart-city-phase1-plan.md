@@ -272,3 +272,10 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
   - New `people.read_minors` (admin + staff). For everyone else, people 18 and under outside their own household are left out of lists, return "not found" on their page, and are hidden from a parent's household list. The same rule now drives the dashboard cards (previously admin-only).
 - **Browse/Search:** the People tile and search need `people.read`; the Services tile needs `serviceplan.read`.
 - **Not yet:** invites (the next step), two-step verification for staff, Registrations module itself.
+
+## 12. Step 1 continued — invite-only leader accounts (Dec 9, 2026)
+
+- **`invites` table** (email lowercased, role, invited by, expires at = 14 days, accepted at/by, revoked at; RLS on). Migration `20261209000000_invites`.
+- **Account settings → Users & roles → Invite someone:** email + role (staff, leader, volunteer, admin). Permission `user.invite` (admin only). A newer invite for the same email cancels the older one. Emails that already have an account are refused (change their role instead). Pending invites are listed with a Cancel button.
+- **Joining:** the admin copies a ready-made message (sign-in link + "Email me a sign-in code" with that email). On first sign-in with that confirmed email, `provisionUserFromAuth()` (`src/lib/auth/provision-user.ts`) creates the account with the invited role and marks the invite accepted. Without an invite, the account is a member, as before.
+- **Not yet:** sending the invite email automatically (needs Resend on heartcitychurch.net or a Supabase service key); two-step verification for staff.

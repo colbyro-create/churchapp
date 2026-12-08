@@ -83,6 +83,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |
 | `assignment.respond` | ✅ | 🔒 / G:services edit | ✅ | 🔒 / G:services edit | 🔒 | 🔒 | 🔒 = their own assignment. |
 | `user.role_change` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Also gates editing module grants. Audit-logged (`user.role_changed`, `user.grants_changed`). |
+| `user.invite` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Invite someone by email into admin/staff/leader/volunteer. Audit-logged (`user.invited`, `user.invite_revoked`, `user.invite_accepted`). |
 | `audit.read` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | |
 | `account.password_change` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Self-service. Heart City Step 1. |
 | `dashboard.leader_cards` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | Leader Home cards. Each card also needs read access to its data (`people.read` / `serviceplan.read`). |

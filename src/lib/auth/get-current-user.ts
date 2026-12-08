@@ -28,7 +28,18 @@ import { db } from "@/lib/db";
 import { isSupabaseAuthEnabled } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export type AppRole = "admin" | "planner" | "member";
+export type AppRole =
+	| "admin"
+	| "staff"
+	| "planner"
+	| "leader"
+	| "volunteer"
+	| "member";
+
+export type AppModule = "people" | "services" | "calendar" | "registrations";
+export type GrantLevel = "view" | "edit" | "manage";
+/** Per-module access from the `module_grants` table (docs/07 § 3.4). */
+export type ModuleGrants = Partial<Record<AppModule, GrantLevel>>;
 
 export type AppUser = {
 	id: string;
@@ -41,11 +52,16 @@ export type AppUser = {
 	email: string;
 	campusId: string | null;
 	personId: string | null;
+	/** Module grants on top of the role (empty for most people). */
+	grants?: ModuleGrants;
 };
 
 // IDs match prisma/seed-fixtures.ts so the dev-stub user resolves to a real
 // row when the seeded DB is running.
-const DEV_USERS: Record<AppRole, AppUser> = {
+// The dev stub only offers the three seeded roles.
+type DevRole = "admin" | "planner" | "member";
+
+const DEV_USERS: Record<DevRole, AppUser> = {
 	admin: {
 		id: "seed-user-admin",
 		clerkId: null,
@@ -78,7 +94,7 @@ const DEV_USERS: Record<AppRole, AppUser> = {
 	},
 };
 
-function isAppRole(value: string | undefined): value is AppRole {
+function isDevRole(value: string | undefined): value is DevRole {
 	return value === "admin" || value === "planner" || value === "member";
 }
 
@@ -102,6 +118,7 @@ const USER_SELECT = {
 	campusId: true,
 	deletedAt: true,
 	person: { select: { id: true } },
+	moduleGrants: { select: { module: true, level: true } },
 } as const;
 
 /**
@@ -203,6 +220,9 @@ async function resolveSupabaseBackedUser(): Promise<AppUser> {
 		email: row.email,
 		campusId: row.campusId,
 		personId: row.person?.id ?? null,
+		grants: Object.fromEntries(
+			row.moduleGrants.map((g) => [g.module, g.level]),
+		) as ModuleGrants,
 	};
 }
 
@@ -213,7 +233,7 @@ export async function getCurrentUser(): Promise<AppUser> {
 	if (!inProd) {
 		const cookieRole = await readDevAuthCookie();
 		if (cookieRole) {
-			if (!isAppRole(cookieRole)) {
+			if (!isDevRole(cookieRole)) {
 				throw new Error(
 					`getCurrentUser: dev-auth-as="${cookieRole}" is not valid. Use admin, planner, or member.`,
 				);
@@ -234,7 +254,7 @@ export async function getCurrentUser(): Promise<AppUser> {
 		);
 	}
 	const raw = process.env.DEV_AUTH_AS ?? "admin";
-	if (!isAppRole(raw)) {
+	if (!isDevRole(raw)) {
 		throw new Error(
 			`getCurrentUser: DEV_AUTH_AS="${raw}" is not valid. Use admin, planner, or member.`,
 		);

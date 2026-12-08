@@ -61,30 +61,31 @@ Permissions are named `<resource>.<action>`. The helper signature is `requirePer
 
 Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition holds.
 
-| Permission | admin | planner | member | Notes |
-|---|:---:|:---:|:---:|---|
-| `people.read` | ✅ | ✅ | ✅ | Everyone can see the directory in MVP. Post-MVP: scope by campus. |
-| `people.create` | ✅ | ✅ | ❌ | |
-| `people.update` | ✅ | ✅ | 🔒 | Member can update **their own** Person record only. |
-| `people.delete` | ✅ | ❌ | ❌ | Soft delete. Hard delete admin-only via a separate path. |
-| `household.read` | ✅ | ✅ | ✅ | |
-| `household.manage` | ✅ | ✅ | ❌ | create/update/delete |
-| `campus.read` | ✅ | ✅ | ✅ | |
-| `campus.manage` | ✅ | ❌ | ❌ | |
-| `event.read` | ✅ | ✅ | ✅ | |
-| `event.create` | ✅ | ✅ | ❌ | |
-| `event.update` | ✅ | ✅ | ❌ | |
-| `event.delete` | ✅ | ❌ | ❌ | |
-| `serviceplan.read` | ✅ | ✅ | 🔒 | Member: only plans they're assigned to. |
-| `serviceplan.create` | ✅ | ✅ | ❌ | |
-| `serviceplan.update` | ✅ | ✅ | ❌ | |
-| `serviceplan.delete` | ✅ | ❌ | ❌ | |
-| `serviceplan.assign` | ✅ | ✅ | ❌ | Add/remove people on plan positions. |
-| `assignment.respond` | ✅ | ✅ | 🔒 | Member: only their own assignment. |
-| `user.role_change` | ✅ | ❌ | ❌ | Sensitive — audit-logged. |
-| `audit.read` | ✅ | ❌ | ❌ | |
-| `account.password_change` | ✅ | ✅ | ✅ | Self-service: change your own sign-in password (Supabase Auth). Heart City Step 1. |
-| `dashboard.leader_cards` | ✅ | ✅ | ❌ | Leader Home cards (birthdays, new profiles, plans forecast). Non-admins never see people 18 and under there. Heart City Step 2. |
+> **Heart City Step 3 (Dec 2026):** six roles. `src/lib/auth/permissions.ts` + `permissions.test.ts` are the source of truth; this table mirrors them.
+> 🔒 = allowed only when the resource condition holds. **G:x** = allowed with a module grant of at least level *x* (view < edit < manage) from the `module_grants` table, set in Account settings → Users & roles. Volunteers' grants are capped at view.
+
+| Permission | admin | staff | planner (legacy) | leader | volunteer | member | Notes |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
+| `people.read` | ✅ | ✅ | ✅ | 🔒 / G:people view / G:services edit | 🔒 / G:people view | 🔒 | 🔒 = self + own household. Without a resource (the directory) only ✅/grant holders pass. |
+| `people.read_minors` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | People 18 and under outside your own household. Everyone else gets "not found". |
+| `people.create` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | |
+| `people.update` | ✅ | ✅ | ✅ | 🔒 / G:people edit | 🔒 | 🔒 | 🔒 = their own Person record. |
+| `people.delete` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Soft delete. |
+| `household.read` | ✅ | ✅ | ✅ | 🔒 / G:people view | 🔒 | 🔒 | 🔒 = own household. |
+| `household.manage` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | |
+| `campus.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
+| `campus.manage` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | |
+| `event.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
+| `event.create` / `event.update` | ✅ | ✅ | ✅ | G:calendar edit | ❌ | ❌ | |
+| `event.delete` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | |
+| `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
+| `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
+| `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |
+| `assignment.respond` | ✅ | 🔒 / G:services edit | ✅ | 🔒 / G:services edit | 🔒 | 🔒 | 🔒 = their own assignment. |
+| `user.role_change` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Also gates editing module grants. Audit-logged (`user.role_changed`, `user.grants_changed`). |
+| `audit.read` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | |
+| `account.password_change` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Self-service. Heart City Step 1. |
+| `dashboard.leader_cards` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | Leader Home cards. Each card also needs read access to its data (`people.read` / `serviceplan.read`). |
 
 ### Enforcement rules
 

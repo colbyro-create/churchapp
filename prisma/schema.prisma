@@ -32,6 +32,26 @@ enum Role {
   admin
   planner
   member
+  // Heart City Step 3 (docs/07 § 3.4). `planner` stays as legacy
+  // "leader with Services access".
+  staff
+  leader
+  volunteer
+}
+
+/// Modules a leader/volunteer can be granted access to (docs/07 § 3.4).
+enum AppModule {
+  people
+  services
+  calendar
+  registrations
+}
+
+/// view < edit < manage
+enum GrantLevel {
+  view
+  edit
+  manage
 }
 
 enum Gender {
@@ -112,6 +132,7 @@ model User {
   createdServicePlans ServicePlan[]    @relation("ServicePlanCreator")
   uploadedAttachments SongAttachment[]
   auditEntries        AuditLog[]
+  moduleGrants        ModuleGrant[]
 
   @@index([role])
   @@index([deletedAt])
@@ -398,4 +419,20 @@ model AuditLog {
   @@index([createdAt])
   @@index([action])
   @@map("audit_log")
+}
+
+/// Per-person module access on top of the role's defaults (docs/07 § 3.4).
+/// One row per (user, module). Changes are audit-logged.
+model ModuleGrant {
+  id        String     @id @default(cuid())
+  userId    String     @map("user_id")
+  module    AppModule
+  level     GrantLevel
+  createdAt DateTime   @default(now()) @map("created_at")
+  updatedAt DateTime   @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, module])
+  @@map("module_grants")
 }

@@ -28,15 +28,19 @@ export default async function PersonDetailPage({
 		userId: person.userId,
 	});
 	const canDelete = can(user, "people.delete");
+	// Members/volunteers have no directory — send them back home instead.
+	const back = can(user, "people.read")
+		? { href: "/people", label: "People" }
+		: { href: "/", label: "Home" };
 
 	return (
 		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
 			<div className="flex items-baseline gap-6">
 				<Link
-					href="/people"
+					href={back.href}
 					className="text-muted-foreground text-sm hover:underline"
 				>
-					← People
+					← {back.label}
 				</Link>
 				<h1 className="font-semibold text-2xl tracking-tight">
 					{person.firstName} {person.lastName}

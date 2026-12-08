@@ -1,119 +1,205 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import type { AppRole } from "@/lib/auth/get-current-user";
+import type { AppRole, ModuleGrants } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { updateUserRoleFormAction } from "@/modules/identity/actions";
+import {
+	setModuleGrantsFormAction,
+	updateUserRoleFormAction,
+} from "@/modules/identity/actions";
 import { listUsers } from "@/modules/identity/queries";
+import { APP_MODULES } from "@/modules/identity/schema";
 
 export const dynamic = "force-dynamic";
 
 const ROLE_LABEL: Record<AppRole, string> = {
 	admin: "Admin",
-	planner: "Planner",
+	staff: "Staff",
+	planner: "Planner (legacy)",
+	leader: "Leader",
+	volunteer: "Volunteer",
 	member: "Member",
 };
 
+const ROLE_HELP: Record<AppRole, string> = {
+	admin: "Everything, including roles and the audit log.",
+	staff: "All people (including children), calendar. Services by access below.",
+	planner: "Older role: a leader with Services access.",
+	leader: "Only the areas given below.",
+	volunteer: "Own schedule and profile; view-only for the areas below.",
+	member: "Own info and household only.",
+};
+
 const ROLE_CLASS: Record<AppRole, string> = {
-	admin: "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200",
-	planner: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+	admin: "bg-hc-sun/20 text-hc-sun",
+	staff: "bg-hc-coral/20 text-hc-coral",
+	planner: "bg-primary/15 text-primary",
+	leader: "bg-primary/15 text-primary",
+	volunteer: "bg-primary/10 text-primary",
 	member: "bg-muted text-muted-foreground",
 };
+
+const ROLE_CHOICES: AppRole[] = [
+	"admin",
+	"staff",
+	"leader",
+	"volunteer",
+	"member",
+];
+
+/** Roles whose access depends on module grants. */
+const USES_GRANTS: ReadonlySet<AppRole> = new Set([
+	"staff",
+	"leader",
+	"volunteer",
+]);
+
+const MODULE_LABEL: Record<(typeof APP_MODULES)[number], string> = {
+	people: "People",
+	services: "Services",
+	calendar: "Calendar",
+	registrations: "Registrations",
+};
+
+const selectClass =
+	"h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+function GrantsForm({
+	userId,
+	email,
+	grants,
+}: {
+	userId: string;
+	email: string;
+	grants: ModuleGrants;
+}) {
+	return (
+		<form
+			action={setModuleGrantsFormAction}
+			className="flex flex-col gap-3 border-border border-t pt-3"
+		>
+			<input type="hidden" name="userId" value={userId} />
+			<p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+				Access to areas
+			</p>
+			<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+				{APP_MODULES.map((m) => (
+					<label key={m} className="flex flex-col gap-1 text-sm">
+						<span>{MODULE_LABEL[m]}</span>
+						<select
+							name={`grant_${m}`}
+							defaultValue={grants[m] ?? "none"}
+							aria-label={`${MODULE_LABEL[m]} access for ${email}`}
+							className={selectClass}
+						>
+							<option value="none">No access</option>
+							<option value="view">View</option>
+							<option value="edit">Edit</option>
+							<option value="manage">Manage</option>
+						</select>
+					</label>
+				))}
+			</div>
+			<div>
+				<Button type="submit" variant="outline" size="sm">
+					Save access
+				</Button>
+			</div>
+		</form>
+	);
+}
 
 export default async function AdminUsersPage() {
 	const viewer = await getCurrentUser();
 	const users = await listUsers(viewer);
 
 	return (
-		<main className="flex flex-col gap-6">
+		<main className="flex flex-col gap-4">
 			<div>
-				<h2 className="font-medium text-lg">Users</h2>
-				<p className="text-muted-foreground text-xs">
-					Change a user's role. Your own role is read-only — ask another admin
-					to change it.
+				<h2 className="font-heading font-semibold text-lg">Users & roles</h2>
+				<p className="text-muted-foreground text-sm">
+					Choose what each person can do. Leaders and volunteers only see the
+					areas you give them. You can't change your own role — ask another
+					admin.
 				</p>
 			</div>
 
-			<div className="overflow-x-auto rounded-2xl border border-border bg-card px-4">
-				<table className="w-full min-w-[36rem] border-collapse text-sm">
-					<thead>
-						<tr className="border-b text-left text-muted-foreground text-xs uppercase tracking-wide">
-							<th className="py-2 pr-4 font-medium">Email</th>
-							<th className="py-2 pr-4 font-medium">Name</th>
-							<th className="py-2 pr-4 font-medium">Current role</th>
-							<th className="py-2 pr-4 font-medium">Change to</th>
-							<th className="py-2 font-medium" />
-						</tr>
-					</thead>
-					<tbody>
-						{users.map((u) => {
-							const isSelf = u.id === viewer.id;
-							return (
-								<tr key={u.id} className="border-b last:border-b-0">
-									<td className="py-3 pr-4 font-mono text-xs">
-										{u.email}
-										{isSelf ? (
-											<span className="ml-2 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide">
-												you
-											</span>
-										) : null}
-									</td>
-									<td className="py-3 pr-4">
+			<ul className="flex flex-col gap-3">
+				{users.map((u) => {
+					const isSelf = u.id === viewer.id;
+					const name = `${u.firstName} ${u.lastName}`.trim() || u.email;
+					return (
+						<li
+							key={u.id}
+							className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
+						>
+							<div className="flex flex-wrap items-start gap-3">
+								<div className="min-w-0 flex-1">
+									<p className="font-medium">
 										{u.person ? (
 											<Link
 												href={`/people/${u.person.id}`}
 												className="hover:underline"
 											>
-												{u.firstName} {u.lastName}
+												{name}
 											</Link>
 										) : (
-											<span>
-												{u.firstName} {u.lastName}
-											</span>
+											name
 										)}
-									</td>
-									<td className="py-3 pr-4">
-										<span
-											className={`rounded px-1.5 py-0.5 font-mono text-xs ${ROLE_CLASS[u.role]}`}
-										>
-											{ROLE_LABEL[u.role]}
-										</span>
-									</td>
-									{isSelf ? (
-										<>
-											<td className="py-3 pr-4 text-muted-foreground text-xs italic">
-												self — locked
-											</td>
-											<td className="py-3" />
-										</>
-									) : (
-										<td className="py-3 pr-4" colSpan={2}>
-											<form
-												action={updateUserRoleFormAction}
-												className="flex items-center gap-2"
-											>
-												<input type="hidden" name="userId" value={u.id} />
-												<select
-													name="newRole"
-													defaultValue={u.role}
-													aria-label={`Change role for ${u.email}`}
-													className="h-8 rounded-md border border-input bg-transparent px-2 py-1 text-xs shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-												>
-													<option value="admin">Admin</option>
-													<option value="planner">Planner</option>
-													<option value="member">Member</option>
-												</select>
-												<Button type="submit" variant="outline" size="sm">
-													Save
-												</Button>
-											</form>
-										</td>
-									)}
-								</tr>
-							);
-						})}
-					</tbody>
-				</table>
-			</div>
+										{isSelf ? (
+											<span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-[10px] uppercase tracking-wide">
+												you
+											</span>
+										) : null}
+									</p>
+									<p className="truncate text-muted-foreground text-sm">
+										{u.email}
+									</p>
+								</div>
+								<span
+									className={`rounded-full px-2.5 py-0.5 font-medium text-xs ${ROLE_CLASS[u.role]}`}
+								>
+									{ROLE_LABEL[u.role]}
+								</span>
+							</div>
+
+							<p className="text-muted-foreground text-xs">
+								{ROLE_HELP[u.role]}
+							</p>
+
+							{isSelf ? null : (
+								<form
+									action={updateUserRoleFormAction}
+									className="flex flex-wrap items-center gap-2"
+								>
+									<input type="hidden" name="userId" value={u.id} />
+									<select
+										name="newRole"
+										defaultValue={u.role}
+										aria-label={`Change role for ${u.email}`}
+										className={selectClass}
+									>
+										{(u.role === "planner"
+											? [...ROLE_CHOICES, "planner" as const]
+											: ROLE_CHOICES
+										).map((r) => (
+											<option key={r} value={r}>
+												{ROLE_LABEL[r]}
+											</option>
+										))}
+									</select>
+									<Button type="submit" variant="outline" size="sm">
+										Save role
+									</Button>
+								</form>
+							)}
+
+							{USES_GRANTS.has(u.role) ? (
+								<GrantsForm userId={u.id} email={u.email} grants={u.grants} />
+							) : null}
+						</li>
+					);
+				})}
+			</ul>
 		</main>
 	);
 }

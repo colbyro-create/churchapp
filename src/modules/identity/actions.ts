@@ -17,7 +17,13 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { type UpdateUserRoleInput, updateUserRoleSchema } from "./schema";
+import {
+	APP_MODULES,
+	type SetModuleGrantsInput,
+	setModuleGrantsSchema,
+	type UpdateUserRoleInput,
+	updateUserRoleSchema,
+} from "./schema";
 
 // ─── Internal helpers ───────────────────────────────────────────────────────
 
@@ -73,6 +79,66 @@ export async function _updateUserRole(
 	});
 }
 
+/**
+ * Replace a user's module grants with the given levels ("none" removes).
+ * Admin-only (gated on `user.role_change`, same as role changes). Writes one
+ * audit entry listing what changed; no entry when nothing changed.
+ */
+export async function _setModuleGrants(
+	user: AppUser,
+	input: unknown,
+): Promise<{ id: string; changed: boolean }> {
+	requirePermission(user, "user.role_change");
+	const parsed: SetModuleGrantsInput = setModuleGrantsSchema.parse(input);
+
+	const target = await db.user.findFirst({
+		where: { id: parsed.userId, deletedAt: null },
+		select: {
+			id: true,
+			email: true,
+			moduleGrants: { select: { module: true, level: true } },
+		},
+	});
+	if (!target) throw new NotFoundError("User", parsed.userId);
+
+	const before = Object.fromEntries(
+		target.moduleGrants.map((g) => [g.module, g.level]),
+	) as Record<string, string>;
+	const changes = APP_MODULES.flatMap((module) => {
+		const from = before[module] ?? "none";
+		const to = parsed.grants[module];
+		return from === to ? [] : [{ module, from, to }];
+	});
+	if (changes.length === 0) return { id: target.id, changed: false };
+
+	await db.$transaction(async (tx) => {
+		for (const { module, to } of changes) {
+			if (to === "none") {
+				await tx.moduleGrant.deleteMany({
+					where: { userId: target.id, module },
+				});
+			} else {
+				await tx.moduleGrant.upsert({
+					where: { userId_module: { userId: target.id, module } },
+					create: { userId: target.id, module, level: to },
+					update: { level: to },
+				});
+			}
+		}
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "user.grants_changed",
+				entityType: "User",
+				entityId: target.id,
+				metadata: { email: target.email, changes },
+			},
+			tx,
+		);
+	});
+	return { id: target.id, changed: true };
+}
+
 // ─── Server action wrappers ─────────────────────────────────────────────────
 
 function stringField(formData: FormData, name: string): string {
@@ -87,6 +153,22 @@ export async function updateUserRoleFormAction(
 	await _updateUserRole(user, {
 		userId: stringField(formData, "userId"),
 		newRole: stringField(formData, "newRole"),
+	});
+	revalidatePath("/admin/users");
+}
+
+export async function setModuleGrantsFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _setModuleGrants(user, {
+		userId: stringField(formData, "userId"),
+		grants: Object.fromEntries(
+			APP_MODULES.map((m) => [
+				m,
+				stringField(formData, `grant_${m}`) || "none",
+			]),
+		),
 	});
 	revalidatePath("/admin/users");
 }

@@ -148,6 +148,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Heart City Step 2 (leader shell + My Dashboard):** `src/app/(app)/` route group with floating pill nav / phone tab bar, account menu with light/dark toggle, card-grid Home, 3×3 Browse tiles. New permission `dashboard.leader_cards`. See docs/07 § 10.
 
+**Heart City Step 3 (roles):** roles `admin, staff, planner (legacy), leader, volunteer, member`; `module_grants` table → `AppUser.grants`; matrix uses `grant(module, level)` predicates; `people.read_minors` (admin + staff only); members have no directory. Admin UI at `/admin/users`. See docs/07 § 11 and docs/04.
+
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**
 
 - ✅ `/docs` complete (six planning docs).

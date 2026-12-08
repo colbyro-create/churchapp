@@ -261,3 +261,14 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Browse.** 3×3 tiles: Calendar, Check-Ins, Giving, Groups, People, Publishing, Registrations, Services, Account settings. Only People, Services and Account settings open today (and only for people allowed); the rest say "Coming soon".
 - Tasks and Notifications are "Coming soon" pages; Search sends leaders to the People search.
 - **Inner pages polished (Dec 4):** People and Services lists are phone-friendly card lists with a "← Browse" link (title lives in the shell header); service detail stacks on phones; Account settings has pill tabs + section cards; tables in Users/Audit scroll sideways on phones. Campus picker in the service forms is hidden while there is one active campus (a hidden `campusId` is sent); the Campus row/column is gone from Services.
+
+## 11. Step 3 notes — roles + module grants (Dec 8, 2026)
+
+- **Roles:** `staff`, `leader`, `volunteer` added to the `Role` enum (additive migration `20261208000000_roles_module_grants`). `planner` stays as the legacy "leader with Services".
+- **Module grants:** `module_grants` table (`user_id`, `module` = people / services / calendar / registrations, `level` = view / edit / manage; unique per user + module; RLS on). Loaded into `AppUser.grants` by `getCurrentUser()`. Admins set them in **Account settings → Users & roles** (one card per person: role picker, plus "Access to areas" for staff/leader/volunteer). Every change is audit-logged as `user.grants_changed`.
+- **Matrix:** see docs/04. Grants never unlock admin-only permissions; volunteers are capped at view; members ignore grants.
+- **Privacy fixes that came with it:**
+  - Members no longer have a people directory. They can read only themselves and their household (`people.read` is resource-scoped for them).
+  - New `people.read_minors` (admin + staff). For everyone else, people 18 and under outside their own household are left out of lists, return "not found" on their page, and are hidden from a parent's household list. The same rule now drives the dashboard cards (previously admin-only).
+- **Browse/Search:** the People tile and search need `people.read`; the Services tile needs `serviceplan.read`.
+- **Not yet:** invites (the next step), two-step verification for staff, Registrations module itself.

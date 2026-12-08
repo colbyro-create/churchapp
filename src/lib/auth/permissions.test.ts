@@ -14,6 +14,7 @@ import {
 	can,
 	ForbiddenError,
 	type Permission,
+	type PersonReadResource,
 	type PersonResource,
 	type PlanResource,
 	requirePermission,
@@ -45,6 +46,7 @@ type Expected = boolean | "scoped";
 const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 	admin: {
 		"people.read": true,
+		"people.read_minors": true,
 		"people.create": true,
 		"people.update": true,
 		"people.delete": true,
@@ -67,8 +69,34 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
 	},
+	staff: {
+		"people.read": true,
+		"people.read_minors": true,
+		"people.create": true,
+		"people.update": true,
+		"people.delete": false,
+		"household.read": true,
+		"household.manage": true,
+		"campus.read": true,
+		"campus.manage": false,
+		"event.read": true,
+		"event.create": true,
+		"event.update": true,
+		"event.delete": true,
+		"serviceplan.read": true,
+		"serviceplan.create": "scoped",
+		"serviceplan.update": "scoped",
+		"serviceplan.delete": "scoped",
+		"serviceplan.assign": "scoped",
+		"assignment.respond": "scoped",
+		"user.role_change": false,
+		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": true,
+	},
 	planner: {
 		"people.read": true,
+		"people.read_minors": false,
 		"people.create": true,
 		"people.update": true,
 		"people.delete": false,
@@ -91,12 +119,63 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.password_change": true,
 		"dashboard.leader_cards": true,
 	},
-	member: {
-		"people.read": true,
+	leader: {
+		"people.read": "scoped",
+		"people.read_minors": false,
+		"people.create": "scoped",
+		"people.update": "scoped",
+		"people.delete": false,
+		"household.read": "scoped",
+		"household.manage": "scoped",
+		"campus.read": true,
+		"campus.manage": false,
+		"event.read": true,
+		"event.create": "scoped",
+		"event.update": "scoped",
+		"event.delete": "scoped",
+		"serviceplan.read": "scoped",
+		"serviceplan.create": "scoped",
+		"serviceplan.update": "scoped",
+		"serviceplan.delete": "scoped",
+		"serviceplan.assign": "scoped",
+		"assignment.respond": "scoped",
+		"user.role_change": false,
+		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": true,
+	},
+	volunteer: {
+		"people.read": "scoped",
+		"people.read_minors": false,
 		"people.create": false,
 		"people.update": "scoped",
 		"people.delete": false,
-		"household.read": true,
+		"household.read": "scoped",
+		"household.manage": false,
+		"campus.read": true,
+		"campus.manage": false,
+		"event.read": true,
+		"event.create": false,
+		"event.update": false,
+		"event.delete": false,
+		"serviceplan.read": "scoped",
+		"serviceplan.create": false,
+		"serviceplan.update": false,
+		"serviceplan.delete": false,
+		"serviceplan.assign": false,
+		"assignment.respond": "scoped",
+		"user.role_change": false,
+		"audit.read": false,
+		"account.password_change": true,
+		"dashboard.leader_cards": false,
+	},
+	member: {
+		"people.read": "scoped",
+		"people.read_minors": false,
+		"people.create": false,
+		"people.update": "scoped",
+		"people.delete": false,
+		"household.read": "scoped",
 		"household.manage": false,
 		"campus.read": true,
 		"campus.manage": false,
@@ -117,7 +196,14 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 	},
 };
 
-const ROLES: readonly AppRole[] = ["admin", "planner", "member"];
+const ROLES: readonly AppRole[] = [
+	"admin",
+	"staff",
+	"planner",
+	"leader",
+	"volunteer",
+	"member",
+];
 
 // ─── Parametrized matrix (non-scoped cells) ─────────────────────────────────
 
@@ -134,6 +220,20 @@ describe("permission matrix — non-scoped cells", () => {
 				});
 			}
 		});
+	}
+});
+
+describe("scoped cells deny with no resource and no grants", () => {
+	for (const role of ROLES) {
+		for (const [permission, expected] of Object.entries(EXPECTED[role]) as [
+			Permission,
+			Expected,
+		][]) {
+			if (expected !== "scoped") continue;
+			it(`${role} ${permission}`, () => {
+				expect(can(fixtureUser(role, { grants: {} }), permission)).toBe(false);
+			});
+		}
 	}
 });
 
@@ -222,6 +322,138 @@ describe("member assignment.respond (own-assignment scoped)", () => {
 
 	it("denies when no resource is provided", () => {
 		expect(can(member, "assignment.respond")).toBe(false);
+	});
+});
+
+// ─── Self / household reads (members, volunteers, leaders) ───────────────────
+
+describe("people.read scoped to self + own household", () => {
+	for (const role of ["member", "volunteer", "leader"] as const) {
+		const viewer = fixtureUser(role, { personId: "person-me" });
+
+		it(`${role} can read their own record`, () => {
+			const r: PersonReadResource = { id: "person-me", householdPersonIds: [] };
+			expect(can(viewer, "people.read", r)).toBe(true);
+		});
+
+		it(`${role} can read someone in their household`, () => {
+			const r: PersonReadResource = {
+				id: "person-kid",
+				householdPersonIds: ["person-me", "person-kid"],
+			};
+			expect(can(viewer, "people.read", r)).toBe(true);
+			expect(can(viewer, "household.read", r)).toBe(true);
+		});
+
+		it(`${role} cannot read someone outside their household`, () => {
+			const r: PersonReadResource = {
+				id: "person-other",
+				householdPersonIds: ["person-other", "person-spouse"],
+			};
+			expect(can(viewer, "people.read", r)).toBe(false);
+		});
+
+		it(`${role} has no directory access without a grant`, () => {
+			expect(can(viewer, "people.read")).toBe(false);
+		});
+	}
+
+	it("denies when the viewer has no linked person", () => {
+		const detached = fixtureUser("member", { personId: null });
+		const r: PersonReadResource = { id: "person-x", householdPersonIds: [] };
+		expect(can(detached, "people.read", r)).toBe(false);
+	});
+});
+
+// ─── Module grants ───────────────────────────────────────────────────────────
+
+describe("module grants", () => {
+	it("leader with Services edit can create, update and assign — not delete", () => {
+		const leader = fixtureUser("leader", { grants: { services: "edit" } });
+		expect(can(leader, "serviceplan.read")).toBe(true);
+		expect(can(leader, "serviceplan.create")).toBe(true);
+		expect(can(leader, "serviceplan.update")).toBe(true);
+		expect(can(leader, "serviceplan.assign")).toBe(true);
+		expect(can(leader, "serviceplan.delete")).toBe(false);
+		// Needs to see people to schedule them — but never children.
+		expect(can(leader, "people.read")).toBe(true);
+		expect(can(leader, "people.read_minors")).toBe(false);
+	});
+
+	it("leader with Services manage can also delete", () => {
+		const leader = fixtureUser("leader", { grants: { services: "manage" } });
+		expect(can(leader, "serviceplan.delete")).toBe(true);
+	});
+
+	it("leader with Services view can read plans but not change them", () => {
+		const leader = fixtureUser("leader", { grants: { services: "view" } });
+		expect(can(leader, "serviceplan.read")).toBe(true);
+		expect(can(leader, "serviceplan.update")).toBe(false);
+		expect(can(leader, "people.read")).toBe(false);
+	});
+
+	it("leader with People edit can create/update people, never delete", () => {
+		const leader = fixtureUser("leader", { grants: { people: "edit" } });
+		expect(can(leader, "people.read")).toBe(true);
+		expect(can(leader, "people.create")).toBe(true);
+		expect(can(leader, "people.update", { id: "p", userId: "u-other" })).toBe(
+			true,
+		);
+		expect(can(leader, "people.delete")).toBe(false);
+	});
+
+	it("leader with Calendar edit can create events; manage can delete", () => {
+		const edit = fixtureUser("leader", { grants: { calendar: "edit" } });
+		expect(can(edit, "event.create")).toBe(true);
+		expect(can(edit, "event.delete")).toBe(false);
+		const manage = fixtureUser("leader", { grants: { calendar: "manage" } });
+		expect(can(manage, "event.delete")).toBe(true);
+	});
+
+	it("volunteer grants are capped at view-only", () => {
+		const vol = fixtureUser("volunteer", {
+			grants: { services: "manage", people: "manage" },
+		});
+		expect(can(vol, "serviceplan.read")).toBe(true);
+		expect(can(vol, "people.read")).toBe(true);
+		expect(can(vol, "serviceplan.update")).toBe(false);
+		expect(can(vol, "serviceplan.assign")).toBe(false);
+		expect(can(vol, "people.create")).toBe(false);
+		expect(can(vol, "people.read_minors")).toBe(false);
+	});
+
+	it("staff Services work needs a grant; staff always sees children", () => {
+		const staff = fixtureUser("staff", { grants: {} });
+		expect(can(staff, "serviceplan.read")).toBe(true);
+		expect(can(staff, "serviceplan.update")).toBe(false);
+		expect(can(staff, "people.read_minors")).toBe(true);
+		const withGrant = fixtureUser("staff", { grants: { services: "edit" } });
+		expect(can(withGrant, "serviceplan.update")).toBe(true);
+	});
+
+	it("grants never unlock admin-only permissions", () => {
+		for (const role of ["staff", "leader", "volunteer", "member"] as const) {
+			const u = fixtureUser(role, {
+				grants: {
+					people: "manage",
+					services: "manage",
+					calendar: "manage",
+					registrations: "manage",
+				},
+			});
+			expect(can(u, "user.role_change")).toBe(false);
+			expect(can(u, "audit.read")).toBe(false);
+			expect(can(u, "campus.manage")).toBe(false);
+			expect(can(u, "people.delete")).toBe(false);
+		}
+	});
+
+	it("members ignore grants entirely", () => {
+		const member = fixtureUser("member", {
+			grants: { people: "manage", services: "manage" },
+		});
+		expect(can(member, "people.read")).toBe(false);
+		expect(can(member, "serviceplan.read")).toBe(false);
 	});
 });
 

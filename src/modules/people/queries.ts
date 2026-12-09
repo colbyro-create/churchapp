@@ -20,6 +20,7 @@ export type PersonListRow = {
 	campus: { id: string; name: string };
 	membershipStatus: { id: string; name: string } | null;
 	householdId: string | null;
+	photoKey: string | null;
 };
 
 export type MembershipStatusOption = { id: string; name: string };
@@ -50,6 +51,7 @@ export type PersonDetail = {
 	postalCode: string | null;
 	createdAt: Date;
 	membershipStatus: { id: string; name: string } | null;
+	photoKey: string | null;
 	userId: string | null;
 	campus: { id: string; name: string };
 	household: {
@@ -79,7 +81,7 @@ export async function listPeople(
 	requirePermission(user, "people.read");
 	const q = opts.search?.trim();
 	const hideMinors = !can(user, "people.read_minors");
-	return db.person.findMany({
+	const rows = await db.person.findMany({
 		where: {
 			deletedAt: null,
 			...(hideMinors ? { AND: [notMinorWhere(opts.today ?? new Date())] } : {}),
@@ -105,8 +107,10 @@ export async function listPeople(
 			campus: { select: { id: true, name: true } },
 			membershipStatus: { select: { id: true, name: true } },
 			householdId: true,
+			photoR2Key: true,
 		},
 	});
+	return rows.map(({ photoR2Key, ...r }) => ({ ...r, photoKey: photoR2Key }));
 }
 
 /** Active membership statuses in display order (Visitor, Member, Serve Team). */
@@ -156,6 +160,7 @@ export async function getPerson(
 			postalCode: true,
 			createdAt: true,
 			membershipStatus: { select: { id: true, name: true } },
+			photoR2Key: true,
 			userId: true,
 			campus: { select: { id: true, name: true } },
 			household: {
@@ -196,8 +201,10 @@ export async function getPerson(
 	if (isMinor && !seesMinors) return null;
 
 	const cutoff = minorBirthdateCutoff(today);
+	const { photoR2Key, ...rest } = person;
 	return {
-		...person,
+		...rest,
+		photoKey: photoR2Key,
 		household: person.household
 			? {
 					id: person.household.id,

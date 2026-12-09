@@ -335,3 +335,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **View audit:** every time notes are shown, `listPersonNotes` writes `person_notes.viewed` (who, whose, how many). Create and delete are logged too. Note text never goes in the audit log.
 - **Screen:** a "Private notes" card at the bottom of the profile, with an add box, a visibility picker (when the viewer has both levels), and a list showing author, time and visibility.
 - **Next in Step 4:** photos (Supabase Storage bucket; needs a dashboard step).
+
+## 19. Step 4 part 5 — profile photos (Dec 10, 2026)
+
+- **Storage:** Supabase Storage through its **S3 connection** (`src/lib/storage/s3.ts`, AWS SDK v3). It uses storage-only access keys, not the Supabase service key. Private bucket `people-photos`. The database stores the object key only (`people.photo_r2_key`); viewers get **10-minute signed links** after the normal read check.
+- **Upload:** the browser crops the photo square and shrinks it to a 640px JPEG (≤ 900 KB; usually ~100–200 KB). Re-drawing it also strips hidden location data. The server action checks it's a JPEG and stores it. This passes small photo bytes through the server on purpose, which avoids browser-to-storage CORS setup; bigger files later should use signed browser uploads.
+- **Who:** the same people who can edit the profile: People editors, the person themselves, a parent for their child (`resolveProfileEditAccess`). Children are protected as everywhere else. Audit: `person.photo_changed` / `person.photo_removed`. Old files are deleted on replace or remove.
+- **Off until configured:** with no `STORAGE_*` env vars, the picker is hidden and everyone shows initials.
+- **Setup (pastor):** create the private bucket, create an S3 access key, add five Vercel env vars (`STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PRIVATE_BUCKET`), and redeploy.
+- **Step 4 status:** done except custom fields, timeline, duplicate merge and tags (see the roadmap's step 2 list). Those move to later steps.

@@ -154,6 +154,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Sign-in limits:** `auth_attempts` table + `src/lib/auth/{rate-limit,attempts}.ts` gate every sign-in action (5 wrong passwords per email / 15 min; 3 emails per hour). See docs/07 § 14.
 
+**Step 4 (profiles & households):** profile fields + `membership_statuses`; `household_members` roles + `/households/[id]`; `household.family_edit` (parents edit children, add a child); `person_notes` with view audit (`notes.*` perms); photos via Supabase Storage S3 (`src/lib/storage/s3.ts`, off until `STORAGE_*` env set). See docs/07 §§ 15–19.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

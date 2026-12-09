@@ -3,7 +3,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { PersonAvatar } from "@/modules/people/components/person-avatar";
 import { initials } from "@/modules/people/display";
+import { photoUrl } from "@/modules/people/photo-url";
 import { listPeople } from "@/modules/people/queries";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +18,11 @@ export default async function PeopleListPage({
 	const user = await getCurrentUser();
 	const { q } = await searchParams;
 	const people = await listPeople(user, { search: q });
+	const photos = new Map(
+		await Promise.all(
+			people.map(async (p) => [p.id, await photoUrl(p.photoKey)] as const),
+		),
+	);
 
 	return (
 		<main className="mx-auto flex w-full max-w-4xl flex-col gap-6">
@@ -71,12 +78,10 @@ export default async function PeopleListPage({
 								href={`/people/${p.id}`}
 								className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50"
 							>
-								<span
-									aria-hidden
-									className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
-								>
-									{initials(p)}
-								</span>
+								<PersonAvatar
+									url={photos.get(p.id) ?? null}
+									initials={initials(p)}
+								/>
 								<div className="min-w-0 flex-1">
 									<p className="truncate font-medium">
 										{p.lastName}, {p.nickname || p.firstName}

@@ -331,6 +331,20 @@ export async function seedDatabase(
 		data: { primaryPersonId: "seed-person-mike" },
 	});
 
+	// Household roles (docs/07 § 4).
+	const roles = [
+		["seed-person-mike", "head"],
+		["seed-person-sarah", "spouse"],
+		["seed-person-ellie", "child"],
+	] as const;
+	for (const [personId, role] of roles) {
+		await db.householdMember.upsert({
+			where: { householdId_personId: { householdId: household.id, personId } },
+			update: {},
+			create: { householdId: household.id, personId, role },
+		});
+	}
+
 	// ─── Event + ServicePlan ──────────────────────────────────────────────
 	const startsAt = nextSundayAt10Chicago();
 	const event = await db.event.upsert({

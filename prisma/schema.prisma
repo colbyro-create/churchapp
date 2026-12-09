@@ -176,6 +176,7 @@ model Person {
   campus                 Campus                  @relation(fields: [campusId], references: [id])
   household              Household?              @relation("HouseholdMembers", fields: [householdId], references: [id])
   membershipStatus       MembershipStatus?       @relation(fields: [membershipStatusId], references: [id])
+  householdMemberships   HouseholdMember[]
   primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
 
@@ -212,9 +213,10 @@ model Household {
   updatedAt       DateTime  @updatedAt @map("updated_at")
   deletedAt       DateTime? @map("deleted_at")
 
-  campus        Campus   @relation(fields: [campusId], references: [id])
-  primaryPerson Person?  @relation("HouseholdPrimary", fields: [primaryPersonId], references: [id])
-  members       Person[] @relation("HouseholdMembers")
+  campus        Campus            @relation(fields: [campusId], references: [id])
+  primaryPerson Person?           @relation("HouseholdPrimary", fields: [primaryPersonId], references: [id])
+  members       Person[]          @relation("HouseholdMembers")
+  memberships   HouseholdMember[]
 
   @@index([campusId])
   @@index([primaryPersonId])
@@ -511,4 +513,30 @@ model AuthAttempt {
   @@index([email, kind, createdAt])
   @@index([ip, kind, createdAt])
   @@map("auth_attempts")
+}
+
+enum HouseholdRole {
+  head
+  spouse
+  adult
+  child
+  other
+}
+
+/// A person's place in a household (docs/07 § 4). `people.household_id`
+/// stays in sync as their main household; this join table carries the role
+/// and leaves room for blended families later.
+model HouseholdMember {
+  id          String        @id @default(cuid())
+  householdId String        @map("household_id")
+  personId    String        @map("person_id")
+  role        HouseholdRole
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  household Household @relation(fields: [householdId], references: [id])
+  person    Person    @relation(fields: [personId], references: [id])
+
+  @@unique([householdId, personId])
+  @@index([personId])
+  @@map("household_members")
 }

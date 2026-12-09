@@ -21,6 +21,7 @@ import { seedDatabase } from "../../prisma/seed-fixtures";
 const TABLES = [
 	"audit_log",
 	"auth_attempts",
+	"household_members",
 	"invites",
 	"module_grants",
 	"service_plan_assignments",

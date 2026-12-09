@@ -8,6 +8,7 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { minorBirthdateCutoff, notMinorWhere } from "@/lib/date/minors";
 import { db } from "@/lib/db";
+import type { HouseholdRoleValue } from "@/modules/households/schema";
 
 export type PersonListRow = {
 	id: string;
@@ -18,6 +19,7 @@ export type PersonListRow = {
 	phone: string | null;
 	campus: { id: string; name: string };
 	membershipStatus: { id: string; name: string } | null;
+	householdId: string | null;
 };
 
 export type MembershipStatusOption = { id: string; name: string };
@@ -58,6 +60,7 @@ export type PersonDetail = {
 			firstName: string;
 			nickname: string | null;
 			lastName: string;
+			role: HouseholdRoleValue | null;
 		}>;
 	} | null;
 };
@@ -101,6 +104,7 @@ export async function listPeople(
 			phone: true,
 			campus: { select: { id: true, name: true } },
 			membershipStatus: { select: { id: true, name: true } },
+			householdId: true,
 		},
 	});
 }
@@ -169,6 +173,7 @@ export async function getPerson(
 						},
 						orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
 					},
+					memberships: { select: { personId: true, role: true } },
 				},
 			},
 		},
@@ -195,14 +200,20 @@ export async function getPerson(
 		...person,
 		household: person.household
 			? {
-					...person.household,
+					id: person.household.id,
+					name: person.household.name,
 					// Hide children's names from viewers who can't see children.
 					members: person.household.members
 						.filter(
 							(m) =>
 								seesMinors || m.birthdate === null || m.birthdate <= cutoff,
 						)
-						.map(({ birthdate: _b, ...m }) => m),
+						.map(({ birthdate: _b, ...m }) => ({
+							...m,
+							role:
+								person.household?.memberships.find((x) => x.personId === m.id)
+									?.role ?? null,
+						})),
 				}
 			: null,
 	};

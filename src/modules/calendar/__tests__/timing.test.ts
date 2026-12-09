@@ -17,6 +17,7 @@ const base = {
 	ends: "until" as const,
 	resourceIds: [],
 	allowConflicts: false,
+	hideFromPublic: false,
 };
 
 describe("formToTiming", () => {

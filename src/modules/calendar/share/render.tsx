@@ -9,7 +9,7 @@ import { layoutWeek } from "../layout";
 import { CHURCH_INFO, type ShareFormat } from "./church";
 import { type ShareEvent, type SummaryLine, shortTime } from "./summary";
 
-const C = {
+export const C = {
 	deep: "#0B2E36",
 	teal: "#0197B2",
 	tealDark: "#016E82",
@@ -33,7 +33,15 @@ export type ShareInput = {
 	patternSvg: string; // pattern tile, data URI
 };
 
-function Pattern({ w, h, tile }: { w: number; h: number; tile: string }) {
+export function Pattern({
+	w,
+	h,
+	tile,
+}: {
+	w: number;
+	h: number;
+	tile: string;
+}) {
 	const tiles: React.ReactNode[] = [];
 	for (let y = 0; y < h; y += 96) {
 		for (let x = (y / 96) % 2 ? -60 : 0; x < w; x += 120) {
@@ -57,7 +65,7 @@ function Pattern({ w, h, tile }: { w: number; h: number; tile: string }) {
 	);
 }
 
-function Logo({ mark, size }: { mark: string; size: number }) {
+export function Logo({ mark, size }: { mark: string; size: number }) {
 	return (
 		<div style={{ display: "flex", alignItems: "center", gap: size * 0.35 }}>
 			{/* biome-ignore lint/performance/noImgElement: Satori renders plain <img>. */}

@@ -27,11 +27,12 @@ export default async function EditEventPage({
 	if (e.servicePlanId) redirect(`/services/${e.servicePlanId}/edit`);
 	const { timezone } = await getChurchPlace();
 	const calendars = (await listCalendars(user)).map(
-		({ id, name, color, requiresApproval }) => ({
+		({ id, name, color, requiresApproval, isPublic }) => ({
 			id,
 			name,
 			color,
 			requiresApproval,
+			isPublic,
 		}),
 	);
 	const resources = (await listResources(user)).map(
@@ -69,6 +70,7 @@ export default async function EditEventPage({
 					count: r?.count ? String(r.count) : "",
 					seriesRule: e.seriesId ? (e.seriesRule ?? undefined) : undefined,
 					resourceIds: e.resources.map((r) => r.id),
+					hideFromPublic: e.hideFromPublic,
 				}}
 			/>
 		</main>

@@ -47,6 +47,7 @@ import {
 	moveEventSchema,
 	setCalendarActiveSchema,
 	setCalendarApprovalSchema,
+	setCalendarPublicSchema,
 	updateCalendarSchema,
 	updateEventSchema,
 } from "./schema";
@@ -118,6 +119,7 @@ async function writeSeries(
 		calendarId: f.calendarId,
 		createdByUserId: user.id,
 		approvalStatus: extra.status,
+		hideFromPublic: f.hideFromPublic,
 	};
 	const [first, ...rest] = plan.timings;
 	const root = await tx.event.create({
@@ -275,6 +277,7 @@ export async function _updateEvent(
 					description: f.description ?? null,
 					location: f.location ?? null,
 					calendarId: f.calendarId,
+					hideFromPublic: f.hideFromPublic,
 					...one,
 					...approvalColumns(status),
 				},
@@ -587,6 +590,30 @@ export async function _setCalendarApproval(
 	});
 }
 
+/** Make a calendar's events public (page + feed) or private again. */
+export async function _setCalendarPublic(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, isPublic } = setCalendarPublicSchema.parse(input);
+	requirePermission(user, "calendar.publish");
+	const cal = await db.calendar.findUnique({ where: { id } });
+	if (!cal) throw new NotFoundError("Calendar", id);
+	await db.$transaction(async (tx) => {
+		await tx.calendar.update({ where: { id }, data: { isPublic } });
+		await audit(
+			{
+				actorUserId: user.id,
+				action: isPublic ? "calendar.made_public" : "calendar.made_private",
+				entityType: "Calendar",
+				entityId: id,
+				metadata: { name: cal.name },
+			},
+			tx,
+		);
+	});
+}
+
 // ─── Approvals ─────────────────────────────────────────────────────────────
 
 /** Approve or turn down a pending event — every pending date of its series. */
@@ -665,6 +692,7 @@ function readEventForm(formData: FormData) {
 	for (const k of EVENT_FIELDS) values[k] = str(formData, k);
 	values.allDay = formData.get("allDay") ? "on" : "";
 	values.takeSignups = formData.get("takeSignups") ? "on" : "";
+	values.hideFromPublic = formData.get("hideFromPublic") ? "on" : "";
 	const days = formData
 		.getAll("days")
 		.filter((v): v is string => typeof v === "string");
@@ -684,6 +712,7 @@ function readEventForm(formData: FormData) {
 			scope: values.scope || "one",
 			resourceIds,
 			allowConflicts: values.allowConflicts === "on",
+			hideFromPublic: values.hideFromPublic === "on",
 		},
 	};
 }
@@ -840,6 +869,18 @@ export async function setCalendarApprovalFormAction(
 	await _setCalendarApproval(user, {
 		id: str(formData, "id"),
 		requiresApproval: str(formData, "requiresApproval") === "true",
+	});
+	revalidatePath("/calendar");
+	redirect("/calendar/calendars");
+}
+
+export async function setCalendarPublicFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _setCalendarPublic(user, {
+		id: str(formData, "id"),
+		isPublic: str(formData, "isPublic") === "true",
 	});
 	revalidatePath("/calendar");
 	redirect("/calendar/calendars");

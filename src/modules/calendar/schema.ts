@@ -46,6 +46,8 @@ export const eventFormSchema = z.object({
 	resourceIds: z.array(z.string().min(1)).max(30).default([]),
 	/** Save even though a room is already booked then. */
 	allowConflicts: z.boolean().default(false),
+	/** Keep off the public page and feed (docs/07 § 32). */
+	hideFromPublic: z.boolean().default(false),
 });
 export type EventForm = z.infer<typeof eventFormSchema>;
 
@@ -90,6 +92,11 @@ export const updateCalendarSchema = calendarSchema.extend({
 export const setCalendarActiveSchema = z.object({
 	id: z.string().min(1),
 	isActive: z.boolean(),
+});
+
+export const setCalendarPublicSchema = z.object({
+	id: z.string().min(1),
+	isPublic: z.boolean(),
 });
 
 export const setCalendarApprovalSchema = z.object({

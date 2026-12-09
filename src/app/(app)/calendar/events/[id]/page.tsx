@@ -6,6 +6,7 @@ import {
 	MapPin,
 	Pencil,
 	Repeat,
+	Share2,
 	Ticket,
 	UserRound,
 	XCircle,
@@ -262,6 +263,13 @@ export default async function EventPage({
 				</form>
 			) : null}
 			<div className="flex flex-wrap gap-2">
+				{e.approvalStatus !== "rejected" ? (
+					<Button asChild variant="outline">
+						<Link href={`/calendar/events/${e.id}/share`}>
+							<Share2 className="size-4" aria-hidden="true" /> Share
+						</Link>
+					</Button>
+				) : null}
 				{can(user, "event.update") ? (
 					<Button asChild>
 						<Link href={`/calendar/events/${e.id}/edit`}>

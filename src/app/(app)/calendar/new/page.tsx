@@ -37,11 +37,12 @@ export default async function NewEventPage({
 			: `${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}:${time.slice(3)}`
 		: "19:00";
 	const calendars = (await listCalendars(user)).map(
-		({ id, name, color, requiresApproval }) => ({
+		({ id, name, color, requiresApproval, isPublic }) => ({
 			id,
 			name,
 			color,
 			requiresApproval,
+			isPublic,
 		}),
 	);
 	const resources = (await listResources(user)).map(

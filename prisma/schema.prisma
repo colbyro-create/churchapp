@@ -373,6 +373,8 @@ model Event {
   approvedAt         DateTime?     @map("approved_at")
   /// Why it was turned down (shown to the person who asked).
   approvalNote       String?       @map("approval_note")
+  /// Keep off the public page and feed even on a public calendar.
+  hideFromPublic     Boolean       @default(false) @map("hide_from_public")
 
   campus           Campus          @relation(fields: [campusId], references: [id])
   createdBy        User            @relation("EventCreator", fields: [createdByUserId], references: [id])
@@ -745,6 +747,8 @@ model Calendar {
   /// Hex color, e.g. "#0197B2".
   color            String
   requiresApproval Boolean  @default(false) @map("requires_approval")
+  /// Events show on the public event page and feed (docs/07 § 32).
+  isPublic         Boolean  @default(false) @map("is_public")
   sortOrder        Int      @default(0) @map("sort_order")
   isActive         Boolean  @default(true) @map("is_active")
   createdAt        DateTime @default(now()) @map("created_at")

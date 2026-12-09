@@ -4,14 +4,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { siteOrigin } from "@/lib/site-origin";
 import {
 	createCalendarFormAction,
 	setCalendarActiveFormAction,
 	setCalendarApprovalFormAction,
+	setCalendarPublicFormAction,
 	updateCalendarFormAction,
 } from "@/modules/calendar/actions";
 import { CALENDAR_SWATCHES } from "@/modules/calendar/colors";
 import { listCalendars } from "@/modules/calendar/queries";
+import { CopyField } from "@/modules/sharing/components/share-link";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +48,9 @@ export default async function CalendarsPage() {
 	if (!can(user, "calendar.manage")) notFound();
 	const calendars = await listCalendars(user, { includeArchived: true });
 	const canSetApproval = can(user, "calendar.require_approval");
+	const canPublish = can(user, "calendar.publish");
+	const origin = await siteOrigin();
+	const anyPublic = calendars.some((c) => c.isPublic && c.isActive);
 
 	return (
 		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
@@ -66,7 +72,33 @@ export default async function CalendarsPage() {
 					</Link>{" "}
 					until someone approves them.
 				</p>
+				<p className="mt-2 text-muted-foreground text-sm">
+					<strong>Public</strong> calendars show on the{" "}
+					<Link href="/events" className="underline">
+						public events page
+					</Link>{" "}
+					and in a calendar feed people can subscribe to. Everything else stays
+					private. Only approved events go public, and any event can be hidden.
+				</p>
 			</div>
+
+			{anyPublic ? (
+				<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4 text-sm">
+					<h2 className="font-semibold">Share with the church</h2>
+					<p className="text-muted-foreground">
+						Public events page (link it from the website):
+					</p>
+					<CopyField value={`${origin}/events`} label="Public events page" />
+					<p className="text-muted-foreground">
+						Calendar feed with every public calendar (subscribe on a phone, or
+						add “From URL” in Google Calendar):
+					</p>
+					<CopyField
+						value={`${origin}/feeds/church.ics`}
+						label="Calendar feed for all public calendars"
+					/>
+				</section>
+			) : null}
 
 			<form
 				action={createCalendarFormAction}
@@ -116,6 +148,11 @@ export default async function CalendarsPage() {
 									defaultValue={c.name}
 									className="flex-1"
 								/>
+								{c.isPublic ? (
+									<span className="shrink-0 rounded-full bg-hc-teal px-2 py-0.5 font-semibold text-hc-deep text-xs">
+										Public
+									</span>
+								) : null}
 								{c.requiresApproval ? (
 									<span className="shrink-0 rounded-full bg-hc-sun px-2 py-0.5 font-semibold text-hc-deep text-xs">
 										Needs approval
@@ -132,7 +169,31 @@ export default async function CalendarsPage() {
 								</Button>
 							</div>
 						</form>
+						{c.isPublic && c.isActive ? (
+							<div className="mt-3 flex flex-col gap-1">
+								<p className="text-muted-foreground text-xs">
+									Feed for just this calendar:
+								</p>
+								<CopyField
+									value={`${origin}/feeds/${c.id}.ics`}
+									label={`Calendar feed for ${c.name}`}
+								/>
+							</div>
+						) : null}
 						<div className="mt-2 flex flex-wrap gap-2">
+							{canPublish && c.isActive ? (
+								<form action={setCalendarPublicFormAction}>
+									<input type="hidden" name="id" value={c.id} />
+									<input
+										type="hidden"
+										name="isPublic"
+										value={c.isPublic ? "false" : "true"}
+									/>
+									<Button type="submit" size="sm" variant="outline">
+										{c.isPublic ? "Make private" : "Make public"}
+									</Button>
+								</form>
+							) : null}
 							{canSetApproval && c.isActive ? (
 								<form action={setCalendarApprovalFormAction}>
 									<input type="hidden" name="id" value={c.id} />

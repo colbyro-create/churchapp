@@ -2,10 +2,12 @@ import {
 	BarChart3,
 	Cake,
 	CalendarClock,
+	CalendarDays,
 	ClipboardList,
 	Music,
 	UserPlus,
 	UserRound,
+	Users,
 } from "lucide-react";
 import Link from "next/link";
 import { DashboardCard, EmptyState } from "@/components/shell/dashboard-card";
@@ -97,20 +99,79 @@ export default async function HomePage() {
 		timeZone: "America/Chicago",
 	})}`;
 
+	const quickLinks = [
+		can(user, "calendar.view")
+			? {
+					href: "/calendar",
+					label: "Calendar",
+					icon: CalendarDays,
+					cls: "bg-hc-teal text-hc-deep",
+				}
+			: null,
+		can(user, "people.read")
+			? {
+					href: "/people",
+					label: "People",
+					icon: Users,
+					cls: "bg-hc-coral text-hc-deep",
+				}
+			: null,
+		can(user, "serviceplan.read")
+			? {
+					href: "/services",
+					label: "Services",
+					icon: Music,
+					cls: "bg-hc-sun text-hc-deep",
+				}
+			: null,
+		user.personId
+			? {
+					href: `/people/${user.personId}`,
+					label: "My profile",
+					icon: UserRound,
+					cls: "bg-white/15 text-white ring-1 ring-white/25",
+				}
+			: null,
+	].filter((q) => q !== null);
+
 	return (
 		<div className="flex flex-col gap-6">
-			<div>
-				<p className="text-muted-foreground text-sm">{greeting(now)},</p>
-				<p className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">
+			<section className="hc-hero relative overflow-hidden rounded-3xl px-5 py-6 text-white shadow-lg sm:px-8 sm:py-8">
+				<p className="font-serif text-hc-sun text-lg italic sm:text-xl">
+					{greeting(now)},
+				</p>
+				<p className="font-extrabold font-heading text-3xl tracking-tight sm:text-5xl">
 					{user.firstName || "friend"}
 				</p>
-			</div>
+				<p className="mt-1 text-sm text-white/75">
+					{now.toLocaleDateString("en-US", {
+						weekday: "long",
+						month: "long",
+						day: "numeric",
+						timeZone: "America/Chicago",
+					})}
+				</p>
+				{quickLinks.length > 0 ? (
+					<nav aria-label="Quick links" className="mt-5 flex flex-wrap gap-2">
+						{quickLinks.map((q) => (
+							<Link
+								key={q.href}
+								href={q.href}
+								className={`inline-flex h-10 items-center gap-2 rounded-full px-4 font-bold font-heading text-sm shadow-sm transition hover:brightness-105 ${q.cls}`}
+							>
+								<q.icon className="size-4" aria-hidden="true" />
+								{q.label}
+							</Link>
+						))}
+					</nav>
+				) : null}
+			</section>
 
 			<div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
 				<DashboardCard
 					title="My schedule"
 					icon={CalendarClock}
-					chip="bg-hc-teal text-white"
+					tone="teal"
 					updatedLabel={updated}
 				>
 					{!user.personId || myAssignments.length === 0 ? (
@@ -182,7 +243,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="Church at a glance"
 						icon={BarChart3}
-						chip="bg-hc-deep text-white dark:bg-white/15"
+						tone="deep"
 						href="/people/stats"
 						updatedLabel={updated}
 					>
@@ -211,7 +272,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="Birthdays & anniversaries"
 						icon={Cake}
-						chip="bg-hc-sun text-hc-deep"
+						tone="sun"
 						updatedLabel={updated}
 					>
 						{celebrations.length === 0 ? (
@@ -250,7 +311,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="New profiles"
 						icon={UserPlus}
-						chip="bg-hc-coral text-white"
+						tone="coral"
 						href="/people"
 						updatedLabel={updated}
 					>
@@ -283,7 +344,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="Plans forecast"
 						icon={Music}
-						chip="bg-hc-teal-dark text-white"
+						tone="lagoon"
 						href="/services"
 						updatedLabel={updated}
 					>
@@ -314,7 +375,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="Workflows"
 						icon={ClipboardList}
-						chip="bg-violet-500 text-white"
+						tone="plum"
 						updatedLabel="Coming soon"
 					>
 						<EmptyState>
@@ -328,7 +389,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="My profile"
 						icon={UserRound}
-						chip="bg-slate-500 text-white"
+						tone="sage"
 						href={`/people/${user.personId}`}
 						updatedLabel={updated}
 					>

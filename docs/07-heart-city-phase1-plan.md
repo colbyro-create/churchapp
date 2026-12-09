@@ -414,3 +414,10 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Share images:** Calendar → **Share** (`/calendar/share`): pick month, calendars, optional headline + verse; previews and PNG downloads for **Post 4×5** (1080×1350), **Story 9×16** (1080×1920), **Slide 16×9** (1920×1080), in the brand style (deep-water pattern, Montserrat month, sand grid, colored bars, legend). Weekly repeats fold into "Every Sunday · 10 AM". Drawn by `next/og` at `GET /calendar/share/image` — a route handler (an exception to "no CRUD routes": it returns image bytes) that checks `calendar.view`. Fonts (OFL) live in `assets/fonts/`; church address/website in `src/modules/calendar/share/church.ts`.
 - **Audit:** `event.created / updated / deleted`, `calendar.created / updated / archived / restored`.
 - **Next parts:** week/day views + drag to move; repeating events; then rooms & approvals (step 8).
+
+## 28. Brand color refresh (Dec 9, 2026)
+
+- **Backgrounds:** dark mode is Deep Water (not near-black) and light mode is warm Sand, both with a faint HC pattern and a soft teal/coral glow (`.hc-app-bg` in `globals.css`). New tokens `hc-sage` and `hc-plum` round out the palette (same as the calendar swatches).
+- **Home:** Deep Water welcome banner (`.hc-hero`) with the greeting in Source Serif italic, today's date and quick buttons (Calendar teal, People coral, Services sunshine, My profile), each shown only with access. Cards take a `tone` and get a brand color stripe + icon chip.
+- **Everywhere:** page titles show a colored icon chip per module; Browse tiles use the palette; initials circles get a steady brand color per person; status badges are Visitor sunshine, Member teal, Serve Team coral.
+- **Text on color** is always Deep Water or white, whichever reads better (sunshine/teal/coral/sage take Deep Water).

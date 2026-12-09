@@ -59,6 +59,11 @@ export default async function PeopleListPage({
 			label: "Import",
 			show: can(user, "people.import"),
 		},
+		{
+			href: "/people/export",
+			label: "Export",
+			show: can(user, "people.export"),
+		},
 	].filter((t) => t.show);
 	const bulk = canApply && tags.length > 0 && people.length > 0;
 

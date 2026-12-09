@@ -388,3 +388,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Screens:** a "More" section on each profile; edit page `/people/[id]/fields` with per-field error messages (typed answers are kept).
 - **Audit:** field definition changes; `person.custom_fields_updated` lists field ids only, never answers.
 - **Not for medical/allergy notes** — the page says so; those get a protected place with Kids check-in.
+
+## 25. Step 5 part 6 — CSV export (Dec 10, 2026)
+
+- **Where:** People → **Export** (`/people/export`), admin only (`people.export`).
+- **Choices:** everyone or one saved list; include tags; include profile fields; **include children (18 and under)** — off by default.
+- **File:** UTF-8 CSV (BOM for Excel), headers matching our Planning Center import where possible plus "Heart City ID". Cells starting with `= + - @` get a leading apostrophe so spreadsheets can't run them as formulas. Never includes private notes, photos or medical information. Up to 10,000 people.
+- **How it downloads:** a server action builds the file and the browser saves it (no download route, per the architecture rules).
+- **Audit:** `people.exported` with count, list, and whether children/tags/fields were included.
+- **Step 5 status:** done — import, account linking, tags, saved lists, custom fields, export. Duplicate merge and the activity timeline move to later steps.

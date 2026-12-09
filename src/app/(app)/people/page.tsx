@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { initials } from "@/modules/people/display";
 import { listPeople } from "@/modules/people/queries";
 
 export const dynamic = "force-dynamic";
@@ -74,16 +75,21 @@ export default async function PeopleListPage({
 									aria-hidden
 									className="grid size-9 shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
 								>
-									{(p.firstName[0] ?? "") + (p.lastName[0] ?? "")}
+									{initials(p)}
 								</span>
 								<div className="min-w-0 flex-1">
 									<p className="truncate font-medium">
-										{p.lastName}, {p.firstName}
+										{p.lastName}, {p.nickname || p.firstName}
 									</p>
 									<p className="truncate text-muted-foreground text-sm">
 										{[p.email, p.phone].filter(Boolean).join(" · ") || "—"}
 									</p>
 								</div>
+								{p.membershipStatus ? (
+									<span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
+										{p.membershipStatus.name}
+									</span>
+								) : null}
 							</Link>
 						</li>
 					))}

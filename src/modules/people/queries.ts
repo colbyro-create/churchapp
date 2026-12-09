@@ -12,25 +12,53 @@ import { db } from "@/lib/db";
 export type PersonListRow = {
 	id: string;
 	firstName: string;
+	nickname: string | null;
 	lastName: string;
 	email: string | null;
 	phone: string | null;
 	campus: { id: string; name: string };
+	membershipStatus: { id: string; name: string } | null;
 };
+
+export type MembershipStatusOption = { id: string; name: string };
 
 export type PersonDetail = {
 	id: string;
 	firstName: string;
+	middleName: string | null;
+	nickname: string | null;
 	lastName: string;
 	email: string | null;
 	phone: string | null;
 	birthdate: Date | null;
+	gender: "male" | "female" | "unspecified" | null;
+	maritalStatus:
+		| "single"
+		| "married"
+		| "divorced"
+		| "widowed"
+		| "unspecified"
+		| null;
+	anniversary: Date | null;
+	joinDate: Date | null;
+	addressLine1: string | null;
+	addressLine2: string | null;
+	city: string | null;
+	state: string | null;
+	postalCode: string | null;
+	createdAt: Date;
+	membershipStatus: { id: string; name: string } | null;
 	userId: string | null;
 	campus: { id: string; name: string };
 	household: {
 		id: string;
 		name: string;
-		members: Array<{ id: string; firstName: string; lastName: string }>;
+		members: Array<{
+			id: string;
+			firstName: string;
+			nickname: string | null;
+			lastName: string;
+		}>;
 	} | null;
 };
 
@@ -67,11 +95,25 @@ export async function listPeople(
 		select: {
 			id: true,
 			firstName: true,
+			nickname: true,
 			lastName: true,
 			email: true,
 			phone: true,
 			campus: { select: { id: true, name: true } },
+			membershipStatus: { select: { id: true, name: true } },
 		},
+	});
+}
+
+/** Active membership statuses in display order (Visitor, Member, Serve Team). */
+export async function listMembershipStatuses(
+	user: AppUser,
+): Promise<MembershipStatusOption[]> {
+	requirePermission(user, "people.read");
+	return db.membershipStatus.findMany({
+		where: { isActive: true },
+		orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+		select: { id: true, name: true },
 	});
 }
 
@@ -93,10 +135,23 @@ export async function getPerson(
 		select: {
 			id: true,
 			firstName: true,
+			middleName: true,
+			nickname: true,
 			lastName: true,
 			email: true,
 			phone: true,
 			birthdate: true,
+			gender: true,
+			maritalStatus: true,
+			anniversary: true,
+			joinDate: true,
+			addressLine1: true,
+			addressLine2: true,
+			city: true,
+			state: true,
+			postalCode: true,
+			createdAt: true,
+			membershipStatus: { select: { id: true, name: true } },
 			userId: true,
 			campus: { select: { id: true, name: true } },
 			household: {
@@ -108,6 +163,7 @@ export async function getPerson(
 						select: {
 							id: true,
 							firstName: true,
+							nickname: true,
 							lastName: true,
 							birthdate: true,
 						},

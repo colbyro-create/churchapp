@@ -1,16 +1,52 @@
+import { Mail, MessageSquare, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { DeletePersonButton } from "@/modules/people/components/delete-person-button";
+import {
+	addressLines,
+	displayName,
+	formatLongDate,
+	GENDER_LABEL,
+	initials,
+	MARITAL_LABEL,
+	yearsSince,
+} from "@/modules/people/display";
 import { getPerson } from "@/modules/people/queries";
 
 export const dynamic = "force-dynamic";
 
-function formatBirthdate(date: Date | null): string {
-	if (!date) return "—";
-	return date.toISOString().slice(0, 10);
+const STATUS_CLASS: Record<string, string> = {
+	Visitor: "bg-hc-sun/20 text-foreground",
+	Member: "bg-primary/15 text-primary",
+	"Serve Team": "bg-hc-coral/15 text-hc-coral",
+};
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+			<h2 className="mb-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
+				{title}
+			</h2>
+			<dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-2.5 text-sm">
+				{children}
+			</dl>
+		</section>
+	);
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+	return (
+		<>
+			<dt className="text-muted-foreground">{label}</dt>
+			<dd className="min-w-0 break-words">
+				{children ?? <span className="text-muted-foreground">—</span>}
+			</dd>
+		</>
+	);
 }
 
 export default async function PersonDetailPage({
@@ -28,81 +64,187 @@ export default async function PersonDetailPage({
 		userId: person.userId,
 	});
 	const canDelete = can(user, "people.delete");
+	const isSelf = person.userId !== null && person.userId === user.id;
 	// Members/volunteers have no directory — send them back home instead.
 	const back = can(user, "people.read")
 		? { href: "/people", label: "People" }
 		: { href: "/", label: "Home" };
 
+	const name = displayName(person);
+	const address = addressLines(person);
+	const birthday = formatLongDate(person.birthdate);
+	const anniversary = formatLongDate(person.anniversary);
+	const status = person.membershipStatus?.name;
+	const tel = person.phone?.replace(/[^\d+]/g, "");
+
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-			<div className="flex items-baseline gap-6">
-				<Link
-					href={back.href}
-					className="text-muted-foreground text-sm hover:underline"
+		<main className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+			<Link
+				href={back.href}
+				className="text-muted-foreground text-sm hover:underline"
+			>
+				← {back.label}
+			</Link>
+
+			<header className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-5 text-center sm:flex-row sm:text-left">
+				<span
+					aria-hidden
+					className="grid size-20 shrink-0 place-items-center rounded-full bg-primary/15 font-bold text-2xl text-primary"
 				>
-					← {back.label}
-				</Link>
-				<h1 className="font-semibold text-2xl tracking-tight">
-					{person.firstName} {person.lastName}
-				</h1>
-				<div className="ml-auto flex gap-2">
-					{canEdit && (
-						<Button asChild size="sm" variant="outline">
-							<Link href={`/people/${person.id}/edit`}>Edit</Link>
-						</Button>
-					)}
-					{canDelete && (
-						<DeletePersonButton
-							id={person.id}
-							name={`${person.firstName} ${person.lastName}`}
-						/>
-					)}
+					{initials(person)}
+				</span>
+				<div className="min-w-0 flex-1">
+					<h1 className="font-bold text-2xl tracking-tight">{name}</h1>
+					{person.nickname || person.middleName ? (
+						<p className="text-muted-foreground text-sm">
+							{[person.firstName, person.middleName, person.lastName]
+								.filter(Boolean)
+								.join(" ")}
+						</p>
+					) : null}
+					<div className="mt-2 flex flex-wrap justify-center gap-1.5 sm:justify-start">
+						{status ? (
+							<span
+								className={`rounded-full px-2.5 py-0.5 font-medium text-xs ${STATUS_CLASS[status] ?? "bg-muted"}`}
+							>
+								{status}
+							</span>
+						) : null}
+						{isSelf ? (
+							<span className="rounded-full bg-muted px-2.5 py-0.5 font-medium text-xs">
+								You
+							</span>
+						) : null}
+					</div>
 				</div>
-			</div>
+				<div className="flex gap-2">
+					{canEdit ? (
+						<Button
+							asChild
+							size="sm"
+							variant="outline"
+							className="rounded-full"
+						>
+							<Link href={`/people/${person.id}/edit`}>
+								<Pencil className="size-4" /> Edit
+							</Link>
+						</Button>
+					) : null}
+					{canDelete && !isSelf ? (
+						<DeletePersonButton id={person.id} name={name} />
+					) : null}
+				</div>
+			</header>
 
-			<dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 rounded-lg border bg-card p-4 text-sm shadow-sm">
-				<dt className="text-muted-foreground">Email</dt>
-				<dd>
-					{person.email ?? <span className="text-muted-foreground">—</span>}
-				</dd>
+			{!isSelf && (tel || person.email) ? (
+				<div className="grid grid-cols-3 gap-2">
+					{tel ? (
+						<a
+							href={`tel:${tel}`}
+							className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
+						>
+							<Phone className="size-5 text-primary" /> Call
+						</a>
+					) : null}
+					{tel ? (
+						<a
+							href={`sms:${tel}`}
+							className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
+						>
+							<MessageSquare className="size-5 text-primary" /> Text
+						</a>
+					) : null}
+					{person.email ? (
+						<a
+							href={`mailto:${person.email}`}
+							className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
+						>
+							<Mail className="size-5 text-primary" /> Email
+						</a>
+					) : null}
+				</div>
+			) : null}
 
-				<dt className="text-muted-foreground">Phone</dt>
-				<dd>
-					{person.phone ?? <span className="text-muted-foreground">—</span>}
-				</dd>
+			<Card title="Contact">
+				<Row label="Email">{person.email}</Row>
+				<Row label="Mobile phone">{person.phone}</Row>
+				<Row label="Address">
+					{address.length
+						? address.map((l) => (
+								<span key={l} className="block">
+									{l}
+								</span>
+							))
+						: null}
+				</Row>
+			</Card>
 
-				<dt className="text-muted-foreground">Campus</dt>
-				<dd>{person.campus.name}</dd>
+			<Card title="Personal">
+				<Row label="Birthday">
+					{birthday && person.birthdate
+						? `${birthday} (age ${yearsSince(person.birthdate)})`
+						: null}
+				</Row>
+				<Row label="Anniversary">
+					{anniversary && person.anniversary
+						? `${anniversary} (${yearsSince(person.anniversary)} years)`
+						: null}
+				</Row>
+				<Row label="Gender">
+					{person.gender ? GENDER_LABEL[person.gender] : null}
+				</Row>
+				<Row label="Marital status">
+					{person.maritalStatus ? MARITAL_LABEL[person.maritalStatus] : null}
+				</Row>
+			</Card>
 
-				<dt className="text-muted-foreground">Birthdate</dt>
-				<dd>{formatBirthdate(person.birthdate)}</dd>
+			<Card title="Church">
+				<Row label="Status">{status}</Row>
+				<Row label="First connected">{formatLongDate(person.joinDate)}</Row>
+				<Row label="Profile created">{formatLongDate(person.createdAt)}</Row>
+				<Row label="Can sign in">{person.userId ? "Yes" : "No"}</Row>
+			</Card>
 
-				<dt className="text-muted-foreground">Has login</dt>
-				<dd>{person.userId ? "Yes" : "No"}</dd>
-			</dl>
-
-			{person.household && (
-				<section className="flex flex-col gap-2">
-					<h2 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">
+			{person.household ? (
+				<section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+					<h2 className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
 						Household · {person.household.name}
 					</h2>
-					<ul className="rounded-lg border bg-card p-4 text-sm shadow-sm">
+					<ul className="divide-y divide-border">
 						{person.household.members.map((m) => (
-							<li key={m.id} className="py-1">
+							<li key={m.id}>
 								{m.id === person.id ? (
-									<span className="font-medium">
-										{m.firstName} {m.lastName} (this page)
+									<span className="flex items-center gap-3 py-2 font-medium text-sm">
+										<span
+											aria-hidden
+											className="grid size-8 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
+										>
+											{initials(m)}
+										</span>
+										{displayName(m)}{" "}
+										<span className="text-muted-foreground">
+											(this profile)
+										</span>
 									</span>
 								) : (
-									<Link href={`/people/${m.id}`} className="hover:underline">
-										{m.firstName} {m.lastName}
+									<Link
+										href={`/people/${m.id}`}
+										className="flex items-center gap-3 py-2 text-sm hover:underline"
+									>
+										<span
+											aria-hidden
+											className="grid size-8 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
+										>
+											{initials(m)}
+										</span>
+										{displayName(m)}
 									</Link>
 								)}
 							</li>
 						))}
 					</ul>
 				</section>
-			)}
+			) : null}
 		</main>
 	);
 }

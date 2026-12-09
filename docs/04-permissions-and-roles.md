@@ -71,6 +71,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `people.create` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | |
 | `people.update` | ✅ | ✅ | ✅ | 🔒 / G:people edit | 🔒 | 🔒 | 🔒 = their own Person record. |
 | `people.delete` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Soft delete. |
+| `people.import` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Planning Center CSV import. Can add children, so only roles that can see children. |
 | `household.read` | ✅ | ✅ | ✅ | 🔒 / G:people view | 🔒 | 🔒 | 🔒 = own household. |
 | `household.manage` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | |
 | `household.family_edit` | ✅ | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 = a grown-up (head, spouse, adult) of that household. Lets parents update their **children's** personal details and add a child. Not: removing people, roles, status. |

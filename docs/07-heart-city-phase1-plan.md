@@ -344,3 +344,13 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Off until configured:** with no `STORAGE_*` env vars, the picker is hidden and everyone shows initials.
 - **Setup (pastor):** create the private bucket, create an S3 access key, add five Vercel env vars (`STORAGE_ENDPOINT`, `STORAGE_REGION`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_PRIVATE_BUCKET`), and redeploy.
 - **Step 4 status:** done except custom fields, timeline, duplicate merge and tags (see the roadmap's step 2 list). Those move to later steps.
+
+## 20. Step 5 part 1 — Planning Center import (Dec 10, 2026)
+
+- **Where:** People → Import (`/people/import`), admin + staff only (`people.import`).
+- **Flow:** choose the CSV exported from Planning Center People → check how columns were matched (auto-mapped from Planning Center's header names, changeable) → **Preview** (nothing saved: new / updated / skipped / new households) → **Import**, in batches of 200 (max 5,000 rows per file).
+- **Matching:** `people.pco_id` / `households.pco_id` (new unique columns). A person is matched by Planning Center ID, else by email + name. Safe to re-run: matches are updated, never duplicated. Blank cells never erase what's already here. Inactive people are skipped by default.
+- **Households:** people sharing a Planning Center household ID land in one household; roles head / adult / child from Planning Center's primary-contact flag and age (18 and under = child).
+- **Not imported:** medical notes, notes, photos. Membership text is matched to our statuses (Visitor / Member / Serve Team).
+- **Audit:** one `people.imported` entry per batch with counts.
+- **Before a real import:** move Supabase Free → Pro (backups).

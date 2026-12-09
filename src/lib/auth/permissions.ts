@@ -30,6 +30,8 @@ export type Permission =
 	| "people.create"
 	| "people.update"
 	| "people.delete"
+	/** Bring people in from a Planning Center (or other) CSV export. */
+	| "people.import"
 	| "household.read"
 	| "household.manage"
 	/** Adults in a household updating their own children / adding a child. */
@@ -158,6 +160,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create": true,
 		"people.update": true,
 		"people.delete": true,
+		"people.import": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -191,6 +194,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create": true,
 		"people.update": true,
 		"people.delete": false,
+		"people.import": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -223,6 +227,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create": true,
 		"people.update": true,
 		"people.delete": false,
+		"people.import": false,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -260,6 +265,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create": grant("people", "edit"),
 		"people.update": anyOf(isOwnPerson, grant("people", "edit")),
 		"people.delete": false,
+		"people.import": false,
 		"household.read": anyOf(isSelfOrHousehold, grant("people", "view")),
 		"household.manage": grant("people", "edit"),
 		"household.family_edit": isHouseholdAdult,
@@ -292,6 +298,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create": false,
 		"people.update": isOwnPerson,
 		"people.delete": false,
+		"people.import": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,
@@ -324,6 +331,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create": false,
 		"people.update": isOwnPerson,
 		"people.delete": false,
+		"people.import": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,

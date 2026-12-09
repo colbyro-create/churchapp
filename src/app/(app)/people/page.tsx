@@ -33,13 +33,18 @@ export default async function PeopleListPage({
 				>
 					← Browse
 				</Link>
-				{can(user, "people.create") && (
-					<div className="ml-auto">
+				<div className="ml-auto flex gap-2">
+					{can(user, "people.import") ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/people/import">Import</Link>
+						</Button>
+					) : null}
+					{can(user, "people.create") ? (
 						<Button asChild size="sm">
 							<Link href="/people/new">New person</Link>
 						</Button>
-					</div>
-				)}
+					) : null}
+				</div>
 			</div>
 
 			<form method="get" className="flex gap-2">

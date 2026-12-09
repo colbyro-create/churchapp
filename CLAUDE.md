@@ -162,6 +162,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Step 5 part 3 (tags):** `tags` + `person_tags`; `src/modules/tags/`; `/people/tags`; People list filters (tag, status) + bulk Add/Remove tag; perms `tags.read/apply/manage`. See docs/07 § 22.
 
+**Step 5 part 4 (saved lists):** `saved_lists`; `src/modules/lists/` (pure `rules.ts` → Prisma where; birthday month via raw SQL); `/people/lists`; shared `queryPeopleRows` + `PeopleRows`; perms `lists.read/manage/manage_any`. See docs/07 § 23.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

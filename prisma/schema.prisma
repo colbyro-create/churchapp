@@ -137,6 +137,7 @@ model User {
   invitesAccepted     Invite[]         @relation("InviteAcceptor")
   notesWritten        PersonNote[]     @relation("NoteAuthor")
   tagsApplied         PersonTag[]
+  savedLists          SavedList[]
   notesDeleted        PersonNote[]     @relation("NoteDeleter")
 
   @@index([role])
@@ -605,4 +606,23 @@ model PersonTag {
   @@id([personId, tagId])
   @@index([tagId])
   @@map("person_tags")
+}
+
+// A named set of rules over People ("Visitors tagged New this month") that
+// is re-run every time it's opened, so it keeps itself up to date.
+// `rules` is validated by listRulesSchema (src/modules/lists/rules.ts).
+// Shared with every leader who can see People (docs/07 § 23).
+model SavedList {
+  id          String    @id @default(cuid())
+  name        String
+  rules       Json
+  ownerUserId String    @map("owner_user_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  deletedAt   DateTime? @map("deleted_at")
+
+  owner User @relation(fields: [ownerUserId], references: [id])
+
+  @@index([deletedAt])
+  @@map("saved_lists")
 }

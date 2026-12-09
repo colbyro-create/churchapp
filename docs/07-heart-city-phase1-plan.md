@@ -362,3 +362,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Two adults sharing one email** (a couple): left unlinked on purpose, so nobody sees someone else's profile. Staff link it by hand (later step) or give each person their own email in the record.
 - **No record yet:** a new Person is created only when we know the person's name (`person.created_on_signup`); otherwise the account stays unlinked.
 - Runs on the first sign-in and again on later visits while the account has no record, so importing after someone signed up still links them.
+
+## 22. Step 5 part 3 — tags and People filters (Dec 10, 2026)
+
+- **Tables:** `tags` (config: archived with `is_active`, never deleted) and `person_tags` (who added it, when). RLS on both.
+- **Permissions:** `tags.read` (admin, staff, planner, leader/volunteer with People: view), `tags.apply` (admin, staff, planner, leader with People: edit), `tags.manage` (admin, staff). Members never see tags, not even their own.
+- **Screens:** People → **Tags** (`/people/tags`): add, rename, archive/restore, with how many people carry each. People list: filter by tag and by status; tick people (or "Select all") → **Add tag / Remove tag**. Tag chips on each row. Profile: a Tags section with add/remove.
+- **Children:** a bulk selection by someone without `people.read_minors` silently skips children; counts and filters leave them out for those viewers.
+- **Audit:** `tag.created / renamed / archived / restored`, and one `tag.applied` / `tag.removed` entry per action with counts.
+- **Next:** saved lists (rules that refresh themselves), custom fields, CSV export.

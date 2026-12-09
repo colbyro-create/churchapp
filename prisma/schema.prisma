@@ -136,6 +136,7 @@ model User {
   invitesSent         Invite[]         @relation("InviteSender")
   invitesAccepted     Invite[]         @relation("InviteAcceptor")
   notesWritten        PersonNote[]     @relation("NoteAuthor")
+  tagsApplied         PersonTag[]
   notesDeleted        PersonNote[]     @relation("NoteDeleter")
 
   @@index([role])
@@ -182,6 +183,7 @@ model Person {
   membershipStatus       MembershipStatus?       @relation(fields: [membershipStatusId], references: [id])
   householdMemberships   HouseholdMember[]
   notes                  PersonNote[]
+  tags                   PersonTag[]
   primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
 
@@ -574,4 +576,33 @@ model PersonNote {
 
   @@index([personId, createdAt])
   @@map("person_notes")
+}
+
+// Labels staff put on people ("New this month", "Baptism class") for
+// filtering and bulk work. Config entity: archived via isActive, not deleted.
+// Never shown to members (docs/07 § 22).
+model Tag {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  people PersonTag[]
+
+  @@map("tags")
+}
+
+model PersonTag {
+  personId        String   @map("person_id")
+  tagId           String   @map("tag_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  createdByUserId String?  @map("created_by_user_id")
+
+  person    Person @relation(fields: [personId], references: [id])
+  tag       Tag    @relation(fields: [tagId], references: [id])
+  createdBy User?  @relation(fields: [createdByUserId], references: [id])
+
+  @@id([personId, tagId])
+  @@index([tagId])
+  @@map("person_tags")
 }

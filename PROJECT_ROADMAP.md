@@ -126,6 +126,25 @@ The database keeps **one shared people/household table that every module referen
 
 ---
 
+## Build order after Phase 1 (from research on 11 church apps, Dec 9 2026)
+
+Comes from the pastor, based on a comparison of Planning Center, Subsplash, Pushpay, Tithely, Breeze, Rock RMS and others. Work through it **after** the docs/07 steps. Ship one PR with tests per step, and respect existing roles on every screen. Earlier decisions still win where they conflict. **No member directory** (pastor confirmed Dec 9, 2026): the Directory tab and directory privacy were dropped from this list.
+
+1. **Finish access:** invite-only staff accounts (done), staff two-step (built, turned on last).
+2. **Profiles and households:** photo, contact details, birthday, anniversary, custom fields, timeline (attendance, serving, groups, giving), private notes by role, duplicate merge, CSV import of the Planning Center People export, members edit their own profile.
+3. **Smart lists:** rule-based and auto-refreshing, plus email/text to lists with templates and history.
+4. **Forms and workflows:** connect card, prayer, always-open baptism and serve-interest forms feeding workflows. Automatic steps: email, text, field update, task. Starter 6-week guest workflow; birthday and anniversary emails.
+5. **Volunteer scheduling:** blockouts, accept/decline by phone, reminders, pick-your-replacement, gap alerts, signup sheets, multi-week matrix.
+6. **Calendar and events:** rooms and resources with conflict checks; registration with capacity, waitlist, add-ons, codes and questions; Overflow or Stripe checkout with Apple/Google Pay; social share image; public feed.
+7. **Groups:** finder, QR join, leader attendance, events with RSVP, group chat, confidential groups, dropped-attender report.
+8. **Congregation app:** Give, Events, Groups, My Schedule, Sermons, Profile (no Directory); phone login; push notifications.
+9. **Giving:** embed Overflow. Show gift history only if Overflow can share records (unconfirmed, check first).
+10. **Kids check-in:** pre-check-in with QR, kiosk, tags with allergies and pickup codes, live rosters.
+11. **Dashboards:** guests, attendance, open spots, group health, giving, CSV export.
+12. **Later:** milestones, background checks, sermon notes, AI search.
+
+**Skip:** accounting, multi-campus, TV apps, Bible, song library, member directory.
+
 ## Security (applies to every phase — non-negotiable)
 
 - Row Level Security on every table; least-privilege roles.

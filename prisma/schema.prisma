@@ -460,3 +460,27 @@ model Invite {
   @@index([email])
   @@map("invites")
 }
+
+enum AuthAttemptKind {
+  password
+  email_code
+  email_send
+  password_reset
+}
+
+/// One row per sign-in attempt or sign-in email request. Drives our own
+/// attempt limiter (src/lib/auth/rate-limit.ts) and doubles as the record of
+/// failed sign-ins. Server-only: RLS on, no policies.
+model AuthAttempt {
+  id        String          @id @default(cuid())
+  kind      AuthAttemptKind
+  /// Lowercased address that was typed (may not belong to any account).
+  email     String
+  ip        String?
+  succeeded Boolean
+  createdAt DateTime        @default(now()) @map("created_at")
+
+  @@index([email, kind, createdAt])
+  @@index([ip, kind, createdAt])
+  @@map("auth_attempts")
+}

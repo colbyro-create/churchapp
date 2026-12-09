@@ -10,12 +10,22 @@
 // user row (with its role) is resolved later by getCurrentUser().
 //
 // Error messages are generic on purpose so the form can't be used to find
-// out which emails have accounts. Supabase rate-limits these endpoints.
+// out which emails have accounts. Supabase rate-limits these endpoints, and
+// so do we (src/lib/auth/rate-limit.ts): every attempt is recorded in
+// auth_attempts, and too many for one email or network address are refused
+// before Supabase is even asked. Refused attempts are not recorded, so the
+// wait ends when the oldest counted attempt leaves the window.
 
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit/log";
+import {
+	checkAuthAttempt,
+	currentClientIp,
+	recordAuthAttempt,
+} from "@/lib/auth/attempts";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
+import { tooManyMessage } from "@/lib/auth/rate-limit";
 import { safeNextPath } from "@/lib/auth/safe-redirect";
 import { siteOrigin } from "@/lib/site-origin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -47,11 +57,18 @@ export async function signInWithPasswordAction(
 		return { status: "error", message: firstIssue(parsed.error) };
 	}
 
+	const ip = await currentClientIp();
+	const gate = await checkAuthAttempt("password", parsed.data.email, ip);
+	if (!gate.allowed) {
+		return { status: "error", message: tooManyMessage(gate.retryAfterMinutes) };
+	}
+
 	const supabase = await createSupabaseServerClient();
 	const { error } = await supabase.auth.signInWithPassword({
 		email: parsed.data.email,
 		password: parsed.data.password,
 	});
+	await recordAuthAttempt("password", parsed.data.email, ip, !error);
 	if (error) {
 		if (error.status === 429) {
 			return {
@@ -80,6 +97,12 @@ export async function sendMagicLinkAction(
 		return { status: "error", message: firstIssue(parsed.error) };
 	}
 
+	const ip = await currentClientIp();
+	const gate = await checkAuthAttempt("email_send", parsed.data.email, ip);
+	if (!gate.allowed) {
+		return { status: "error", message: tooManyMessage(gate.retryAfterMinutes) };
+	}
+
 	const next = safeNextPath(parsed.data.next);
 	const origin = await siteOrigin();
 	const supabase = await createSupabaseServerClient();
@@ -92,6 +115,7 @@ export async function sendMagicLinkAction(
 			emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}`,
 		},
 	});
+	await recordAuthAttempt("email_send", parsed.data.email, ip, !error);
 	if (error) {
 		// Shown in Vercel → Logs. Never shown to the visitor (no account hints).
 		console.error("[auth] magic link send failed", {
@@ -135,12 +159,22 @@ export async function verifyEmailCodeAction(
 			message: firstIssue(parsed.error),
 		};
 	}
+	const ip = await currentClientIp();
+	const gate = await checkAuthAttempt("email_code", parsed.data.email, ip);
+	if (!gate.allowed) {
+		return {
+			status: "error",
+			email: parsed.data.email,
+			message: tooManyMessage(gate.retryAfterMinutes),
+		};
+	}
 	const supabase = await createSupabaseServerClient();
 	const { error } = await supabase.auth.verifyOtp({
 		email: parsed.data.email,
 		token: parsed.data.code,
 		type: "email",
 	});
+	await recordAuthAttempt("email_code", parsed.data.email, ip, !error);
 	if (error) {
 		return {
 			status: "error",
@@ -171,12 +205,18 @@ export async function requestPasswordResetAction(
 	if (!parsed.success) {
 		return { status: "error", message: firstIssue(parsed.error) };
 	}
+	const ip = await currentClientIp();
+	const gate = await checkAuthAttempt("password_reset", parsed.data.email, ip);
+	if (!gate.allowed) {
+		return { status: "error", message: tooManyMessage(gate.retryAfterMinutes) };
+	}
 	const origin = await siteOrigin();
 	const supabase = await createSupabaseServerClient();
 	const { error } = await supabase.auth.resetPasswordForEmail(
 		parsed.data.email,
 		{ redirectTo: `${origin}/auth/confirm?next=/account/password` },
 	);
+	await recordAuthAttempt("password_reset", parsed.data.email, ip, !error);
 	if (error) {
 		console.error("[auth] password reset send failed", {
 			status: error.status,

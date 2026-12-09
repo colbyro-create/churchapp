@@ -288,3 +288,10 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Off for now (pastor's call, Dec 9 2026: "do that last").** The gate and the account-menu link only work when `MFA_ENFORCEMENT=on` is set in Vercel. Turning it on is the **last** Phase 1 step, before real congregation data goes in. Unset or anything else = off.
 - **Lost phone:** in Supabase → Authentication → Users → the person → remove their MFA factor; they set it up again on next sign-in. (An in-app admin reset can come later.)
 - **Supabase setting:** TOTP MFA is on by default (Authentication → Multi-Factor). It must stay enabled.
+
+## 14. Step 1 continued — sign-in attempt limits (Dec 10, 2026)
+
+- **Our own limiter** on top of Supabase's: rules in `src/lib/auth/rate-limit.ts` (pure, unit-tested), database side in `src/lib/auth/attempts.ts`. Every password sign-in, email-code check, sign-in email and reset email is recorded in `auth_attempts` (kind, typed email, network address, succeeded, time). RLS on, no policies.
+- **Limits:** wrong passwords / wrong codes — 5 per email or 30 per network address in 15 minutes. Sign-in emails and reset emails — 3 per email or 15 per address per hour. Refused attempts aren't recorded, so the wait ends when the oldest counted attempt is out of the window; the message says how many minutes.
+- Limits apply to any typed email, with or without an account, so the message never reveals who has one.
+- **Not yet:** an admin screen for failed attempts (the rows are there to query); pruning old rows (tiny volume for one church).

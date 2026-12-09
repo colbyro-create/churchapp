@@ -152,6 +152,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Invites:** `invites` table + `user.invite` (admin); first sign-in with an invited email gets that role via `src/lib/auth/provision-user.ts`. See docs/07 § 12.
 
+**Sign-in limits:** `auth_attempts` table + `src/lib/auth/{rate-limit,attempts}.ts` gate every sign-in action (5 wrong passwords per email / 15 min; 3 emails per hour). See docs/07 § 14.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

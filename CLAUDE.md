@@ -158,6 +158,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Step 5 part 1 (Planning Center import):** `src/modules/people-import/` (CSV parse → column map → pure `planImport` → batched transaction); `/people/import`; `people.pco_id` / `households.pco_id`; perm `people.import` (admin + staff). See docs/07 § 20.
 
+**Step 5 part 2 (account ↔ record):** sign-in links the single adult Person with the same email (never a child; couples sharing an email stay unlinked). `src/lib/auth/{person-claim,claim-person}.ts`. See docs/07 § 21.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

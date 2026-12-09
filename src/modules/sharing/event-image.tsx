@@ -84,7 +84,15 @@ export function EventShareImage(p: EventImageInput) {
 					background: p.color,
 				}}
 			/>
-			<div style={{ display: "flex", justifyContent: "space-between" }}>
+			<div
+				style={{
+					display: "flex",
+					flexDirection: story ? "column" : "row",
+					justifyContent: "space-between",
+					alignItems: story ? "flex-start" : "center",
+					gap: 28,
+				}}
+			>
 				<Logo mark={p.markSvg} size={story ? 52 : 44} />
 				<div
 					style={{
@@ -99,6 +107,7 @@ export function EventShareImage(p: EventImageInput) {
 						fontSize: story ? 30 : 26,
 						letterSpacing: 2,
 						textTransform: "uppercase",
+						whiteSpace: "nowrap",
 					}}
 				>
 					{p.calendarName}

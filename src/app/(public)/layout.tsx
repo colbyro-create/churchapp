@@ -17,7 +17,7 @@ export default function PublicLayout({
 					</Link>
 					<a
 						href={`https://${CHURCH_INFO.website}`}
-						className="text-muted-foreground text-sm hover:underline"
+						className="hidden text-muted-foreground text-sm hover:underline sm:inline"
 					>
 						{CHURCH_INFO.website}
 					</a>

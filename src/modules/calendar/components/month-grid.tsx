@@ -1,6 +1,7 @@
 // Month view (docs/07 § 27): Google-Calendar-style bars on a sand card
 // that matches the church's printed calendars.
 
+import { Ticket } from "lucide-react";
 import Link from "next/link";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { inkOn, PENDING_STRIPES } from "../colors";
@@ -120,6 +121,12 @@ export function MonthGrid(p: {
 											}
 										>
 											<span className="truncate">{e.name}</span>
+											{e.signups ? (
+												<Ticket
+													className="ml-1 size-3 shrink-0"
+													aria-label="Takes sign-ups"
+												/>
+											) : null}
 										</Link>
 									);
 								}
@@ -147,6 +154,12 @@ export function MonthGrid(p: {
 										>
 											{e.name}
 										</span>
+										{e.signups ? (
+											<Ticket
+												className="size-3 shrink-0 text-hc-deep/70"
+												aria-label="Takes sign-ups"
+											/>
+										) : null}
 									</Link>
 								);
 							})}

@@ -1,0 +1,301 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+	addQuestionFormAction,
+	type RegFormState,
+	saveRegistrationSettingsFormAction,
+	updateQuestionFormAction,
+} from "../actions";
+
+const selectClass =
+	"h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+const areaClass =
+	"rounded-xl border border-input bg-transparent px-3 py-2 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+function Alert({ text }: { text?: string }) {
+	if (!text) return null;
+	return (
+		<p
+			role="alert"
+			className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
+		>
+			{text}
+		</p>
+	);
+}
+
+export type SettingsValues = {
+	id: string;
+	capacity: string;
+	waitlistEnabled: boolean;
+	opensAt: string;
+	closesAt: string;
+	mode: "person" | "family";
+	cost: string;
+	instructions: string;
+};
+
+export function SettingsForm({ initial }: { initial: SettingsValues }) {
+	const [state, action, pending] = useActionState<RegFormState, FormData>(
+		saveRegistrationSettingsFormAction,
+		{ attempt: 0 },
+	);
+	const v = initial;
+	return (
+		<form action={action} className="flex flex-col gap-4">
+			<input type="hidden" name="id" value={v.id} />
+			<Alert text={state.error} />
+			<div className="grid gap-4 sm:grid-cols-2">
+				<div className="flex flex-col gap-1">
+					<label htmlFor="rs-cap" className="font-medium text-sm">
+						Spots
+					</label>
+					<Input
+						id="rs-cap"
+						name="capacity"
+						type="number"
+						min={1}
+						inputMode="numeric"
+						defaultValue={v.capacity}
+						placeholder="No limit"
+						aria-invalid={state.field === "capacity"}
+					/>
+					<p className="text-muted-foreground text-xs">
+						How many people. Leave blank for no limit.
+					</p>
+				</div>
+				<div className="flex flex-col gap-1">
+					<label htmlFor="rs-cost" className="font-medium text-sm">
+						Cost
+					</label>
+					<Input
+						id="rs-cost"
+						name="cost"
+						inputMode="decimal"
+						defaultValue={v.cost}
+						placeholder="Free"
+						aria-invalid={state.field === "cost"}
+					/>
+					<p className="text-muted-foreground text-xs">
+						Per person, paid at the event. Online payment comes later.
+					</p>
+				</div>
+			</div>
+			<label className="flex items-start gap-3 text-sm">
+				<input
+					type="checkbox"
+					name="waitlistEnabled"
+					defaultChecked={v.waitlistEnabled}
+					className="mt-0.5 size-5 accent-[var(--color-hc-teal)]"
+				/>
+				<span>
+					<span className="font-medium">Waitlist when full</span>
+					<span className="block text-muted-foreground">
+						People can join a line; they move up automatically when someone
+						cancels.
+					</span>
+				</span>
+			</label>
+			<fieldset className="flex flex-col gap-2 text-sm">
+				<legend className="mb-1 font-medium">How do people sign up?</legend>
+				<label className="flex items-start gap-3">
+					<input
+						type="radio"
+						name="mode"
+						value="person"
+						defaultChecked={v.mode === "person"}
+						className="mt-0.5 size-4 accent-[var(--color-hc-teal)]"
+					/>
+					<span>
+						<span className="font-medium">One by one</span>
+						<span className="block text-muted-foreground">
+							Each person picked takes a spot (or waits) on their own.
+						</span>
+					</span>
+				</label>
+				<label className="flex items-start gap-3">
+					<input
+						type="radio"
+						name="mode"
+						value="family"
+						defaultChecked={v.mode === "family"}
+						className="mt-0.5 size-4 accent-[var(--color-hc-teal)]"
+					/>
+					<span>
+						<span className="font-medium">As a family</span>
+						<span className="block text-muted-foreground">
+							Everyone picked gets in together or waits together.
+						</span>
+					</span>
+				</label>
+			</fieldset>
+			<div className="grid gap-4 sm:grid-cols-2">
+				<div className="flex flex-col gap-1">
+					<label htmlFor="rs-open" className="font-medium text-sm">
+						Opens (optional)
+					</label>
+					<Input
+						id="rs-open"
+						name="opensAt"
+						type="datetime-local"
+						defaultValue={v.opensAt}
+					/>
+					<p className="text-muted-foreground text-xs">Blank = open now.</p>
+				</div>
+				<div className="flex flex-col gap-1">
+					<label htmlFor="rs-close" className="font-medium text-sm">
+						Closes (optional)
+					</label>
+					<Input
+						id="rs-close"
+						name="closesAt"
+						type="datetime-local"
+						defaultValue={v.closesAt}
+						aria-invalid={state.field === "closesAt"}
+					/>
+					<p className="text-muted-foreground text-xs">
+						Blank = when the event starts.
+					</p>
+				</div>
+			</div>
+			<div className="flex flex-col gap-1">
+				<label htmlFor="rs-instr" className="font-medium text-sm">
+					Note for people who sign up (optional)
+				</label>
+				<textarea
+					id="rs-instr"
+					name="instructions"
+					rows={3}
+					maxLength={2000}
+					defaultValue={v.instructions}
+					placeholder="e.g. Bring a sleeping bag and a snack to share."
+					className={areaClass}
+				/>
+				<p className="text-muted-foreground text-xs">
+					Shown on the sign-up page and in the confirmation email.
+				</p>
+			</div>
+			<Button type="submit" disabled={pending} className="w-fit">
+				{pending ? "Saving…" : "Save settings"}
+			</Button>
+		</form>
+	);
+}
+
+export type QuestionValues = {
+	id?: string;
+	label: string;
+	kind: "text" | "choice" | "yesno";
+	options: string;
+	required: boolean;
+};
+
+/** Add a question (pass registrationId) or edit one (pass initial.id). */
+export function QuestionForm(p: {
+	registrationId?: string;
+	initial?: QuestionValues;
+}) {
+	const [state, action, pending] = useActionState<RegFormState, FormData>(
+		p.initial?.id ? updateQuestionFormAction : addQuestionFormAction,
+		{ attempt: 0 },
+	);
+	// A new question's form clears after each add.
+	return (
+		<QuestionFields
+			key={p.initial?.id ? "edit" : state.attempt}
+			{...p}
+			state={state}
+			action={action}
+			pending={pending}
+		/>
+	);
+}
+
+function QuestionFields(p: {
+	registrationId?: string;
+	initial?: QuestionValues;
+	state: RegFormState;
+	action: (f: FormData) => void;
+	pending: boolean;
+}) {
+	const v = p.initial ?? {
+		label: "",
+		kind: "text" as const,
+		options: "",
+		required: false,
+	};
+	const [kind, setKind] = useState(v.kind);
+	const k = v.id ?? "new";
+	return (
+		<form action={p.action} className="flex flex-col gap-3">
+			{v.id ? <input type="hidden" name="id" value={v.id} /> : null}
+			{p.registrationId ? (
+				<input type="hidden" name="registrationId" value={p.registrationId} />
+			) : null}
+			<Alert text={p.state.error} />
+			<div className="grid gap-2 sm:grid-cols-[1fr_11rem]">
+				<label htmlFor={`${k}-label`} className="sr-only">
+					Question
+				</label>
+				<Input
+					id={`${k}-label`}
+					name="label"
+					required
+					maxLength={200}
+					defaultValue={v.label}
+					placeholder="Question, e.g. T-shirt size"
+				/>
+				<label htmlFor={`${k}-kind`} className="sr-only">
+					Answer type
+				</label>
+				<select
+					id={`${k}-kind`}
+					name="kind"
+					value={kind}
+					onChange={(e) => setKind(e.target.value as QuestionValues["kind"])}
+					className={selectClass}
+				>
+					<option value="text">Short answer</option>
+					<option value="choice">Pick one</option>
+					<option value="yesno">Yes / No</option>
+				</select>
+			</div>
+			{kind === "choice" ? (
+				<div className="flex flex-col gap-1">
+					<label htmlFor={`${k}-opts`} className="font-medium text-sm">
+						Choices, one per line
+					</label>
+					<textarea
+						id={`${k}-opts`}
+						name="options"
+						rows={3}
+						defaultValue={v.options}
+						placeholder={"Small\nMedium\nLarge"}
+						className={areaClass}
+					/>
+				</div>
+			) : null}
+			<div className="flex flex-wrap items-center gap-4">
+				<label className="flex items-center gap-2 text-sm">
+					<input
+						type="checkbox"
+						name="required"
+						defaultChecked={v.required}
+						className="size-4 accent-[var(--color-hc-teal)]"
+					/>
+					Required
+				</label>
+				<Button
+					type="submit"
+					variant={v.id ? "outline" : "default"}
+					disabled={p.pending}
+				>
+					{p.pending ? "Saving…" : v.id ? "Save question" : "Add question"}
+				</Button>
+			</div>
+		</form>
+	);
+}

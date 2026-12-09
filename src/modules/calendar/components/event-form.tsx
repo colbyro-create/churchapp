@@ -62,6 +62,8 @@ export function EventForm(p: {
 	resources?: FormResource[];
 	/** Can approve events (their events skip the approval wait). */
 	canApprove?: boolean;
+	/** Can turn on sign-ups (registration.manage) — new events only. */
+	canTakeSignups?: boolean;
 	cancelHref: string;
 }) {
 	const [state, action, pending] = useActionState<EventFormState, FormData>(
@@ -91,6 +93,7 @@ export function EventForm(p: {
 			calendars={p.calendars}
 			resources={p.resources ?? []}
 			canApprove={p.canApprove ?? false}
+			canTakeSignups={p.canTakeSignups ?? false}
 			cancelHref={p.cancelHref}
 		/>
 	);
@@ -104,6 +107,7 @@ function Fields(p: {
 	calendars: FormCalendar[];
 	resources: FormResource[];
 	canApprove: boolean;
+	canTakeSignups: boolean;
 	cancelHref: string;
 }) {
 	const { v, state } = p;
@@ -488,6 +492,25 @@ function Fields(p: {
 					className="rounded-xl border border-input bg-transparent px-3 py-2 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 				/>
 			</div>
+
+			{p.canTakeSignups && !v.id ? (
+				<label className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3 text-sm">
+					<input
+						type="checkbox"
+						name="takeSignups"
+						defaultChecked={state.values?.takeSignups === "on"}
+						className="mt-0.5 size-5 accent-[var(--color-hc-teal)]"
+					/>
+					<span className="flex flex-col gap-0.5">
+						<span className="font-medium">Take sign-ups</span>
+						<span className="text-muted-foreground">
+							{repeat !== "none"
+								? "People sign up for the first date. You'll set spots and questions next."
+								: "You'll set spots, a waitlist and questions next."}
+						</span>
+					</span>
+				</label>
+			) : null}
 
 			<div className="flex gap-2">
 				<Button type="submit" disabled={p.pending}>

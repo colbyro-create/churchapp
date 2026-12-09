@@ -6,6 +6,7 @@ import {
 	MapPin,
 	Pencil,
 	Repeat,
+	Ticket,
 	UserRound,
 	XCircle,
 } from "lucide-react";
@@ -25,6 +26,9 @@ import { dayOf } from "@/modules/calendar/grid";
 import { getChurchPlace, getEvent } from "@/modules/calendar/queries";
 import { describeRule, parseRule } from "@/modules/calendar/recurrence";
 import { describeTiming } from "@/modules/calendar/timing";
+import { createRegistrationFormAction } from "@/modules/registrations/actions";
+import { getEventSignups } from "@/modules/registrations/queries";
+import { WINDOW_MESSAGES } from "@/modules/registrations/rules";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +46,8 @@ export default async function EventPage({
 	const { timezone } = await getChurchPlace();
 	const month = dayOf(e.startsAt, timezone).slice(0, 7);
 	const rule = e.seriesId && e.seriesRule ? parseRule(e.seriesRule) : null;
+	const signups = await getEventSignups(e.id);
+	const canManageSignups = can(user, "registration.manage");
 
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
@@ -208,6 +214,53 @@ export default async function EventPage({
 					) : null}
 				</dl>
 			</article>
+			{signups ? (
+				<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
+					<h2 className="flex items-center gap-2 font-bold font-heading">
+						<Ticket className="size-5 text-hc-coral" aria-hidden="true" />
+						Sign-ups
+					</h2>
+					<p className="text-sm">
+						{signups.capacity === null
+							? `${signups.confirmed} signed up · no limit`
+							: `${signups.confirmed} of ${signups.capacity} spots taken · ${signups.spotsLeft} left`}
+						{signups.waitlisted ? ` · ${signups.waitlisted} waiting` : ""}
+					</p>
+					{signups.window.open ? null : (
+						<p className="text-muted-foreground text-sm">
+							{WINDOW_MESSAGES[signups.window.reason]}
+						</p>
+					)}
+					<div className="flex flex-wrap gap-2">
+						<Button asChild>
+							<Link href={`/registrations/${signups.id}`}>
+								{signups.window.open ? "Sign up" : "Open sign-up page"}
+							</Link>
+						</Button>
+						{can(user, "registration.view") ? (
+							<Button asChild variant="outline">
+								<Link href={`/registrations/${signups.id}/roster`}>
+									Who's coming
+								</Link>
+							</Button>
+						) : null}
+						{canManageSignups ? (
+							<Button asChild variant="outline">
+								<Link href={`/registrations/${signups.id}/settings`}>
+									Settings
+								</Link>
+							</Button>
+						) : null}
+					</div>
+				</section>
+			) : canManageSignups && e.approvalStatus !== "rejected" ? (
+				<form action={createRegistrationFormAction}>
+					<input type="hidden" name="eventId" value={e.id} />
+					<Button type="submit" variant="outline">
+						<Ticket className="size-4" aria-hidden="true" /> Take sign-ups
+					</Button>
+				</form>
+			) : null}
 			<div className="flex flex-wrap gap-2">
 				{can(user, "event.update") ? (
 					<Button asChild>

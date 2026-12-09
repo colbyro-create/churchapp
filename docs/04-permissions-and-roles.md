@@ -96,6 +96,10 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `calendar.manage` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | Add, rename, recolor, archive calendars; add, edit, archive rooms & equipment. |
 | `calendar.require_approval` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Choose which calendars need approval (docs/07 decision 8). Turning it off approves anything waiting. |
 | `event.approve` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | Approve / turn down pending events (whole series at once); see the Approvals queue. Their own events on approval calendars skip the wait. |
+| `registration.view` | ✅ | ✅ | ❌ | G:registrations view | G:registrations view | ❌ | See every sign-up (incl. closed / pending) and the roster. Children show as "Child (hidden)" without `people.read_minors`. |
+| `registration.edit` | ✅ | ✅ | ❌ | G:registrations edit | ❌ | ❌ | See roster answers; add people (children need `people.read_minors`), cancel anyone, "Let in" past capacity. |
+| `registration.manage` | ✅ | ✅ | ❌ | G:registrations manage | ❌ | ❌ | Turn sign-ups on/off for a calendar event, settings (spots, waitlist, family mode, cost, window), questions. |
+| `registration.signup` | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = yourself plus people in a household where you're a grown-up (head, spouse, adult). Needs a linked person record. Also covers cancelling them. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

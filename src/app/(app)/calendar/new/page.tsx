@@ -67,6 +67,7 @@ export default async function NewEventPage({
 					calendars={calendars}
 					resources={resources}
 					canApprove={can(user, "event.approve")}
+					canTakeSignups={can(user, "registration.manage")}
 					cancelHref={back}
 					initial={{
 						name: "",

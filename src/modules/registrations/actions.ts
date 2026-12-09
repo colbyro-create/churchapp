@@ -1,0 +1,1019 @@
+// Registration writes (docs/07 § 31).
+// - registration.manage: turn sign-ups on/off, settings, questions.
+// - registration.edit: add people, cancel anyone, move off the waitlist.
+// - registration.signup: sign up / cancel yourself and your own family.
+// Sign-ups lock the registration row while counting, so two people can't
+// both take the last spot.
+
+"use server";
+
+import { randomUUID } from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { toActionError } from "@/lib/actions/result";
+import { audit } from "@/lib/audit/log";
+import {
+	ConflictError,
+	ForbiddenError,
+	NotFoundError,
+	ValidationError,
+} from "@/lib/auth/errors";
+import type { AppUser } from "@/lib/auth/get-current-user";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can, requirePermission } from "@/lib/auth/permissions";
+import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
+import { db } from "@/lib/db";
+import { emailEnabled, sendEmail } from "@/lib/email/send";
+import { siteOrigin } from "@/lib/site-origin";
+import { getChurchPlace } from "@/modules/calendar/queries";
+import { describeTiming } from "@/modules/calendar/timing";
+import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { type EmailEvent, promotedEmail, signupEmail } from "./emails";
+import { familyFor } from "./family";
+import {
+	checkAnswers,
+	formatCost,
+	parseCost,
+	placeGroup,
+	promotable,
+	signupWindow,
+	WINDOW_MESSAGES,
+} from "./rules";
+import {
+	addRegistrantsSchema,
+	createRegistrationSchema,
+	deleteRegistrationSchema,
+	moveQuestionSchema,
+	questionIdSchema,
+	questionSchema,
+	registrantIdSchema,
+	registrationSettingsSchema,
+	setRegistrationClosedSchema,
+	signUpSchema,
+	splitOptions,
+	updateQuestionSchema,
+} from "./schema";
+
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+// ─── Settings ──────────────────────────────────────────────────────────────
+
+export async function _createRegistration(
+	user: AppUser,
+	input: unknown,
+): Promise<{ id: string }> {
+	const { eventId } = createRegistrationSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const e = await db.event.findFirst({
+		where: { id: eventId, deletedAt: null },
+		select: {
+			id: true,
+			name: true,
+			servicePlan: { select: { id: true } },
+			registration: { select: { id: true, deletedAt: true } },
+		},
+	});
+	if (!e) throw new NotFoundError("Event", eventId);
+	if (e.servicePlan) {
+		throw new ValidationError("Services don't take sign-ups.", []);
+	}
+	return db.$transaction(async (tx) => {
+		let regId: string;
+		if (e.registration && !e.registration.deletedAt) {
+			return { id: e.registration.id };
+		}
+		if (e.registration) {
+			// Turned off before: bring it back as it was.
+			await tx.registration.update({
+				where: { id: e.registration.id },
+				data: { deletedAt: null },
+			});
+			regId = e.registration.id;
+		} else {
+			regId = (
+				await tx.registration.create({
+					data: { eventId, createdByUserId: user.id },
+					select: { id: true },
+				})
+			).id;
+		}
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.created",
+				entityType: "Registration",
+				entityId: regId,
+				metadata: { eventId, event: e.name },
+			},
+			tx,
+		);
+		return { id: regId };
+	});
+}
+
+async function loadRegistration(id: string) {
+	const r = await db.registration.findFirst({
+		where: { id, deletedAt: null, event: { deletedAt: null } },
+		include: {
+			event: {
+				select: {
+					id: true,
+					name: true,
+					startsAt: true,
+					endsAt: true,
+					allDay: true,
+					location: true,
+					approvalStatus: true,
+				},
+			},
+		},
+	});
+	if (!r) throw new NotFoundError("Registration", id);
+	return r;
+}
+
+export async function _updateRegistration(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const f = registrationSettingsSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const r = await loadRegistration(f.id);
+	const costCents = parseCost(f.cost);
+	if (costCents === "invalid") {
+		throw new ValidationError("Write the cost like 25 or 12.50.", [
+			{ path: ["cost"], message: "Write the cost like 25 or 12.50." },
+		]);
+	}
+	const { timezone } = await getChurchPlace();
+	const opensAt = f.opensAt ? fromCampusLocal(f.opensAt, timezone) : null;
+	const closesAt = f.closesAt ? fromCampusLocal(f.closesAt, timezone) : null;
+	if (opensAt && closesAt && closesAt <= opensAt) {
+		throw new ValidationError("Sign-ups must close after they open.", [
+			{ path: ["closesAt"], message: "Sign-ups must close after they open." },
+		]);
+	}
+	const promoted = await db.$transaction(async (tx) => {
+		await lock(tx, r.id);
+		await tx.registration.update({
+			where: { id: r.id },
+			data: {
+				capacity: f.capacity ?? null,
+				waitlistEnabled: f.waitlistEnabled,
+				opensAt,
+				closesAt,
+				mode: f.mode,
+				costCents,
+				instructions: f.instructions ?? null,
+			},
+		});
+		// More spots (or no limit) → move people up from the waitlist.
+		const moved = await promoteWaitlist(tx, r.id, f.capacity ?? null);
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.updated",
+				entityType: "Registration",
+				entityId: r.id,
+				metadata: {
+					capacity: f.capacity ?? null,
+					mode: f.mode,
+					costCents,
+					promoted: moved.length,
+				},
+			},
+			tx,
+		);
+		return moved;
+	});
+	await notifyPromoted(r.id, promoted);
+}
+
+export async function _setRegistrationClosed(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, isClosed } = setRegistrationClosedSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	await loadRegistration(id);
+	await db.$transaction(async (tx) => {
+		await tx.registration.update({ where: { id }, data: { isClosed } });
+		await audit(
+			{
+				actorUserId: user.id,
+				action: isClosed ? "registration.closed" : "registration.reopened",
+				entityType: "Registration",
+				entityId: id,
+			},
+			tx,
+		);
+	});
+}
+
+/** Turn sign-ups off for the event. Who signed up is kept. */
+export async function _deleteRegistration(
+	user: AppUser,
+	input: unknown,
+): Promise<{ eventId: string }> {
+	const { id } = deleteRegistrationSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const r = await loadRegistration(id);
+	await db.$transaction(async (tx) => {
+		await tx.registration.update({
+			where: { id },
+			data: { deletedAt: new Date() },
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.deleted",
+				entityType: "Registration",
+				entityId: id,
+				metadata: { event: r.event.name },
+			},
+			tx,
+		);
+	});
+	return { eventId: r.event.id };
+}
+
+// ─── Questions ─────────────────────────────────────────────────────────────
+
+function optionsFor(kind: string, text: string): string[] {
+	if (kind !== "choice") return [];
+	const options = splitOptions(text);
+	if (options.length < 2) {
+		throw new ValidationError("Give at least two choices.", [
+			{ path: ["options"], message: "Give at least two choices." },
+		]);
+	}
+	return options;
+}
+
+export async function _addQuestion(
+	user: AppUser,
+	input: unknown,
+): Promise<{ id: string }> {
+	const f = questionSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	await loadRegistration(f.registrationId);
+	const options = optionsFor(f.kind, f.options);
+	const last = await db.registrationQuestion.aggregate({
+		where: { registrationId: f.registrationId },
+		_max: { sortOrder: true },
+	});
+	return db.registrationQuestion.create({
+		data: {
+			registrationId: f.registrationId,
+			label: f.label,
+			kind: f.kind,
+			options,
+			required: f.required,
+			sortOrder: (last._max.sortOrder ?? 0) + 1,
+		},
+		select: { id: true },
+	});
+}
+
+async function loadQuestion(id: string) {
+	const q = await db.registrationQuestion.findFirst({
+		where: { id, isActive: true, registration: { deletedAt: null } },
+	});
+	if (!q) throw new NotFoundError("Question", id);
+	return q;
+}
+
+export async function _updateQuestion(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, ...f } = updateQuestionSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	await loadQuestion(id);
+	await db.registrationQuestion.update({
+		where: { id },
+		data: {
+			label: f.label,
+			kind: f.kind,
+			options: optionsFor(f.kind, f.options),
+			required: f.required,
+		},
+	});
+}
+
+/** Hide a question. Answers already given are kept. */
+export async function _removeQuestion(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id } = questionIdSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	await loadQuestion(id);
+	await db.registrationQuestion.update({
+		where: { id },
+		data: { isActive: false },
+	});
+}
+
+export async function _moveQuestion(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, direction } = moveQuestionSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const q = await loadQuestion(id);
+	const list = await db.registrationQuestion.findMany({
+		where: { registrationId: q.registrationId, isActive: true },
+		orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+		select: { id: true },
+	});
+	const i = list.findIndex((x) => x.id === id);
+	const j = direction === "up" ? i - 1 : i + 1;
+	if (j < 0 || j >= list.length) return;
+	[list[i], list[j]] = [list[j], list[i]];
+	await db.$transaction(
+		list.map((x, n) =>
+			db.registrationQuestion.update({
+				where: { id: x.id },
+				data: { sortOrder: n + 1 },
+			}),
+		),
+	);
+}
+
+// ─── Signing up ────────────────────────────────────────────────────────────
+
+/** Serialize sign-ups for one registration (row lock until commit). */
+async function lock(tx: Tx, registrationId: string) {
+	await tx.$queryRaw`SELECT id FROM registrations WHERE id = ${registrationId} FOR UPDATE`;
+}
+
+async function counts(tx: Tx, registrationId: string) {
+	const rows = await tx.registrant.groupBy({
+		by: ["status"],
+		where: { registrationId, status: { in: ["confirmed", "waitlisted"] } },
+		_count: { _all: true },
+	});
+	const n = (s: string) => rows.find((r) => r.status === s)?._count._all ?? 0;
+	return { confirmed: n("confirmed"), waitlisted: n("waitlisted") };
+}
+
+type Promoted = { personName: string; signerUserId: string };
+
+/** Move waiting groups into open spots; returns who moved. */
+async function promoteWaitlist(
+	tx: Tx,
+	registrationId: string,
+	capacity: number | null,
+): Promise<Promoted[]> {
+	const waiting = await tx.registrant.findMany({
+		where: { registrationId, status: "waitlisted" },
+		select: {
+			id: true,
+			groupId: true,
+			queuedAt: true,
+			createdAt: true,
+			signedUpByUserId: true,
+			person: { select: { firstName: true, nickname: true, lastName: true } },
+		},
+	});
+	if (!waiting.length) return [];
+	const groups = new Map<string, { size: number; queuedAt: Date }>();
+	for (const w of waiting) {
+		const g = groups.get(w.groupId);
+		const at = w.queuedAt ?? w.createdAt;
+		if (g) g.size++;
+		else groups.set(w.groupId, { size: 1, queuedAt: at });
+	}
+	const { confirmed } = await counts(tx, registrationId);
+	const ids = promotable(
+		capacity,
+		confirmed,
+		[...groups].map(([groupId, g]) => ({ groupId, ...g })),
+	);
+	if (!ids.length) return [];
+	await tx.registrant.updateMany({
+		where: { registrationId, status: "waitlisted", groupId: { in: ids } },
+		data: { status: "confirmed", queuedAt: null },
+	});
+	return waiting
+		.filter((w) => ids.includes(w.groupId))
+		.map((w) => ({
+			personName: `${w.person.nickname || w.person.firstName} ${w.person.lastName}`,
+			signerUserId: w.signedUpByUserId,
+		}));
+}
+
+type SaveResult = {
+	confirmed: string[];
+	waitlisted: string[];
+};
+
+/**
+ * Shared by self sign-up and leaders adding people. Groups: one per person
+ * (person mode) or everyone together (family mode / leaders adding).
+ */
+async function saveSignup(
+	user: AppUser,
+	registrationId: string,
+	personIds: string[],
+	rawAnswers: Record<string, Record<string, string>>,
+	opts: { byLeader: boolean; force: boolean },
+): Promise<SaveResult> {
+	const r = await loadRegistration(registrationId);
+	const people = await db.person.findMany({
+		where: { id: { in: personIds }, deletedAt: null },
+		select: {
+			id: true,
+			firstName: true,
+			nickname: true,
+			lastName: true,
+			birthdate: true,
+			householdId: true,
+		},
+	});
+	if (people.length !== new Set(personIds).size) {
+		throw new NotFoundError("Person", personIds.join(","));
+	}
+	const questions = await db.registrationQuestion.findMany({
+		where: { registrationId, isActive: true },
+		orderBy: { sortOrder: "asc" },
+		select: {
+			id: true,
+			label: true,
+			kind: true,
+			options: true,
+			required: true,
+		},
+	});
+	const { values, errors } = checkAnswers(questions, personIds, rawAnswers);
+	if (errors.length && !opts.byLeader) {
+		throw new ValidationError(errors[0].message, [
+			{
+				path: ["answers", errors[0].personId, errors[0].questionId],
+				message: errors[0].message,
+			},
+		]);
+	}
+	const name = (p: (typeof people)[number]) =>
+		`${p.nickname || p.firstName} ${p.lastName}`;
+	const byId = new Map(people.map((p) => [p.id, p]));
+	const groups: string[][] =
+		r.mode === "family" || opts.byLeader
+			? [personIds]
+			: personIds.map((id) => [id]);
+
+	return db.$transaction(async (tx) => {
+		await lock(tx, registrationId);
+		const active = await tx.registrant.findMany({
+			where: {
+				registrationId,
+				personId: { in: personIds },
+				status: { in: ["confirmed", "waitlisted"] },
+			},
+			select: { personId: true },
+		});
+		if (active.length) {
+			const who = active
+				.map((a) => byId.get(a.personId))
+				.filter((p) => p !== undefined)
+				.map(name)
+				.join(", ");
+			throw new ConflictError(
+				`${who} ${active.length === 1 ? "is" : "are"} already signed up.`,
+			);
+		}
+		let { confirmed, waitlisted } = await counts(tx, registrationId);
+		const out: SaveResult = { confirmed: [], waitlisted: [] };
+		const now = new Date();
+		for (const group of groups) {
+			const placement = opts.force
+				? "confirmed"
+				: placeGroup(
+						{
+							capacity: r.capacity,
+							confirmed,
+							waitlistEnabled: r.waitlistEnabled,
+							waiting: waitlisted > 0,
+						},
+						group.length,
+					);
+			if (placement === "full") {
+				throw new ConflictError(
+					group.length > 1 && r.capacity && r.capacity - confirmed > 0
+						? `Only ${r.capacity - confirmed} spot${r.capacity - confirmed === 1 ? "" : "s"} left — not enough for everyone picked.`
+						: "Sorry — it's full.",
+				);
+			}
+			const groupId = randomUUID();
+			for (const personId of group) {
+				const p = byId.get(personId);
+				if (!p) continue;
+				const data = {
+					status: placement,
+					groupId,
+					householdId: p.householdId,
+					queuedAt: placement === "waitlisted" ? now : null,
+					signedUpByUserId: user.id,
+					cancelledAt: null,
+				};
+				const row = await tx.registrant.upsert({
+					where: { registrationId_personId: { registrationId, personId } },
+					create: { registrationId, personId, ...data },
+					update: data,
+					select: { id: true },
+				});
+				await tx.registrationAnswer.deleteMany({
+					where: { registrantId: row.id },
+				});
+				const answers = Object.entries(values[personId] ?? {});
+				if (answers.length) {
+					await tx.registrationAnswer.createMany({
+						data: answers.map(([questionId, value]) => ({
+							registrantId: row.id,
+							questionId,
+							value,
+						})),
+					});
+				}
+				out[placement].push(name(p));
+			}
+			if (placement === "confirmed") confirmed += group.length;
+			else waitlisted += group.length;
+		}
+		await audit(
+			{
+				actorUserId: user.id,
+				action: opts.byLeader ? "registrant.added" : "registrant.signed_up",
+				entityType: "Registration",
+				entityId: registrationId,
+				metadata: {
+					personIds,
+					confirmed: out.confirmed.length,
+					waitlisted: out.waitlisted.length,
+					forced: opts.force,
+				},
+			},
+			tx,
+		);
+		return out;
+	});
+}
+
+export async function _signUp(
+	user: AppUser,
+	input: unknown,
+): Promise<SaveResult> {
+	const f = signUpSchema.parse(input);
+	const family = await familyFor(user.personId);
+	requirePermission(user, "registration.signup", {
+		personIds: f.personIds,
+		familyPersonIds: family.map((m) => m.id),
+	});
+	const r = await loadRegistration(f.registrationId);
+	const w = signupWindow(
+		{
+			isClosed: r.isClosed,
+			opensAt: r.opensAt,
+			closesAt: r.closesAt,
+			eventStartsAt: r.event.startsAt,
+			eventApproved: r.event.approvalStatus === "approved",
+		},
+		new Date(),
+	);
+	if (!w.open) throw new ConflictError(WINDOW_MESSAGES[w.reason]);
+	const result = await saveSignup(
+		user,
+		f.registrationId,
+		f.personIds,
+		f.answers,
+		{
+			byLeader: false,
+			force: false,
+		},
+	);
+	await notifySignup(user, f.registrationId, result);
+	return result;
+}
+
+/** Leaders add anyone (window ignored). Children need people.read_minors. */
+export async function _addRegistrants(
+	user: AppUser,
+	input: unknown,
+): Promise<SaveResult> {
+	const f = addRegistrantsSchema.parse(input);
+	requirePermission(user, "registration.edit");
+	if (!can(user, "people.read_minors")) {
+		const people = await db.person.findMany({
+			where: { id: { in: f.personIds } },
+			select: { birthdate: true },
+		});
+		if (people.some((p) => isProtectedMinor(p.birthdate, new Date()))) {
+			throw new ForbiddenError("people.read_minors", "Person");
+		}
+	}
+	return saveSignup(user, f.registrationId, f.personIds, f.answers, {
+		byLeader: true,
+		force: f.force,
+	});
+}
+
+async function loadRegistrant(id: string) {
+	const x = await db.registrant.findFirst({
+		where: { id, registration: { deletedAt: null } },
+		select: {
+			id: true,
+			personId: true,
+			status: true,
+			groupId: true,
+			registrationId: true,
+			registration: { select: { capacity: true } },
+		},
+	});
+	if (!x) throw new NotFoundError("Registrant", id);
+	return x;
+}
+
+/** Cancel one person (own family, or anyone with registration.edit). */
+export async function _cancelRegistrant(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id } = registrantIdSchema.parse(input);
+	const x = await loadRegistrant(id);
+	if (!can(user, "registration.edit")) {
+		const family = await familyFor(user.personId);
+		requirePermission(user, "registration.signup", {
+			personIds: [x.personId],
+			familyPersonIds: family.map((m) => m.id),
+		});
+	}
+	if (x.status === "cancelled") return;
+	const promoted = await db.$transaction(async (tx) => {
+		await lock(tx, x.registrationId);
+		await tx.registrant.update({
+			where: { id },
+			data: { status: "cancelled", cancelledAt: new Date(), queuedAt: null },
+		});
+		const moved =
+			x.status === "confirmed"
+				? await promoteWaitlist(tx, x.registrationId, x.registration.capacity)
+				: [];
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registrant.cancelled",
+				entityType: "Registration",
+				entityId: x.registrationId,
+				metadata: {
+					personId: x.personId,
+					was: x.status,
+					promoted: moved.length,
+				},
+			},
+			tx,
+		);
+		return moved;
+	});
+	await notifyPromoted(x.registrationId, promoted);
+}
+
+/** Move someone's whole group off the waitlist now, even past capacity. */
+export async function _confirmRegistrant(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id } = registrantIdSchema.parse(input);
+	requirePermission(user, "registration.edit");
+	const x = await loadRegistrant(id);
+	if (x.status !== "waitlisted") return;
+	await db.$transaction(async (tx) => {
+		const { count } = await tx.registrant.updateMany({
+			where: { groupId: x.groupId, status: "waitlisted" },
+			data: { status: "confirmed", queuedAt: null },
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registrant.confirmed",
+				entityType: "Registration",
+				entityId: x.registrationId,
+				metadata: { personId: x.personId, count },
+			},
+			tx,
+		);
+	});
+	await notifyPromoted(x.registrationId, [
+		...(
+			await db.registrant.findMany({
+				where: { groupId: x.groupId },
+				select: {
+					signedUpByUserId: true,
+					person: {
+						select: { firstName: true, nickname: true, lastName: true },
+					},
+				},
+			})
+		).map((r) => ({
+			personName: `${r.person.nickname || r.person.firstName} ${r.person.lastName}`,
+			signerUserId: r.signedUpByUserId,
+		})),
+	]);
+}
+
+// ─── Emails (sent after the response; off until RESEND_API_KEY is set) ─────
+
+async function emailEvent(registrationId: string): Promise<EmailEvent | null> {
+	const r = await db.registration.findUnique({
+		where: { id: registrationId },
+		include: {
+			event: {
+				select: {
+					name: true,
+					startsAt: true,
+					endsAt: true,
+					allDay: true,
+					location: true,
+				},
+			},
+		},
+	});
+	if (!r) return null;
+	const { timezone } = await getChurchPlace();
+	const day = formatInCampusTz(r.event.startsAt, timezone, "long").replace(
+		/ at .*/,
+		"",
+	);
+	return {
+		name: r.event.name,
+		when: `${day} · ${describeTiming(r.event, timezone)}`,
+		location: r.event.location,
+		costLabel: r.costCents ? formatCost(r.costCents) : null,
+		instructions: r.instructions,
+		link: `${await siteOrigin()}/registrations/${registrationId}`,
+	};
+}
+
+async function notifySignup(
+	user: AppUser,
+	registrationId: string,
+	res: SaveResult,
+) {
+	if (!user.email || !emailEnabled()) return;
+	const e = await emailEvent(registrationId);
+	if (!e) return;
+	const m = signupEmail(e, res.confirmed, res.waitlisted);
+	after(() => sendEmail({ to: user.email, ...m }));
+}
+
+async function notifyPromoted(registrationId: string, moved: Promoted[]) {
+	if (!moved.length || !emailEnabled()) return;
+	const e = await emailEvent(registrationId);
+	if (!e) return;
+	const bySigner = new Map<string, string[]>();
+	for (const m of moved) {
+		bySigner.set(m.signerUserId, [
+			...(bySigner.get(m.signerUserId) ?? []),
+			m.personName,
+		]);
+	}
+	const signers = await db.user.findMany({
+		where: { id: { in: [...bySigner.keys()] }, deletedAt: null },
+		select: { id: true, email: true },
+	});
+	for (const s of signers) {
+		if (!s.email) continue;
+		const m = promotedEmail(e, bySigner.get(s.id) ?? []);
+		after(() => sendEmail({ to: s.email, ...m }));
+	}
+}
+
+// ─── Form actions ──────────────────────────────────────────────────────────
+
+function str(formData: FormData, name: string): string {
+	const v = formData.get(name);
+	return typeof v === "string" ? v : "";
+}
+
+export type RegFormState = { error?: string; field?: string; attempt: number };
+
+function failure(err: unknown, prev: RegFormState): RegFormState {
+	const e = toActionError(err);
+	if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+	const issue = e.error.issues?.[0];
+	return {
+		error: issue?.message ?? e.error.message,
+		field: issue?.path?.[0]?.toString(),
+		attempt: (prev?.attempt ?? 0) + 1,
+	};
+}
+
+/** From the event page: turn sign-ups on, then open the settings. */
+export async function createRegistrationFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const { id } = await _createRegistration(user, {
+		eventId: str(formData, "eventId"),
+	});
+	revalidatePath("/calendar");
+	redirect(`/registrations/${id}/settings`);
+}
+
+export async function saveRegistrationSettingsFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	try {
+		await _updateRegistration(user, {
+			id,
+			capacity: str(formData, "capacity"),
+			waitlistEnabled: formData.get("waitlistEnabled") === "on",
+			opensAt: str(formData, "opensAt"),
+			closesAt: str(formData, "closesAt"),
+			mode: str(formData, "mode") || "person",
+			cost: str(formData, "cost"),
+			instructions: str(formData, "instructions"),
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath("/registrations");
+	redirect(`/registrations/${id}/settings?saved=1`);
+}
+
+export async function setRegistrationClosedFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	await _setRegistrationClosed(user, {
+		id,
+		isClosed: str(formData, "isClosed") === "true",
+	});
+	revalidatePath("/registrations");
+	revalidatePath("/calendar");
+	redirect(`/registrations/${id}/settings`);
+}
+
+export async function deleteRegistrationFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const { eventId } = await _deleteRegistration(user, {
+		id: str(formData, "id"),
+	});
+	revalidatePath("/registrations");
+	revalidatePath("/calendar");
+	redirect(`/calendar/events/${eventId}`);
+}
+
+export async function addQuestionFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	const registrationId = str(formData, "registrationId");
+	try {
+		await _addQuestion(user, {
+			registrationId,
+			label: str(formData, "label"),
+			kind: str(formData, "kind") || "text",
+			options: str(formData, "options"),
+			required: formData.get("required") === "on",
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath(`/registrations/${registrationId}`);
+	return { attempt: (prev?.attempt ?? 0) + 1 };
+}
+
+export async function updateQuestionFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	try {
+		await _updateQuestion(user, {
+			id: str(formData, "id"),
+			label: str(formData, "label"),
+			kind: str(formData, "kind") || "text",
+			options: str(formData, "options"),
+			required: formData.get("required") === "on",
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath("/registrations");
+	return { attempt: (prev?.attempt ?? 0) + 1 };
+}
+
+export async function removeQuestionFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _removeQuestion(user, { id: str(formData, "id") });
+	revalidatePath("/registrations");
+}
+
+export async function moveQuestionFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _moveQuestion(user, {
+		id: str(formData, "id"),
+		direction: str(formData, "direction"),
+	});
+	revalidatePath("/registrations");
+}
+
+/** Answers come in as fields named `a:<personId>:<questionId>`. */
+function readAnswers(formData: FormData) {
+	const answers: Record<string, Record<string, string>> = {};
+	for (const [k, v] of formData.entries()) {
+		if (typeof v !== "string" || !k.startsWith("a:")) continue;
+		const [, personId, questionId] = k.split(":");
+		if (!personId || !questionId) continue;
+		answers[personId] ??= {};
+		answers[personId][questionId] = v;
+	}
+	return answers;
+}
+
+export type SignupFormState = RegFormState & {
+	values?: Record<string, string>;
+	personIds?: string[];
+	result?: SaveResult;
+};
+
+export async function signUpFormAction(
+	prev: SignupFormState,
+	formData: FormData,
+): Promise<SignupFormState> {
+	const user = await getCurrentUser();
+	const registrationId = str(formData, "registrationId");
+	const personIds = formData
+		.getAll("personIds")
+		.filter((v): v is string => typeof v === "string");
+	const values: Record<string, string> = {};
+	for (const [k, v] of formData.entries())
+		if (typeof v === "string" && k.startsWith("a:")) values[k] = v;
+	try {
+		const result = await _signUp(user, {
+			registrationId,
+			personIds,
+			answers: readAnswers(formData),
+		});
+		revalidatePath(`/registrations/${registrationId}`);
+		revalidatePath("/calendar");
+		return { attempt: (prev?.attempt ?? 0) + 1, result };
+	} catch (err) {
+		return { ...failure(err, prev), values, personIds };
+	}
+}
+
+export async function addRegistrantsFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	const registrationId = str(formData, "registrationId");
+	const personIds = formData
+		.getAll("personIds")
+		.filter((v): v is string => typeof v === "string");
+	try {
+		await _addRegistrants(user, {
+			registrationId,
+			personIds,
+			answers: {},
+			force: formData.get("force") === "on",
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath(`/registrations/${registrationId}`);
+	return { attempt: (prev?.attempt ?? 0) + 1 };
+}
+
+export async function cancelRegistrantFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _cancelRegistrant(user, { id: str(formData, "id") });
+	revalidatePath("/registrations");
+	revalidatePath("/calendar");
+	const back = str(formData, "back");
+	if (back.startsWith("/registrations/")) redirect(back);
+}
+
+export async function confirmRegistrantFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _confirmRegistrant(user, { id: str(formData, "id") });
+	revalidatePath("/registrations");
+}

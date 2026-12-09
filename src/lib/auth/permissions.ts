@@ -61,6 +61,10 @@ export type Permission =
 	| "calendar.manage"
 	| "calendar.require_approval"
 	| "event.approve"
+	| "registration.view"
+	| "registration.edit"
+	| "registration.manage"
+	| "registration.signup"
 	| "serviceplan.read"
 	| "serviceplan.create"
 	| "serviceplan.update"
@@ -100,6 +104,16 @@ export type PersonReadResource = {
 export type HouseholdFamilyResource = {
 	householdId: string;
 	adultPersonIds: ReadonlyArray<string>;
+};
+
+/**
+ * Shape for resource-scoped `registration.signup`: the people being signed
+ * up, and who this user may sign up (themselves + households where they're
+ * a grown-up — worked out by the server, never sent by the browser).
+ */
+export type SignupResource = {
+	personIds: ReadonlyArray<string>;
+	familyPersonIds: ReadonlyArray<string>;
 };
 
 /** Shape required to evaluate resource-scoped `serviceplan.read` (member → assigned). */
@@ -154,6 +168,12 @@ const isHouseholdAdult: ResourcePredicate = (user, resource) => {
 	return r.adultPersonIds.includes(user.personId);
 };
 
+const isOwnFamilySignup: ResourcePredicate = (user, resource) => {
+	const r = resource as SignupResource | undefined;
+	if (!r || user.personId === null || r.personIds.length === 0) return false;
+	return r.personIds.every((id) => r.familyPersonIds.includes(id));
+};
+
 const isAssignedToPlan: ResourcePredicate = (user, resource) => {
 	const r = resource as PlanResource | undefined;
 	if (!r || user.personId === null) return false;
@@ -199,6 +219,10 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.manage": true,
 		"calendar.require_approval": true,
 		"event.approve": true,
+		"registration.view": true,
+		"registration.edit": true,
+		"registration.manage": true,
+		"registration.signup": isOwnFamilySignup,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -246,6 +270,10 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.manage": true,
 		"calendar.require_approval": false,
 		"event.approve": true,
+		"registration.view": true,
+		"registration.edit": true,
+		"registration.manage": true,
+		"registration.signup": isOwnFamilySignup,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -292,6 +320,10 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.manage": false,
 		"calendar.require_approval": false,
 		"event.approve": false,
+		"registration.view": false,
+		"registration.edit": false,
+		"registration.manage": false,
+		"registration.signup": isOwnFamilySignup,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -343,6 +375,10 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.manage": grant("calendar", "manage"),
 		"calendar.require_approval": false,
 		"event.approve": grant("calendar", "manage"),
+		"registration.view": grant("registrations", "view"),
+		"registration.edit": grant("registrations", "edit"),
+		"registration.manage": grant("registrations", "manage"),
+		"registration.signup": isOwnFamilySignup,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -389,6 +425,10 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.manage": false,
 		"calendar.require_approval": false,
 		"event.approve": false,
+		"registration.view": grant("registrations", "view"),
+		"registration.edit": false,
+		"registration.manage": false,
+		"registration.signup": isOwnFamilySignup,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -435,6 +475,10 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.manage": false,
 		"calendar.require_approval": false,
 		"event.approve": false,
+		"registration.view": false,
+		"registration.edit": false,
+		"registration.manage": false,
+		"registration.signup": isOwnFamilySignup,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,
 		"serviceplan.update": false,

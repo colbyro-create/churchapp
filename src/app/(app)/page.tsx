@@ -6,6 +6,7 @@ import {
 	CalendarDays,
 	ClipboardList,
 	Music,
+	Ticket,
 	UserPlus,
 	UserRound,
 	Users,
@@ -24,6 +25,7 @@ import {
 	listUpcomingAnniversaries,
 	listUpcomingBirthdays,
 } from "@/modules/dashboard/queries";
+import { listRegistrations } from "@/modules/registrations/queries";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 import { getPeopleStats } from "@/modules/stats/queries";
@@ -80,6 +82,7 @@ export default async function HomePage() {
 		forecast,
 		stats,
 		pendingApprovals,
+		signups,
 	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
@@ -88,7 +91,10 @@ export default async function HomePage() {
 		seesPlans ? listPlansForecast(user, { today: now }) : null,
 		seesStats ? getPeopleStats(user, { today: now }) : null,
 		approves ? listPendingApprovals(user, now) : null,
+		listRegistrations(user, now),
 	]);
+	// Open sign-ups, plus any your family is in (even once closed).
+	const homeSignups = signups.filter((r) => r.window.open || r.mineCount > 0);
 	const celebrations = [
 		...(birthdays ?? []).map((b) => ({ ...b, kind: "Birthday" as const })),
 		...(anniversaries ?? []).map((a) => ({
@@ -373,6 +379,48 @@ export default async function HomePage() {
 								))}
 							</ul>
 						)}
+					</DashboardCard>
+				) : null}
+
+				{homeSignups.length ? (
+					<DashboardCard
+						title="Sign-ups"
+						icon={Ticket}
+						tone="coral"
+						href="/registrations"
+						updatedLabel={updated}
+					>
+						<ul className="flex flex-col gap-2">
+							{homeSignups.slice(0, 4).map((r) => (
+								<li key={r.id} className="flex items-center gap-2 text-sm">
+									<span
+										aria-hidden="true"
+										className="size-2.5 shrink-0 rounded-full"
+										style={{ background: r.color }}
+									/>
+									<Link
+										href={`/registrations/${r.id}`}
+										className="min-w-0 flex-1 truncate font-medium hover:underline"
+									>
+										{r.eventName}
+									</Link>
+									<span className="shrink-0 text-muted-foreground text-xs">
+										{r.mineCount
+											? "Signed up"
+											: r.spotsLeft === null
+												? "Open"
+												: r.spotsLeft
+													? `${r.spotsLeft} left`
+													: "Waitlist"}
+									</span>
+								</li>
+							))}
+						</ul>
+						{homeSignups.length > 4 ? (
+							<p className="mt-2 text-muted-foreground text-xs">
+								+{homeSignups.length - 4} more
+							</p>
+						) : null}
 					</DashboardCard>
 				) : null}
 

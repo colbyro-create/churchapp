@@ -77,6 +77,10 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.manage": true,
 		"calendar.require_approval": true,
 		"event.approve": true,
+		"registration.view": true,
+		"registration.edit": true,
+		"registration.manage": true,
+		"registration.signup": "scoped",
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -122,6 +126,10 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.manage": true,
 		"calendar.require_approval": false,
 		"event.approve": true,
+		"registration.view": true,
+		"registration.edit": true,
+		"registration.manage": true,
+		"registration.signup": "scoped",
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -167,6 +175,10 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.manage": false,
 		"calendar.require_approval": false,
 		"event.approve": false,
+		"registration.view": false,
+		"registration.edit": false,
+		"registration.manage": false,
+		"registration.signup": "scoped",
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -212,6 +224,10 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.manage": "scoped",
 		"calendar.require_approval": false,
 		"event.approve": "scoped",
+		"registration.view": "scoped",
+		"registration.edit": "scoped",
+		"registration.manage": "scoped",
+		"registration.signup": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -257,6 +273,10 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.manage": false,
 		"calendar.require_approval": false,
 		"event.approve": false,
+		"registration.view": "scoped",
+		"registration.edit": false,
+		"registration.manage": false,
+		"registration.signup": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -302,6 +322,10 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.manage": false,
 		"calendar.require_approval": false,
 		"event.approve": false,
+		"registration.view": false,
+		"registration.edit": false,
+		"registration.manage": false,
+		"registration.signup": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -786,5 +810,56 @@ describe("calendar — leaders/volunteers need a Calendar grant", () => {
 		const vol = fixtureUser("volunteer", { grants: { calendar: "manage" } });
 		expect(can(vol, "calendar.view")).toBe(true);
 		expect(can(vol, "calendar.manage")).toBe(false);
+	});
+});
+
+describe("registrations", () => {
+	it("leaders need a Registrations grant; volunteers can only look", () => {
+		const v = fixtureUser("leader", { grants: { registrations: "view" } });
+		expect(can(v, "registration.view")).toBe(true);
+		expect(can(v, "registration.edit")).toBe(false);
+		const e = fixtureUser("leader", { grants: { registrations: "edit" } });
+		expect(can(e, "registration.edit")).toBe(true);
+		expect(can(e, "registration.manage")).toBe(false);
+		const m = fixtureUser("leader", { grants: { registrations: "manage" } });
+		expect(can(m, "registration.manage")).toBe(true);
+		const vol = fixtureUser("volunteer", {
+			grants: { registrations: "manage" },
+		});
+		expect(can(vol, "registration.view")).toBe(true);
+		expect(can(vol, "registration.edit")).toBe(false);
+		expect(can(fixtureUser("planner"), "registration.view")).toBe(false);
+		expect(can(fixtureUser("member"), "registration.view")).toBe(false);
+	});
+	it("anyone can sign up themselves and their own family — nobody else", () => {
+		const m = fixtureUser("member", { personId: "me" });
+		const family = { familyPersonIds: ["me", "kid", "spouse"] };
+		expect(
+			can(m, "registration.signup", { ...family, personIds: ["me", "kid"] }),
+		).toBe(true);
+		expect(
+			can(m, "registration.signup", {
+				...family,
+				personIds: ["me", "stranger"],
+			}),
+		).toBe(false);
+		expect(can(m, "registration.signup", { ...family, personIds: [] })).toBe(
+			false,
+		);
+		expect(can(m, "registration.signup")).toBe(false);
+		const noRecord = fixtureUser("member", { personId: null });
+		expect(
+			can(noRecord, "registration.signup", {
+				familyPersonIds: [],
+				personIds: ["x"],
+			}),
+		).toBe(false);
+		// Admins sign up others through registration.edit, not this.
+		expect(
+			can(fixtureUser("admin"), "registration.signup", {
+				...family,
+				personIds: ["stranger"],
+			}),
+		).toBe(false);
 	});
 });

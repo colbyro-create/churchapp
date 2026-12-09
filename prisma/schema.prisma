@@ -68,6 +68,23 @@ enum MaritalStatus {
   unspecified
 }
 
+enum RegistrationMode {
+  person
+  family
+}
+
+enum RegistrantStatus {
+  confirmed
+  waitlisted
+  cancelled
+}
+
+enum QuestionKind {
+  text
+  choice
+  yesno
+}
+
 enum EventApproval {
   pending
   approved
@@ -141,6 +158,8 @@ model User {
   person              Person?
   createdEvents       Event[]            @relation("EventCreator")
   approvedEvents      Event[]            @relation("EventApprover")
+  registrationsMade   Registration[]     @relation("RegistrationCreator")
+  signupsMade         Registrant[]       @relation("RegistrantSigner")
   createdServicePlans ServicePlan[]      @relation("ServicePlanCreator")
   uploadedAttachments SongAttachment[]
   auditEntries        AuditLog[]
@@ -201,6 +220,7 @@ model Person {
   customValues           CustomFieldValue[]
   primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
+  registrations          Registrant[]
 
   @@index([campusId])
   @@index([householdId])
@@ -362,6 +382,7 @@ model Event {
   occurrences      Event[]         @relation("EventRecurrence")
   approvedBy       User?           @relation("EventApprover", fields: [approvedByUserId], references: [id])
   resources        EventResource[]
+  registration     Registration?
 
   @@index([campusId, startsAt])
   @@index([approvalStatus, startsAt])
@@ -763,4 +784,96 @@ model EventResource {
   @@id([eventId, resourceId])
   @@index([resourceId])
   @@map("event_resources")
+}
+
+/// Sign-ups for one event (docs/07 § 31). One per calendar event; for a
+/// repeating event, each date can have its own.
+model Registration {
+  id              String           @id @default(cuid())
+  eventId         String           @unique @map("event_id")
+  /// Spots, counted in people. Null = no limit.
+  capacity        Int?
+  waitlistEnabled Boolean          @default(true) @map("waitlist_enabled")
+  opensAt         DateTime?        @map("opens_at")
+  closesAt        DateTime?        @map("closes_at")
+  /// person: one person per sign-up; family: sign up household members together.
+  mode            RegistrationMode @default(person)
+  /// Shown only — no payments are taken (docs/07).
+  costCents       Int?             @map("cost_cents")
+  /// Shown on the sign-up page, e.g. what to bring.
+  instructions    String?
+  /// Manually closed by a leader, whatever the dates say.
+  isClosed        Boolean          @default(false) @map("is_closed")
+  createdByUserId String           @map("created_by_user_id")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+  deletedAt       DateTime?        @map("deleted_at")
+
+  event       Event                  @relation(fields: [eventId], references: [id])
+  createdBy   User                   @relation("RegistrationCreator", fields: [createdByUserId], references: [id])
+  questions   RegistrationQuestion[]
+  registrants Registrant[]
+
+  @@index([deletedAt])
+  @@map("registrations")
+}
+
+model RegistrationQuestion {
+  id             String       @id @default(cuid())
+  registrationId String       @map("registration_id")
+  label          String
+  kind           QuestionKind @default(text)
+  /// Choices for kind = choice.
+  options        String[]     @default([])
+  required       Boolean      @default(false)
+  sortOrder      Int          @default(0) @map("sort_order")
+  isActive       Boolean      @default(true) @map("is_active")
+  createdAt      DateTime     @default(now()) @map("created_at")
+
+  registration Registration         @relation(fields: [registrationId], references: [id])
+  answers      RegistrationAnswer[]
+
+  @@index([registrationId, sortOrder])
+  @@map("registration_questions")
+}
+
+/// One person signed up. People signed up together share a groupId (a
+/// family stays together on the waitlist).
+model Registrant {
+  id               String           @id @default(cuid())
+  registrationId   String           @map("registration_id")
+  personId         String           @map("person_id")
+  householdId      String?          @map("household_id")
+  groupId          String           @map("group_id")
+  status           RegistrantStatus
+  /// When they joined the waitlist (their place in line).
+  queuedAt         DateTime?        @map("queued_at")
+  signedUpByUserId String           @map("signed_up_by_user_id")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  cancelledAt      DateTime?        @map("cancelled_at")
+
+  registration Registration         @relation(fields: [registrationId], references: [id])
+  person       Person               @relation(fields: [personId], references: [id])
+  signedUpBy   User                 @relation("RegistrantSigner", fields: [signedUpByUserId], references: [id])
+  answers      RegistrationAnswer[]
+
+  @@unique([registrationId, personId])
+  @@index([registrationId, status, queuedAt])
+  @@index([personId])
+  @@index([groupId])
+  @@map("registrants")
+}
+
+model RegistrationAnswer {
+  registrantId String   @map("registrant_id")
+  questionId   String   @map("question_id")
+  value        String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  registrant Registrant           @relation(fields: [registrantId], references: [id], onDelete: Cascade)
+  question   RegistrationQuestion @relation(fields: [questionId], references: [id])
+
+  @@id([registrantId, questionId])
+  @@map("registration_answers")
 }

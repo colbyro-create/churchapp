@@ -64,6 +64,8 @@ export type CalendarEvent = {
 	repeats: boolean;
 	/** Waiting for approval (docs/07 § 30). */
 	pending: boolean;
+	/** Takes sign-ups (docs/07 § 31). */
+	signups: boolean;
 };
 
 const FALLBACK = { name: "Services", color: "#0197B2" };
@@ -80,6 +82,7 @@ const eventSelect = {
 	recurrenceRule: true,
 	recurrenceParentId: true,
 	approvalStatus: true,
+	registration: { select: { deletedAt: true } },
 } as const;
 
 type Raw = {
@@ -94,6 +97,7 @@ type Raw = {
 	recurrenceRule: string | null;
 	recurrenceParentId: string | null;
 	approvalStatus: "pending" | "approved" | "rejected";
+	registration: { deletedAt: Date | null } | null;
 };
 
 async function servicesLook() {
@@ -122,6 +126,7 @@ function toEvent(
 			e.servicePlan && !e.servicePlan.deletedAt ? e.servicePlan.id : null,
 		repeats: Boolean(e.recurrenceRule || e.recurrenceParentId),
 		pending: e.approvalStatus === "pending",
+		signups: Boolean(e.registration && !e.registration.deletedAt),
 	};
 }
 

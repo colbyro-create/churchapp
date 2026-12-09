@@ -167,6 +167,7 @@ function TimeGridView(p: {
 		draggable: p.canMove && !e.servicePlanId,
 		repeats: e.repeats,
 		pending: e.pending,
+		signups: e.signups,
 	});
 	const allDay = layoutWeek(
 		p.days,

@@ -90,6 +90,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		description: "Sign-ups for events",
 		icon: Ticket,
 		chip: "bg-hc-coral text-hc-deep",
+		href: "/registrations",
 	},
 	{
 		key: "services",
@@ -166,6 +167,12 @@ export const PAGE_TITLES: {
 		chip: "bg-hc-teal text-hc-deep",
 	},
 	{
+		prefix: "/registrations",
+		title: "Sign-ups",
+		icon: Ticket,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
 		prefix: "/admin",
 		title: "Account settings",
 		icon: Settings,
@@ -196,6 +203,7 @@ export function isActive(href: string, pathname: string): boolean {
 			"/households",
 			"/services",
 			"/calendar",
+			"/registrations",
 			"/admin",
 		].some((p) => pathname.startsWith(p));
 	}

@@ -21,6 +21,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
+import { _createRegistration } from "@/modules/registrations/actions";
 import { type ApprovalStatus, approvalColumns, statusOnSave } from "./approval";
 import { addDays, dayOf, daysCovered, startOfDay, type Ymd } from "./grid";
 import {
@@ -663,6 +664,7 @@ function readEventForm(formData: FormData) {
 	const values: Record<string, string> = {};
 	for (const k of EVENT_FIELDS) values[k] = str(formData, k);
 	values.allDay = formData.get("allDay") ? "on" : "";
+	values.takeSignups = formData.get("takeSignups") ? "on" : "";
 	const days = formData
 		.getAll("days")
 		.filter((v): v is string => typeof v === "string");
@@ -745,6 +747,11 @@ export async function saveEventFormAction(
 		return formFailure(err, prev, values);
 	}
 	revalidatePath("/calendar");
+	// "Take sign-ups" ticked on a new event → straight to its sign-up settings.
+	if (!id && values.takeSignups === "on" && can(user, "registration.manage")) {
+		const reg = await _createRegistration(user, { eventId: savedId });
+		redirect(`/registrations/${reg.id}/settings?new=1`);
+	}
 	redirect(`/calendar/events/${savedId}`);
 }
 

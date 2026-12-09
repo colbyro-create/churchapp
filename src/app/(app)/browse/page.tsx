@@ -14,6 +14,8 @@ export default async function BrowsePage() {
 		people: can(user, "people.read"),
 		calendar: can(user, "calendar.view"),
 		services: can(user, "serviceplan.read"),
+		// Everyone with a person record can see open sign-ups.
+		registrations: can(user, "registration.view") || Boolean(user.personId),
 		account: user.role === "admin",
 	};
 	return (

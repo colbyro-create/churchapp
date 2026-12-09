@@ -186,4 +186,90 @@ async function seedSampleCalendar(db: PrismaClient): Promise<void> {
 			resources: { create: [{ resourceId: "seed-room-youth" }] },
 		},
 	});
+
+	await seedSampleSignups(db, admin.id);
+}
+
+// Dev only: two events that take sign-ups (docs/07 § 31).
+async function seedSampleSignups(
+	db: PrismaClient,
+	adminId: string,
+): Promise<void> {
+	const regs = [
+		{
+			id: "seed-reg-breakfast",
+			eventId: "seed-sample-breakfast",
+			capacity: 20,
+			costCents: 500,
+			mode: "person" as const,
+			instructions: "Breakfast tacos and coffee provided.",
+			questions: [
+				{
+					id: "seed-q-breakfast-guest",
+					label: "Bringing a friend who's new to Heart City?",
+					kind: "yesno" as const,
+					options: [],
+					required: false,
+				},
+			],
+			people: [["seed-person-mike"], ["seed-person-pat"]],
+		},
+		{
+			id: "seed-reg-groups",
+			eventId: "seed-sample-groups",
+			capacity: null,
+			costCents: null,
+			mode: "family" as const,
+			instructions: null,
+			questions: [
+				{
+					id: "seed-q-groups-night",
+					label: "Which night works best?",
+					kind: "choice" as const,
+					options: ["Sunday", "Tuesday", "Wednesday"],
+					required: true,
+				},
+				{
+					id: "seed-q-groups-childcare",
+					label: "Need childcare?",
+					kind: "yesno" as const,
+					options: [],
+					required: false,
+				},
+			],
+			people: [["seed-person-mike", "seed-person-sarah", "seed-person-ellie"]],
+		},
+	];
+	for (const r of regs) {
+		const { questions, people, ...data } = r;
+		await db.registration.upsert({
+			where: { id: r.id },
+			update: {},
+			create: { ...data, createdByUserId: adminId },
+		});
+		for (const [i, q] of questions.entries()) {
+			await db.registrationQuestion.upsert({
+				where: { id: q.id },
+				update: {},
+				create: { ...q, registrationId: r.id, sortOrder: i + 1 },
+			});
+		}
+		for (const [g, group] of people.entries()) {
+			for (const personId of group) {
+				await db.registrant.upsert({
+					where: {
+						registrationId_personId: { registrationId: r.id, personId },
+					},
+					update: {},
+					create: {
+						registrationId: r.id,
+						personId,
+						groupId: `${r.id}-group-${g + 1}`,
+						status: "confirmed",
+						signedUpByUserId: adminId,
+					},
+				});
+			}
+		}
+	}
 }

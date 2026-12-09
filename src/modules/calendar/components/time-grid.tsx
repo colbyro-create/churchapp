@@ -5,7 +5,7 @@
 // add an event at that time. Positions are worked out on the server; this
 // file only handles pointer gestures.
 
-import { Repeat } from "lucide-react";
+import { Repeat, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -28,6 +28,7 @@ export type GridEvent = {
 	draggable: boolean;
 	repeats: boolean;
 	pending: boolean;
+	signups: boolean;
 };
 
 export type GridDay = {
@@ -380,6 +381,12 @@ export function TimeGrid(p: TimeGridProps) {
 											<Repeat
 												className="size-3 shrink-0 opacity-80"
 												aria-label="Repeats"
+											/>
+										) : null}
+										{t.ev.signups ? (
+											<Ticket
+												className="size-3 shrink-0 opacity-80"
+												aria-label="Takes sign-ups"
 											/>
 										) : null}
 									</span>

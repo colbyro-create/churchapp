@@ -1,5 +1,6 @@
 // List view: each day of the month that has something on it.
 
+import { Ticket } from "lucide-react";
 import Link from "next/link";
 import { inkOn, PENDING_STRIPES } from "../colors";
 import { daysCovered, dayTitle, type Ymd } from "../grid";
@@ -77,6 +78,12 @@ export function Agenda(p: {
 												{e.location ? ` · ${e.location}` : ""}
 											</span>
 										</span>
+										{e.signups ? (
+											<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-coral/25 px-2.5 py-0.5 font-semibold text-hc-deep text-xs">
+												<Ticket className="size-3.5" aria-hidden="true" />
+												Sign-ups
+											</span>
+										) : null}
 										{e.pending ? (
 											<span className="m-2 self-center rounded-full bg-hc-sun px-2.5 py-0.5 font-semibold text-hc-deep text-xs">
 												Pending

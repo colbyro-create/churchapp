@@ -3,13 +3,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
-import { PersonAvatar } from "@/modules/people/components/person-avatar";
-import { initials } from "@/modules/people/display";
+import { PeopleRows } from "@/modules/people/components/people-rows";
 import { photoUrl } from "@/modules/people/photo-url";
 import { listMembershipStatuses, listPeople } from "@/modules/people/queries";
 import { tagPeopleFormAction } from "@/modules/tags/actions";
 import { SelectAll } from "@/modules/tags/components/select-all";
-import { TagChip } from "@/modules/tags/components/tag-chip";
 import { listTags } from "@/modules/tags/queries";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +42,10 @@ export default async function PeopleListPage({
 	).toString();
 	const returnTo = here ? `/people?${here}` : "/people";
 	const tagName = tags.find((t) => t.id === tag)?.name;
+	const saveAsList = new URLSearchParams([
+		...(tag ? [["tagsAll", tag]] : []),
+		...(status ? [["statusIds", status]] : []),
+	]).toString();
 	const bulk = canApply && tags.length > 0 && people.length > 0;
 
 	return (
@@ -56,6 +58,11 @@ export default async function PeopleListPage({
 					← Browse
 				</Link>
 				<div className="ml-auto flex gap-2">
+					{can(user, "lists.read") ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/people/lists">Lists</Link>
+						</Button>
+					) : null}
 					{seeTags ? (
 						<Button asChild size="sm" variant="outline">
 							<Link href="/people/tags">Tags</Link>
@@ -117,6 +124,11 @@ export default async function PeopleListPage({
 						<Link href="/people">Clear</Link>
 					</Button>
 				) : null}
+				{(tag || status) && can(user, "lists.manage") ? (
+					<Button type="button" variant="ghost" size="default" asChild>
+						<Link href={`/people/lists/new?${saveAsList}`}>Save as list</Link>
+					</Button>
+				) : null}
 			</form>
 
 			<p className="text-muted-foreground text-xs">
@@ -173,55 +185,11 @@ export default async function PeopleListPage({
 						: "No people yet. Import from Planning Center or add one."}
 				</p>
 			) : (
-				<ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-					{people.map((p) => (
-						<li key={p.id} className="flex items-center">
-							{bulk ? (
-								<label className="flex items-center self-stretch pl-4">
-									<span className="sr-only">
-										Select {p.firstName} {p.lastName}
-									</span>
-									<input
-										type="checkbox"
-										name="personIds"
-										value={p.id}
-										form="bulk"
-										className="size-4 accent-primary"
-									/>
-								</label>
-							) : null}
-							<Link
-								href={`/people/${p.id}`}
-								className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-muted/50"
-							>
-								<PersonAvatar
-									url={photos.get(p.id) ?? null}
-									initials={initials(p)}
-								/>
-								<div className="min-w-0 flex-1">
-									<p className="truncate font-medium">
-										{p.lastName}, {p.nickname || p.firstName}
-									</p>
-									<p className="truncate text-muted-foreground text-sm">
-										{[p.email, p.phone].filter(Boolean).join(" · ") || "—"}
-									</p>
-									{p.tags.length > 0 ? (
-										<div className="mt-1 flex flex-wrap gap-1">
-											{p.tags.map((t) => (
-												<TagChip key={t.id} name={t.name} />
-											))}
-										</div>
-									) : null}
-								</div>
-								{p.membershipStatus ? (
-									<span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
-										{p.membershipStatus.name}
-									</span>
-								) : null}
-							</Link>
-						</li>
-					))}
-				</ul>
+				<PeopleRows
+					people={people}
+					photos={photos}
+					bulkForm={bulk ? "bulk" : undefined}
+				/>
 			)}
 		</main>
 	);

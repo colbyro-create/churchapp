@@ -55,6 +55,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
+		"lists.read": true,
+		"lists.manage": true,
+		"lists.manage_any": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -90,6 +93,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
+		"lists.read": true,
+		"lists.manage": true,
+		"lists.manage_any": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -125,6 +131,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": false,
+		"lists.read": true,
+		"lists.manage": true,
+		"lists.manage_any": false,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -160,6 +169,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"tags.read": "scoped",
 		"tags.apply": "scoped",
 		"tags.manage": false,
+		"lists.read": "scoped",
+		"lists.manage": "scoped",
+		"lists.manage_any": false,
 		"household.read": "scoped",
 		"household.manage": "scoped",
 		"household.family_edit": "scoped",
@@ -195,6 +207,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"tags.read": "scoped",
 		"tags.apply": false,
 		"tags.manage": false,
+		"lists.read": "scoped",
+		"lists.manage": false,
+		"lists.manage_any": false,
 		"household.read": "scoped",
 		"household.manage": false,
 		"household.family_edit": "scoped",
@@ -230,6 +245,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"tags.read": false,
 		"tags.apply": false,
 		"tags.manage": false,
+		"lists.read": false,
+		"lists.manage": false,
+		"lists.manage_any": false,
 		"household.read": "scoped",
 		"household.manage": false,
 		"household.family_edit": "scoped",
@@ -642,5 +660,22 @@ describe("tags — leaders and volunteers need a People grant", () => {
 		const vol = fixtureUser("volunteer", { grants: { people: "manage" } });
 		expect(can(vol, "tags.read")).toBe(true);
 		expect(can(vol, "tags.apply")).toBe(false);
+	});
+});
+
+describe("saved lists — same People grants as tags", () => {
+	it("leader: view opens lists, edit makes them", () => {
+		const viewer = fixtureUser("leader", { grants: { people: "view" } });
+		expect(can(viewer, "lists.read")).toBe(true);
+		expect(can(viewer, "lists.manage")).toBe(false);
+		const editor = fixtureUser("leader", { grants: { people: "edit" } });
+		expect(can(editor, "lists.manage")).toBe(true);
+		expect(can(editor, "lists.manage_any")).toBe(false);
+	});
+	it("volunteers can open but never make lists", () => {
+		const vol = fixtureUser("volunteer", { grants: { people: "manage" } });
+		expect(can(vol, "lists.read")).toBe(true);
+		expect(can(vol, "lists.manage")).toBe(false);
+		expect(can(fixtureUser("volunteer"), "lists.read")).toBe(false);
 	});
 });

@@ -35,6 +35,9 @@ export type Permission =
 	| "tags.read"
 	| "tags.apply"
 	| "tags.manage"
+	| "lists.read"
+	| "lists.manage"
+	| "lists.manage_any"
 	| "household.read"
 	| "household.manage"
 	/** Adults in a household updating their own children / adding a child. */
@@ -167,6 +170,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
+		"lists.read": true,
+		"lists.manage": true,
+		"lists.manage_any": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -204,6 +210,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
+		"lists.read": true,
+		"lists.manage": true,
+		"lists.manage_any": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -240,6 +249,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": false,
+		"lists.read": true,
+		"lists.manage": true,
+		"lists.manage_any": false,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -281,6 +293,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"tags.read": grant("people", "view"),
 		"tags.apply": grant("people", "edit"),
 		"tags.manage": false,
+		"lists.read": grant("people", "view"),
+		"lists.manage": grant("people", "edit"),
+		"lists.manage_any": false,
 		"household.read": anyOf(isSelfOrHousehold, grant("people", "view")),
 		"household.manage": grant("people", "edit"),
 		"household.family_edit": isHouseholdAdult,
@@ -317,6 +332,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"tags.read": grant("people", "view"),
 		"tags.apply": false,
 		"tags.manage": false,
+		"lists.read": grant("people", "view"),
+		"lists.manage": false,
+		"lists.manage_any": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,
@@ -353,6 +371,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"tags.read": false,
 		"tags.apply": false,
 		"tags.manage": false,
+		"lists.read": false,
+		"lists.manage": false,
+		"lists.manage_any": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,

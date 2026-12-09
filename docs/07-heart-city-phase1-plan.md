@@ -371,3 +371,11 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Children:** a bulk selection by someone without `people.read_minors` silently skips children; counts and filters leave them out for those viewers.
 - **Audit:** `tag.created / renamed / archived / restored`, and one `tag.applied` / `tag.removed` entry per action with counts.
 - **Next:** saved lists (rules that refresh themselves), custom fields, CSV export.
+
+## 23. Step 5 part 4 — saved lists (Dec 10, 2026)
+
+- **What:** a named set of rules over People that re-runs every time it's opened (`saved_lists`, rules as JSON validated by `listRulesSchema`). Shared with everyone who can open lists.
+- **Rules (all ANDed):** status is any of; has all of these tags; has none of these tags; age (adults / children — children only offered with `people.read_minors`); birthday month; first connected in the last 30/90/180/365 days; has an email; in a household.
+- **Screens:** People → **Lists** (`/people/lists`) with live counts; **New list** with **Preview** (rules go in the address, nothing saved) and **Save**; list page with rule summary, results (up to 500) and bulk Add/Remove tag; Edit and Delete for the owner (or admin/staff). "Save as list" on the People list turns the current tag/status filter into a new list.
+- **Safety:** results go through the same visibility as the People list (`queryPeopleRows`): deleted people never show, children only for admin/staff. Viewers without `tags.read` have tag rules ignored. Audit: `saved_list.created / updated / deleted`.
+- **Later (roadmap step 3):** email/text a list, more rule types (groups, serving, attendance) as those modules arrive.

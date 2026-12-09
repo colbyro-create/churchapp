@@ -4,6 +4,7 @@
 // wired yet — add it when the admin trash UI ships.
 
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { minorBirthdateCutoff, notMinorWhere } from "@/lib/date/minors";
@@ -89,52 +90,77 @@ export async function listPeople(
 	// No resource → only roles with directory access pass (members don't).
 	requirePermission(user, "people.read");
 	const q = opts.search?.trim();
+	const extra: Prisma.PersonWhereInput[] = [];
+	if (opts.tagId && can(user, "tags.read")) {
+		extra.push({ tags: { some: { tagId: opts.tagId } } });
+	}
+	if (opts.statusId) extra.push({ membershipStatusId: opts.statusId });
+	if (q) {
+		extra.push({
+			OR: [
+				{ firstName: { contains: q, mode: "insensitive" } },
+				{ lastName: { contains: q, mode: "insensitive" } },
+				{ email: { contains: q, mode: "insensitive" } },
+			],
+		});
+	}
+	const { rows } = await queryPeopleRows(user, extra, {
+		take: 100,
+		today: opts.today,
+	});
+	return rows;
+}
+
+/**
+ * Shared People-list query: applies the viewer's visibility (not deleted;
+ * children only with people.read_minors) on top of `extra` conditions.
+ * Callers must have checked their own permission first.
+ */
+export async function queryPeopleRows(
+	user: AppUser,
+	extra: Prisma.PersonWhereInput[],
+	{ take, today = new Date() }: { take: number; today?: Date },
+): Promise<{ rows: PersonListRow[]; total: number }> {
 	const hideMinors = !can(user, "people.read_minors");
 	const seeTags = can(user, "tags.read");
-	const rows = await db.person.findMany({
-		where: {
-			deletedAt: null,
-			...(opts.tagId && seeTags
-				? { tags: { some: { tagId: opts.tagId } } }
-				: {}),
-			...(opts.statusId ? { membershipStatusId: opts.statusId } : {}),
-			...(hideMinors ? { AND: [notMinorWhere(opts.today ?? new Date())] } : {}),
-			...(q
-				? {
-						OR: [
-							{ firstName: { contains: q, mode: "insensitive" } },
-							{ lastName: { contains: q, mode: "insensitive" } },
-							{ email: { contains: q, mode: "insensitive" } },
-						],
-					}
-				: {}),
-		},
-		orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-		take: 100,
-		select: {
-			id: true,
-			firstName: true,
-			nickname: true,
-			lastName: true,
-			email: true,
-			phone: true,
-			campus: { select: { id: true, name: true } },
-			membershipStatus: { select: { id: true, name: true } },
-			householdId: true,
-			photoR2Key: true,
-			tags: {
-				// Viewers without tags.read get an always-empty match.
-				where: seeTags ? { tag: { isActive: true } } : { tagId: "" },
-				orderBy: { tag: { name: "asc" } },
-				select: { tag: { select: { id: true, name: true } } },
+	const where: Prisma.PersonWhereInput = {
+		deletedAt: null,
+		AND: [...(hideMinors ? [notMinorWhere(today)] : []), ...extra],
+	};
+	const [rows, total] = await Promise.all([
+		db.person.findMany({
+			where,
+			orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+			take,
+			select: {
+				id: true,
+				firstName: true,
+				nickname: true,
+				lastName: true,
+				email: true,
+				phone: true,
+				campus: { select: { id: true, name: true } },
+				membershipStatus: { select: { id: true, name: true } },
+				householdId: true,
+				photoR2Key: true,
+				tags: {
+					// Viewers without tags.read get an always-empty match.
+					where: seeTags ? { tag: { isActive: true } } : { tagId: "" },
+					orderBy: { tag: { name: "asc" } },
+					select: { tag: { select: { id: true, name: true } } },
+				},
 			},
-		},
-	});
-	return rows.map(({ photoR2Key, tags, ...r }) => ({
-		...r,
-		photoKey: photoR2Key,
-		tags: tags.map((t) => t.tag),
-	}));
+		}),
+		db.person.count({ where }),
+	]);
+	return {
+		rows: rows.map(({ photoR2Key, tags, ...r }) => ({
+			...r,
+			photoKey: photoR2Key,
+			tags: tags.map((t) => t.tag),
+		})),
+		total,
+	};
 }
 
 /** Active membership statuses in display order (Visitor, Member, Serve Team). */

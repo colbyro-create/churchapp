@@ -75,6 +75,9 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `tags.read` | ✅ | ✅ | ✅ | G:people view | G:people view | ❌ | See tags, filter by tag. Never shown to members. |
 | `tags.apply` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | Add/remove tags on people (one or in bulk). Children skipped unless `people.read_minors`. |
 | `tags.manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Create, rename, archive tags. |
+| `lists.read` | ✅ | ✅ | ✅ | G:people view | G:people view | ❌ | Open saved lists (results use the normal People visibility). |
+| `lists.manage` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | Make lists; change/delete your own. |
+| `lists.manage_any` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Change/delete anyone's list. |
 | `household.read` | ✅ | ✅ | ✅ | 🔒 / G:people view | 🔒 | 🔒 | 🔒 = own household. |
 | `household.manage` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | |
 | `household.family_edit` | ✅ | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 = a grown-up (head, spouse, adult) of that household. Lets parents update their **children's** personal details and add a child. Not: removing people, roles, status. |

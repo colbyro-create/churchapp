@@ -40,3 +40,22 @@ export const removeHouseholdMemberSchema = z.object({
 	householdId: id,
 	personId: id,
 });
+
+/** Roles that count as a household's grown-ups for family editing. */
+export const ADULT_HOUSEHOLD_ROLES: ReadonlyArray<HouseholdRoleValue> = [
+	"head",
+	"spouse",
+	"adult",
+];
+
+export const addChildSchema = z.object({
+	householdId: id,
+	firstName: z.string().trim().min(1, "Required").max(100),
+	lastName: z.string().trim().min(1, "Required").max(100),
+	birthdate: z
+		.string()
+		.regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.")
+		.nullable()
+		.optional(),
+	gender: z.enum(["male", "female", "unspecified"]).nullable().optional(),
+});

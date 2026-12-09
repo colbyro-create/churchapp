@@ -3,6 +3,8 @@ import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { listCampuses } from "@/modules/campuses/queries";
+import { updateFamilyMemberFormAction } from "@/modules/households/family-actions";
+import { ADULT_HOUSEHOLD_ROLES } from "@/modules/households/schema";
 import { updatePersonFormAction } from "@/modules/people/actions";
 import { PersonForm } from "@/modules/people/components/person-form";
 import { displayName } from "@/modules/people/display";
@@ -20,8 +22,27 @@ export default async function EditPersonPage({
 	const person = await getPerson(user, id);
 	if (!person) notFound();
 
-	// Resource-scoped: People editors, or anyone on their own profile.
-	if (!can(user, "people.update", { id: person.id, userId: person.userId })) {
+	// Resource-scoped: People editors, or anyone on their own profile…
+	const canUpdate = can(user, "people.update", {
+		id: person.id,
+		userId: person.userId,
+	});
+	// …or a parent (household grown-up) editing their child.
+	const isChildHere =
+		person.household?.members.find((m) => m.id === person.id)?.role === "child";
+	const canFamilyEdit =
+		!canUpdate &&
+		isChildHere &&
+		person.household !== null &&
+		can(user, "household.family_edit", {
+			householdId: person.household.id,
+			adultPersonIds: person.household.members
+				.filter(
+					(m) => m.role !== null && ADULT_HOUSEHOLD_ROLES.includes(m.role),
+				)
+				.map((m) => m.id),
+		});
+	if (!canUpdate && !canFamilyEdit) {
 		redirect(`/people/${person.id}`);
 	}
 	// No resource → true only for People editors (full form).
@@ -41,12 +62,18 @@ export default async function EditPersonPage({
 					← {displayName(person)}
 				</Link>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">
-					{full ? "Edit profile" : "Edit my profile"}
+					{full
+						? "Edit profile"
+						: canFamilyEdit
+							? `Edit ${displayName(person)}`
+							: "Edit my profile"}
 				</h1>
 			</div>
 			<PersonForm
 				mode={full ? "full" : "own"}
-				action={updatePersonFormAction}
+				action={
+					canFamilyEdit ? updateFamilyMemberFormAction : updatePersonFormAction
+				}
 				values={{
 					...person,
 					campusId: person.campus.id,

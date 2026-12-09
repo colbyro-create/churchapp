@@ -13,6 +13,7 @@ import {
 	type AssignmentResource,
 	can,
 	ForbiddenError,
+	type HouseholdFamilyResource,
 	type Permission,
 	type PersonReadResource,
 	type PersonResource,
@@ -52,6 +53,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": true,
 		"household.read": true,
 		"household.manage": true,
+		"household.family_edit": true,
 		"campus.read": true,
 		"campus.manage": true,
 		"event.read": true,
@@ -79,6 +81,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"household.read": true,
 		"household.manage": true,
+		"household.family_edit": true,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -106,6 +109,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"household.read": true,
 		"household.manage": true,
+		"household.family_edit": true,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -133,6 +137,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"household.read": "scoped",
 		"household.manage": "scoped",
+		"household.family_edit": "scoped",
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -160,6 +165,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"household.read": "scoped",
 		"household.manage": false,
+		"household.family_edit": "scoped",
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -187,6 +193,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"household.read": "scoped",
 		"household.manage": false,
+		"household.family_edit": "scoped",
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -513,4 +520,35 @@ describe("requirePermission", () => {
 			}),
 		).toThrow(ForbiddenError);
 	});
+});
+
+describe("household.family_edit — adults in the household", () => {
+	const family: HouseholdFamilyResource = {
+		householdId: "h1",
+		adultPersonIds: ["person-member", "person-volunteer", "person-leader"],
+	};
+	for (const role of ["member", "volunteer", "leader"] as const) {
+		it(`${role} who is an adult in the household → allowed`, () => {
+			expect(can(fixtureUser(role), "household.family_edit", family)).toBe(
+				true,
+			);
+		});
+		it(`${role} not an adult there → denied`, () => {
+			expect(
+				can(fixtureUser(role), "household.family_edit", {
+					householdId: "h1",
+					adultPersonIds: ["someone-else"],
+				}),
+			).toBe(false);
+		});
+		it(`${role} with no person record → denied`, () => {
+			expect(
+				can(
+					fixtureUser(role, { personId: null }),
+					"household.family_edit",
+					family,
+				),
+			).toBe(false);
+		});
+	}
 });

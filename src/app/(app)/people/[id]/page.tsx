@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { createHouseholdFormAction } from "@/modules/households/actions";
+import { HOUSEHOLD_ROLE_LABEL } from "@/modules/households/schema";
 import { DeletePersonButton } from "@/modules/people/components/delete-person-button";
 import {
 	addressLines,
@@ -64,6 +66,7 @@ export default async function PersonDetailPage({
 		userId: person.userId,
 	});
 	const canDelete = can(user, "people.delete");
+	const canManageHousehold = can(user, "household.manage");
 	const isSelf = person.userId !== null && person.userId === user.id;
 	// Members/volunteers have no directory — send them back home instead.
 	const back = can(user, "people.read")
@@ -207,42 +210,76 @@ export default async function PersonDetailPage({
 
 			{person.household ? (
 				<section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-					<h2 className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
-						Household · {person.household.name}
-					</h2>
+					<div className="mb-2 flex items-center gap-2">
+						<h2 className="flex-1 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
+							Household · {person.household.name}
+						</h2>
+						{canManageHousehold ? (
+							<Link
+								href={`/households/${person.household.id}`}
+								className="font-medium text-primary text-sm hover:underline"
+							>
+								Manage
+							</Link>
+						) : null}
+					</div>
 					<ul className="divide-y divide-border">
-						{person.household.members.map((m) => (
-							<li key={m.id}>
-								{m.id === person.id ? (
-									<span className="flex items-center gap-3 py-2 font-medium text-sm">
-										<span
-											aria-hidden
-											className="grid size-8 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
+						{person.household.members.map((m) => {
+							const avatar = (
+								<span
+									aria-hidden
+									className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
+								>
+									{initials(m)}
+								</span>
+							);
+							const role = m.role ? (
+								<span className="ml-auto text-muted-foreground text-xs">
+									{HOUSEHOLD_ROLE_LABEL[m.role]}
+								</span>
+							) : null;
+							return (
+								<li key={m.id}>
+									{m.id === person.id ? (
+										<span className="flex items-center gap-3 py-2 font-medium text-sm">
+											{avatar}
+											{displayName(m)}{" "}
+											<span className="text-muted-foreground">
+												(this profile)
+											</span>
+											{role}
+										</span>
+									) : (
+										<Link
+											href={`/people/${m.id}`}
+											className="flex items-center gap-3 py-2 text-sm hover:underline"
 										>
-											{initials(m)}
-										</span>
-										{displayName(m)}{" "}
-										<span className="text-muted-foreground">
-											(this profile)
-										</span>
-									</span>
-								) : (
-									<Link
-										href={`/people/${m.id}`}
-										className="flex items-center gap-3 py-2 text-sm hover:underline"
-									>
-										<span
-											aria-hidden
-											className="grid size-8 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
-										>
-											{initials(m)}
-										</span>
-										{displayName(m)}
-									</Link>
-								)}
-							</li>
-						))}
+											{avatar}
+											{displayName(m)}
+											{role}
+										</Link>
+									)}
+								</li>
+							);
+						})}
 					</ul>
+				</section>
+			) : canManageHousehold ? (
+				<section className="flex items-center gap-3 rounded-2xl border border-border border-dashed p-4 sm:p-5">
+					<p className="flex-1 text-muted-foreground text-sm">
+						Not in a household yet.
+					</p>
+					<form action={createHouseholdFormAction}>
+						<input type="hidden" name="personId" value={person.id} />
+						<Button
+							type="submit"
+							size="sm"
+							variant="outline"
+							className="rounded-full"
+						>
+							Start a household
+						</Button>
+					</form>
 				</section>
 			) : null}
 		</main>

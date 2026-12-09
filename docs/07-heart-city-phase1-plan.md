@@ -305,3 +305,11 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Children:** editing someone 18 or under needs `people.read_minors` (admin + staff), unless it's their own record. Otherwise the server answers "not found".
 - **Profile page:** large header with status badge; Call / Text / Email buttons; Contact, Personal (age, years married), Church and Household cards.
 - **Next in Step 4:** household roles + members editing their family; private notes with view audit; photos (Supabase Storage).
+
+## 16. Step 4 part 2 — household roles (Dec 10, 2026)
+
+- **`household_members`** table (household, person, role: head / spouse / adult / child / other; RLS on). The migration fills it from existing `people.household_id`: primary contact → head, 18 and under → child, everyone else → adult. `people.household_id` stays in sync as the person's main household. For now a person is in one household.
+- **`src/modules/households/`**: start a household around a person (they become head, name "<Last> Household"), add someone with a role, change a role (head = primary contact), remove someone (primary contact passes to another adult; an emptied household is soft-deleted), rename. All need `household.manage` and are audit-logged (`household.*`).
+- **Children:** a leader with People:edit doesn't see 18-and-under members on the manage page and can't add, change or remove them ("not found").
+- **Screens:** `/households/[id]` (members with role pickers, search-and-add, rename). The profile's Household card shows roles plus a **Manage** link, or **Start a household** when the person has none.
+- **Next in Step 4:** members updating their own family; private notes with view audit; photos.

@@ -119,6 +119,7 @@ export const PAGE_TITLES: {
 	{ prefix: "/browse", title: "Browse", icon: LayoutGrid },
 	{ prefix: "/search", title: "Search", icon: Search },
 	{ prefix: "/people", title: "People", icon: Users },
+	{ prefix: "/households", title: "People", icon: Users },
 	{ prefix: "/services", title: "Services", icon: Music },
 	{ prefix: "/admin", title: "Account settings", icon: Settings },
 	{ prefix: "/", title: "My Dashboard", icon: LayoutDashboard },
@@ -135,8 +136,8 @@ export function titleForPath(pathname: string) {
 export function isActive(href: string, pathname: string): boolean {
 	if (href === "/") return pathname === "/";
 	if (href === "/browse") {
-		return ["/browse", "/people", "/services", "/admin"].some((p) =>
-			pathname.startsWith(p),
+		return ["/browse", "/people", "/households", "/services", "/admin"].some(
+			(p) => pathname.startsWith(p),
 		);
 	}
 	return pathname.startsWith(href);

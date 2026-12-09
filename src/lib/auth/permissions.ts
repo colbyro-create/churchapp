@@ -32,6 +32,9 @@ export type Permission =
 	| "people.delete"
 	/** Bring people in from a Planning Center (or other) CSV export. */
 	| "people.import"
+	| "tags.read"
+	| "tags.apply"
+	| "tags.manage"
 	| "household.read"
 	| "household.manage"
 	/** Adults in a household updating their own children / adding a child. */
@@ -161,6 +164,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.update": true,
 		"people.delete": true,
 		"people.import": true,
+		"tags.read": true,
+		"tags.apply": true,
+		"tags.manage": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -195,6 +201,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.update": true,
 		"people.delete": false,
 		"people.import": true,
+		"tags.read": true,
+		"tags.apply": true,
+		"tags.manage": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -228,6 +237,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.update": true,
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": true,
+		"tags.apply": true,
+		"tags.manage": false,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -266,6 +278,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.update": anyOf(isOwnPerson, grant("people", "edit")),
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": grant("people", "view"),
+		"tags.apply": grant("people", "edit"),
+		"tags.manage": false,
 		"household.read": anyOf(isSelfOrHousehold, grant("people", "view")),
 		"household.manage": grant("people", "edit"),
 		"household.family_edit": isHouseholdAdult,
@@ -299,6 +314,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.update": isOwnPerson,
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": grant("people", "view"),
+		"tags.apply": false,
+		"tags.manage": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,
@@ -332,6 +350,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.update": isOwnPerson,
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": false,
+		"tags.apply": false,
+		"tags.manage": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,

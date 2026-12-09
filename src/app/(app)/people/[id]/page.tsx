@@ -28,6 +28,8 @@ import {
 import { resolveProfileEditAccess } from "@/modules/people/edit-access";
 import { photoUrl } from "@/modules/people/photo-url";
 import { getPerson } from "@/modules/people/queries";
+import { TagsCard } from "@/modules/tags/components/tags-card";
+import { listTags, listTagsForPerson } from "@/modules/tags/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -71,10 +73,13 @@ export default async function PersonDetailPage({
 	const person = await getPerson(user, id);
 	if (!person) notFound();
 	// Logs a view in the audit trail whenever notes are shown.
-	const [notes, photo, editAccess] = await Promise.all([
+	const canApplyTags = can(user, "tags.apply");
+	const [notes, photo, editAccess, tags, allTags] = await Promise.all([
 		listPersonNotes(user, person.id),
 		photoUrl(person.photoKey),
 		resolveProfileEditAccess(user, person.id),
+		listTagsForPerson(user, person.id),
+		canApplyTags ? listTags(user) : Promise.resolve([]),
 	]);
 	const canChangePhoto = editAccess !== null && isStorageConfigured();
 
@@ -323,6 +328,14 @@ export default async function PersonDetailPage({
 						</Button>
 					</form>
 				</section>
+			) : null}
+			{tags ? (
+				<TagsCard
+					personId={person.id}
+					tags={tags}
+					available={allTags.filter((t) => !tags.some((x) => x.id === t.id))}
+					canApply={canApplyTags}
+				/>
 			) : null}
 			{notes ? <NotesCard personId={person.id} view={notes} /> : null}
 		</main>

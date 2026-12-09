@@ -21,6 +21,8 @@ export type PersonListRow = {
 	membershipStatus: { id: string; name: string } | null;
 	householdId: string | null;
 	photoKey: string | null;
+	/** Active tags (empty when the viewer can't see tags). */
+	tags: { id: string; name: string }[];
 };
 
 export type MembershipStatusOption = { id: string; name: string };
@@ -75,15 +77,27 @@ export type PersonDetail = {
  */
 export async function listPeople(
 	user: AppUser,
-	opts: { search?: string; today?: Date } = {},
+	opts: {
+		search?: string;
+		/** Only people with this tag (ignored without tags.read). */
+		tagId?: string;
+		/** Only people with this membership status. */
+		statusId?: string;
+		today?: Date;
+	} = {},
 ): Promise<PersonListRow[]> {
 	// No resource → only roles with directory access pass (members don't).
 	requirePermission(user, "people.read");
 	const q = opts.search?.trim();
 	const hideMinors = !can(user, "people.read_minors");
+	const seeTags = can(user, "tags.read");
 	const rows = await db.person.findMany({
 		where: {
 			deletedAt: null,
+			...(opts.tagId && seeTags
+				? { tags: { some: { tagId: opts.tagId } } }
+				: {}),
+			...(opts.statusId ? { membershipStatusId: opts.statusId } : {}),
 			...(hideMinors ? { AND: [notMinorWhere(opts.today ?? new Date())] } : {}),
 			...(q
 				? {
@@ -108,9 +122,19 @@ export async function listPeople(
 			membershipStatus: { select: { id: true, name: true } },
 			householdId: true,
 			photoR2Key: true,
+			tags: {
+				// Viewers without tags.read get an always-empty match.
+				where: seeTags ? { tag: { isActive: true } } : { tagId: "" },
+				orderBy: { tag: { name: "asc" } },
+				select: { tag: { select: { id: true, name: true } } },
+			},
 		},
 	});
-	return rows.map(({ photoR2Key, ...r }) => ({ ...r, photoKey: photoR2Key }));
+	return rows.map(({ photoR2Key, tags, ...r }) => ({
+		...r,
+		photoKey: photoR2Key,
+		tags: tags.map((t) => t.tag),
+	}));
 }
 
 /** Active membership statuses in display order (Visitor, Member, Serve Team). */

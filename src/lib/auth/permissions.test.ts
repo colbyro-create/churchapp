@@ -52,6 +52,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.update": true,
 		"people.delete": true,
 		"people.import": true,
+		"tags.read": true,
+		"tags.apply": true,
+		"tags.manage": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -84,6 +87,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.update": true,
 		"people.delete": false,
 		"people.import": true,
+		"tags.read": true,
+		"tags.apply": true,
+		"tags.manage": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -116,6 +122,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.update": true,
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": true,
+		"tags.apply": true,
+		"tags.manage": false,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -148,6 +157,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.update": "scoped",
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": "scoped",
+		"tags.apply": "scoped",
+		"tags.manage": false,
 		"household.read": "scoped",
 		"household.manage": "scoped",
 		"household.family_edit": "scoped",
@@ -180,6 +192,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.update": "scoped",
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": "scoped",
+		"tags.apply": false,
+		"tags.manage": false,
 		"household.read": "scoped",
 		"household.manage": false,
 		"household.family_edit": "scoped",
@@ -212,6 +227,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.update": "scoped",
 		"people.delete": false,
 		"people.import": false,
+		"tags.read": false,
+		"tags.apply": false,
+		"tags.manage": false,
 		"household.read": "scoped",
 		"household.manage": false,
 		"household.family_edit": "scoped",
@@ -603,5 +621,26 @@ describe("notes.leaders — leaders need People: manage", () => {
 				"notes.leaders",
 			),
 		).toBe(false);
+	});
+});
+
+describe("tags — leaders and volunteers need a People grant", () => {
+	it("leader: view reads, edit applies", () => {
+		const viewer = fixtureUser("leader", { grants: { people: "view" } });
+		expect(can(viewer, "tags.read")).toBe(true);
+		expect(can(viewer, "tags.apply")).toBe(false);
+		const editor = fixtureUser("leader", { grants: { people: "edit" } });
+		expect(can(editor, "tags.apply")).toBe(true);
+		expect(can(editor, "tags.manage")).toBe(false);
+	});
+	it("leader/volunteer without a People grant → no tags", () => {
+		for (const role of ["leader", "volunteer"] as const) {
+			expect(can(fixtureUser(role), "tags.read")).toBe(false);
+		}
+	});
+	it("volunteer with People: manage can read but never apply", () => {
+		const vol = fixtureUser("volunteer", { grants: { people: "manage" } });
+		expect(can(vol, "tags.read")).toBe(true);
+		expect(can(vol, "tags.apply")).toBe(false);
 	});
 });

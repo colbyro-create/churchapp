@@ -107,4 +107,83 @@ async function seedSampleCalendar(db: PrismaClient): Promise<void> {
 			},
 		});
 	}
+
+	// Rooms & equipment (docs/07 § 30) — sample names; the church adds its own.
+	const rooms = [
+		{
+			id: "seed-room-sanctuary",
+			name: "Sanctuary",
+			kind: "room" as const,
+			capacity: 300,
+		},
+		{
+			id: "seed-room-hall",
+			name: "Fellowship Hall",
+			kind: "room" as const,
+			capacity: 120,
+		},
+		{
+			id: "seed-room-kids",
+			name: "Kids Wing",
+			kind: "room" as const,
+			capacity: 60,
+		},
+		{
+			id: "seed-room-youth",
+			name: "Youth Room",
+			kind: "room" as const,
+			capacity: 40,
+		},
+		{
+			id: "seed-room-projector",
+			name: "Portable projector",
+			kind: "equipment" as const,
+			capacity: null,
+		},
+	];
+	for (const [i, r] of rooms.entries()) {
+		await db.resource.upsert({
+			where: { id: r.id },
+			update: {},
+			create: { ...r, campusId: campus.id, sortOrder: i + 1 },
+		});
+	}
+	const bookings = [
+		...[3, 10, 17, 24, 31].map((d) => [
+			"seed-sample-sunday-" + d,
+			"seed-room-sanctuary",
+		]),
+		["seed-sample-breakfast", "seed-room-hall"],
+		["seed-sample-groups", "seed-room-hall"],
+	];
+	for (const [eventId, resourceId] of bookings) {
+		await db.eventResource.upsert({
+			where: { eventId_resourceId: { eventId, resourceId } },
+			update: {},
+			create: { eventId, resourceId },
+		});
+	}
+	// Ministries need approval in dev, with one request waiting.
+	await db.calendar.update({
+		where: { id: "seed-calendar-ministries" },
+		data: { requiresApproval: true },
+	});
+	const member = await db.user.findFirst({ where: { role: "planner" } });
+	await db.event.upsert({
+		where: { id: "seed-sample-youth-lockin" },
+		update: {},
+		create: {
+			id: "seed-sample-youth-lockin",
+			name: "Youth Lock-In",
+			calendarId: "seed-calendar-ministries",
+			allDay: false,
+			startsAt: at("2027-01-22T19:00"),
+			endsAt: at("2027-01-22T23:00"),
+			eventType: "gathering",
+			campusId: campus.id,
+			createdByUserId: (member ?? admin).id,
+			approvalStatus: "pending",
+			resources: { create: [{ resourceId: "seed-room-youth" }] },
+		},
+	});
 }

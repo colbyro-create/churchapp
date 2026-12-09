@@ -9,6 +9,7 @@ import {
 	listCalendars,
 } from "@/modules/calendar/queries";
 import { formFromRule, parseRule } from "@/modules/calendar/recurrence";
+import { listResources } from "@/modules/calendar/rooms/queries";
 import { timingToForm } from "@/modules/calendar/timing";
 
 export const dynamic = "force-dynamic";
@@ -25,11 +26,17 @@ export default async function EditEventPage({
 	if (!e) notFound();
 	if (e.servicePlanId) redirect(`/services/${e.servicePlanId}/edit`);
 	const { timezone } = await getChurchPlace();
-	const calendars = (await listCalendars(user)).map(({ id, name, color }) => ({
-		id,
-		name,
-		color,
-	}));
+	const calendars = (await listCalendars(user)).map(
+		({ id, name, color, requiresApproval }) => ({
+			id,
+			name,
+			color,
+			requiresApproval,
+		}),
+	);
+	const resources = (await listResources(user)).map(
+		({ id, name, kind, capacity }) => ({ id, name, kind, capacity }),
+	);
 	const t = timingToForm(e, timezone);
 	const rule = e.seriesRule ? parseRule(e.seriesRule) : null;
 	const r = rule ? formFromRule(rule, t.startDate) : null;
@@ -45,6 +52,8 @@ export default async function EditEventPage({
 			<h1 className="sr-only">Edit event</h1>
 			<EventForm
 				calendars={calendars}
+				resources={resources}
+				canApprove={can(user, "event.approve")}
 				cancelHref={`/calendar/events/${e.id}`}
 				initial={{
 					id: e.id,
@@ -59,6 +68,7 @@ export default async function EditEventPage({
 					until: r?.until ?? "",
 					count: r?.count ? String(r.count) : "",
 					seriesRule: e.seriesId ? (e.seriesRule ?? undefined) : undefined,
+					resourceIds: e.resources.map((r) => r.id),
 				}}
 			/>
 		</main>

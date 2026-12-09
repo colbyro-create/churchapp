@@ -45,3 +45,7 @@ export function swatchName(hex: string): string {
 		CALENDAR_SWATCHES.find((s) => s.hex === hex.toUpperCase())?.name ?? hex
 	);
 }
+
+/** Pending events: diagonal light stripes over the calendar color. */
+export const PENDING_STRIPES =
+	"repeating-linear-gradient(135deg, rgb(255 255 255 / 0.55) 0 5px, transparent 5px 11px)";

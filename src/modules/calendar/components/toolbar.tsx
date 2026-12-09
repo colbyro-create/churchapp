@@ -1,6 +1,8 @@
 import {
+	CalendarCheck,
 	ChevronLeft,
 	ChevronRight,
+	DoorOpen,
 	Plus,
 	Settings2,
 	Share2,
@@ -53,6 +55,8 @@ export function CalendarToolbar(p: {
 	cal?: string;
 	canCreate: boolean;
 	canManage: boolean;
+	/** Events waiting for this person's approval (0 hides the button). */
+	pendingCount?: number;
 }) {
 	const key = monthKey(p.year, p.month);
 	let title: React.ReactNode;
@@ -162,6 +166,27 @@ export function CalendarToolbar(p: {
 					<Share2 className="size-4" aria-hidden="true" />
 					<span className="max-sm:hidden">Share</span>
 				</Link>
+				<Link
+					href="/calendar/rooms"
+					className={`${pill} max-sm:w-9 max-sm:px-0`}
+					aria-label="Rooms & equipment"
+				>
+					<DoorOpen className="size-4" aria-hidden="true" />
+					<span className="max-sm:hidden">Rooms</span>
+				</Link>
+				{p.pendingCount ? (
+					<Link
+						href="/calendar/approvals"
+						className={`${pill} border-hc-sun`}
+						aria-label={`Approvals: ${p.pendingCount} waiting`}
+					>
+						<CalendarCheck className="size-4" aria-hidden="true" />
+						<span className="max-sm:hidden">Approvals</span>
+						<span className="rounded-full bg-hc-sun px-1.5 font-bold text-hc-deep text-xs">
+							{p.pendingCount}
+						</span>
+					</Link>
+				) : null}
 				{p.canManage ? (
 					<Link
 						href="/calendar/calendars"

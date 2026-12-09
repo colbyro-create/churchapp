@@ -42,6 +42,10 @@ export const eventFormSchema = z.object({
 			.min(1, "At least once.")
 			.max(200, "200 times at most."),
 	),
+	// Rooms & equipment (docs/07 § 30)
+	resourceIds: z.array(z.string().min(1)).max(30).default([]),
+	/** Save even though a room is already booked then. */
+	allowConflicts: z.boolean().default(false),
 });
 export type EventForm = z.infer<typeof eventFormSchema>;
 
@@ -64,6 +68,8 @@ export const moveEventSchema = z.object({
 	id: z.string().min(1),
 	date: day,
 	time: optional(time),
+	/** Move even though a room is booked at the new time. */
+	force: z.boolean().default(false),
 });
 
 const hex = z
@@ -82,6 +88,42 @@ export const updateCalendarSchema = calendarSchema.extend({
 });
 
 export const setCalendarActiveSchema = z.object({
+	id: z.string().min(1),
+	isActive: z.boolean(),
+});
+
+export const setCalendarApprovalSchema = z.object({
+	id: z.string().min(1),
+	requiresApproval: z.boolean(),
+});
+
+/** Approve or turn down a pending event (its whole series). */
+export const decideEventSchema = z.object({
+	id: z.string().min(1),
+	decision: z.enum(["approve", "reject"]),
+	note: optional(z.string().trim().max(500)),
+});
+
+// ─── Rooms & equipment ─────────────────────────────────────────────────────
+
+export const resourceSchema = z.object({
+	name: z.string().trim().min(1, "Name the room or item.").max(80),
+	kind: z.enum(["room", "equipment"]).default("room"),
+	capacity: optional(
+		z.coerce
+			.number()
+			.int("Whole number, please.")
+			.min(1, "At least 1.")
+			.max(100000),
+	),
+	notes: optional(z.string().trim().max(500)),
+});
+
+export const updateResourceSchema = resourceSchema.extend({
+	id: z.string().min(1),
+});
+
+export const setResourceActiveSchema = z.object({
 	id: z.string().min(1),
 	isActive: z.boolean(),
 });

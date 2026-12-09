@@ -15,6 +15,8 @@ const base = {
 	repeat: "none" as const,
 	days: [],
 	ends: "until" as const,
+	resourceIds: [],
+	allowConflicts: false,
 };
 
 describe("formToTiming", () => {

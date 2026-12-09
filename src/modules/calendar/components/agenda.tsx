@@ -1,7 +1,7 @@
 // List view: each day of the month that has something on it.
 
 import Link from "next/link";
-import { inkOn } from "../colors";
+import { inkOn, PENDING_STRIPES } from "../colors";
 import { daysCovered, dayTitle, type Ymd } from "../grid";
 import type { CalendarEvent } from "../queries";
 import { describeTiming } from "../timing";
@@ -61,7 +61,12 @@ export function Agenda(p: {
 										<span
 											aria-hidden="true"
 											className="w-2 shrink-0"
-											style={{ background: e.color }}
+											style={{
+												background: e.color,
+												backgroundImage: e.pending
+													? PENDING_STRIPES
+													: undefined,
+											}}
 										/>
 										<span className="flex min-w-0 flex-1 flex-col px-3 py-2">
 											<span className="truncate font-bold font-heading">
@@ -72,6 +77,11 @@ export function Agenda(p: {
 												{e.location ? ` · ${e.location}` : ""}
 											</span>
 										</span>
+										{e.pending ? (
+											<span className="m-2 self-center rounded-full bg-hc-sun px-2.5 py-0.5 font-semibold text-hc-deep text-xs">
+												Pending
+											</span>
+										) : null}
 										<span
 											className="m-2 hidden self-center rounded-full px-2.5 py-0.5 font-semibold text-xs sm:inline"
 											style={{ background: e.color, color: inkOn(e.color) }}

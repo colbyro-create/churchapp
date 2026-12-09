@@ -1,18 +1,25 @@
 import {
 	CalendarDays,
 	Clock,
+	DoorOpen,
+	Hourglass,
 	MapPin,
 	Pencil,
 	Repeat,
 	UserRound,
+	XCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
-import { deleteEventFormAction } from "@/modules/calendar/actions";
+import {
+	decideEventFormAction,
+	deleteEventFormAction,
+} from "@/modules/calendar/actions";
 import { inkOn } from "@/modules/calendar/colors";
 import { dayOf } from "@/modules/calendar/grid";
 import { getChurchPlace, getEvent } from "@/modules/calendar/queries";
@@ -44,6 +51,74 @@ export default async function EventPage({
 			>
 				← Calendar
 			</Link>
+			{e.approvalStatus === "pending" ? (
+				<div className="flex flex-col gap-3 rounded-3xl bg-hc-sun p-4 text-hc-deep">
+					<p className="flex items-center gap-2 font-semibold">
+						<Hourglass className="size-5 shrink-0" aria-hidden="true" />
+						Waiting for approval
+					</p>
+					<p className="text-sm">
+						{`${e.calendarName} needs approval. It shows as “Pending” until someone with manage access approves it.`}
+					</p>
+					{can(user, "event.approve") ? (
+						<div className="flex flex-wrap items-start gap-2">
+							<form action={decideEventFormAction}>
+								<input type="hidden" name="id" value={e.id} />
+								<input type="hidden" name="decision" value="approve" />
+								<input type="hidden" name="back" value="event" />
+								<Button
+									type="submit"
+									className="bg-hc-deep text-white hover:bg-hc-deep/90"
+								>
+									Approve{e.seriesId ? " all dates" : ""}
+								</Button>
+							</form>
+							<details>
+								<summary className="inline-flex h-9 cursor-pointer items-center rounded-full border border-hc-deep/30 px-4 font-medium text-sm">
+									Turn down…
+								</summary>
+								<form
+									action={decideEventFormAction}
+									className="mt-2 flex flex-col gap-2"
+								>
+									<input type="hidden" name="id" value={e.id} />
+									<input type="hidden" name="decision" value="reject" />
+									<input type="hidden" name="back" value="event" />
+									<label htmlFor="reject-note" className="text-sm">
+										Reason (optional)
+									</label>
+									<Input
+										id="reject-note"
+										name="note"
+										maxLength={500}
+										className="bg-white/60"
+									/>
+									<Button type="submit" variant="outline" className="w-fit">
+										Turn down
+									</Button>
+								</form>
+							</details>
+						</div>
+					) : null}
+				</div>
+			) : null}
+			{e.approvalStatus === "rejected" ? (
+				<div className="flex flex-col gap-1 rounded-3xl bg-hc-coral/20 p-4">
+					<p className="flex items-center gap-2 font-semibold">
+						<XCircle
+							className="size-5 shrink-0 text-hc-coral"
+							aria-hidden="true"
+						/>
+						Turned down{e.decidedBy ? ` by ${e.decidedBy}` : ""}
+					</p>
+					{e.approvalNote ? (
+						<p className="text-sm">&ldquo;{e.approvalNote}&rdquo;</p>
+					) : null}
+					<p className="text-muted-foreground text-sm">
+						It's off the calendar. Edit it to ask again.
+					</p>
+				</div>
+			) : null}
 			<article className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg">
 				<div
 					className="px-5 py-4"
@@ -86,6 +161,26 @@ export default async function EventPage({
 								aria-hidden="true"
 							/>
 							<dd>{describeRule(rule)}</dd>
+						</div>
+					) : null}
+					{e.resources.length ? (
+						<div className="flex gap-3">
+							<dt className="sr-only">Rooms &amp; equipment</dt>
+							<DoorOpen
+								className="size-5 shrink-0 text-hc-teal-dark"
+								aria-hidden="true"
+							/>
+							<dd className="flex flex-wrap gap-1.5">
+								{e.resources.map((r) => (
+									<Link
+										key={r.id}
+										href={`/calendar/rooms/${r.id}`}
+										className="rounded-full bg-hc-deep/10 px-2.5 py-0.5 font-medium hover:bg-hc-deep/15"
+									>
+										{r.name}
+									</Link>
+								))}
+							</dd>
 						</div>
 					) : null}
 					{e.location ? (

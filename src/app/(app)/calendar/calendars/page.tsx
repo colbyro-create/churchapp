@@ -7,6 +7,7 @@ import { can } from "@/lib/auth/permissions";
 import {
 	createCalendarFormAction,
 	setCalendarActiveFormAction,
+	setCalendarApprovalFormAction,
 	updateCalendarFormAction,
 } from "@/modules/calendar/actions";
 import { CALENDAR_SWATCHES } from "@/modules/calendar/colors";
@@ -43,6 +44,7 @@ export default async function CalendarsPage() {
 	const user = await getCurrentUser();
 	if (!can(user, "calendar.manage")) notFound();
 	const calendars = await listCalendars(user, { includeArchived: true });
+	const canSetApproval = can(user, "calendar.require_approval");
 
 	return (
 		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
@@ -57,7 +59,12 @@ export default async function CalendarsPage() {
 				<p className="text-muted-foreground text-sm">
 					Each calendar has its own color, like &ldquo;Services&rdquo; or
 					&ldquo;Youth&rdquo;. Archiving hides a calendar and its events but
-					keeps them.
+					keeps them. On a calendar that <strong>needs approval</strong>, events
+					added by people without manage access wait in{" "}
+					<Link href="/calendar/approvals" className="underline">
+						Approvals
+					</Link>{" "}
+					until someone approves them.
 				</p>
 			</div>
 
@@ -109,6 +116,11 @@ export default async function CalendarsPage() {
 									defaultValue={c.name}
 									className="flex-1"
 								/>
+								{c.requiresApproval ? (
+									<span className="shrink-0 rounded-full bg-hc-sun px-2 py-0.5 font-semibold text-hc-deep text-xs">
+										Needs approval
+									</span>
+								) : null}
 								<span className="shrink-0 text-muted-foreground text-xs">
 									{c.eventCount} {c.eventCount === 1 ? "event" : "events"}
 								</span>
@@ -120,17 +132,34 @@ export default async function CalendarsPage() {
 								</Button>
 							</div>
 						</form>
-						<form action={setCalendarActiveFormAction} className="mt-2">
-							<input type="hidden" name="id" value={c.id} />
-							<input
-								type="hidden"
-								name="isActive"
-								value={c.isActive ? "false" : "true"}
-							/>
-							<Button type="submit" size="sm" variant="outline">
-								{c.isActive ? "Archive" : "Restore"}
-							</Button>
-						</form>
+						<div className="mt-2 flex flex-wrap gap-2">
+							{canSetApproval && c.isActive ? (
+								<form action={setCalendarApprovalFormAction}>
+									<input type="hidden" name="id" value={c.id} />
+									<input
+										type="hidden"
+										name="requiresApproval"
+										value={c.requiresApproval ? "false" : "true"}
+									/>
+									<Button type="submit" size="sm" variant="outline">
+										{c.requiresApproval
+											? "Stop requiring approval"
+											: "Require approval"}
+									</Button>
+								</form>
+							) : null}
+							<form action={setCalendarActiveFormAction}>
+								<input type="hidden" name="id" value={c.id} />
+								<input
+									type="hidden"
+									name="isActive"
+									value={c.isActive ? "false" : "true"}
+								/>
+								<Button type="submit" size="sm" variant="outline">
+									{c.isActive ? "Archive" : "Restore"}
+								</Button>
+							</form>
+						</div>
 					</li>
 				))}
 			</ul>

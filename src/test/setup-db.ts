@@ -41,6 +41,7 @@ const TABLES = [
 	"people",
 	"households",
 	"users",
+	"calendars",
 	"campuses",
 ] as const;
 

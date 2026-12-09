@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+	// Share images (calendar) read brand fonts + SVGs from disk.
+	outputFileTracingIncludes: {
+		"/calendar/share/image": ["./assets/fonts/*", "./public/brand/*.svg"],
+	},
 	experimental: {
 		serverActions: {
 			// The Planning Center import preview sends the whole file's rows

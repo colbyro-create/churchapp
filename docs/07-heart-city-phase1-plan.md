@@ -405,3 +405,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Charts:** plain single-hue bars in brand teal (validated for contrast on both light and dark cards), counts as text labels, hover text with share. No chart library.
 - **Home:** new **Church at a glance** card (links to Stats); **Birthdays & anniversaries** card now lists wedding anniversaries with the year ("16th anniversary").
 - **Headcounts/attendance** wait for Check-ins (roadmap); this step covers people counts.
+
+## 27. Step 7 part 1 — Calendar (Dec 9, 2026)
+
+- **Tables:** `calendars` (name, brand color, `requires_approval` for later, sort, archived via `is_active`); `events` gained `calendar_id` and `all_day`. RLS on `calendars`. Seed: **Services** (teal), **Church-wide** (sunshine), **Ministries & groups** (coral). New services join Services; older services with no calendar display as Services.
+- **Screens:** Browse → **Calendar** (`/calendar`, `calendar.view`): Google-style **month** view on a sand card matching the printed calendars (multi-day bars across the week, timed events as chips, Sundays tinted, today circled coral, "+N more"), **list** view, Today / ◀ ▶, tap a calendar chip to show only it. **Create** (`/calendar/new`), event page, edit, delete. Services open on their service page and are only edited there. **Calendars** (`/calendar/calendars`, `calendar.manage`) with brand color swatches.
+- **Times:** typed in church time (default campus time zone). All-day events are stored as local midnight → midnight after the last day. Pure helpers in `src/modules/calendar/{grid,timing,layout}.ts`, unit-tested across daylight saving.
+- **Share images:** Calendar → **Share** (`/calendar/share`): pick month, calendars, optional headline + verse; previews and PNG downloads for **Post 4×5** (1080×1350), **Story 9×16** (1080×1920), **Slide 16×9** (1920×1080), in the brand style (deep-water pattern, Montserrat month, sand grid, colored bars, legend). Weekly repeats fold into "Every Sunday · 10 AM". Drawn by `next/og` at `GET /calendar/share/image` — a route handler (an exception to "no CRUD routes": it returns image bytes) that checks `calendar.view`. Fonts (OFL) live in `assets/fonts/`; church address/website in `src/modules/calendar/share/church.ts`.
+- **Audit:** `event.created / updated / deleted`, `calendar.created / updated / archived / restored`.
+- **Next parts:** week/day views + drag to move; repeating events; then rooms & approvals (step 8).

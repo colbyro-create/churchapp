@@ -20,6 +20,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
+import { SERVICES_CALENDAR_ID } from "@/modules/calendar/constants";
 import {
 	type CreateServiceInput,
 	createServiceSchema,
@@ -60,10 +61,17 @@ export async function _createService(
 			]);
 		}
 
+		// New services land on the Services calendar (docs/07 § 27).
+		const servicesCal = await tx.calendar.findFirst({
+			where: { OR: [{ id: SERVICES_CALENDAR_ID }, { name: "Services" }] },
+			select: { id: true },
+		});
+
 		const event = await tx.event.create({
 			data: {
 				name: parsed.name,
 				eventType: "service",
+				calendarId: servicesCal?.id ?? null,
 				campusId: parsed.campusId,
 				location: parsed.location ?? null,
 				startsAt: startsAtUtc,

@@ -142,27 +142,40 @@ model User {
 }
 
 model Person {
-  id            String         @id @default(cuid())
-  userId        String?        @unique @map("user_id")
-  campusId      String         @map("campus_id")
-  firstName     String         @map("first_name")
-  lastName      String         @map("last_name")
+  id                 String         @id @default(cuid())
+  userId             String?        @unique @map("user_id")
+  campusId           String         @map("campus_id")
+  firstName          String         @map("first_name")
+  middleName         String?        @map("middle_name")
+  /// "Goes by" name, shown in place of firstName when set.
+  nickname           String?
+  lastName           String         @map("last_name")
   // `email` on Person is intentionally NOT unique — households may share one.
-  email         String?
-  phone         String?
-  birthdate     DateTime?      @db.Date
-  gender        Gender?
-  maritalStatus MaritalStatus? @map("marital_status")
+  email              String?
+  phone              String?
+  birthdate          DateTime?      @db.Date
+  gender             Gender?
+  maritalStatus      MaritalStatus? @map("marital_status")
+  anniversary        DateTime?      @db.Date
+  /// When they first connected with / joined the church.
+  joinDate           DateTime?      @map("join_date") @db.Date
+  membershipStatusId String?        @map("membership_status_id")
+  addressLine1       String?        @map("address_line1")
+  addressLine2       String?        @map("address_line2")
+  city               String?
+  state              String?
+  postalCode         String?        @map("postal_code")
   // Object key in the private bucket. Never a URL.
-  photoR2Key    String?        @map("photo_r2_key")
-  householdId   String?        @map("household_id")
-  createdAt     DateTime       @default(now()) @map("created_at")
-  updatedAt     DateTime       @updatedAt @map("updated_at")
-  deletedAt     DateTime?      @map("deleted_at")
+  photoR2Key         String?        @map("photo_r2_key")
+  householdId        String?        @map("household_id")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+  deletedAt          DateTime?      @map("deleted_at")
 
   user                   User?                   @relation(fields: [userId], references: [id])
   campus                 Campus                  @relation(fields: [campusId], references: [id])
   household              Household?              @relation("HouseholdMembers", fields: [householdId], references: [id])
+  membershipStatus       MembershipStatus?       @relation(fields: [membershipStatusId], references: [id])
   primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
 
@@ -171,7 +184,22 @@ model Person {
   @@index([email])
   @@index([deletedAt])
   @@index([lastName, firstName])
+  @@index([membershipStatusId])
   @@map("people")
+}
+
+/// Configurable list (docs/07 § 4): Visitor, Member, Serve Team. What someone
+/// IS to the church — not what they can do in the app (that's their role).
+model MembershipStatus {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  people Person[]
+
+  @@map("membership_statuses")
 }
 
 model Household {

@@ -295,3 +295,13 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Limits:** wrong passwords / wrong codes — 5 per email or 30 per network address in 15 minutes. Sign-in emails and reset emails — 3 per email or 15 per address per hour. Refused attempts aren't recorded, so the wait ends when the oldest counted attempt is out of the window; the message says how many minutes.
 - Limits apply to any typed email, with or without an account, so the message never reveals who has one.
 - **Not yet:** an admin screen for failed attempts (the rows are there to query); pruning old rows (tiny volume for one church).
+
+## 15. Step 4 part 1 — richer profiles (Dec 10, 2026)
+
+- **New `people` columns:** `middle_name`, `nickname` ("goes by", shown in place of the first name), `anniversary`, `join_date` ("first connected"), `membership_status_id`, and address fields (`address_line1/2`, `city`, `state`, `postal_code`). New table **`membership_statuses`** (RLS on), seeded with Visitor, Member, Serve Team. Gender and marital status (existing columns) are now on the form.
+- **One shared form** (`src/modules/people/components/person-form.tsx`) in two shapes:
+  - **Full** — People editors (admin, staff, planner, leader with People:edit). Includes Status, First connected, and Location (hidden when there's one location).
+  - **Own** — anyone editing their own profile (members included). Personal fields only. The server ignores status, join date and location from these users, and the audit entry is marked `scope: own_profile`.
+- **Children:** editing someone 18 or under needs `people.read_minors` (admin + staff), unless it's their own record. Otherwise the server answers "not found".
+- **Profile page:** large header with status badge; Call / Text / Email buttons; Contact, Personal (age, years married), Church and Household cards.
+- **Next in Step 4:** household roles + members editing their family; private notes with view audit; photos (Supabase Storage).

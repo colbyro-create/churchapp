@@ -128,6 +128,20 @@ export async function seedDatabase(
 		},
 	});
 
+	// ─── Membership statuses (docs/07 D: Visitor, Member, Serve Team) ─────
+	const statusSpecs = [
+		{ id: "seed-status-visitor", name: "Visitor", sortOrder: 1 },
+		{ id: "seed-status-member", name: "Member", sortOrder: 2 },
+		{ id: "seed-status-serve-team", name: "Serve Team", sortOrder: 3 },
+	];
+	for (const st of statusSpecs) {
+		await db.membershipStatus.upsert({
+			where: { name: st.name },
+			update: {},
+			create: st,
+		});
+	}
+
 	// ─── Team Positions ───────────────────────────────────────────────────
 	const positionSpecs = [
 		{ slug: "worship-leader", name: "Worship Leader" },
@@ -216,6 +230,7 @@ export async function seedDatabase(
 		lastName: string;
 		email: string | null;
 		householdId: string | null;
+		status?: "Visitor" | "Member" | "Serve Team";
 	}> = [
 		{
 			id: "seed-person-admin",
@@ -248,6 +263,7 @@ export async function seedDatabase(
 			lastName: "Thompson",
 			email: "mike.thompson@example.com",
 			householdId: household.id,
+			status: "Member",
 		},
 		{
 			id: "seed-person-sarah",
@@ -256,6 +272,7 @@ export async function seedDatabase(
 			lastName: "Thompson",
 			email: "sarah.thompson@example.com",
 			householdId: household.id,
+			status: "Member",
 		},
 		{
 			id: "seed-person-ellie",
@@ -272,6 +289,7 @@ export async function seedDatabase(
 			lastName: "Nguyen",
 			email: "pat.nguyen@example.com",
 			householdId: null,
+			status: "Visitor",
 		},
 		{
 			id: "seed-person-jordan",
@@ -280,9 +298,15 @@ export async function seedDatabase(
 			lastName: "Lee",
 			email: "jordan.lee@example.com",
 			householdId: null,
+			status: "Serve Team",
 		},
 	];
 
+	const statusIds = new Map(
+		(
+			await db.membershipStatus.findMany({ select: { id: true, name: true } })
+		).map((st) => [st.name, st.id]),
+	);
 	for (const p of peopleSpecs) {
 		await db.person.upsert({
 			where: { id: p.id },
@@ -295,6 +319,7 @@ export async function seedDatabase(
 				lastName: p.lastName,
 				email: p.email,
 				householdId: p.householdId,
+				membershipStatusId: p.status ? statusIds.get(p.status) : null,
 			},
 		});
 	}

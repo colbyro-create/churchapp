@@ -33,6 +33,7 @@ export type Permission =
 	/** Bring people in from a Planning Center (or other) CSV export. */
 	| "people.import"
 	| "people.export"
+	| "people.stats"
 	| "tags.read"
 	| "tags.apply"
 	| "tags.manage"
@@ -170,6 +171,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": true,
 		"people.import": true,
 		"people.export": true,
+		"people.stats": true,
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
@@ -212,6 +214,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"people.import": true,
 		"people.export": false,
+		"people.stats": true,
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
@@ -253,6 +256,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": true,
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": false,
@@ -299,6 +303,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": grant("people", "view"),
 		"tags.read": grant("people", "view"),
 		"tags.apply": grant("people", "edit"),
 		"tags.manage": false,
@@ -340,6 +345,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": false,
 		"tags.read": grant("people", "view"),
 		"tags.apply": false,
 		"tags.manage": false,
@@ -381,6 +387,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": false,
 		"tags.read": false,
 		"tags.apply": false,
 		"tags.manage": false,

@@ -1,4 +1,5 @@
 import {
+	BarChart3,
 	Cake,
 	CalendarClock,
 	ClipboardList,
@@ -12,14 +13,16 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
-import { formatUpcomingDay } from "@/modules/dashboard/dates";
+import { formatUpcomingDay, ordinal } from "@/modules/dashboard/dates";
 import {
 	listNewProfiles,
 	listPlansForecast,
+	listUpcomingAnniversaries,
 	listUpcomingBirthdays,
 } from "@/modules/dashboard/queries";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
+import { getPeopleStats } from "@/modules/stats/queries";
 
 // Every authed page is per-user — skip static prerendering at build time.
 export const dynamic = "force-dynamic";
@@ -62,13 +65,32 @@ export default async function HomePage() {
 	// Leader cards also need access to the data behind them.
 	const seesPeople = leader && can(user, "people.read");
 	const seesPlans = leader && can(user, "serviceplan.read");
+	const seesStats = leader && can(user, "people.stats");
 
-	const [myAssignments, birthdays, newProfiles, forecast] = await Promise.all([
+	const [
+		myAssignments,
+		birthdays,
+		anniversaries,
+		newProfiles,
+		forecast,
+		stats,
+	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
+		seesPeople ? listUpcomingAnniversaries(user, { today: now }) : null,
 		seesPeople ? listNewProfiles(user, { today: now }) : null,
 		seesPlans ? listPlansForecast(user, { today: now }) : null,
+		seesStats ? getPeopleStats(user, { today: now }) : null,
 	]);
+	const celebrations = [
+		...(birthdays ?? []).map((b) => ({ ...b, kind: "Birthday" as const })),
+		...(anniversaries ?? []).map((a) => ({
+			...a,
+			kind: `${ordinal(a.years)} anniversary`,
+		})),
+	]
+		.sort((x, y) => x.daysAway - y.daysAway || x.name.localeCompare(y.name))
+		.slice(0, 8);
 	const updated = `Updated ${now.toLocaleTimeString("en-US", {
 		hour: "numeric",
 		minute: "2-digit",
@@ -156,35 +178,71 @@ export default async function HomePage() {
 					)}
 				</DashboardCard>
 
+				{leader && stats ? (
+					<DashboardCard
+						title="Church at a glance"
+						icon={BarChart3}
+						chip="bg-hc-deep text-white dark:bg-white/15"
+						href="/people/stats"
+						updatedLabel={updated}
+					>
+						<dl className="grid grid-cols-2 gap-3">
+							{[
+								{ label: "People", value: stats.total },
+								{ label: "Households", value: stats.households },
+								{ label: "New this month", value: stats.newThisMonth },
+								{ label: "No email on file", value: stats.missing.email },
+							].map((t) => (
+								<div key={t.label}>
+									<dd className="font-extrabold font-heading text-2xl tabular-nums">
+										{t.value}
+									</dd>
+									<dt className="text-muted-foreground text-xs">{t.label}</dt>
+								</div>
+							))}
+						</dl>
+						{stats.includesChildren ? null : (
+							<p className="mt-3 text-muted-foreground text-xs">Adults only.</p>
+						)}
+					</DashboardCard>
+				) : null}
+
 				{leader && birthdays ? (
 					<DashboardCard
-						title="Birthdays"
+						title="Birthdays & anniversaries"
 						icon={Cake}
 						chip="bg-hc-sun text-hc-deep"
 						updatedLabel={updated}
 					>
-						{birthdays.length === 0 ? (
-							<EmptyState>No birthdays in the next 30 days.</EmptyState>
+						{celebrations.length === 0 ? (
+							<EmptyState>
+								No birthdays or anniversaries in the next 30 days.
+							</EmptyState>
 						) : (
 							<ul className="flex flex-col gap-2.5">
-								{birthdays.map((b) => (
-									<li key={b.personId} className="flex items-center gap-2">
+								{celebrations.map((c) => (
+									<li
+										key={`${c.kind}-${c.personId}`}
+										className="flex items-center gap-2"
+									>
 										<Link
-											href={`/people/${b.personId}`}
-											className="min-w-0 flex-1 truncate font-medium hover:underline"
+											href={`/people/${c.personId}`}
+											className="min-w-0 flex-1 hover:underline"
 										>
-											{b.name}
+											<span className="block truncate font-medium">
+												{c.name}
+											</span>
+											<span className="block text-muted-foreground text-xs">
+												{c.kind}
+											</span>
 										</Link>
 										<span className="shrink-0 text-muted-foreground text-xs">
-											{formatUpcomingDay(b.daysAway, now)}
+											{formatUpcomingDay(c.daysAway, now)}
 										</span>
 									</li>
 								))}
 							</ul>
 						)}
-						<p className="mt-3 text-muted-foreground text-xs">
-							Anniversaries will appear here once profiles include them.
-						</p>
 					</DashboardCard>
 				) : null}
 

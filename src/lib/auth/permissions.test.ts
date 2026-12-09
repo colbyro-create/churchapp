@@ -53,6 +53,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": true,
 		"people.import": true,
 		"people.export": true,
+		"people.stats": true,
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
@@ -93,6 +94,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"people.import": true,
 		"people.export": false,
+		"people.stats": true,
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": true,
@@ -133,6 +135,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": true,
 		"tags.read": true,
 		"tags.apply": true,
 		"tags.manage": false,
@@ -173,6 +176,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": "scoped",
 		"tags.read": "scoped",
 		"tags.apply": "scoped",
 		"tags.manage": false,
@@ -213,6 +217,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": false,
 		"tags.read": "scoped",
 		"tags.apply": false,
 		"tags.manage": false,
@@ -253,6 +258,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.delete": false,
 		"people.import": false,
 		"people.export": false,
+		"people.stats": false,
 		"tags.read": false,
 		"tags.apply": false,
 		"tags.manage": false,
@@ -689,5 +695,25 @@ describe("saved lists — same People grants as tags", () => {
 		expect(can(vol, "lists.read")).toBe(true);
 		expect(can(vol, "lists.manage")).toBe(false);
 		expect(can(fixtureUser("volunteer"), "lists.read")).toBe(false);
+	});
+});
+
+describe("people.stats — leaders need People: view", () => {
+	it("leader with a People grant sees stats; without, not", () => {
+		expect(
+			can(
+				fixtureUser("leader", { grants: { people: "view" } }),
+				"people.stats",
+			),
+		).toBe(true);
+		expect(can(fixtureUser("leader"), "people.stats")).toBe(false);
+	});
+	it("volunteers never see stats", () => {
+		expect(
+			can(
+				fixtureUser("volunteer", { grants: { people: "manage" } }),
+				"people.stats",
+			),
+		).toBe(false);
 	});
 });

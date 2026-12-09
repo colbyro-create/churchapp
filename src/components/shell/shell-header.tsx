@@ -25,6 +25,7 @@ export type ShellUser = {
 	isAdmin: boolean;
 	personId: string | null;
 	canSignOut: boolean;
+	showTwoStep: boolean;
 };
 
 function setTheme(theme: "light" | "dark") {
@@ -120,9 +121,11 @@ export function ShellHeader({ user }: { user: ShellUser }) {
 									<MenuLink href="/account/password" icon={KeyRound}>
 										Set or change password
 									</MenuLink>
-									<MenuLink href="/account/two-step" icon={ShieldCheck}>
-										Two-step verification
-									</MenuLink>
+									{user.showTwoStep ? (
+										<MenuLink href="/account/two-step" icon={ShieldCheck}>
+											Two-step verification
+										</MenuLink>
+									) : null}
 								</>
 							) : null}
 							{user.isAdmin ? (

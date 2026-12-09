@@ -25,7 +25,7 @@ import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit/log";
 import { decideAuthLink } from "@/lib/auth/auth-link";
 import { UnauthorizedError } from "@/lib/auth/errors";
-import { mfaStep, TWO_STEP_PATH } from "@/lib/auth/mfa";
+import { isMfaEnforced, mfaStep, TWO_STEP_PATH } from "@/lib/auth/mfa";
 import { provisionUserFromAuth } from "@/lib/auth/provision-user";
 import { db } from "@/lib/db";
 import { isSupabaseAuthEnabled } from "@/lib/supabase/config";
@@ -206,9 +206,8 @@ async function resolveSupabaseBackedUser(opts: {
 	// verified second factor — or anyone who has one but hasn't entered a code
 	// this session — can only reach the two-step page. Reads the session JWT;
 	// no network call.
-	// Break-glass: MFA_ENFORCEMENT=off in Vercel turns the gate off without a
-	// code change (e.g. if Supabase MFA is ever unavailable). Leave unset.
-	if (!opts.allowPendingMfa && process.env.MFA_ENFORCEMENT !== "off") {
+	// Off until MFA_ENFORCEMENT=on is set in Vercel (see isMfaEnforced).
+	if (!opts.allowPendingMfa && isMfaEnforced()) {
 		const { data: aal } =
 			await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
 		const step = mfaStep({

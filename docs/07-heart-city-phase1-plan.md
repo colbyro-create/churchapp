@@ -285,6 +285,6 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Rule** (`src/lib/auth/mfa.ts`, unit-tested): admin + staff must have an authenticator (TOTP). Anyone else may add one; once they have one, every session must enter a code.
 - **Enforced in `getCurrentUser()`**: reads Supabase's assurance level from the session (no network call). A session that still owes a code is redirected to `/account/two-step` — pages *and* server actions. Only that page and its actions use `getCurrentUser({ allowPendingMfa: true })`. `toActionError()` now re-throws Next redirects so forms don't swallow the gate.
 - **`/account/two-step`**: set up (QR code + "Can't scan?" key, then a 6-digit code) or enter a code; sign-out link. Also in the account menu. Permission `account.two_step` (everyone, self-service). Setup is audit-logged (`user.mfa_enrolled`).
-- **Break-glass:** setting `MFA_ENFORCEMENT=off` in Vercel turns the gate off without a code change. Leave it unset.
+- **Off for now (pastor's call, Dec 9 2026: "do that last").** The gate and the account-menu link only work when `MFA_ENFORCEMENT=on` is set in Vercel. Turning it on is the **last** Phase 1 step, before real congregation data goes in. Unset or anything else = off.
 - **Lost phone:** in Supabase → Authentication → Users → the person → remove their MFA factor; they set it up again on next sign-in. (An in-app admin reset can come later.)
 - **Supabase setting:** TOTP MFA is on by default (Authentication → Multi-Factor). It must stay enabled.

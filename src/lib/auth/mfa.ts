@@ -12,6 +12,15 @@ export const MFA_REQUIRED_ROLES: ReadonlySet<AppRole> = new Set([
 
 export const TWO_STEP_PATH = "/account/two-step";
 
+/**
+ * Two-step is built but OFF until the church turns it on (the pastor asked to
+ * do it last). Set MFA_ENFORCEMENT=on in Vercel to require it for admin/staff
+ * and show it in the account menu.
+ */
+export function isMfaEnforced(): boolean {
+	return process.env.MFA_ENFORCEMENT === "on";
+}
+
 export type MfaStep = "ok" | "verify" | "enroll";
 
 /**

@@ -32,6 +32,8 @@ export type Permission =
 	| "people.delete"
 	| "household.read"
 	| "household.manage"
+	/** Adults in a household updating their own children / adding a child. */
+	| "household.family_edit"
 	| "campus.read"
 	| "campus.manage"
 	| "event.read"
@@ -68,6 +70,15 @@ export type PersonResource = { id: string; userId: string | null };
 export type PersonReadResource = {
 	id: string;
 	householdPersonIds: ReadonlyArray<string>;
+};
+
+/**
+ * Shape for resource-scoped `household.family_edit`: the household's adult
+ * members (head, spouse, adult). Allowed when the viewer is one of them.
+ */
+export type HouseholdFamilyResource = {
+	householdId: string;
+	adultPersonIds: ReadonlyArray<string>;
 };
 
 /** Shape required to evaluate resource-scoped `serviceplan.read` (member → assigned). */
@@ -116,6 +127,12 @@ const isSelfOrHousehold: ResourcePredicate = (user, resource) => {
 	return r.id === user.personId || r.householdPersonIds.includes(user.personId);
 };
 
+const isHouseholdAdult: ResourcePredicate = (user, resource) => {
+	const r = resource as HouseholdFamilyResource | undefined;
+	if (!r || user.personId === null) return false;
+	return r.adultPersonIds.includes(user.personId);
+};
+
 const isAssignedToPlan: ResourcePredicate = (user, resource) => {
 	const r = resource as PlanResource | undefined;
 	if (!r || user.personId === null) return false;
@@ -137,6 +154,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": true,
 		"household.read": true,
 		"household.manage": true,
+		"household.family_edit": true,
 		"campus.read": true,
 		"campus.manage": true,
 		"event.read": true,
@@ -166,6 +184,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"household.read": true,
 		"household.manage": true,
+		"household.family_edit": true,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -194,6 +213,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"household.read": true,
 		"household.manage": true,
+		"household.family_edit": true,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -227,6 +247,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"household.read": anyOf(isSelfOrHousehold, grant("people", "view")),
 		"household.manage": grant("people", "edit"),
+		"household.family_edit": isHouseholdAdult,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -255,6 +276,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
+		"household.family_edit": isHouseholdAdult,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -283,6 +305,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.delete": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
+		"household.family_edit": isHouseholdAdult,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,

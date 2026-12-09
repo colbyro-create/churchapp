@@ -313,3 +313,13 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Children:** a leader with People:edit doesn't see 18-and-under members on the manage page and can't add, change or remove them ("not found").
 - **Screens:** `/households/[id]` (members with role pickers, search-and-add, rename). The profile's Household card shows roles plus a **Manage** link, or **Start a household** when the person has none.
 - **Next in Step 4:** members updating their own family; private notes with view audit; photos.
+
+## 17. Step 4 part 3 — members update their family (Dec 10, 2026)
+
+- New permission **`household.family_edit`**: admin, staff and planner always. Everyone else only for a household where they're a grown-up (head, spouse or adult). Resource `{ householdId, adultPersonIds }`.
+- **`src/modules/households/family-actions.ts`**:
+  - `_updateFamilyMember`: a grown-up edits a **child** of their household. Personal fields only; status, join date and location are ignored. Audit `person.updated` with `scope: family`.
+  - `_addChildToHousehold`: creates the child in the household with role child. Audit `person.created` with `scope: family`.
+- Grown-ups can't use this to edit other adults, remove anyone or change roles; that stays with church staff. Children can't edit their family.
+- **Screens:** an **Edit** button on a child's profile for their parents; **Add a child** on the Household card (`/households/[id]/add-child`) for grown-ups without `household.manage`.
+- **Next in Step 4:** private notes with view audit; photos.

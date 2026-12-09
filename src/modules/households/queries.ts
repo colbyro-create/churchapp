@@ -82,3 +82,49 @@ export async function getHouseholdForManage(
 			),
 	};
 }
+
+export type HouseholdFamilyView = {
+	id: string;
+	name: string;
+	lastName: string | null;
+	adultPersonIds: string[];
+};
+
+/**
+ * The viewer's own household, for family self-service (add a child).
+ * Null unless the viewer is one of its grown-ups (`household.family_edit`).
+ */
+export async function getHouseholdForFamily(
+	user: AppUser,
+	id: string,
+): Promise<HouseholdFamilyView | null> {
+	const household = await db.household.findFirst({
+		where: { id, deletedAt: null },
+		select: {
+			id: true,
+			name: true,
+			primaryPerson: { select: { lastName: true } },
+			memberships: {
+				where: { person: { deletedAt: null } },
+				select: { personId: true, role: true },
+			},
+		},
+	});
+	if (!household) return null;
+	const adultPersonIds = household.memberships
+		.filter(
+			(m) => m.role === "head" || m.role === "spouse" || m.role === "adult",
+		)
+		.map((m) => m.personId);
+	if (
+		!can(user, "household.family_edit", { householdId: id, adultPersonIds })
+	) {
+		return null;
+	}
+	return {
+		id: household.id,
+		name: household.name,
+		lastName: household.primaryPerson?.lastName ?? null,
+		adultPersonIds,
+	};
+}

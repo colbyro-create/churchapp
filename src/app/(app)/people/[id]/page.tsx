@@ -6,7 +6,10 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { createHouseholdFormAction } from "@/modules/households/actions";
-import { HOUSEHOLD_ROLE_LABEL } from "@/modules/households/schema";
+import {
+	ADULT_HOUSEHOLD_ROLES,
+	HOUSEHOLD_ROLE_LABEL,
+} from "@/modules/households/schema";
 import { DeletePersonButton } from "@/modules/people/components/delete-person-button";
 import {
 	addressLines,
@@ -61,10 +64,24 @@ export default async function PersonDetailPage({
 	const person = await getPerson(user, id);
 	if (!person) notFound();
 
-	const canEdit = can(user, "people.update", {
-		id: person.id,
-		userId: person.userId,
-	});
+	const familyResource = person.household
+		? {
+				householdId: person.household.id,
+				adultPersonIds: person.household.members
+					.filter(
+						(m) => m.role !== null && ADULT_HOUSEHOLD_ROLES.includes(m.role),
+					)
+					.map((m) => m.id),
+			}
+		: null;
+	const canFamilyEdit =
+		familyResource !== null &&
+		can(user, "household.family_edit", familyResource);
+	const isChildHere =
+		person.household?.members.find((m) => m.id === person.id)?.role === "child";
+	const canEdit =
+		can(user, "people.update", { id: person.id, userId: person.userId }) ||
+		(canFamilyEdit && isChildHere);
 	const canDelete = can(user, "people.delete");
 	const canManageHousehold = can(user, "household.manage");
 	const isSelf = person.userId !== null && person.userId === user.id;
@@ -220,6 +237,13 @@ export default async function PersonDetailPage({
 								className="font-medium text-primary text-sm hover:underline"
 							>
 								Manage
+							</Link>
+						) : canFamilyEdit ? (
+							<Link
+								href={`/households/${person.household.id}/add-child`}
+								className="font-medium text-primary text-sm hover:underline"
+							>
+								Add a child
 							</Link>
 						) : null}
 					</div>

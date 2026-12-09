@@ -1,4 +1,11 @@
-import { CalendarDays, Clock, MapPin, Pencil, UserRound } from "lucide-react";
+import {
+	CalendarDays,
+	Clock,
+	MapPin,
+	Pencil,
+	Repeat,
+	UserRound,
+} from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -9,6 +16,7 @@ import { deleteEventFormAction } from "@/modules/calendar/actions";
 import { inkOn } from "@/modules/calendar/colors";
 import { dayOf } from "@/modules/calendar/grid";
 import { getChurchPlace, getEvent } from "@/modules/calendar/queries";
+import { describeRule, parseRule } from "@/modules/calendar/recurrence";
 import { describeTiming } from "@/modules/calendar/timing";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +34,7 @@ export default async function EventPage({
 	if (e.servicePlanId) redirect(`/services/${e.servicePlanId}`);
 	const { timezone } = await getChurchPlace();
 	const month = dayOf(e.startsAt, timezone).slice(0, 7);
+	const rule = e.seriesId && e.seriesRule ? parseRule(e.seriesRule) : null;
 
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
@@ -69,6 +78,16 @@ export default async function EventPage({
 						/>
 						<dd>{describeTiming(e, timezone)}</dd>
 					</div>
+					{rule ? (
+						<div className="flex gap-3">
+							<dt className="sr-only">Repeats</dt>
+							<Repeat
+								className="size-5 shrink-0 text-hc-teal-dark"
+								aria-hidden="true"
+							/>
+							<dd>{describeRule(rule)}</dd>
+						</div>
+					) : null}
 					{e.location ? (
 						<div className="flex gap-3">
 							<dt className="sr-only">Location</dt>
@@ -102,7 +121,7 @@ export default async function EventPage({
 						</Link>
 					</Button>
 				) : null}
-				{can(user, "event.delete") ? (
+				{can(user, "event.delete") && !rule ? (
 					<form action={deleteEventFormAction}>
 						<input type="hidden" name="id" value={e.id} />
 						<input type="hidden" name="month" value={month} />
@@ -116,6 +135,46 @@ export default async function EventPage({
 					</form>
 				) : null}
 			</div>
+			{can(user, "event.delete") && rule ? (
+				<details className="rounded-2xl border border-border bg-card p-4">
+					<summary className="cursor-pointer font-medium text-destructive text-sm">
+						Delete…
+					</summary>
+					<form
+						action={deleteEventFormAction}
+						className="mt-3 flex flex-col gap-2 text-sm"
+					>
+						<input type="hidden" name="id" value={e.id} />
+						<input type="hidden" name="month" value={month} />
+						<p className="font-medium">This event repeats. Delete…</p>
+						{(
+							[
+								["one", "This event"],
+								["following", "This and following events"],
+								["all", "All events"],
+							] as const
+						).map(([val, text]) => (
+							<label key={val} className="flex items-center gap-2">
+								<input
+									type="radio"
+									name="scope"
+									value={val}
+									defaultChecked={val === "one"}
+									className="size-4 accent-[var(--color-hc-teal)]"
+								/>
+								{text}
+							</label>
+						))}
+						<Button
+							type="submit"
+							variant="outline"
+							className="mt-1 w-fit text-destructive"
+						>
+							Delete
+						</Button>
+					</form>
+				</details>
+			) : null}
 		</main>
 	);
 }

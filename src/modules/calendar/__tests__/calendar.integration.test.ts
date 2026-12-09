@@ -14,6 +14,7 @@ import {
 	_createCalendar,
 	_createEvent,
 	_deleteEvent,
+	_moveEvent,
 	_setCalendarActive,
 	_updateCalendar,
 	_updateEvent,
@@ -242,5 +243,146 @@ describe("calendars", () => {
 				where: { entityType: "Calendar", entityId: id },
 			}),
 		).toBe(3);
+	});
+});
+
+describe("repeating events", () => {
+	const weekly = {
+		...form,
+		name: "Prayer",
+		startDate: "2027-01-06",
+		startTime: "18:00",
+		endTime: "19:00",
+		repeat: "weekly",
+		ends: "count",
+		count: 5,
+	};
+	const rows = (name?: string) =>
+		db.event.findMany({
+			where: {
+				deletedAt: null,
+				...(name ? { name } : {}),
+				calendarId: "seed-calendar-church",
+			},
+			orderBy: { startsAt: "asc" },
+		});
+
+	it("saves one row per occurrence, linked to the first", async () => {
+		const { id } = await _createEvent(admin, weekly);
+		const all = await rows("Prayer");
+		expect(all).toHaveLength(5);
+		expect(all[0].id).toBe(id);
+		expect(all[0].recurrenceRule).toBe("FREQ=WEEKLY;BYDAY=WE;COUNT=5");
+		expect(all.slice(1).every((r) => r.recurrenceParentId === id)).toBe(true);
+		const detail = await getEvent(admin, all[2].id);
+		expect(detail?.seriesId).toBe(id);
+		expect(detail?.seriesRule).toBe("FREQ=WEEKLY;BYDAY=WE;COUNT=5");
+	});
+
+	it("edits just one occurrence", async () => {
+		await _createEvent(admin, weekly);
+		const all = await rows("Prayer");
+		await _updateEvent(admin, {
+			...weekly,
+			id: all[2].id,
+			scope: "one",
+			name: "Prayer (moved)",
+			startDate: "2027-01-21",
+		});
+		const after = await rows();
+		expect(after.filter((r) => r.name === "Prayer")).toHaveLength(4);
+		const moved = after.find((r) => r.name === "Prayer (moved)");
+		expect(moved?.id).toBe(all[2].id);
+		expect(moved?.recurrenceParentId).toBe(all[0].id);
+	});
+
+	it("this and following: ends the old series and starts a new one", async () => {
+		const { id } = await _createEvent(admin, weekly);
+		const all = await rows("Prayer");
+		const res = await _updateEvent(admin, {
+			...weekly,
+			id: all[2].id,
+			scope: "following",
+			startDate: "2027-01-20",
+			startTime: "19:00",
+			endTime: "20:00",
+			count: 3,
+		});
+		const after = await rows("Prayer");
+		expect(after).toHaveLength(5); // 2 old + 3 new
+		expect(after.slice(0, 2).map((r) => r.id)).toEqual([id, all[1].id]);
+		expect(
+			(await db.event.findUniqueOrThrow({ where: { id } })).recurrenceRule,
+		).toBe("FREQ=WEEKLY;BYDAY=WE;UNTIL=20270119");
+		expect(after[2].id).toBe(res.id);
+		expect(after[2].startsAt.toISOString()).toBe("2027-01-21T01:00:00.000Z"); // 7 PM CST
+	});
+
+	it("all: rebuilds the whole series from its first day", async () => {
+		await _createEvent(admin, weekly);
+		const all = await rows("Prayer");
+		await _updateEvent(admin, {
+			...weekly,
+			id: all[3].id,
+			scope: "all",
+			startDate: "2027-01-27",
+			name: "Prayer night",
+		});
+		const after = await rows();
+		expect(after.filter((r) => r.name === "Prayer")).toHaveLength(0);
+		const renamed = after.filter((r) => r.name === "Prayer night");
+		expect(renamed).toHaveLength(5);
+		expect(renamed[0].startsAt.toISOString()).toBe("2027-01-07T00:00:00.000Z"); // Jan 6, 6 PM CST
+	});
+
+	it("deletes one, following or all", async () => {
+		await _createEvent(admin, weekly);
+		let all = await rows("Prayer");
+		expect(
+			(await _deleteEvent(admin, { id: all[4].id, scope: "one" })).count,
+		).toBe(1);
+		all = await rows("Prayer");
+		expect(
+			(await _deleteEvent(admin, { id: all[2].id, scope: "following" })).count,
+		).toBe(2);
+		expect(await rows("Prayer")).toHaveLength(2);
+		expect(
+			(await _deleteEvent(admin, { id: all[1].id, scope: "all" })).count,
+		).toBe(2);
+		expect(await rows("Prayer")).toHaveLength(0);
+	});
+
+	it("drag-moves one occurrence and keeps its length", async () => {
+		await _createEvent(admin, weekly);
+		const all = await rows("Prayer");
+		await _moveEvent(leaderEdit, {
+			id: all[1].id,
+			date: "2027-01-14",
+			time: "07:30",
+		});
+		const moved = await db.event.findUniqueOrThrow({
+			where: { id: all[1].id },
+		});
+		expect(moved.startsAt.toISOString()).toBe("2027-01-14T13:30:00.000Z");
+		expect(moved.endsAt?.toISOString()).toBe("2027-01-14T14:30:00.000Z");
+		await expect(
+			_moveEvent(leaderView, { id: all[1].id, date: "2027-01-15" }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		expect(await db.auditLog.count({ where: { action: "event.moved" } })).toBe(
+			1,
+		);
+	});
+
+	it("drag-moves an all-day event by days", async () => {
+		const { id } = await _createEvent(admin, {
+			...form,
+			allDay: true,
+			startDate: "2027-01-03",
+			endDate: "2027-01-05",
+		});
+		await _moveEvent(admin, { id, date: "2027-01-10" });
+		const e = await db.event.findUniqueOrThrow({ where: { id } });
+		expect(e.startsAt.toISOString()).toBe("2027-01-10T06:00:00.000Z");
+		expect(e.endsAt?.toISOString()).toBe("2027-01-13T06:00:00.000Z");
 	});
 });

@@ -8,6 +8,7 @@ import {
 	getEvent,
 	listCalendars,
 } from "@/modules/calendar/queries";
+import { formFromRule, parseRule } from "@/modules/calendar/recurrence";
 import { timingToForm } from "@/modules/calendar/timing";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,8 @@ export default async function EditEventPage({
 		color,
 	}));
 	const t = timingToForm(e, timezone);
+	const rule = e.seriesRule ? parseRule(e.seriesRule) : null;
+	const r = rule ? formFromRule(rule, t.startDate) : null;
 
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
@@ -50,6 +53,12 @@ export default async function EditEventPage({
 					...t,
 					location: e.location ?? "",
 					description: e.description ?? "",
+					repeat: r?.repeat ?? "none",
+					days: r?.days ?? [],
+					ends: r?.ends ?? "until",
+					until: r?.until ?? "",
+					count: r?.count ? String(r.count) : "",
+					seriesRule: e.seriesId ? (e.seriesRule ?? undefined) : undefined,
 				}}
 			/>
 		</main>

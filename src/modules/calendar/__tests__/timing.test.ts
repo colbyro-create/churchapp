@@ -12,6 +12,9 @@ const base = {
 	calendarId: "c",
 	location: undefined,
 	description: undefined,
+	repeat: "none" as const,
+	days: [],
+	ends: "until" as const,
 };
 
 describe("formToTiming", () => {

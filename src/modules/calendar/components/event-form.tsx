@@ -5,6 +5,8 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type EventFormState, saveEventFormAction } from "../actions";
+import { addDays, isYmd } from "../grid";
+import { type RepeatChoice, repeatOptions } from "../recurrence";
 
 export type EventFormValues = {
 	id?: string;
@@ -17,7 +19,25 @@ export type EventFormValues = {
 	endTime: string;
 	location: string;
 	description: string;
+	repeat: RepeatChoice;
+	days: number[];
+	ends: "until" | "count";
+	until: string;
+	count: string;
+	/** Set when editing one event of a repeating series. */
+	seriesRule?: string;
 };
+
+const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
+const DAY_NAMES = [
+	"Sunday",
+	"Monday",
+	"Tuesday",
+	"Wednesday",
+	"Thursday",
+	"Friday",
+	"Saturday",
+];
 
 const selectClass =
 	"h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
@@ -32,8 +52,16 @@ export function EventForm(p: {
 		{ attempt: 0 },
 	);
 	// After a failed save, keep what was typed.
-	const v = state.values
-		? { ...p.initial, ...state.values, allDay: state.values.allDay === "on" }
+	const sv = state.values;
+	const v: EventFormValues & { scope?: string } = sv
+		? {
+				...p.initial,
+				...sv,
+				allDay: sv.allDay === "on",
+				repeat: (sv.repeat || "none") as RepeatChoice,
+				ends: sv.ends === "count" ? "count" : "until",
+				days: sv.days ? sv.days.split(",").map(Number) : [],
+			}
 		: p.initial;
 	return (
 		<Fields
@@ -49,7 +77,7 @@ export function EventForm(p: {
 }
 
 function Fields(p: {
-	v: EventFormValues;
+	v: EventFormValues & { scope?: string };
 	state: EventFormState;
 	action: (f: FormData) => void;
 	pending: boolean;
@@ -60,6 +88,13 @@ function Fields(p: {
 	const [allDay, setAllDay] = useState(v.allDay);
 	const [calId, setCalId] = useState(v.calendarId);
 	const color = p.calendars.find((c) => c.id === calId)?.color;
+	const [start, setStart] = useState(v.startDate);
+	const [repeat, setRepeat] = useState<RepeatChoice>(v.repeat);
+	const [ends, setEnds] = useState(v.ends);
+	const isSeries = Boolean(v.id && v.seriesRule);
+	const [scope, setScope] = useState(v.scope || "one");
+	const showRepeat = !isSeries || scope !== "one";
+	const options = repeatOptions(isYmd(start) ? start : v.startDate);
 	const err = (f: string) =>
 		state.field === f ? (
 			<p className="text-destructive text-sm" role="alert">
@@ -78,6 +113,9 @@ function Fields(p: {
 				"startTime",
 				"endDate",
 				"endTime",
+				"until",
+				"count",
+				"days",
 			].includes(state.field ?? "") ? (
 				<p
 					className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
@@ -154,6 +192,7 @@ function Fields(p: {
 						type="date"
 						required
 						defaultValue={v.startDate}
+						onChange={(e) => setStart(e.target.value)}
 					/>
 					{err("startDate")}
 				</div>
@@ -203,6 +242,143 @@ function Fields(p: {
 					</div>
 				)}
 			</fieldset>
+
+			{isSeries ? (
+				<fieldset className="flex flex-col gap-2 rounded-2xl border border-hc-teal/40 bg-hc-teal/5 p-3">
+					<legend className="px-1 font-medium text-sm">
+						This event repeats. Change…
+					</legend>
+					{(
+						[
+							["one", "This event"],
+							["following", "This and following events"],
+							["all", "All events"],
+						] as const
+					).map(([val, text]) => (
+						<label key={val} className="flex items-center gap-2 text-sm">
+							<input
+								type="radio"
+								name="scope"
+								value={val}
+								checked={scope === val}
+								onChange={() => setScope(val)}
+								className="size-4 accent-[var(--color-hc-teal)]"
+							/>
+							{text}
+						</label>
+					))}
+				</fieldset>
+			) : null}
+
+			{showRepeat ? (
+				<div className="flex flex-col gap-3">
+					<div className="flex flex-col gap-1">
+						<label htmlFor="ev-repeat" className="font-medium text-sm">
+							Repeat
+						</label>
+						<select
+							id="ev-repeat"
+							name="repeat"
+							value={repeat}
+							onChange={(e) => setRepeat(e.target.value as RepeatChoice)}
+							className={selectClass}
+						>
+							{options.map((o) => (
+								<option key={o.value} value={o.value}>
+									{o.label}
+								</option>
+							))}
+						</select>
+					</div>
+					{repeat === "custom" ? (
+						<fieldset className="flex flex-col gap-1">
+							<legend className="mb-1 font-medium text-sm">
+								On these days
+							</legend>
+							<div className="flex gap-1.5">
+								{DAY_LETTERS.map((l, i) => (
+									<label key={DAY_NAMES[i]} className="cursor-pointer">
+										<input
+											type="checkbox"
+											name="days"
+											value={i}
+											defaultChecked={v.days.includes(i)}
+											className="peer sr-only"
+										/>
+										<span
+											title={DAY_NAMES[i]}
+											className="flex size-10 items-center justify-center rounded-full border border-border font-bold font-heading text-sm peer-checked:border-hc-teal peer-checked:bg-hc-teal peer-checked:text-hc-deep peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50"
+										>
+											{l}
+											<span className="sr-only">{DAY_NAMES[i]}</span>
+										</span>
+									</label>
+								))}
+							</div>
+							{err("days")}
+						</fieldset>
+					) : null}
+					{repeat !== "none" ? (
+						<fieldset className="flex flex-col gap-2">
+							<legend className="mb-1 font-medium text-sm">Ends</legend>
+							<div className="flex flex-wrap items-center gap-2 text-sm">
+								<label className="flex items-center gap-2">
+									<input
+										type="radio"
+										name="ends"
+										value="until"
+										checked={ends === "until"}
+										onChange={() => setEnds("until")}
+										className="size-4 accent-[var(--color-hc-teal)]"
+									/>
+									On
+								</label>
+								<Input
+									name="until"
+									type="date"
+									aria-label="Last date"
+									disabled={ends !== "until"}
+									defaultValue={
+										v.until || (isYmd(start) ? addDays(start, 364) : "")
+									}
+									className="w-auto"
+								/>
+							</div>
+							{err("until")}
+							<div className="flex flex-wrap items-center gap-2 text-sm">
+								<label className="flex items-center gap-2">
+									<input
+										type="radio"
+										name="ends"
+										value="count"
+										checked={ends === "count"}
+										onChange={() => setEnds("count")}
+										className="size-4 accent-[var(--color-hc-teal)]"
+									/>
+									After
+								</label>
+								<Input
+									name="count"
+									type="number"
+									min={1}
+									max={200}
+									aria-label="Number of times"
+									disabled={ends !== "count"}
+									defaultValue={v.count || "10"}
+									className="w-20"
+								/>
+								<span>times</span>
+							</div>
+							{err("count")}
+							<p className="text-muted-foreground text-xs">
+								Up to 200 times or 2 years.
+							</p>
+						</fieldset>
+					) : null}
+				</div>
+			) : (
+				<input type="hidden" name="repeat" value="none" />
+			)}
 
 			<div className="flex flex-col gap-1">
 				<label htmlFor="ev-loc" className="font-medium text-sm">

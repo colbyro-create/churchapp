@@ -22,7 +22,7 @@ export function layoutWeek<E extends Span>(
 	tz: string,
 ): { segments: Segment<E>[]; lanes: number } {
 	const first = week[0];
-	const last = week[6];
+	const last = week[week.length - 1];
 	const placed: { e: E; days: Ymd[] }[] = [];
 	for (const e of events) {
 		const days = daysCovered(e, tz);
@@ -37,7 +37,7 @@ export function layoutWeek<E extends Span>(
 			b.days.length - a.days.length ||
 			a.e.startsAt.getTime() - b.e.startsAt.getTime(),
 	);
-	const taken: boolean[][] = []; // lane → 7 columns
+	const taken: boolean[][] = []; // lane → one flag per column
 	const segments: Segment<E>[] = [];
 	for (const { e, days } of placed) {
 		const startDay = days[0] < first ? first : days[0];
@@ -46,7 +46,7 @@ export function layoutWeek<E extends Span>(
 		const end = week.indexOf(endDay);
 		let lane = 0;
 		while (taken[lane]?.slice(col, end + 1).some(Boolean)) lane++;
-		taken[lane] ??= Array(7).fill(false);
+		taken[lane] ??= Array(week.length).fill(false);
 		for (let c = col; c <= end; c++) taken[lane][c] = true;
 		segments.push({
 			event: e,
@@ -65,8 +65,9 @@ export function layoutWeek<E extends Span>(
 export function hiddenPerDay<E>(
 	segments: Segment<E>[],
 	maxLanes: number,
+	columns = 7,
 ): number[] {
-	const out = Array(7).fill(0);
+	const out = Array(columns).fill(0);
 	for (const s of segments) {
 		if (s.lane < maxLanes) continue;
 		for (let c = s.col; c < s.col + s.span; c++) out[c]++;

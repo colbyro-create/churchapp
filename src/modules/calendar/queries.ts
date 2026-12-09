@@ -59,6 +59,7 @@ export type CalendarEvent = {
 	color: string;
 	/** Set for services: they open on the service page. */
 	servicePlanId: string | null;
+	repeats: boolean;
 };
 
 const FALLBACK = { name: "Services", color: "#0197B2" };
@@ -72,6 +73,8 @@ const eventSelect = {
 	location: true,
 	calendar: { select: { name: true, color: true } },
 	servicePlan: { select: { id: true, deletedAt: true } },
+	recurrenceRule: true,
+	recurrenceParentId: true,
 } as const;
 
 type Raw = {
@@ -83,6 +86,8 @@ type Raw = {
 	location: string | null;
 	calendar: { name: string; color: string } | null;
 	servicePlan: { id: string; deletedAt: Date | null } | null;
+	recurrenceRule: string | null;
+	recurrenceParentId: string | null;
 };
 
 async function servicesLook() {
@@ -109,6 +114,7 @@ function toEvent(
 		color: cal.color,
 		servicePlanId:
 			e.servicePlan && !e.servicePlan.deletedAt ? e.servicePlan.id : null,
+		repeats: Boolean(e.recurrenceRule || e.recurrenceParentId),
 	};
 }
 
@@ -158,6 +164,10 @@ export type EventDetail = CalendarEvent & {
 	description: string | null;
 	calendarId: string | null;
 	createdBy: string;
+	/** Set when this is part of a repeating series. */
+	seriesId: string | null;
+	/** The series' rule (RRULE subset), from its first occurrence. */
+	seriesRule: string | null;
 };
 
 export async function getEvent(
@@ -171,6 +181,9 @@ export async function getEvent(
 			...eventSelect,
 			description: true,
 			calendarId: true,
+			recurrenceRule: true,
+			recurrenceParentId: true,
+			recurrenceParent: { select: { recurrenceRule: true } },
 			createdBy: { select: { firstName: true, lastName: true } },
 		},
 	});
@@ -181,5 +194,7 @@ export async function getEvent(
 		description: e.description,
 		calendarId: e.calendarId,
 		createdBy: `${e.createdBy.firstName} ${e.createdBy.lastName}`.trim(),
+		seriesId: e.recurrenceParentId ?? (e.recurrenceRule ? e.id : null),
+		seriesRule: e.recurrenceParent?.recurrenceRule ?? e.recurrenceRule,
 	};
 }

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function NewEventPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ date?: string; month?: string }>;
+	searchParams: Promise<{ date?: string; month?: string; time?: string }>;
 }) {
 	const user = await getCurrentUser();
 	if (!can(user, "event.create")) notFound();
@@ -26,12 +26,23 @@ export default async function NewEventPage({
 		: m && today.slice(0, 7) !== sp.month
 			? ymd(m.year, m.month, 1)
 			: today;
+	// A time picked on the week/day grid: one hour long.
+	const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(sp.time ?? "")
+		? (sp.time as string)
+		: null;
+	const endTime = time
+		? time.startsWith("23")
+			? "23:59"
+			: `${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}:${time.slice(3)}`
+		: "19:00";
 	const calendars = (await listCalendars(user)).map(({ id, name, color }) => ({
 		id,
 		name,
 		color,
 	}));
-	const back = `/calendar?month=${date.slice(0, 7)}`;
+	const back = time
+		? `/calendar?view=day&date=${date}`
+		: `/calendar?month=${date.slice(0, 7)}`;
 
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
@@ -55,11 +66,16 @@ export default async function NewEventPage({
 							calendars[0].id,
 						allDay: false,
 						startDate: date,
-						startTime: "18:00",
+						startTime: time ?? "18:00",
 						endDate: "",
-						endTime: "19:00",
+						endTime,
 						location: "",
 						description: "",
+						repeat: "none",
+						days: [],
+						ends: "until",
+						until: "",
+						count: "",
 					}}
 				/>
 			)}

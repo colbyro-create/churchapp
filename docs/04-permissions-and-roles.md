@@ -90,8 +90,8 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `campus.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | `campus.manage` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | |
 | `event.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
-| `event.create` / `event.update` | ✅ | ✅ | ✅ | G:calendar edit | ❌ | ❌ | |
-| `event.delete` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | |
+| `event.create` / `event.update` | ✅ | ✅ | ✅ | G:calendar edit | ❌ | ❌ | Also covers moving an event by dragging (`moveEventAction`) and editing a repeating series. |
+| `event.delete` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | For a repeating event: this one, this and following, or all. |
 | `calendar.view` | ✅ | ✅ | ✅ | G:calendar view | G:calendar view | ❌ | Open `/calendar`, list events, download share images. Members get the congregation app later. |
 | `calendar.manage` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | Add, rename, recolor, archive calendars. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |

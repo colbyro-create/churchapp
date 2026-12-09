@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { isStorageConfigured } from "@/lib/storage/s3";
+import { MoreCard } from "@/modules/custom-fields/components/more-card";
+import { getProfileFields } from "@/modules/custom-fields/queries";
 import { createHouseholdFormAction } from "@/modules/households/actions";
 import {
 	ADULT_HOUSEHOLD_ROLES,
@@ -74,12 +76,13 @@ export default async function PersonDetailPage({
 	if (!person) notFound();
 	// Logs a view in the audit trail whenever notes are shown.
 	const canApplyTags = can(user, "tags.apply");
-	const [notes, photo, editAccess, tags, allTags] = await Promise.all([
+	const [notes, photo, editAccess, tags, allTags, custom] = await Promise.all([
 		listPersonNotes(user, person.id),
 		photoUrl(person.photoKey),
 		resolveProfileEditAccess(user, person.id),
 		listTagsForPerson(user, person.id),
 		canApplyTags ? listTags(user) : Promise.resolve([]),
+		getProfileFields(user, person.id),
 	]);
 	const canChangePhoto = editAccess !== null && isStorageConfigured();
 
@@ -328,6 +331,13 @@ export default async function PersonDetailPage({
 						</Button>
 					</form>
 				</section>
+			) : null}
+			{custom.fields.length > 0 ? (
+				<MoreCard
+					personId={person.id}
+					fields={custom.fields}
+					canEdit={custom.editableIds.length > 0}
+				/>
 			) : null}
 			{tags ? (
 				<TagsCard

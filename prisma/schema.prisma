@@ -138,6 +138,7 @@ model User {
   notesWritten        PersonNote[]     @relation("NoteAuthor")
   tagsApplied         PersonTag[]
   savedLists          SavedList[]
+  customValuesSet     CustomFieldValue[]
   notesDeleted        PersonNote[]     @relation("NoteDeleter")
 
   @@index([role])
@@ -185,6 +186,7 @@ model Person {
   householdMemberships   HouseholdMember[]
   notes                  PersonNote[]
   tags                   PersonTag[]
+  customValues           CustomFieldValue[]
   primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
 
@@ -625,4 +627,50 @@ model SavedList {
 
   @@index([deletedAt])
   @@map("saved_lists")
+}
+
+enum CustomFieldType {
+  text
+  number
+  date
+  yes_no
+  choice
+}
+
+// Extra profile questions the church defines ("T-shirt size", "Baptized").
+// Config entity: archived via isActive. `memberEditable` fields are shown to
+// the person (and parents for their children) and editable by them; the rest
+// are leaders-only (docs/07 § 24). Never use these for medical/allergy notes.
+model CustomField {
+  id             String          @id @default(cuid())
+  name           String          @unique
+  fieldType      CustomFieldType @map("field_type")
+  /// Choices for `choice` fields (JSON array of strings).
+  options        Json?
+  memberEditable Boolean         @default(false) @map("member_editable")
+  sortOrder      Int             @default(0) @map("sort_order")
+  isActive       Boolean         @default(true) @map("is_active")
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  values CustomFieldValue[]
+
+  @@map("custom_fields")
+}
+
+// One answer per person per field, stored as normalized text
+// (dates YYYY-MM-DD, yes_no "yes"/"no"). A blank answer deletes the row.
+model CustomFieldValue {
+  personId        String   @map("person_id")
+  fieldId         String   @map("field_id")
+  value           String
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  updatedByUserId String?  @map("updated_by_user_id")
+
+  person    Person      @relation(fields: [personId], references: [id])
+  field     CustomField @relation(fields: [fieldId], references: [id])
+  updatedBy User?       @relation(fields: [updatedByUserId], references: [id])
+
+  @@id([personId, fieldId])
+  @@index([fieldId])
+  @@map("custom_field_values")
 }

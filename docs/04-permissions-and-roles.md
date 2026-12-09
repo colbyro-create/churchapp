@@ -78,6 +78,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `lists.read` | ✅ | ✅ | ✅ | G:people view | G:people view | ❌ | Open saved lists (results use the normal People visibility). |
 | `lists.manage` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | Make lists; change/delete your own. |
 | `lists.manage_any` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Change/delete anyone's list. |
+| `fields.manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Define custom profile fields. Answers follow profile access: People editors set all fields; the person (and parents for a child) see and set only member-editable fields; directory viewers see all fields. |
 | `household.read` | ✅ | ✅ | ✅ | 🔒 / G:people view | 🔒 | 🔒 | 🔒 = own household. |
 | `household.manage` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | |
 | `household.family_edit` | ✅ | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 = a grown-up (head, spouse, adult) of that household. Lets parents update their **children's** personal details and add a child. Not: removing people, roles, status. |

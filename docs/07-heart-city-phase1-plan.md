@@ -379,3 +379,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Screens:** People → **Lists** (`/people/lists`) with live counts; **New list** with **Preview** (rules go in the address, nothing saved) and **Save**; list page with rule summary, results (up to 500) and bulk Add/Remove tag; Edit and Delete for the owner (or admin/staff). "Save as list" on the People list turns the current tag/status filter into a new list.
 - **Safety:** results go through the same visibility as the People list (`queryPeopleRows`): deleted people never show, children only for admin/staff. Viewers without `tags.read` have tag rules ignored. Audit: `saved_list.created / updated / deleted`.
 - **Later (roadmap step 3):** email/text a list, more rule types (groups, serving, attendance) as those modules arrive.
+
+## 24. Step 5 part 5 — custom profile fields (Dec 10, 2026)
+
+- **Tables:** `custom_fields` (name, type text/number/date/yes_no/choice, choices, `member_editable`, archived via `is_active`) and `custom_field_values` (one normalized text answer per person per field; blank deletes). RLS on both.
+- **Define:** People → **Fields** (`/people/fields`), admin + staff (`fields.manage`). Fields can be renamed, choices edited (old answers kept), archived and restored.
+- **Who sees / edits answers** (only on a profile they can already open): directory viewers see every field; People editors ("full" access) change every field; the person themselves, and parents for their child, see and change only fields marked "the person can see and change this". Rules in `getProfileFields` + `_setFieldValues`, reusing `resolveProfileEditAccess`.
+- **Screens:** a "More" section on each profile; edit page `/people/[id]/fields` with per-field error messages (typed answers are kept).
+- **Audit:** field definition changes; `person.custom_fields_updated` lists field ids only, never answers.
+- **Not for medical/allergy notes** — the page says so; those get a protected place with Kids check-in.

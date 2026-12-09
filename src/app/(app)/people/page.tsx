@@ -46,6 +46,20 @@ export default async function PeopleListPage({
 		...(tag ? [["tagsAll", tag]] : []),
 		...(status ? [["statusIds", status]] : []),
 	]).toString();
+	const tools = [
+		{ href: "/people/lists", label: "Lists", show: can(user, "lists.read") },
+		{ href: "/people/tags", label: "Tags", show: seeTags },
+		{
+			href: "/people/fields",
+			label: "Fields",
+			show: can(user, "fields.manage"),
+		},
+		{
+			href: "/people/import",
+			label: "Import",
+			show: can(user, "people.import"),
+		},
+	].filter((t) => t.show);
 	const bulk = canApply && tags.length > 0 && people.length > 0;
 
 	return (
@@ -57,29 +71,21 @@ export default async function PeopleListPage({
 				>
 					← Browse
 				</Link>
-				<div className="ml-auto flex gap-2">
-					{can(user, "lists.read") ? (
-						<Button asChild size="sm" variant="outline">
-							<Link href="/people/lists">Lists</Link>
-						</Button>
-					) : null}
-					{seeTags ? (
-						<Button asChild size="sm" variant="outline">
-							<Link href="/people/tags">Tags</Link>
-						</Button>
-					) : null}
-					{can(user, "people.import") ? (
-						<Button asChild size="sm" variant="outline">
-							<Link href="/people/import">Import</Link>
-						</Button>
-					) : null}
-					{can(user, "people.create") ? (
-						<Button asChild size="sm">
-							<Link href="/people/new">New person</Link>
-						</Button>
-					) : null}
-				</div>
+				{can(user, "people.create") ? (
+					<Button asChild size="sm" className="ml-auto">
+						<Link href="/people/new">New person</Link>
+					</Button>
+				) : null}
 			</div>
+			{tools.length > 0 ? (
+				<nav aria-label="People tools" className="-mt-2 flex flex-wrap gap-2">
+					{tools.map((t) => (
+						<Button key={t.href} asChild size="sm" variant="outline">
+							<Link href={t.href}>{t.label}</Link>
+						</Button>
+					))}
+				</nav>
+			) : null}
 
 			<form method="get" className="flex flex-wrap gap-2">
 				<Input

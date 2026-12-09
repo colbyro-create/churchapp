@@ -38,6 +38,7 @@ export type Permission =
 	| "lists.read"
 	| "lists.manage"
 	| "lists.manage_any"
+	| "fields.manage"
 	| "household.read"
 	| "household.manage"
 	/** Adults in a household updating their own children / adding a child. */
@@ -173,6 +174,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"lists.read": true,
 		"lists.manage": true,
 		"lists.manage_any": true,
+		"fields.manage": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -213,6 +215,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"lists.read": true,
 		"lists.manage": true,
 		"lists.manage_any": true,
+		"fields.manage": true,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -252,6 +255,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"lists.read": true,
 		"lists.manage": true,
 		"lists.manage_any": false,
+		"fields.manage": false,
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
@@ -296,6 +300,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"lists.read": grant("people", "view"),
 		"lists.manage": grant("people", "edit"),
 		"lists.manage_any": false,
+		"fields.manage": false,
 		"household.read": anyOf(isSelfOrHousehold, grant("people", "view")),
 		"household.manage": grant("people", "edit"),
 		"household.family_edit": isHouseholdAdult,
@@ -335,6 +340,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"lists.read": grant("people", "view"),
 		"lists.manage": false,
 		"lists.manage_any": false,
+		"fields.manage": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,
@@ -374,6 +380,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"lists.read": false,
 		"lists.manage": false,
 		"lists.manage_any": false,
+		"fields.manage": false,
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,

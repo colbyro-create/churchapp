@@ -126,20 +126,20 @@ model User {
   updatedAt  DateTime  @updatedAt @map("updated_at")
   deletedAt  DateTime? @map("deleted_at")
 
-  campus              Campus?          @relation(fields: [campusId], references: [id])
+  campus              Campus?            @relation(fields: [campusId], references: [id])
   person              Person?
-  createdEvents       Event[]          @relation("EventCreator")
-  createdServicePlans ServicePlan[]    @relation("ServicePlanCreator")
+  createdEvents       Event[]            @relation("EventCreator")
+  createdServicePlans ServicePlan[]      @relation("ServicePlanCreator")
   uploadedAttachments SongAttachment[]
   auditEntries        AuditLog[]
   moduleGrants        ModuleGrant[]
-  invitesSent         Invite[]         @relation("InviteSender")
-  invitesAccepted     Invite[]         @relation("InviteAcceptor")
-  notesWritten        PersonNote[]     @relation("NoteAuthor")
+  invitesSent         Invite[]           @relation("InviteSender")
+  invitesAccepted     Invite[]           @relation("InviteAcceptor")
+  notesWritten        PersonNote[]       @relation("NoteAuthor")
   tagsApplied         PersonTag[]
   savedLists          SavedList[]
   customValuesSet     CustomFieldValue[]
-  notesDeleted        PersonNote[]     @relation("NoteDeleter")
+  notesDeleted        PersonNote[]       @relation("NoteDeleter")
 
   @@index([role])
   @@index([deletedAt])
@@ -308,33 +308,42 @@ model TeamPosition {
 // ═══ EVENTS + SERVICE PLANS ══════════════════════════════════════════════════
 
 model Event {
-  id              String    @id @default(cuid())
-  name            String
-  description     String?
-  eventType       EventType @map("event_type")
-  campusId        String    @map("campus_id")
-  location        String?
+  id                 String    @id @default(cuid())
+  name               String
+  description        String?
+  eventType          EventType @map("event_type")
+  campusId           String    @map("campus_id")
+  location           String?
   // Stored in UTC. Rendered in campus timezone at display time.
-  startsAt        DateTime  @map("starts_at")
-  endsAt          DateTime? @map("ends_at")
-  createdByUserId String    @map("created_by_user_id")
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
-  deletedAt       DateTime? @map("deleted_at")
+  startsAt           DateTime  @map("starts_at")
+  endsAt             DateTime? @map("ends_at")
+  createdByUserId    String    @map("created_by_user_id")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  deletedAt          DateTime? @map("deleted_at")
   /// Which calendar it's on (docs/07 § 1B). Services made before calendars
   /// existed have none and show on the built-in "Services" color.
-  calendarId      String?   @map("calendar_id")
+  calendarId         String?   @map("calendar_id")
   /// All-day events: startsAt/endsAt are midnight (campus time) of the first
   /// day / day after the last day.
-  allDay          Boolean   @default(false) @map("all_day")
+  allDay             Boolean   @default(false) @map("all_day")
+  /// Repeating events (docs/07 § 29): every occurrence is its own row.
+  /// The first one holds the rule; the rest point back to it.
+  recurrenceRule     String?   @map("recurrence_rule")
+  recurrenceParentId String?   @map("recurrence_parent_id")
+  /// When this occurrence was originally scheduled (kept if it's moved).
+  originalStartsAt   DateTime? @map("original_starts_at")
 
-  campus      Campus       @relation(fields: [campusId], references: [id])
-  createdBy   User         @relation("EventCreator", fields: [createdByUserId], references: [id])
-  calendar    Calendar?    @relation(fields: [calendarId], references: [id])
-  servicePlan ServicePlan?
+  campus           Campus       @relation(fields: [campusId], references: [id])
+  createdBy        User         @relation("EventCreator", fields: [createdByUserId], references: [id])
+  calendar         Calendar?    @relation(fields: [calendarId], references: [id])
+  servicePlan      ServicePlan?
+  recurrenceParent Event?       @relation("EventRecurrence", fields: [recurrenceParentId], references: [id], onDelete: SetNull)
+  occurrences      Event[]      @relation("EventRecurrence")
 
   @@index([campusId, startsAt])
   @@index([calendarId, startsAt])
+  @@index([recurrenceParentId, startsAt])
   @@index([eventType])
   @@index([startsAt])
   @@index([deletedAt])

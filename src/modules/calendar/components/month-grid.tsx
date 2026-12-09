@@ -36,7 +36,6 @@ export function MonthGrid(p: {
 }) {
 	const weeks = monthGrid(p.year, p.month);
 	const inMonth = (d: Ymd) => Number(d.slice(5, 7)) === p.month;
-	const monthKey = `${p.year}-${String(p.month).padStart(2, "0")}`;
 	return (
 		<div className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg ring-1 ring-black/5">
 			<div className="grid grid-cols-7 border-hc-deep/10 border-b">
@@ -73,7 +72,7 @@ export function MonthGrid(p: {
 							return (
 								<Link
 									key={`n-${d}`}
-									href={`${calendarHref({ month: monthKey, view: "list", cal: p.cal })}#d-${d}`}
+									href={calendarHref({ view: "day", date: d, cal: p.cal })}
 									className="z-10 flex items-start px-1.5 pt-1.5 sm:px-2"
 									style={{ gridColumn: i + 1, gridRow: 1 }}
 									aria-label={d}
@@ -146,7 +145,11 @@ export function MonthGrid(p: {
 							n > 0 ? (
 								<Link
 									key={`more-${week[i]}`}
-									href={`${calendarHref({ month: monthKey, view: "list", cal: p.cal })}#d-${week[i]}`}
+									href={calendarHref({
+										view: "day",
+										date: week[i],
+										cal: p.cal,
+									})}
 									className="z-10 truncate px-2 font-semibold text-[10px] text-hc-teal-dark hover:underline sm:text-xs"
 									style={{ gridColumn: i + 1, gridRow: LANES + 2 }}
 								>

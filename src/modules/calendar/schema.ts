@@ -18,14 +18,53 @@ export const eventFormSchema = z.object({
 	endTime: optional(time),
 	location: optional(z.string().trim().max(200)),
 	description: optional(z.string().trim().max(5000)),
+	// Repeat (docs/07 § 29)
+	repeat: z
+		.enum([
+			"none",
+			"daily",
+			"weekdays",
+			"weekly",
+			"biweekly",
+			"monthly_nth",
+			"monthly_day",
+			"yearly",
+			"custom",
+		])
+		.default("none"),
+	days: z.array(z.coerce.number().int().min(0).max(6)).max(7).default([]),
+	ends: z.enum(["until", "count"]).default("until"),
+	until: optional(day),
+	count: optional(
+		z.coerce
+			.number()
+			.int()
+			.min(1, "At least once.")
+			.max(200, "200 times at most."),
+	),
 });
 export type EventForm = z.infer<typeof eventFormSchema>;
 
+/** For a repeating event: change just this one, this and later, or all. */
+export const scopeSchema = z.enum(["one", "following", "all"]).default("one");
+export type Scope = z.infer<typeof scopeSchema>;
+
 export const updateEventSchema = eventFormSchema.extend({
 	id: z.string().min(1),
+	scope: scopeSchema,
 });
 
-export const deleteEventSchema = z.object({ id: z.string().min(1) });
+export const deleteEventSchema = z.object({
+	id: z.string().min(1),
+	scope: scopeSchema,
+});
+
+/** Drag to move: new church-local day (and time, for timed events). */
+export const moveEventSchema = z.object({
+	id: z.string().min(1),
+	date: day,
+	time: optional(time),
+});
 
 const hex = z
 	.string()

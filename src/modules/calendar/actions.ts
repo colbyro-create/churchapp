@@ -9,6 +9,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
+import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
 import {
 	ConflictError,
@@ -18,31 +19,44 @@ import {
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
+import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
+import { addDays, dayOf, daysCovered, startOfDay, type Ymd } from "./grid";
+import {
+	isPlanError,
+	type Plan,
+	planOccurrences,
+	shiftForm,
+} from "./occurrences";
 import { getChurchPlace } from "./queries";
+import { formatRule, parseRule } from "./recurrence";
 import {
 	calendarSchema,
 	deleteEventSchema,
+	type EventForm,
 	eventFormSchema,
+	moveEventSchema,
 	setCalendarActiveSchema,
 	updateCalendarSchema,
 	updateEventSchema,
 } from "./schema";
-import { formToTiming, isTimingError, type Timing } from "./timing";
 
 // ─── Events ────────────────────────────────────────────────────────────────
+// Repeating events (docs/07 § 29): each occurrence is its own row. The
+// first holds `recurrenceRule`; the rest point to it with
+// `recurrenceParentId`. Changing "this and following" or "all" replaces
+// those rows with a fresh series built from the form.
 
-async function resolveTiming(
-	form: Parameters<typeof formToTiming>[0],
-	tz: string,
-): Promise<Timing> {
-	const t = formToTiming(form, tz);
-	if (isTimingError(t)) {
-		throw new ValidationError(t.message, [
-			{ path: [t.field], message: t.message },
+type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+
+function planOrThrow(f: EventForm, tz: string): Plan {
+	const p = planOccurrences(f, tz);
+	if (isPlanError(p)) {
+		throw new ValidationError(p.message, [
+			{ path: [p.field], message: p.message },
 		]);
 	}
-	return t;
+	return p;
 }
 
 async function assertCalendarOpen(calendarId: string) {
@@ -57,6 +71,46 @@ async function assertCalendarOpen(calendarId: string) {
 	}
 }
 
+/** Save the planned occurrences; returns the first one's id. */
+async function writeSeries(
+	tx: Tx,
+	user: AppUser,
+	f: EventForm,
+	campusId: string,
+	plan: Plan,
+): Promise<string> {
+	const common = {
+		name: f.name,
+		description: f.description ?? null,
+		location: f.location ?? null,
+		eventType: "gathering" as const,
+		campusId,
+		calendarId: f.calendarId,
+		createdByUserId: user.id,
+	};
+	const [first, ...rest] = plan.timings;
+	const root = await tx.event.create({
+		data: {
+			...common,
+			...first,
+			recurrenceRule: plan.rule,
+			originalStartsAt: plan.rule ? first.startsAt : null,
+		},
+		select: { id: true },
+	});
+	if (rest.length) {
+		await tx.event.createMany({
+			data: rest.map((t) => ({
+				...common,
+				...t,
+				recurrenceParentId: root.id,
+				originalStartsAt: t.startsAt,
+			})),
+		});
+	}
+	return root.id;
+}
+
 export async function _createEvent(
 	user: AppUser,
 	input: unknown,
@@ -65,101 +119,239 @@ export async function _createEvent(
 	requirePermission(user, "event.create");
 	await assertCalendarOpen(f.calendarId);
 	const place = await getChurchPlace();
-	const t = await resolveTiming(f, place.timezone);
+	const plan = planOrThrow(f, place.timezone);
 	return db.$transaction(async (tx) => {
-		const e = await tx.event.create({
-			data: {
-				name: f.name,
-				description: f.description ?? null,
-				location: f.location ?? null,
-				eventType: "gathering",
-				campusId: place.campusId,
-				calendarId: f.calendarId,
-				allDay: t.allDay,
-				startsAt: t.startsAt,
-				endsAt: t.endsAt,
-				createdByUserId: user.id,
-			},
-			select: { id: true },
-		});
+		const id = await writeSeries(tx, user, f, place.campusId, plan);
 		await audit(
 			{
 				actorUserId: user.id,
 				action: "event.created",
 				entityType: "Event",
-				entityId: e.id,
-				metadata: { calendarId: f.calendarId },
+				entityId: id,
+				metadata: {
+					calendarId: f.calendarId,
+					occurrences: plan.timings.length,
+					rule: plan.rule,
+				},
 			},
 			tx,
 		);
-		return e;
+		return { id };
 	});
 }
 
 async function loadEditable(id: string) {
 	const e = await db.event.findFirst({
 		where: { id, deletedAt: null },
-		select: { id: true, name: true, servicePlan: { select: { id: true } } },
+		select: {
+			id: true,
+			name: true,
+			startsAt: true,
+			endsAt: true,
+			allDay: true,
+			recurrenceRule: true,
+			recurrenceParentId: true,
+			servicePlan: { select: { id: true } },
+		},
 	});
 	if (!e) throw new NotFoundError("Event", id);
 	if (e.servicePlan) {
 		throw new ValidationError("Services are changed on the service page.", []);
 	}
-	return e;
+	const seriesId = e.recurrenceParentId ?? (e.recurrenceRule ? e.id : null);
+	return { ...e, seriesId };
+}
+
+/** Live rows of a series, optionally only from `from` on. */
+function seriesWhere(seriesId: string, from?: Date) {
+	return {
+		deletedAt: null,
+		OR: [{ id: seriesId }, { recurrenceParentId: seriesId }],
+		...(from ? { startsAt: { gte: from } } : {}),
+	};
+}
+
+/** End the series the day before `day` (for "this and following"). */
+async function endSeriesBefore(tx: Tx, seriesId: string, day: Ymd) {
+	const root = await tx.event.findUnique({
+		where: { id: seriesId },
+		select: { recurrenceRule: true },
+	});
+	const rule = root?.recurrenceRule ? parseRule(root.recurrenceRule) : null;
+	if (!rule) return;
+	await tx.event.update({
+		where: { id: seriesId },
+		data: {
+			recurrenceRule: formatRule({
+				...rule,
+				count: undefined,
+				until: addDays(day, -1),
+			}),
+		},
+	});
 }
 
 export async function _updateEvent(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string }> {
-	const { id, ...f } = updateEventSchema.parse(input);
+	const { id, scope, ...f } = updateEventSchema.parse(input);
 	requirePermission(user, "event.update");
-	await loadEditable(id);
+	const e = await loadEditable(id);
 	await assertCalendarOpen(f.calendarId);
 	const place = await getChurchPlace();
-	const t = await resolveTiming(f, place.timezone);
-	await db.$transaction(async (tx) => {
-		await tx.event.update({
-			where: { id },
-			data: {
-				name: f.name,
-				description: f.description ?? null,
-				location: f.location ?? null,
-				calendarId: f.calendarId,
-				allDay: t.allDay,
-				startsAt: t.startsAt,
-				endsAt: t.endsAt,
-			},
+	const tz = place.timezone;
+
+	// Just this one (or a plain event staying plain): edit the row in place.
+	if ((e.seriesId && scope === "one") || (!e.seriesId && f.repeat === "none")) {
+		const one = planOrThrow({ ...f, repeat: "none" }, tz).timings[0];
+		await db.$transaction(async (tx) => {
+			await tx.event.update({
+				where: { id },
+				data: {
+					name: f.name,
+					description: f.description ?? null,
+					location: f.location ?? null,
+					calendarId: f.calendarId,
+					...one,
+				},
+			});
+			await audit(
+				{
+					actorUserId: user.id,
+					action: "event.updated",
+					entityType: "Event",
+					entityId: id,
+					metadata: { scope: "one" },
+				},
+				tx,
+			);
 		});
+		return { id };
+	}
+
+	// Otherwise replace rows with a new series built from the form.
+	let form = f;
+	let replace: Record<string, unknown> = { id }; // a plain event becoming a series
+	if (e.seriesId && scope === "all") {
+		// Keep the series' first day, moved by however far this one moved.
+		const root = await db.event.findUniqueOrThrow({
+			where: { id: e.seriesId },
+			select: { startsAt: true },
+		});
+		const movedDays = Math.round(
+			(Date.parse(`${f.startDate}T00:00Z`) -
+				Date.parse(`${dayOf(e.startsAt, tz)}T00:00Z`)) /
+				86_400_000,
+		);
+		form = shiftForm(f, addDays(dayOf(root.startsAt, tz), movedDays));
+		replace = seriesWhere(e.seriesId);
+	} else if (e.seriesId) {
+		replace = seriesWhere(e.seriesId, e.startsAt);
+	}
+	const plan = planOrThrow(form, tz);
+	return db.$transaction(async (tx) => {
+		if (e.seriesId && scope === "following" && e.seriesId !== id) {
+			await endSeriesBefore(tx, e.seriesId, dayOf(e.startsAt, tz));
+		}
+		const gone = await tx.event.updateMany({
+			where: replace,
+			data: { deletedAt: new Date() },
+		});
+		const newId = await writeSeries(tx, user, form, place.campusId, plan);
 		await audit(
 			{
 				actorUserId: user.id,
 				action: "event.updated",
 				entityType: "Event",
-				entityId: id,
+				entityId: newId,
+				metadata: {
+					scope,
+					replaced: gone.count,
+					occurrences: plan.timings.length,
+					rule: plan.rule,
+					from: id,
+				},
 			},
 			tx,
 		);
+		return { id: newId };
 	});
-	return { id };
 }
 
 export async function _deleteEvent(
 	user: AppUser,
 	input: unknown,
-): Promise<void> {
-	const { id } = deleteEventSchema.parse(input);
+): Promise<{ count: number }> {
+	const { id, scope } = deleteEventSchema.parse(input);
 	requirePermission(user, "event.delete");
 	const e = await loadEditable(id);
-	await db.$transaction(async (tx) => {
-		await tx.event.update({ where: { id }, data: { deletedAt: new Date() } });
+	const place = await getChurchPlace();
+	const where =
+		!e.seriesId || scope === "one"
+			? { id }
+			: scope === "all"
+				? seriesWhere(e.seriesId)
+				: seriesWhere(e.seriesId, e.startsAt);
+	return db.$transaction(async (tx) => {
+		if (e.seriesId && scope === "following" && e.seriesId !== id) {
+			await endSeriesBefore(tx, e.seriesId, dayOf(e.startsAt, place.timezone));
+		}
+		const { count } = await tx.event.updateMany({
+			where,
+			data: { deletedAt: new Date() },
+		});
 		await audit(
 			{
 				actorUserId: user.id,
 				action: "event.deleted",
 				entityType: "Event",
 				entityId: id,
-				metadata: { name: e.name },
+				metadata: { name: e.name, scope: e.seriesId ? scope : "one", count },
+			},
+			tx,
+		);
+		return { count };
+	});
+}
+
+/** Drag to move one occurrence; keeps its length. */
+export async function _moveEvent(user: AppUser, input: unknown): Promise<void> {
+	const { id, date, time } = moveEventSchema.parse(input);
+	requirePermission(user, "event.update");
+	const e = await loadEditable(id);
+	const { timezone } = await getChurchPlace();
+	let startsAt: Date;
+	if (e.allDay) startsAt = startOfDay(date, timezone);
+	else {
+		const keep = formatInCampusTz(
+			e.startsAt,
+			timezone,
+			"inputDatetimeLocal",
+		).slice(11);
+		startsAt = fromCampusLocal(`${date}T${time ?? keep}`, timezone);
+	}
+	const length = e.endsAt ? e.endsAt.getTime() - e.startsAt.getTime() : null;
+	// All-day: keep the number of days, landing on local midnights.
+	const endsAt =
+		length === null
+			? null
+			: e.allDay
+				? startOfDay(addDays(date, daysCovered(e, timezone).length), timezone)
+				: new Date(startsAt.getTime() + length);
+	if (startsAt.getTime() === e.startsAt.getTime()) return;
+	await db.$transaction(async (tx) => {
+		await tx.event.update({ where: { id }, data: { startsAt, endsAt } });
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "event.moved",
+				entityType: "Event",
+				entityId: id,
+				metadata: {
+					from: e.startsAt.toISOString(),
+					to: startsAt.toISOString(),
+				},
 			},
 			tx,
 		);
@@ -275,6 +467,11 @@ const EVENT_FIELDS = [
 	"endTime",
 	"location",
 	"description",
+	"repeat",
+	"ends",
+	"until",
+	"count",
+	"scope",
 ] as const;
 
 export type EventFormState = {
@@ -288,7 +485,21 @@ function readEventForm(formData: FormData) {
 	const values: Record<string, string> = {};
 	for (const k of EVENT_FIELDS) values[k] = str(formData, k);
 	values.allDay = formData.get("allDay") ? "on" : "";
-	return { values, input: { ...values, allDay: values.allDay === "on" } };
+	const days = formData
+		.getAll("days")
+		.filter((v): v is string => typeof v === "string");
+	values.days = days.join(",");
+	return {
+		values,
+		input: {
+			...values,
+			allDay: values.allDay === "on",
+			days,
+			repeat: values.repeat || "none",
+			ends: values.ends || "until",
+			scope: values.scope || "one",
+		},
+	};
 }
 
 function formFailure(
@@ -338,11 +549,31 @@ export async function saveEventFormAction(
 
 export async function deleteEventFormAction(formData: FormData): Promise<void> {
 	const user = await getCurrentUser();
-	await _deleteEvent(user, { id: str(formData, "id") });
+	await _deleteEvent(user, {
+		id: str(formData, "id"),
+		scope: str(formData, "scope") || "one",
+	});
 	revalidatePath("/calendar");
 	redirect(
 		`/calendar?month=${str(formData, "month")}`.replace(/\?month=$/, ""),
 	);
+}
+
+/** Called by the week/day grid after a drag. */
+export async function moveEventAction(input: {
+	id: string;
+	date: string;
+	time?: string;
+}): Promise<{ ok: boolean; message?: string }> {
+	const user = await getCurrentUser();
+	try {
+		await _moveEvent(user, input);
+	} catch (err) {
+		const e = toActionError(err);
+		return { ok: false, message: e.error.message };
+	}
+	revalidatePath("/calendar");
+	return { ok: true };
 }
 
 export async function createCalendarFormAction(

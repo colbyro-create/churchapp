@@ -4,6 +4,7 @@ import {
 	daysUntilNextBirthday,
 	formatUpcomingDay,
 	isProtectedMinor,
+	ordinal,
 } from "../dates";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -34,5 +35,26 @@ describe("dashboard dates", () => {
 		expect(formatUpcomingDay(0, d("2026-12-04"))).toBe("Today");
 		expect(formatUpcomingDay(1, d("2026-12-04"))).toBe("Tomorrow");
 		expect(formatUpcomingDay(8, d("2026-12-04"))).toBe("Dec 12");
+	});
+});
+
+describe("ordinal", () => {
+	it("handles teens and tens", () => {
+		expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 101, 111].map(ordinal)).toEqual(
+			[
+				"1st",
+				"2nd",
+				"3rd",
+				"4th",
+				"11th",
+				"12th",
+				"13th",
+				"21st",
+				"22nd",
+				"23rd",
+				"101st",
+				"111th",
+			],
+		);
 	});
 });

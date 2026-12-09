@@ -10,6 +10,7 @@ import { can, requirePermission } from "@/lib/auth/permissions";
 import { minorBirthdateCutoff, notMinorWhere } from "@/lib/date/minors";
 import { db } from "@/lib/db";
 import type { HouseholdRoleValue } from "@/modules/households/schema";
+import type { MissingField } from "@/modules/stats/compute";
 
 export type PersonListRow = {
 	id: string;
@@ -76,6 +77,15 @@ export type PersonDetail = {
  * seeded directory is 8 rows; a real cursor-paginator lands when the
  * directory grows past the limit. See docs/06 § API conventions.
  */
+const MISSING_WHERE: Record<MissingField, Prisma.PersonWhereInput> = {
+	email: { OR: [{ email: null }, { email: "" }] },
+	phone: { OR: [{ phone: null }, { phone: "" }] },
+	address: { OR: [{ addressLine1: null }, { addressLine1: "" }] },
+	birthdate: { birthdate: null },
+	status: { membershipStatusId: null },
+	household: { householdId: null },
+};
+
 export async function listPeople(
 	user: AppUser,
 	opts: {
@@ -84,6 +94,8 @@ export async function listPeople(
 		tagId?: string;
 		/** Only people with this membership status. */
 		statusId?: string;
+		/** Only people missing this piece of information. */
+		missing?: MissingField;
 		today?: Date;
 	} = {},
 ): Promise<PersonListRow[]> {
@@ -95,6 +107,7 @@ export async function listPeople(
 		extra.push({ tags: { some: { tagId: opts.tagId } } });
 	}
 	if (opts.statusId) extra.push({ membershipStatusId: opts.statusId });
+	if (opts.missing) extra.push(MISSING_WHERE[opts.missing]);
 	if (q) {
 		extra.push({
 			OR: [

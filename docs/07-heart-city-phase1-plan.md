@@ -397,3 +397,11 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **How it downloads:** a server action builds the file and the browser saves it (no download route, per the architecture rules).
 - **Audit:** `people.exported` with count, list, and whether children/tags/fields were included.
 - **Step 5 status:** done — import, account linking, tags, saved lists, custom fields, export. Duplicate merge and the activity timeline move to later steps.
+
+## 26. Step 6 — stats & dashboard (Dec 10, 2026)
+
+- **People → Stats** (`/people/stats`, perm `people.stats`): totals (people, households, new this month, can sign in), status breakdown (rows link to the filtered People list), age groups (child buckets only for admin/staff), new people per month for 6 months (by "first connected", else date added), and a **missing information** report (email, phone, address, birthday, status, household) whose rows open `/people?missing=<field>`.
+- **Math is pure** (`src/modules/stats/compute.ts`, unit-tested); `getPeopleStats` decides who is counted — children only with `people.read_minors`.
+- **Charts:** plain single-hue bars in brand teal (validated for contrast on both light and dark cards), counts as text labels, hover text with share. No chart library.
+- **Home:** new **Church at a glance** card (links to Stats); **Birthdays & anniversaries** card now lists wedding anniversaries with the year ("16th anniversary").
+- **Headcounts/attendance** wait for Check-ins (roadmap); this step covers people counts.

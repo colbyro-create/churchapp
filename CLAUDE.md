@@ -168,6 +168,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Step 5 part 6 (CSV export):** `src/modules/people-export/` (formula-safe `csv.ts`, `build.ts` rows); `/people/export`; perm `people.export` (admin only); children only when ticked; audit `people.exported`. See docs/07 § 25. **Step 5 complete.**
 
+**Step 6 (stats & dashboard):** `src/modules/stats/` (pure `compute.ts`, `getPeopleStats`, bar components); `/people/stats`; `/people?missing=<field>`; Home "Church at a glance" + anniversaries; perm `people.stats`. See docs/07 § 26.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

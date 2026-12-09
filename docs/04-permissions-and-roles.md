@@ -73,6 +73,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `people.delete` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Soft delete. |
 | `people.import` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Planning Center CSV import. Can add children, so only roles that can see children. |
 | `people.export` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | CSV export. Children only when the admin ticks the box (logged). Never notes, photos or medical info. |
+| `people.stats` | ✅ | ✅ | ✅ | G:people view | ❌ | ❌ | People stats page + "Church at a glance" card. Children counted only with `people.read_minors`. |
 | `tags.read` | ✅ | ✅ | ✅ | G:people view | G:people view | ❌ | See tags, filter by tag. Never shown to members. |
 | `tags.apply` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | Add/remove tags on people (one or in bulk). Children skipped unless `people.read_minors`. |
 | `tags.manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Create, rename, archive tags. |

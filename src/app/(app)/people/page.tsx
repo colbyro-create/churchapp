@@ -6,6 +6,7 @@ import { can } from "@/lib/auth/permissions";
 import { PeopleRows } from "@/modules/people/components/people-rows";
 import { photoUrl } from "@/modules/people/photo-url";
 import { listMembershipStatuses, listPeople } from "@/modules/people/queries";
+import { isMissingField, MISSING_LABEL } from "@/modules/stats/compute";
 import { tagPeopleFormAction } from "@/modules/tags/actions";
 import { SelectAll } from "@/modules/tags/components/select-all";
 import { listTags } from "@/modules/tags/queries";
@@ -18,14 +19,20 @@ const selectClass =
 export default async function PeopleListPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ q?: string; tag?: string; status?: string }>;
+	searchParams: Promise<{
+		q?: string;
+		tag?: string;
+		status?: string;
+		missing?: string;
+	}>;
 }) {
 	const user = await getCurrentUser();
-	const { q, tag, status } = await searchParams;
+	const { q, tag, status, missing: missingParam } = await searchParams;
+	const missing = isMissingField(missingParam) ? missingParam : undefined;
 	const seeTags = can(user, "tags.read");
 	const canApply = can(user, "tags.apply");
 	const [people, tags, statuses] = await Promise.all([
-		listPeople(user, { search: q, tagId: tag, statusId: status }),
+		listPeople(user, { search: q, tagId: tag, statusId: status, missing }),
 		seeTags ? listTags(user) : Promise.resolve([]),
 		listMembershipStatuses(user),
 	]);
@@ -34,10 +41,10 @@ export default async function PeopleListPage({
 			people.map(async (p) => [p.id, await photoUrl(p.photoKey)] as const),
 		),
 	);
-	const filtered = Boolean(q || tag || status);
+	const filtered = Boolean(q || tag || status || missing);
 	const here = new URLSearchParams(
-		Object.entries({ q, tag, status }).filter((e): e is [string, string] =>
-			Boolean(e[1]),
+		Object.entries({ q, tag, status, missing }).filter(
+			(e): e is [string, string] => Boolean(e[1]),
 		),
 	).toString();
 	const returnTo = here ? `/people?${here}` : "/people";
@@ -47,6 +54,7 @@ export default async function PeopleListPage({
 		...(status ? [["statusIds", status]] : []),
 	]).toString();
 	const tools = [
+		{ href: "/people/stats", label: "Stats", show: can(user, "people.stats") },
 		{ href: "/people/lists", label: "Lists", show: can(user, "lists.read") },
 		{ href: "/people/tags", label: "Tags", show: seeTags },
 		{
@@ -93,6 +101,9 @@ export default async function PeopleListPage({
 			) : null}
 
 			<form method="get" className="flex flex-wrap gap-2">
+				{missing ? (
+					<input type="hidden" name="missing" value={missing} />
+				) : null}
 				<Input
 					name="q"
 					placeholder="Search by name or email"
@@ -146,6 +157,9 @@ export default async function PeopleListPage({
 				{people.length} {people.length === 1 ? "person" : "people"}
 				{q ? ` matching "${q}"` : ""}
 				{tagName ? ` tagged ${tagName}` : ""}
+				{missing
+					? ` with no ${MISSING_LABEL[missing].toLowerCase()} on file`
+					: ""}
 				{people.length === 100 ? " (showing the first 100)" : ""}
 			</p>
 

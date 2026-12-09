@@ -50,6 +50,49 @@ export async function listUpcomingBirthdays(
 		.slice(0, 6);
 }
 
+export type AnniversaryRow = {
+	personId: string;
+	name: string;
+	daysAway: number;
+	/** Years they'll be celebrating. */
+	years: number;
+};
+
+/** Wedding anniversaries in the next `withinDays` days (adults only). */
+export async function listUpcomingAnniversaries(
+	user: AppUser,
+	{ withinDays = 30, today = new Date() } = {},
+): Promise<AnniversaryRow[]> {
+	requirePermission(user, "dashboard.leader_cards");
+	requirePermission(user, "people.read");
+	const people = await db.person.findMany({
+		where: { deletedAt: null, anniversary: { not: null } },
+		select: {
+			id: true,
+			firstName: true,
+			lastName: true,
+			birthdate: true,
+			anniversary: true,
+		},
+	});
+	return people
+		.filter((p) => canSeeMinors(user) || !isProtectedMinor(p.birthdate, today))
+		.map((p) => {
+			const date = p.anniversary as Date;
+			const daysAway = daysUntilNextBirthday(date, today);
+			const next = new Date(today.getTime() + daysAway * 24 * 60 * 60 * 1000);
+			return {
+				personId: p.id,
+				name: `${p.firstName} ${p.lastName}`.trim(),
+				daysAway,
+				years: next.getUTCFullYear() - date.getUTCFullYear(),
+			};
+		})
+		.filter((r) => r.daysAway <= withinDays && r.years > 0)
+		.sort((a, b) => a.daysAway - b.daysAway || a.name.localeCompare(b.name))
+		.slice(0, 6);
+}
+
 export async function listNewProfiles(
 	user: AppUser,
 	{ withinDays = 30, today = new Date() } = {},

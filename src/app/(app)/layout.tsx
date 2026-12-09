@@ -21,7 +21,7 @@ export default async function AppLayout({
 	const user = await getCurrentUser();
 	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
 	return (
-		<div className="flex min-h-dvh flex-col">
+		<div className="hc-app-bg flex min-h-dvh flex-col">
 			<ShellHeader
 				user={{
 					initials: initialsFor(user.firstName, user.lastName, user.email),

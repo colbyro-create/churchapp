@@ -16,6 +16,7 @@ import {
 import { NotesCard } from "@/modules/notes/components/notes-card";
 import { listPersonNotes } from "@/modules/notes/queries";
 import { DeletePersonButton } from "@/modules/people/components/delete-person-button";
+import { statusColor } from "@/modules/people/components/people-rows";
 import { PersonAvatar } from "@/modules/people/components/person-avatar";
 import { PhotoPicker } from "@/modules/people/components/photo-picker";
 import {
@@ -34,12 +35,6 @@ import { TagsCard } from "@/modules/tags/components/tags-card";
 import { listTags, listTagsForPerson } from "@/modules/tags/queries";
 
 export const dynamic = "force-dynamic";
-
-const STATUS_CLASS: Record<string, string> = {
-	Visitor: "bg-hc-sun/20 text-foreground",
-	Member: "bg-primary/15 text-primary",
-	"Serve Team": "bg-hc-coral/15 text-hc-coral",
-};
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
 	return (
@@ -151,7 +146,7 @@ export default async function PersonDetailPage({
 					<div className="mt-2 flex flex-wrap justify-center gap-1.5 sm:justify-start">
 						{status ? (
 							<span
-								className={`rounded-full px-2.5 py-0.5 font-medium text-xs ${STATUS_CLASS[status] ?? "bg-muted"}`}
+								className={`rounded-full px-2.5 py-0.5 font-semibold text-xs ${statusColor(status)}`}
 							>
 								{status}
 							</span>

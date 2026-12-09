@@ -36,7 +36,7 @@ function setTheme(theme: "light" | "dark") {
 
 export function ShellHeader({ user }: { user: ShellUser }) {
 	const pathname = usePathname();
-	const { title, icon: Icon } = titleForPath(pathname);
+	const { title, icon: Icon, chip } = titleForPath(pathname);
 	const [open, setOpen] = useState(false);
 	const [dark, setDark] = useState(true);
 	const menuRef = useRef<HTMLDivElement>(null);
@@ -74,7 +74,11 @@ export function ShellHeader({ user }: { user: ShellUser }) {
 				</Link>
 				<span className="h-6 w-px bg-border" aria-hidden="true" />
 				<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl">
-					<Icon className="size-5 shrink-0 text-hc-teal" aria-hidden="true" />
+					<span
+						className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${chip}`}
+					>
+						<Icon className="size-4.5" aria-hidden="true" />
+					</span>
 					<span className="truncate">{title}</span>
 				</h1>
 

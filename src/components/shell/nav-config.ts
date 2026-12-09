@@ -45,7 +45,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Calendar",
 		description: "Events, rooms and approvals",
 		icon: CalendarDays,
-		chip: "bg-hc-teal text-white",
+		chip: "bg-hc-teal text-hc-deep",
 		href: "/calendar",
 	},
 	{
@@ -60,21 +60,21 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Giving",
 		description: "Gifts and statements via Overflow",
 		icon: HandCoins,
-		chip: "bg-emerald-500 text-white",
+		chip: "bg-hc-sage text-hc-deep",
 	},
 	{
 		key: "groups",
 		label: "Groups",
 		description: "Small groups and classes",
 		icon: UsersRound,
-		chip: "bg-violet-500 text-white",
+		chip: "bg-hc-plum text-white",
 	},
 	{
 		key: "people",
 		label: "People",
 		description: "Profiles, households and lists",
 		icon: Users,
-		chip: "bg-hc-coral text-white",
+		chip: "bg-hc-coral text-hc-deep",
 		href: "/people",
 	},
 	{
@@ -82,14 +82,14 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Publishing",
 		description: "Sermons, pages and announcements",
 		icon: Megaphone,
-		chip: "bg-sky-500 text-white",
+		chip: "bg-hc-teal-dark text-white",
 	},
 	{
 		key: "registrations",
 		label: "Registrations",
 		description: "Sign-ups for events",
 		icon: Ticket,
-		chip: "bg-pink-500 text-white",
+		chip: "bg-hc-coral text-hc-deep",
 	},
 	{
 		key: "services",
@@ -104,7 +104,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Account settings",
 		description: "Users, roles and audit log",
 		icon: Settings,
-		chip: "bg-slate-500 text-white",
+		chip: "bg-hc-deep text-white ring-1 ring-white/20",
 		href: "/admin",
 	},
 ];
@@ -114,17 +114,69 @@ export const PAGE_TITLES: {
 	prefix: string;
 	title: string;
 	icon: LucideIcon;
+	/** Icon chip colors in the header. */
+	chip: string;
 }[] = [
-	{ prefix: "/tasks", title: "Tasks", icon: ListChecks },
-	{ prefix: "/notifications", title: "Notifications", icon: Bell },
-	{ prefix: "/browse", title: "Browse", icon: LayoutGrid },
-	{ prefix: "/search", title: "Search", icon: Search },
-	{ prefix: "/people", title: "People", icon: Users },
-	{ prefix: "/households", title: "People", icon: Users },
-	{ prefix: "/services", title: "Services", icon: Music },
-	{ prefix: "/calendar", title: "Calendar", icon: CalendarDays },
-	{ prefix: "/admin", title: "Account settings", icon: Settings },
-	{ prefix: "/", title: "My Dashboard", icon: LayoutDashboard },
+	{
+		prefix: "/tasks",
+		title: "Tasks",
+		icon: ListChecks,
+		chip: "bg-hc-sun text-hc-deep",
+	},
+	{
+		prefix: "/notifications",
+		title: "Notifications",
+		icon: Bell,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/browse",
+		title: "Browse",
+		icon: LayoutGrid,
+		chip: "bg-hc-teal text-hc-deep",
+	},
+	{
+		prefix: "/search",
+		title: "Search",
+		icon: Search,
+		chip: "bg-hc-teal text-hc-deep",
+	},
+	{
+		prefix: "/people",
+		title: "People",
+		icon: Users,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/households",
+		title: "People",
+		icon: Users,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/services",
+		title: "Services",
+		icon: Music,
+		chip: "bg-hc-teal-dark text-white",
+	},
+	{
+		prefix: "/calendar",
+		title: "Calendar",
+		icon: CalendarDays,
+		chip: "bg-hc-teal text-hc-deep",
+	},
+	{
+		prefix: "/admin",
+		title: "Account settings",
+		icon: Settings,
+		chip: "bg-hc-plum text-white",
+	},
+	{
+		prefix: "/",
+		title: "My Dashboard",
+		icon: LayoutDashboard,
+		chip: "bg-hc-sun text-hc-deep",
+	},
 ];
 
 export function titleForPath(pathname: string) {

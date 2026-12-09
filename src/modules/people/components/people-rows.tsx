@@ -58,7 +58,9 @@ export function PeopleRows({
 							) : null}
 						</div>
 						{p.membershipStatus ? (
-							<span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-muted-foreground text-xs">
+							<span
+								className={`shrink-0 rounded-full px-2.5 py-0.5 font-semibold text-xs ${statusColor(p.membershipStatus.name)}`}
+							>
 								{p.membershipStatus.name}
 							</span>
 						) : null}
@@ -67,4 +69,13 @@ export function PeopleRows({
 			))}
 		</ul>
 	);
+}
+
+/** Visitor sunshine, Member teal, Serve Team coral; anything else stays quiet. */
+export function statusColor(name: string): string {
+	const n = name.toLowerCase();
+	if (n.includes("visitor")) return "bg-hc-sun text-hc-deep";
+	if (n.includes("serve")) return "bg-hc-coral text-hc-deep";
+	if (n.includes("member")) return "bg-hc-teal text-hc-deep";
+	return "bg-muted text-muted-foreground";
 }

@@ -34,6 +34,12 @@ export type Permission =
 	| "household.manage"
 	/** Adults in a household updating their own children / adding a child. */
 	| "household.family_edit"
+	/** Read + write private notes visible to admins and staff only. */
+	| "notes.staff"
+	/** Read + write private notes shared with leaders who have People: manage. */
+	| "notes.leaders"
+	/** Remove anyone's note (authors can always remove their own). */
+	| "notes.delete_any"
 	| "campus.read"
 	| "campus.manage"
 	| "event.read"
@@ -155,6 +161,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
+		"notes.staff": true,
+		"notes.leaders": true,
+		"notes.delete_any": true,
 		"campus.read": true,
 		"campus.manage": true,
 		"event.read": true,
@@ -185,6 +194,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
+		"notes.staff": true,
+		"notes.leaders": true,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -214,6 +226,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
+		"notes.staff": false,
+		"notes.leaders": false,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -248,6 +263,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"household.read": anyOf(isSelfOrHousehold, grant("people", "view")),
 		"household.manage": grant("people", "edit"),
 		"household.family_edit": isHouseholdAdult,
+		"notes.staff": false,
+		"notes.leaders": grant("people", "manage"),
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -277,6 +295,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,
+		"notes.staff": false,
+		"notes.leaders": false,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -306,6 +327,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"household.read": isSelfOrHousehold,
 		"household.manage": false,
 		"household.family_edit": isHouseholdAdult,
+		"notes.staff": false,
+		"notes.leaders": false,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,

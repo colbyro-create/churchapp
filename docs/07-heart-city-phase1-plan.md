@@ -323,3 +323,15 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - Grown-ups can't use this to edit other adults, remove anyone or change roles; that stays with church staff. Children can't edit their family.
 - **Screens:** an **Edit** button on a child's profile for their parents; **Add a child** on the Household card (`/households/[id]/add-child`) for grown-ups without `household.manage`.
 - **Next in Step 4:** private notes with view audit; photos.
+
+## 18. Step 4 part 4 — private notes with view audit (Dec 10, 2026)
+
+- **`person_notes`** table (person, author, visibility `staff` | `leaders`, body, soft delete with `deleted_by_user_id`; RLS on). Notes are never edited: remove and rewrite.
+- **Permissions:**
+  - `notes.staff` (admin, staff): "Staff only" notes.
+  - `notes.leaders` (admin, staff, leaders with People: **manage**): "Staff + leaders" notes. Planners and volunteers get none.
+  - `notes.delete_any` (admin). Authors can remove their own while they still have access.
+- **Never** shown on your own profile; you can't write notes about yourself. Children need `people.read_minors`.
+- **View audit:** every time notes are shown, `listPersonNotes` writes `person_notes.viewed` (who, whose, how many). Create and delete are logged too. Note text never goes in the audit log.
+- **Screen:** a "Private notes" card at the bottom of the profile, with an add box, a visibility picker (when the viewer has both levels), and a list showing author, time and visibility.
+- **Next in Step 4:** photos (Supabase Storage bucket; needs a dashboard step).

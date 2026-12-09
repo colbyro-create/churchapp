@@ -74,6 +74,9 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `household.read` | ✅ | ✅ | ✅ | 🔒 / G:people view | 🔒 | 🔒 | 🔒 = own household. |
 | `household.manage` | ✅ | ✅ | ✅ | G:people edit | ❌ | ❌ | |
 | `household.family_edit` | ✅ | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 = a grown-up (head, spouse, adult) of that household. Lets parents update their **children's** personal details and add a child. Not: removing people, roles, status. |
+| `notes.staff` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Read + write private notes marked "Staff only". |
+| `notes.leaders` | ✅ | ✅ | ❌ | G:people manage | ❌ | ❌ | Read + write notes marked "Staff + leaders". Never on your own profile; children need `people.read_minors`. Every view is audit-logged. |
+| `notes.delete_any` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Authors can always remove their own note while they still have access. |
 | `campus.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | `campus.manage` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | |
 | `event.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
@@ -106,6 +109,7 @@ Minimal sketch (real implementation lives in `src/lib/auth/permissions.ts`):
 type Permission =
   | 'people.read' | 'people.create' | 'people.update' | 'people.delete'
   | 'household.read' | 'household.manage' | 'household.family_edit'
+  | 'notes.staff' | 'notes.leaders' | 'notes.delete_any'
   | 'campus.read' | 'campus.manage'
   | 'event.read' | 'event.create' | 'event.update' | 'event.delete'
   | 'serviceplan.read' | 'serviceplan.create' | 'serviceplan.update'

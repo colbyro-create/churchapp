@@ -135,6 +135,8 @@ model User {
   moduleGrants        ModuleGrant[]
   invitesSent         Invite[]         @relation("InviteSender")
   invitesAccepted     Invite[]         @relation("InviteAcceptor")
+  notesWritten        PersonNote[]     @relation("NoteAuthor")
+  notesDeleted        PersonNote[]     @relation("NoteDeleter")
 
   @@index([role])
   @@index([deletedAt])
@@ -177,6 +179,7 @@ model Person {
   household              Household?              @relation("HouseholdMembers", fields: [householdId], references: [id])
   membershipStatus       MembershipStatus?       @relation(fields: [membershipStatusId], references: [id])
   householdMemberships   HouseholdMember[]
+  notes                  PersonNote[]
   primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
 
@@ -539,4 +542,32 @@ model HouseholdMember {
   @@unique([householdId, personId])
   @@index([personId])
   @@map("household_members")
+}
+
+enum NoteVisibility {
+  /// Admins and staff only.
+  staff
+  /// Also leaders with People: manage.
+  leaders
+}
+
+/// Private pastoral notes about a person (docs/07 § 4). Never shown to the
+/// person themselves or their household. Every time notes are shown, a
+/// `person_notes.viewed` audit entry is written. Soft-deleted.
+model PersonNote {
+  id              String         @id @default(cuid())
+  personId        String         @map("person_id")
+  authorUserId    String         @map("author_user_id")
+  visibility      NoteVisibility
+  body            String
+  createdAt       DateTime       @default(now()) @map("created_at")
+  deletedAt       DateTime?      @map("deleted_at")
+  deletedByUserId String?        @map("deleted_by_user_id")
+
+  person    Person @relation(fields: [personId], references: [id])
+  author    User   @relation("NoteAuthor", fields: [authorUserId], references: [id])
+  deletedBy User?  @relation("NoteDeleter", fields: [deletedByUserId], references: [id])
+
+  @@index([personId, createdAt])
+  @@map("person_notes")
 }

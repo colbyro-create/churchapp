@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { isStorageConfigured } from "@/lib/storage/s3";
 import { createHouseholdFormAction } from "@/modules/households/actions";
 import {
 	ADULT_HOUSEHOLD_ROLES,
@@ -13,6 +14,8 @@ import {
 import { NotesCard } from "@/modules/notes/components/notes-card";
 import { listPersonNotes } from "@/modules/notes/queries";
 import { DeletePersonButton } from "@/modules/people/components/delete-person-button";
+import { PersonAvatar } from "@/modules/people/components/person-avatar";
+import { PhotoPicker } from "@/modules/people/components/photo-picker";
 import {
 	addressLines,
 	displayName,
@@ -22,6 +25,8 @@ import {
 	MARITAL_LABEL,
 	yearsSince,
 } from "@/modules/people/display";
+import { resolveProfileEditAccess } from "@/modules/people/edit-access";
+import { photoUrl } from "@/modules/people/photo-url";
 import { getPerson } from "@/modules/people/queries";
 
 export const dynamic = "force-dynamic";
@@ -66,7 +71,12 @@ export default async function PersonDetailPage({
 	const person = await getPerson(user, id);
 	if (!person) notFound();
 	// Logs a view in the audit trail whenever notes are shown.
-	const notes = await listPersonNotes(user, person.id);
+	const [notes, photo, editAccess] = await Promise.all([
+		listPersonNotes(user, person.id),
+		photoUrl(person.photoKey),
+		resolveProfileEditAccess(user, person.id),
+	]);
+	const canChangePhoto = editAccess !== null && isStorageConfigured();
 
 	const familyResource = person.household
 		? {
@@ -111,12 +121,16 @@ export default async function PersonDetailPage({
 			</Link>
 
 			<header className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-5 text-center sm:flex-row sm:text-left">
-				<span
-					aria-hidden
-					className="grid size-20 shrink-0 place-items-center rounded-full bg-primary/15 font-bold text-2xl text-primary"
-				>
-					{initials(person)}
-				</span>
+				<div className="flex flex-col items-center gap-2">
+					<PersonAvatar
+						url={photo}
+						initials={initials(person)}
+						className="size-20 font-bold text-2xl"
+					/>
+					{canChangePhoto ? (
+						<PhotoPicker personId={person.id} hasPhoto={photo !== null} />
+					) : null}
+				</div>
 				<div className="min-w-0 flex-1">
 					<h1 className="font-bold text-2xl tracking-tight">{name}</h1>
 					{person.nickname || person.middleName ? (

@@ -50,6 +50,8 @@ export type Permission =
 	| "audit.read"
 	/** Change your OWN sign-in password (self-service; no resource). */
 	| "account.password_change"
+	/** Set up / use your OWN two-step verification (self-service). */
+	| "account.two_step"
 	/** See leader dashboard cards: birthdays, new profiles, plans forecast. */
 	| "dashboard.leader_cards";
 
@@ -151,6 +153,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.invite": true,
 		"audit.read": true,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	// Read all people; edit people; manage calendar (and later registrations).
@@ -179,6 +182,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	// Legacy role: leader with Services access. Fixed booleans, never minors.
@@ -206,6 +210,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	// Only the modules they're granted. Services editors can see people so
@@ -238,6 +243,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	// Own schedule + profile; read-only access to modules they serve in.
@@ -265,6 +271,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": false,
 	},
 	// Own information and own household only — no directory.
@@ -292,6 +299,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": false,
 	},
 };

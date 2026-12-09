@@ -250,7 +250,7 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 
 - **Clerk removed** (code, `/sign-up`, Clerk webhook, `@clerk/nextjs`, `svix`). Supabase is the only sign-in; without its keys (local dev/tests) the dev stub runs, and the stub is hard-disabled in production. The `users.clerk_id` column stays (additive-only migrations) but is unused.
 - **Email code sign-in.** After "Email me a link" the page asks for the **code from the email** (`verifyEmailCodeAction` → `verifyOtp({ type: "email" })`). This works on any device; the link only works in the browser that asked for it (PKCE). iOS offers the code automatically (`autocomplete="one-time-code"`).
-- **Supabase email templates must include the code:** Authentication → Emails → Templates → "Magic Link" (and "Confirm signup") should contain `{{ .Token }}`.
+- **Supabase email templates must include the code:** Authentication → Emails → Templates → "Magic Link" (and "Confirm signup") should contain `{{ .Token }}`. Supabase only allows template edits **after custom SMTP is set up**, so until Resend is connected the sign-in page offers an email **link** (same browser only) and hides the code box. After the templates include the code, set `NEXT_PUBLIC_EMAIL_CODES=on` in Vercel and redeploy.
 - Magic-link send failures are logged server-side (`[auth] magic link send failed`) — visible in Vercel → Logs.
 - **Password first (Dec 4, 2026).** The sign-in page leads with email + password; "Email me a sign-in code" is the alternative. "Forgot password?" sends a reset link (lands on `/account/password`). Signed-in people can set or change their password at `/account/password` (`changePasswordAction`, permission `account.password_change`, audited as `user.password_changed`). Reason: Supabase's built-in email allows only ~2 emails/hour until Resend SMTP is connected.
 
@@ -279,3 +279,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Account settings → Users & roles → Invite someone:** email + role (staff, leader, volunteer, admin). Permission `user.invite` (admin only). A newer invite for the same email cancels the older one. Emails that already have an account are refused (change their role instead). Pending invites are listed with a Cancel button.
 - **Joining:** the admin copies a ready-made message (sign-in link + "Email me a sign-in code" with that email). On first sign-in with that confirmed email, `provisionUserFromAuth()` (`src/lib/auth/provision-user.ts`) creates the account with the invited role and marks the invite accepted. Without an invite, the account is a member, as before.
 - **Not yet:** sending the invite email automatically (needs Resend on heartcitychurch.net or a Supabase service key); two-step verification for staff.
+
+## 13. Step 1 continued — two-step verification (Dec 9, 2026)
+
+- **Rule** (`src/lib/auth/mfa.ts`, unit-tested): admin + staff must have an authenticator (TOTP). Anyone else may add one; once they have one, every session must enter a code.
+- **Enforced in `getCurrentUser()`**: reads Supabase's assurance level from the session (no network call). A session that still owes a code is redirected to `/account/two-step` — pages *and* server actions. Only that page and its actions use `getCurrentUser({ allowPendingMfa: true })`. `toActionError()` now re-throws Next redirects so forms don't swallow the gate.
+- **`/account/two-step`**: set up (QR code + "Can't scan?" key, then a 6-digit code) or enter a code; sign-out link. Also in the account menu. Permission `account.two_step` (everyone, self-service). Setup is audit-logged (`user.mfa_enrolled`).
+- **Off for now (pastor's call, Dec 9 2026: "do that last").** The gate and the account-menu link only work when `MFA_ENFORCEMENT=on` is set in Vercel. Turning it on is the **last** Phase 1 step, before real congregation data goes in. Unset or anything else = off.
+- **Lost phone:** in Supabase → Authentication → Users → the person → remove their MFA factor; they set it up again on next sign-in. (An in-app admin reset can come later.)
+- **Supabase setting:** TOTP MFA is on by default (Authentication → Multi-Factor). It must stay enabled.

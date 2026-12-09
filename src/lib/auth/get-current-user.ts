@@ -21,9 +21,11 @@
 
 import "server-only";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit/log";
 import { decideAuthLink } from "@/lib/auth/auth-link";
 import { UnauthorizedError } from "@/lib/auth/errors";
+import { isMfaEnforced, mfaStep, TWO_STEP_PATH } from "@/lib/auth/mfa";
 import { provisionUserFromAuth } from "@/lib/auth/provision-user";
 import { db } from "@/lib/db";
 import { isSupabaseAuthEnabled } from "@/lib/supabase/config";
@@ -127,7 +129,9 @@ const USER_SELECT = {
  * auth-link.ts for the rules). Throws UnauthorizedError when the session
  * can't be mapped safely — e.g. an unconfirmed email or a deleted account.
  */
-async function resolveSupabaseBackedUser(): Promise<AppUser> {
+async function resolveSupabaseBackedUser(opts: {
+	allowPendingMfa: boolean;
+}): Promise<AppUser> {
 	const supabase = await createSupabaseServerClient();
 	const {
 		data: { user: authUser },
@@ -198,6 +202,22 @@ async function resolveSupabaseBackedUser(): Promise<AppUser> {
 		throw new UnauthorizedError();
 	}
 
+	// Two-step verification gate (docs/07 § 3.2): admins/staff without a
+	// verified second factor — or anyone who has one but hasn't entered a code
+	// this session — can only reach the two-step page. Reads the session JWT;
+	// no network call.
+	// Off until MFA_ENFORCEMENT=on is set in Vercel (see isMfaEnforced).
+	if (!opts.allowPendingMfa && isMfaEnforced()) {
+		const { data: aal } =
+			await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+		const step = mfaStep({
+			role: row.role,
+			currentLevel: aal?.currentLevel ?? null,
+			hasVerifiedFactor: aal?.nextLevel === "aal2",
+		});
+		if (step !== "ok") redirect(TWO_STEP_PATH);
+	}
+
 	return {
 		id: row.id,
 		clerkId: row.clerkId,
@@ -214,7 +234,13 @@ async function resolveSupabaseBackedUser(): Promise<AppUser> {
 	};
 }
 
-export async function getCurrentUser(): Promise<AppUser> {
+/**
+ * @param opts.allowPendingMfa Only for the two-step page and its actions:
+ *   resolve the user even when they still owe a second factor.
+ */
+export async function getCurrentUser(
+	opts: { allowPendingMfa?: boolean } = {},
+): Promise<AppUser> {
 	const inProd = process.env.NODE_ENV === "production";
 
 	// ── Path 1: dev-stub cookie override (non-prod only) ────────────────────
@@ -232,7 +258,9 @@ export async function getCurrentUser(): Promise<AppUser> {
 
 	// ── Path 2: Supabase Auth ───────────────────────────────────────────────
 	if (isSupabaseAuthEnabled()) {
-		return resolveSupabaseBackedUser();
+		return resolveSupabaseBackedUser({
+			allowPendingMfa: opts.allowPendingMfa ?? false,
+		});
 	}
 
 	// ── Path 3: dev-stub env fallback ──────────────────────────────────────

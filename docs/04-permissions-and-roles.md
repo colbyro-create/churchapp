@@ -86,6 +86,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `user.invite` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Invite someone by email into admin/staff/leader/volunteer. Audit-logged (`user.invited`, `user.invite_revoked`, `user.invite_accepted`). |
 | `audit.read` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | |
 | `account.password_change` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Self-service. Heart City Step 1. |
+| `account.two_step` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Self-service: set up / enter your own authenticator code. **Required** for admin + staff (enforced in `getCurrentUser()`). |
 | `dashboard.leader_cards` | ✅ | ✅ | ✅ | ✅ | ❌ | ❌ | Leader Home cards. Each card also needs read access to its data (`people.read` / `serviceplan.read`). |
 
 ### Enforcement rules

@@ -68,6 +68,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"user.invite": true,
 		"audit.read": true,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	staff: {
@@ -94,6 +95,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	planner: {
@@ -120,6 +122,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	leader: {
@@ -146,6 +149,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": true,
 	},
 	volunteer: {
@@ -172,6 +176,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": false,
 	},
 	member: {
@@ -198,6 +203,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"user.invite": false,
 		"audit.read": false,
 		"account.password_change": true,
+		"account.two_step": true,
 		"dashboard.leader_cards": false,
 	},
 };

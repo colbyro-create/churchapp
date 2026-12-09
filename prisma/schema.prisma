@@ -167,6 +167,8 @@ model Person {
   city               String?
   state              String?
   postalCode         String?        @map("postal_code")
+  /// Planning Center person ID, set by the CSV import (re-imports update).
+  pcoId              String?        @unique @map("pco_id")
   // Object key in the private bucket. Never a URL.
   photoR2Key         String?        @map("photo_r2_key")
   householdId        String?        @map("household_id")
@@ -212,6 +214,8 @@ model Household {
   campusId        String    @map("campus_id")
   primaryPersonId String?   @map("primary_person_id")
   address         String?
+  /// Planning Center household ID, set by the CSV import.
+  pcoId           String?   @unique @map("pco_id")
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
   deletedAt       DateTime? @map("deleted_at")

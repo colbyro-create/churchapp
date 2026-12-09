@@ -49,3 +49,17 @@ export type AuthFormState = {
 	/** The address a link/code was sent to (so the code step can use it). */
 	email?: string;
 };
+
+export const totpCodeSchema = z.object({
+	factorId: z.string().min(1),
+	code: z
+		.string()
+		.transform((v) => v.replace(/\s+/g, ""))
+		.pipe(z.string().regex(/^\d{6}$/, "Enter the 6-digit code from your app")),
+	next: z.string().optional(),
+});
+
+export type TotpEnrollment =
+	| { status: "idle" }
+	| { status: "error"; message: string }
+	| { status: "ready"; factorId: string; qrCode: string; secret: string };

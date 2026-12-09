@@ -6,6 +6,7 @@ import {
 	Moon,
 	MoreHorizontal,
 	Settings,
+	ShieldCheck,
 	Sun,
 	UserRound,
 } from "lucide-react";
@@ -115,9 +116,14 @@ export function ShellHeader({ user }: { user: ShellUser }) {
 								</MenuLink>
 							) : null}
 							{user.canSignOut ? (
-								<MenuLink href="/account/password" icon={KeyRound}>
-									Set or change password
-								</MenuLink>
+								<>
+									<MenuLink href="/account/password" icon={KeyRound}>
+										Set or change password
+									</MenuLink>
+									<MenuLink href="/account/two-step" icon={ShieldCheck}>
+										Two-step verification
+									</MenuLink>
+								</>
 							) : null}
 							{user.isAdmin ? (
 								<MenuLink href="/admin" icon={Settings}>

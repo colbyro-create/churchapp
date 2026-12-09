@@ -279,3 +279,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Account settings → Users & roles → Invite someone:** email + role (staff, leader, volunteer, admin). Permission `user.invite` (admin only). A newer invite for the same email cancels the older one. Emails that already have an account are refused (change their role instead). Pending invites are listed with a Cancel button.
 - **Joining:** the admin copies a ready-made message (sign-in link + "Email me a sign-in code" with that email). On first sign-in with that confirmed email, `provisionUserFromAuth()` (`src/lib/auth/provision-user.ts`) creates the account with the invited role and marks the invite accepted. Without an invite, the account is a member, as before.
 - **Not yet:** sending the invite email automatically (needs Resend on heartcitychurch.net or a Supabase service key); two-step verification for staff.
+
+## 13. Step 1 continued — two-step verification (Dec 9, 2026)
+
+- **Rule** (`src/lib/auth/mfa.ts`, unit-tested): admin + staff must have an authenticator (TOTP). Anyone else may add one; once they have one, every session must enter a code.
+- **Enforced in `getCurrentUser()`**: reads Supabase's assurance level from the session (no network call). A session that still owes a code is redirected to `/account/two-step` — pages *and* server actions. Only that page and its actions use `getCurrentUser({ allowPendingMfa: true })`. `toActionError()` now re-throws Next redirects so forms don't swallow the gate.
+- **`/account/two-step`**: set up (QR code + "Can't scan?" key, then a 6-digit code) or enter a code; sign-out link. Also in the account menu. Permission `account.two_step` (everyone, self-service). Setup is audit-logged (`user.mfa_enrolled`).
+- **Break-glass:** setting `MFA_ENFORCEMENT=off` in Vercel turns the gate off without a code change. Leave it unset.
+- **Lost phone:** in Supabase → Authentication → Users → the person → remove their MFA factor; they set it up again on next sign-in. (An in-app admin reset can come later.)
+- **Supabase setting:** TOTP MFA is on by default (Authentication → Multi-Factor). It must stay enabled.

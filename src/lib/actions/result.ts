@@ -7,6 +7,7 @@
 //     user, catches the typed errors, and returns ActionResult<T>.
 //   • UI never sees raw thrown errors; it pattern-matches on `result.error.code`.
 
+import { unstable_rethrow } from "next/navigation";
 import { ZodError } from "zod";
 import {
 	type AppErrorCode,
@@ -32,6 +33,8 @@ export type ActionResult<T = void> =
 
 /** Convert any caught error into the ActionResult failure shape. */
 export function toActionError(err: unknown): { ok: false; error: ActionError } {
+	// Let Next.js redirects (e.g. the two-step gate) and notFound() through.
+	unstable_rethrow(err);
 	if (err instanceof ForbiddenError) {
 		return { ok: false, error: { code: "FORBIDDEN", message: err.message } };
 	}

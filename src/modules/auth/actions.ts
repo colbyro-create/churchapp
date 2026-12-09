@@ -25,6 +25,8 @@ import {
 	requestPasswordResetSchema,
 	sendMagicLinkSchema,
 	signInWithPasswordSchema,
+	type TotpEnrollment,
+	totpCodeSchema,
 	verifyEmailCodeSchema,
 } from "./schema";
 
@@ -245,4 +247,94 @@ export async function changePasswordAction(
 			message: "Please sign in again, then set your password.",
 		};
 	}
+}
+
+// ─── Two-step verification (TOTP) ───────────────────────────────────────────
+// docs/07 § 3.2. These run while the user may still owe a second factor, so
+// they resolve the user with `allowPendingMfa`.
+
+/** Start setting up an authenticator app: returns the QR code + secret. */
+export async function startTotpEnrollmentAction(): Promise<TotpEnrollment> {
+	const user = await getCurrentUser({ allowPendingMfa: true });
+	requirePermission(user, "account.two_step");
+	const supabase = await createSupabaseServerClient();
+
+	// Clear half-finished setups so a fresh QR code can be made.
+	const { data: factors } = await supabase.auth.mfa.listFactors();
+	for (const f of factors?.all ?? []) {
+		if (f.status === "unverified") {
+			await supabase.auth.mfa.unenroll({ factorId: f.id });
+		}
+	}
+
+	const { data, error } = await supabase.auth.mfa.enroll({
+		factorType: "totp",
+		friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}`,
+	});
+	if (error || !data) {
+		console.error("[auth] totp enroll failed", {
+			status: error?.status,
+			code: error?.code,
+		});
+		return {
+			status: "error",
+			message: "Couldn't start setup. Please try again in a minute.",
+		};
+	}
+	return {
+		status: "ready",
+		factorId: data.id,
+		qrCode: data.totp.qr_code,
+		secret: data.totp.secret,
+	};
+}
+
+/**
+ * Check a 6-digit authenticator code — finishes setup for a new factor, or
+ * upgrades this session to "verified" for an existing one.
+ */
+export async function verifyTotpAction(
+	_prev: AuthFormState,
+	formData: FormData,
+): Promise<AuthFormState> {
+	const user = await getCurrentUser({ allowPendingMfa: true });
+	requirePermission(user, "account.two_step");
+	const parsed = totpCodeSchema.safeParse({
+		factorId: formData.get("factorId"),
+		code: formData.get("code"),
+		next: formData.get("next") ?? undefined,
+	});
+	if (!parsed.success) {
+		return { status: "error", message: firstIssue(parsed.error) };
+	}
+
+	const supabase = await createSupabaseServerClient();
+	const { data: before } = await supabase.auth.mfa.listFactors();
+	const wasNew = !(before?.totp ?? []).some(
+		(f) => f.id === parsed.data.factorId,
+	);
+
+	const { error } = await supabase.auth.mfa.challengeAndVerify({
+		factorId: parsed.data.factorId,
+		code: parsed.data.code,
+	});
+	if (error) {
+		return {
+			status: "error",
+			message:
+				error.status === 429
+					? "Too many tries. Please wait a few minutes."
+					: "That code didn't work. Check the time on your phone and try the newest code.",
+		};
+	}
+
+	if (wasNew) {
+		await audit({
+			actorUserId: user.id,
+			action: "user.mfa_enrolled",
+			entityType: "User",
+			entityId: user.id,
+		});
+	}
+	redirect(safeNextPath(parsed.data.next));
 }

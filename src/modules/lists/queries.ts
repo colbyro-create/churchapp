@@ -69,6 +69,19 @@ async function rulesWhere(
 	return and;
 }
 
+/**
+ * People `where` conditions for a rule set as this viewer may use it
+ * (no visibility rules — callers add those). Used by CSV export.
+ */
+export async function listRuleConditions(
+	user: AppUser,
+	rules: ListRules,
+	today: Date = new Date(),
+): Promise<Prisma.PersonWhereInput[]> {
+	requirePermission(user, "lists.read");
+	return rulesWhere(effectiveRules(user, rules), today);
+}
+
 /** Run a rule set (also used for the live preview while editing). */
 export async function runListRules(
 	user: AppUser,

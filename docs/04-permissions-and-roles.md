@@ -90,10 +90,12 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `campus.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | `campus.manage` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | |
 | `event.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
-| `event.create` / `event.update` | ✅ | ✅ | ✅ | G:calendar edit | ❌ | ❌ | Also covers moving an event by dragging (`moveEventAction`) and editing a repeating series. |
+| `event.create` / `event.update` | ✅ | ✅ | ✅ | G:calendar edit | ❌ | ❌ | Also covers moving an event by dragging (`moveEventAction`), editing a repeating series, and booking rooms (with "book anyway" on a clash). On a calendar that needs approval, changes by non-approvers go back to pending. |
 | `event.delete` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | For a repeating event: this one, this and following, or all. |
 | `calendar.view` | ✅ | ✅ | ✅ | G:calendar view | G:calendar view | ❌ | Open `/calendar`, list events, download share images. Members get the congregation app later. |
-| `calendar.manage` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | Add, rename, recolor, archive calendars. |
+| `calendar.manage` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | Add, rename, recolor, archive calendars; add, edit, archive rooms & equipment. |
+| `calendar.require_approval` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Choose which calendars need approval (docs/07 decision 8). Turning it off approves anything waiting. |
+| `event.approve` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | Approve / turn down pending events (whole series at once); see the Approvals queue. Their own events on approval calendars skip the wait. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

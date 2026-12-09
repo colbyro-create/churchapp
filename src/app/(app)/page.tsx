@@ -1,6 +1,7 @@
 import {
 	BarChart3,
 	Cake,
+	CalendarCheck,
 	CalendarClock,
 	CalendarDays,
 	ClipboardList,
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { listPendingApprovals } from "@/modules/calendar/queries";
 import { formatUpcomingDay, ordinal } from "@/modules/dashboard/dates";
 import {
 	listNewProfiles,
@@ -68,6 +70,7 @@ export default async function HomePage() {
 	const seesPeople = leader && can(user, "people.read");
 	const seesPlans = leader && can(user, "serviceplan.read");
 	const seesStats = leader && can(user, "people.stats");
+	const approves = leader && can(user, "event.approve");
 
 	const [
 		myAssignments,
@@ -76,6 +79,7 @@ export default async function HomePage() {
 		newProfiles,
 		forecast,
 		stats,
+		pendingApprovals,
 	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
@@ -83,6 +87,7 @@ export default async function HomePage() {
 		seesPeople ? listNewProfiles(user, { today: now }) : null,
 		seesPlans ? listPlansForecast(user, { today: now }) : null,
 		seesStats ? getPeopleStats(user, { today: now }) : null,
+		approves ? listPendingApprovals(user, now) : null,
 	]);
 	const celebrations = [
 		...(birthdays ?? []).map((b) => ({ ...b, kind: "Birthday" as const })),
@@ -368,6 +373,43 @@ export default async function HomePage() {
 								))}
 							</ul>
 						)}
+					</DashboardCard>
+				) : null}
+
+				{pendingApprovals?.length ? (
+					<DashboardCard
+						title="Waiting for approval"
+						icon={CalendarCheck}
+						tone="sun"
+						href="/calendar/approvals"
+						updatedLabel={updated}
+					>
+						<ul className="flex flex-col gap-2">
+							{pendingApprovals.slice(0, 4).map((r) => (
+								<li key={r.id} className="flex items-center gap-2 text-sm">
+									<span
+										aria-hidden="true"
+										className="size-2.5 shrink-0 rounded-full"
+										style={{ background: r.color }}
+									/>
+									<span className="min-w-0 flex-1 truncate font-medium">
+										{r.name}
+									</span>
+									<span className="shrink-0 text-muted-foreground text-xs">
+										{r.startsAt.toLocaleDateString("en-US", {
+											month: "short",
+											day: "numeric",
+											timeZone: "America/Chicago",
+										})}
+									</span>
+								</li>
+							))}
+						</ul>
+						{pendingApprovals.length > 4 ? (
+							<p className="mt-2 text-muted-foreground text-xs">
+								+{pendingApprovals.length - 4} more
+							</p>
+						) : null}
 					</DashboardCard>
 				) : null}
 

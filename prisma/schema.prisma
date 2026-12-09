@@ -68,6 +68,17 @@ enum MaritalStatus {
   unspecified
 }
 
+enum EventApproval {
+  pending
+  approved
+  rejected
+}
+
+enum ResourceKind {
+  room
+  equipment
+}
+
 enum EventType {
   service
   gathering
@@ -129,6 +140,7 @@ model User {
   campus              Campus?            @relation(fields: [campusId], references: [id])
   person              Person?
   createdEvents       Event[]            @relation("EventCreator")
+  approvedEvents      Event[]            @relation("EventApprover")
   createdServicePlans ServicePlan[]      @relation("ServicePlanCreator")
   uploadedAttachments SongAttachment[]
   auditEntries        AuditLog[]
@@ -258,6 +270,7 @@ model Campus {
   households Household[]
   events     Event[]
   ministries Ministry[]
+  resources  Resource[]
 
   @@index([isActive])
   @@map("campuses")
@@ -308,40 +321,50 @@ model TeamPosition {
 // ═══ EVENTS + SERVICE PLANS ══════════════════════════════════════════════════
 
 model Event {
-  id                 String    @id @default(cuid())
+  id                 String        @id @default(cuid())
   name               String
   description        String?
-  eventType          EventType @map("event_type")
-  campusId           String    @map("campus_id")
+  eventType          EventType     @map("event_type")
+  campusId           String        @map("campus_id")
   location           String?
   // Stored in UTC. Rendered in campus timezone at display time.
-  startsAt           DateTime  @map("starts_at")
-  endsAt             DateTime? @map("ends_at")
-  createdByUserId    String    @map("created_by_user_id")
-  createdAt          DateTime  @default(now()) @map("created_at")
-  updatedAt          DateTime  @updatedAt @map("updated_at")
-  deletedAt          DateTime? @map("deleted_at")
+  startsAt           DateTime      @map("starts_at")
+  endsAt             DateTime?     @map("ends_at")
+  createdByUserId    String        @map("created_by_user_id")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  updatedAt          DateTime      @updatedAt @map("updated_at")
+  deletedAt          DateTime?     @map("deleted_at")
   /// Which calendar it's on (docs/07 § 1B). Services made before calendars
   /// existed have none and show on the built-in "Services" color.
-  calendarId         String?   @map("calendar_id")
+  calendarId         String?       @map("calendar_id")
   /// All-day events: startsAt/endsAt are midnight (campus time) of the first
   /// day / day after the last day.
-  allDay             Boolean   @default(false) @map("all_day")
+  allDay             Boolean       @default(false) @map("all_day")
   /// Repeating events (docs/07 § 29): every occurrence is its own row.
   /// The first one holds the rule; the rest point back to it.
-  recurrenceRule     String?   @map("recurrence_rule")
-  recurrenceParentId String?   @map("recurrence_parent_id")
+  recurrenceRule     String?       @map("recurrence_rule")
+  recurrenceParentId String?       @map("recurrence_parent_id")
   /// When this occurrence was originally scheduled (kept if it's moved).
-  originalStartsAt   DateTime? @map("original_starts_at")
+  originalStartsAt   DateTime?     @map("original_starts_at")
+  /// Approvals (docs/07 § 30): events on a calendar that needs approval,
+  /// added by someone who can't approve, start out pending.
+  approvalStatus     EventApproval @default(approved) @map("approval_status")
+  approvedByUserId   String?       @map("approved_by_user_id")
+  approvedAt         DateTime?     @map("approved_at")
+  /// Why it was turned down (shown to the person who asked).
+  approvalNote       String?       @map("approval_note")
 
-  campus           Campus       @relation(fields: [campusId], references: [id])
-  createdBy        User         @relation("EventCreator", fields: [createdByUserId], references: [id])
-  calendar         Calendar?    @relation(fields: [calendarId], references: [id])
+  campus           Campus          @relation(fields: [campusId], references: [id])
+  createdBy        User            @relation("EventCreator", fields: [createdByUserId], references: [id])
+  calendar         Calendar?       @relation(fields: [calendarId], references: [id])
   servicePlan      ServicePlan?
-  recurrenceParent Event?       @relation("EventRecurrence", fields: [recurrenceParentId], references: [id], onDelete: SetNull)
-  occurrences      Event[]      @relation("EventRecurrence")
+  recurrenceParent Event?          @relation("EventRecurrence", fields: [recurrenceParentId], references: [id], onDelete: SetNull)
+  occurrences      Event[]         @relation("EventRecurrence")
+  approvedBy       User?           @relation("EventApprover", fields: [approvedByUserId], references: [id])
+  resources        EventResource[]
 
   @@index([campusId, startsAt])
+  @@index([approvalStatus, startsAt])
   @@index([calendarId, startsAt])
   @@index([recurrenceParentId, startsAt])
   @@index([eventType])
@@ -708,4 +731,36 @@ model Calendar {
   events Event[]
 
   @@map("calendars")
+}
+
+/// Rooms and equipment that events can book (docs/07 § 30).
+model Resource {
+  id        String       @id @default(cuid())
+  campusId  String       @map("campus_id")
+  name      String       @unique
+  kind      ResourceKind @default(room)
+  capacity  Int?
+  notes     String?
+  sortOrder Int          @default(0) @map("sort_order")
+  isActive  Boolean      @default(true) @map("is_active")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  campus   Campus          @relation(fields: [campusId], references: [id])
+  bookings EventResource[]
+
+  @@map("resources")
+}
+
+/// A booking: this event uses this room/equipment for its whole time.
+model EventResource {
+  eventId    String   @map("event_id")
+  resourceId String   @map("resource_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  event    Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  resource Resource @relation(fields: [resourceId], references: [id])
+
+  @@id([eventId, resourceId])
+  @@index([resourceId])
+  @@map("event_resources")
 }

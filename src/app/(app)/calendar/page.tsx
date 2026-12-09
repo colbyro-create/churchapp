@@ -29,6 +29,7 @@ import {
 import { layoutWeek } from "@/modules/calendar/layout";
 import {
 	type CalendarEvent,
+	countPendingApprovals,
 	getChurchPlace,
 	listCalendars,
 	listEventsInRange,
@@ -103,6 +104,7 @@ export default async function CalendarPage({
 				cal={cal}
 				canCreate={canCreate}
 				canManage={can(user, "calendar.manage")}
+				pendingCount={await countPendingApprovals(user)}
 			/>
 			<CalendarChips
 				calendars={calendars}
@@ -164,6 +166,7 @@ function TimeGridView(p: {
 		// Services move from their own page (they carry a team and plan).
 		draggable: p.canMove && !e.servicePlanId,
 		repeats: e.repeats,
+		pending: e.pending,
 	});
 	const allDay = layoutWeek(
 		p.days,

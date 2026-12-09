@@ -174,6 +174,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Step 7 part 2 (calendar):** Week/Day hour views (`timegrid.ts`, `components/time-grid.tsx`), drag to move (`moveEventAction`, hold on touch), repeating events stored as one row per date (`events.recurrence_rule/recurrence_parent_id/original_starts_at`; `recurrence.ts`, `occurrences.ts`), edit/delete scope one / following / all. See docs/07 § 29.
 
+**Step 8 (rooms & approvals):** `resources` + `event_resources` (`src/modules/calendar/rooms/`: pure `conflicts.ts`, DB `check.ts`, `/calendar/rooms`); clashes warn with "Book anyway"; `events.approval_status` + pure `approval.ts`; `/calendar/approvals`; perms `event.approve` (admin, staff, leader w/ Calendar manage) and `calendar.require_approval` (admin). See docs/07 § 30.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

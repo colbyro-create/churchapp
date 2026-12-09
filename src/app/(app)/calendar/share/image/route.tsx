@@ -82,6 +82,8 @@ export async function GET(req: NextRequest) {
 	const events = (
 		await listEventsInRange(user, from, to, {
 			calendarIds: q.cal.length ? q.cal : undefined,
+			// Only approved events go on public posts.
+			approvedOnly: true,
 		})
 	).map((e) => ({
 		name: e.name,

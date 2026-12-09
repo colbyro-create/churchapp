@@ -75,6 +75,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.delete": true,
 		"calendar.view": true,
 		"calendar.manage": true,
+		"calendar.require_approval": true,
+		"event.approve": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -118,6 +120,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.delete": true,
 		"calendar.view": true,
 		"calendar.manage": true,
+		"calendar.require_approval": false,
+		"event.approve": true,
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -161,6 +165,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.delete": false,
 		"calendar.view": true,
 		"calendar.manage": false,
+		"calendar.require_approval": false,
+		"event.approve": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -204,6 +210,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.delete": "scoped",
 		"calendar.view": "scoped",
 		"calendar.manage": "scoped",
+		"calendar.require_approval": false,
+		"event.approve": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -247,6 +255,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.delete": false,
 		"calendar.view": "scoped",
 		"calendar.manage": false,
+		"calendar.require_approval": false,
+		"event.approve": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -290,6 +300,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.delete": false,
 		"calendar.view": false,
 		"calendar.manage": false,
+		"calendar.require_approval": false,
+		"event.approve": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -738,6 +750,37 @@ describe("calendar — leaders/volunteers need a Calendar grant", () => {
 		const manager = fixtureUser("leader", { grants: { calendar: "manage" } });
 		expect(can(manager, "calendar.manage")).toBe(true);
 		expect(can(fixtureUser("leader"), "calendar.view")).toBe(false);
+	});
+	it("approving events needs manage-level Calendar access", () => {
+		expect(
+			can(
+				fixtureUser("leader", { grants: { calendar: "edit" } }),
+				"event.approve",
+			),
+		).toBe(false);
+		expect(
+			can(
+				fixtureUser("leader", { grants: { calendar: "manage" } }),
+				"event.approve",
+			),
+		).toBe(true);
+		expect(
+			can(
+				fixtureUser("volunteer", { grants: { calendar: "manage" } }),
+				"event.approve",
+			),
+		).toBe(false);
+		expect(can(fixtureUser("planner"), "event.approve")).toBe(false);
+	});
+	it("only admins choose which calendars need approval", () => {
+		expect(can(fixtureUser("admin"), "calendar.require_approval")).toBe(true);
+		expect(can(fixtureUser("staff"), "calendar.require_approval")).toBe(false);
+		expect(
+			can(
+				fixtureUser("leader", { grants: { calendar: "manage" } }),
+				"calendar.require_approval",
+			),
+		).toBe(false);
 	});
 	it("volunteers can view with a grant but never manage", () => {
 		const vol = fixtureUser("volunteer", { grants: { calendar: "manage" } });

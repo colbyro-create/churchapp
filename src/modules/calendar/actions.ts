@@ -18,9 +18,10 @@ import {
 } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { requirePermission } from "@/lib/auth/permissions";
+import { can, requirePermission } from "@/lib/auth/permissions";
 import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
+import { type ApprovalStatus, approvalColumns, statusOnSave } from "./approval";
 import { addDays, dayOf, daysCovered, startOfDay, type Ymd } from "./grid";
 import {
 	isPlanError,
@@ -31,12 +32,20 @@ import {
 import { getChurchPlace } from "./queries";
 import { formatRule, parseRule } from "./recurrence";
 import {
+	checkResourceIds,
+	describeConflict,
+	RoomConflictError,
+	roomConflicts,
+} from "./rooms/check";
+import {
 	calendarSchema,
+	decideEventSchema,
 	deleteEventSchema,
 	type EventForm,
 	eventFormSchema,
 	moveEventSchema,
 	setCalendarActiveSchema,
+	setCalendarApprovalSchema,
 	updateCalendarSchema,
 	updateEventSchema,
 } from "./schema";
@@ -62,13 +71,32 @@ function planOrThrow(f: EventForm, tz: string): Plan {
 async function assertCalendarOpen(calendarId: string) {
 	const cal = await db.calendar.findUnique({
 		where: { id: calendarId },
-		select: { isActive: true },
+		select: { isActive: true, requiresApproval: true },
 	});
 	if (!cal?.isActive) {
 		throw new ValidationError("Pick a calendar.", [
 			{ path: ["calendarId"], message: "Pick a calendar." },
 		]);
 	}
+	return cal;
+}
+
+/** Rooms: valid ids, and stop (unless allowed) when one is already booked. */
+async function checkRooms(
+	f: EventForm,
+	plan: Plan,
+	excludeEventIds: string[] = [],
+): Promise<{ resourceIds: string[]; overridden: number }> {
+	const resourceIds = await checkResourceIds(f.resourceIds);
+	const conflicts = await roomConflicts(
+		plan.timings,
+		resourceIds,
+		excludeEventIds,
+	);
+	if (conflicts.length && !f.allowConflicts) {
+		throw new RoomConflictError(conflicts);
+	}
+	return { resourceIds, overridden: conflicts.length };
 }
 
 /** Save the planned occurrences; returns the first one's id. */
@@ -78,6 +106,7 @@ async function writeSeries(
 	f: EventForm,
 	campusId: string,
 	plan: Plan,
+	extra: { resourceIds: string[]; status: ApprovalStatus },
 ): Promise<string> {
 	const common = {
 		name: f.name,
@@ -87,6 +116,7 @@ async function writeSeries(
 		campusId,
 		calendarId: f.calendarId,
 		createdByUserId: user.id,
+		approvalStatus: extra.status,
 	};
 	const [first, ...rest] = plan.timings;
 	const root = await tx.event.create({
@@ -98,14 +128,24 @@ async function writeSeries(
 		},
 		select: { id: true },
 	});
+	const ids = [root.id];
 	if (rest.length) {
-		await tx.event.createMany({
+		const more = await tx.event.createManyAndReturn({
 			data: rest.map((t) => ({
 				...common,
 				...t,
 				recurrenceParentId: root.id,
 				originalStartsAt: t.startsAt,
 			})),
+			select: { id: true },
+		});
+		ids.push(...more.map((m) => m.id));
+	}
+	if (extra.resourceIds.length) {
+		await tx.eventResource.createMany({
+			data: ids.flatMap((eventId) =>
+				extra.resourceIds.map((resourceId) => ({ eventId, resourceId })),
+			),
 		});
 	}
 	return root.id;
@@ -117,11 +157,19 @@ export async function _createEvent(
 ): Promise<{ id: string }> {
 	const f = eventFormSchema.parse(input);
 	requirePermission(user, "event.create");
-	await assertCalendarOpen(f.calendarId);
+	const cal = await assertCalendarOpen(f.calendarId);
 	const place = await getChurchPlace();
 	const plan = planOrThrow(f, place.timezone);
+	const rooms = await checkRooms(f, plan);
+	const status = statusOnSave({
+		requiresApproval: cal.requiresApproval,
+		canApprove: can(user, "event.approve"),
+	});
 	return db.$transaction(async (tx) => {
-		const id = await writeSeries(tx, user, f, place.campusId, plan);
+		const id = await writeSeries(tx, user, f, place.campusId, plan, {
+			resourceIds: rooms.resourceIds,
+			status,
+		});
 		await audit(
 			{
 				actorUserId: user.id,
@@ -132,6 +180,9 @@ export async function _createEvent(
 					calendarId: f.calendarId,
 					occurrences: plan.timings.length,
 					rule: plan.rule,
+					resourceIds: rooms.resourceIds,
+					roomConflictsOverridden: rooms.overridden,
+					approvalStatus: status,
 				},
 			},
 			tx,
@@ -151,7 +202,10 @@ async function loadEditable(id: string) {
 			allDay: true,
 			recurrenceRule: true,
 			recurrenceParentId: true,
+			approvalStatus: true,
 			servicePlan: { select: { id: true } },
+			calendar: { select: { requiresApproval: true } },
+			resources: { select: { resourceId: true } },
 		},
 	});
 	if (!e) throw new NotFoundError("Event", id);
@@ -198,13 +252,20 @@ export async function _updateEvent(
 	const { id, scope, ...f } = updateEventSchema.parse(input);
 	requirePermission(user, "event.update");
 	const e = await loadEditable(id);
-	await assertCalendarOpen(f.calendarId);
+	const cal = await assertCalendarOpen(f.calendarId);
 	const place = await getChurchPlace();
 	const tz = place.timezone;
+	const status = statusOnSave({
+		requiresApproval: cal.requiresApproval,
+		canApprove: can(user, "event.approve"),
+		previous: e.approvalStatus,
+	});
 
 	// Just this one (or a plain event staying plain): edit the row in place.
 	if ((e.seriesId && scope === "one") || (!e.seriesId && f.repeat === "none")) {
-		const one = planOrThrow({ ...f, repeat: "none" }, tz).timings[0];
+		const onePlan = planOrThrow({ ...f, repeat: "none" }, tz);
+		const one = onePlan.timings[0];
+		const rooms = await checkRooms(f, onePlan, [id]);
 		await db.$transaction(async (tx) => {
 			await tx.event.update({
 				where: { id },
@@ -214,15 +275,30 @@ export async function _updateEvent(
 					location: f.location ?? null,
 					calendarId: f.calendarId,
 					...one,
+					...approvalColumns(status),
 				},
 			});
+			await tx.eventResource.deleteMany({ where: { eventId: id } });
+			if (rooms.resourceIds.length) {
+				await tx.eventResource.createMany({
+					data: rooms.resourceIds.map((resourceId) => ({
+						eventId: id,
+						resourceId,
+					})),
+				});
+			}
 			await audit(
 				{
 					actorUserId: user.id,
 					action: "event.updated",
 					entityType: "Event",
 					entityId: id,
-					metadata: { scope: "one" },
+					metadata: {
+						scope: "one",
+						resourceIds: rooms.resourceIds,
+						roomConflictsOverridden: rooms.overridden,
+						approvalStatus: status,
+					},
 				},
 				tx,
 			);
@@ -250,6 +326,10 @@ export async function _updateEvent(
 		replace = seriesWhere(e.seriesId, e.startsAt);
 	}
 	const plan = planOrThrow(form, tz);
+	const replacedIds = (
+		await db.event.findMany({ where: replace, select: { id: true } })
+	).map((r) => r.id);
+	const rooms = await checkRooms(form, plan, replacedIds);
 	return db.$transaction(async (tx) => {
 		if (e.seriesId && scope === "following" && e.seriesId !== id) {
 			await endSeriesBefore(tx, e.seriesId, dayOf(e.startsAt, tz));
@@ -258,7 +338,10 @@ export async function _updateEvent(
 			where: replace,
 			data: { deletedAt: new Date() },
 		});
-		const newId = await writeSeries(tx, user, form, place.campusId, plan);
+		const newId = await writeSeries(tx, user, form, place.campusId, plan, {
+			resourceIds: rooms.resourceIds,
+			status,
+		});
 		await audit(
 			{
 				actorUserId: user.id,
@@ -271,6 +354,9 @@ export async function _updateEvent(
 					occurrences: plan.timings.length,
 					rule: plan.rule,
 					from: id,
+					resourceIds: rooms.resourceIds,
+					roomConflictsOverridden: rooms.overridden,
+					approvalStatus: status,
 				},
 			},
 			tx,
@@ -317,7 +403,7 @@ export async function _deleteEvent(
 
 /** Drag to move one occurrence; keeps its length. */
 export async function _moveEvent(user: AppUser, input: unknown): Promise<void> {
-	const { id, date, time } = moveEventSchema.parse(input);
+	const { id, date, time, force } = moveEventSchema.parse(input);
 	requirePermission(user, "event.update");
 	const e = await loadEditable(id);
 	const { timezone } = await getChurchPlace();
@@ -340,8 +426,22 @@ export async function _moveEvent(user: AppUser, input: unknown): Promise<void> {
 				? startOfDay(addDays(date, daysCovered(e, timezone).length), timezone)
 				: new Date(startsAt.getTime() + length);
 	if (startsAt.getTime() === e.startsAt.getTime()) return;
+	const conflicts = await roomConflicts(
+		[{ startsAt, endsAt }],
+		e.resources.map((r) => r.resourceId),
+		[id],
+	);
+	if (conflicts.length && !force) throw new RoomConflictError(conflicts);
+	const status = statusOnSave({
+		requiresApproval: e.calendar?.requiresApproval ?? false,
+		canApprove: can(user, "event.approve"),
+		previous: e.approvalStatus,
+	});
 	await db.$transaction(async (tx) => {
-		await tx.event.update({ where: { id }, data: { startsAt, endsAt } });
+		await tx.event.update({
+			where: { id },
+			data: { startsAt, endsAt, ...approvalColumns(status) },
+		});
 		await audit(
 			{
 				actorUserId: user.id,
@@ -351,6 +451,8 @@ export async function _moveEvent(user: AppUser, input: unknown): Promise<void> {
 				metadata: {
 					from: e.startsAt.toISOString(),
 					to: startsAt.toISOString(),
+					roomConflictsOverridden: conflicts.length,
+					approvalStatus: status,
 				},
 			},
 			tx,
@@ -451,6 +553,79 @@ export async function _setCalendarActive(
 	});
 }
 
+/** Admins choose which calendars need approval (docs/07 § 30). */
+export async function _setCalendarApproval(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, requiresApproval } = setCalendarApprovalSchema.parse(input);
+	requirePermission(user, "calendar.require_approval");
+	const cal = await db.calendar.findUnique({ where: { id } });
+	if (!cal) throw new NotFoundError("Calendar", id);
+	await db.$transaction(async (tx) => {
+		await tx.calendar.update({ where: { id }, data: { requiresApproval } });
+		// Turning approval off: nothing should stay stuck waiting.
+		const released = requiresApproval
+			? { count: 0 }
+			: await tx.event.updateMany({
+					where: { calendarId: id, approvalStatus: "pending", deletedAt: null },
+					data: { approvalStatus: "approved" },
+				});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: requiresApproval
+					? "calendar.approval_on"
+					: "calendar.approval_off",
+				entityType: "Calendar",
+				entityId: id,
+				metadata: { name: cal.name, released: released.count },
+			},
+			tx,
+		);
+	});
+}
+
+// ─── Approvals ─────────────────────────────────────────────────────────────
+
+/** Approve or turn down a pending event — every pending date of its series. */
+export async function _decideEvent(
+	user: AppUser,
+	input: unknown,
+): Promise<{ count: number }> {
+	const { id, decision, note } = decideEventSchema.parse(input);
+	requirePermission(user, "event.approve");
+	const e = await loadEditable(id);
+	const status = decision === "approve" ? "approved" : "rejected";
+	const where = {
+		...(e.seriesId ? seriesWhere(e.seriesId) : { id, deletedAt: null }),
+		approvalStatus: "pending" as const,
+	};
+	return db.$transaction(async (tx) => {
+		const { count } = await tx.event.updateMany({
+			where,
+			data: {
+				approvalStatus: status,
+				approvedByUserId: user.id,
+				approvedAt: new Date(),
+				approvalNote: decision === "reject" ? (note ?? null) : null,
+			},
+		});
+		if (!count) throw new ConflictError("Someone already decided this one.");
+		await audit(
+			{
+				actorUserId: user.id,
+				action: decision === "approve" ? "event.approved" : "event.rejected",
+				entityType: "Event",
+				entityId: id,
+				metadata: { name: e.name, count, note: note ?? null },
+			},
+			tx,
+		);
+		return { count };
+	});
+}
+
 // ─── Form actions ──────────────────────────────────────────────────────────
 
 function str(formData: FormData, name: string): string {
@@ -472,12 +647,15 @@ const EVENT_FIELDS = [
 	"until",
 	"count",
 	"scope",
+	"allowConflicts",
 ] as const;
 
 export type EventFormState = {
 	error?: string;
 	field?: string;
 	values?: Record<string, string>;
+	/** Room clashes, one line each; the form offers "Book anyway". */
+	conflicts?: string[];
 	attempt: number;
 };
 
@@ -489,6 +667,10 @@ function readEventForm(formData: FormData) {
 		.getAll("days")
 		.filter((v): v is string => typeof v === "string");
 	values.days = days.join(",");
+	const resourceIds = formData
+		.getAll("resourceIds")
+		.filter((v): v is string => typeof v === "string");
+	values.resourceIds = resourceIds.join(",");
 	return {
 		values,
 		input: {
@@ -498,16 +680,35 @@ function readEventForm(formData: FormData) {
 			repeat: values.repeat || "none",
 			ends: values.ends || "until",
 			scope: values.scope || "one",
+			resourceIds,
+			allowConflicts: values.allowConflicts === "on",
 		},
 	};
 }
 
-function formFailure(
+async function formFailure(
 	err: unknown,
 	prev: EventFormState,
 	values: Record<string, string>,
-): EventFormState {
+): Promise<EventFormState> {
 	const attempt = (prev?.attempt ?? 0) + 1;
+	if (err instanceof RoomConflictError) {
+		const { timezone } = await getChurchPlace();
+		return {
+			error: err.message,
+			field: "conflicts",
+			conflicts: err.conflicts
+				.slice(0, 8)
+				.map((c) => describeConflict(c, timezone))
+				.concat(
+					err.conflicts.length > 8
+						? [`…and ${err.conflicts.length - 8} more`]
+						: [],
+				),
+			values,
+			attempt,
+		};
+	}
 	if (err instanceof ValidationError) {
 		return {
 			error: err.message,
@@ -564,11 +765,23 @@ export async function moveEventAction(input: {
 	id: string;
 	date: string;
 	time?: string;
-}): Promise<{ ok: boolean; message?: string }> {
+	force?: boolean;
+}): Promise<{ ok: boolean; message?: string; conflict?: boolean }> {
 	const user = await getCurrentUser();
 	try {
 		await _moveEvent(user, input);
 	} catch (err) {
+		if (err instanceof RoomConflictError) {
+			const { timezone } = await getChurchPlace();
+			return {
+				ok: false,
+				conflict: true,
+				message: `${err.message}\n${err.conflicts
+					.slice(0, 5)
+					.map((c) => describeConflict(c, timezone))
+					.join("\n")}`,
+			};
+		}
 		const e = toActionError(err);
 		return { ok: false, message: e.error.message };
 	}
@@ -611,4 +824,29 @@ export async function setCalendarActiveFormAction(
 	});
 	revalidatePath("/calendar");
 	redirect("/calendar/calendars");
+}
+
+export async function setCalendarApprovalFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _setCalendarApproval(user, {
+		id: str(formData, "id"),
+		requiresApproval: str(formData, "requiresApproval") === "true",
+	});
+	revalidatePath("/calendar");
+	redirect("/calendar/calendars");
+}
+
+export async function decideEventFormAction(formData: FormData): Promise<void> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	await _decideEvent(user, {
+		id,
+		decision: str(formData, "decision"),
+		note: str(formData, "note"),
+	});
+	revalidatePath("/calendar");
+	const back = str(formData, "back");
+	redirect(back === "event" ? `/calendar/events/${id}` : "/calendar/approvals");
 }

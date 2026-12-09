@@ -2,7 +2,7 @@
 
 import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
-import { requirePermission } from "@/lib/auth/permissions";
+import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { SERVICES_CALENDAR_ID } from "./constants";
 
@@ -26,6 +26,7 @@ export type CalendarRow = {
 	name: string;
 	color: string;
 	isActive: boolean;
+	requiresApproval: boolean;
 	eventCount: number;
 };
 
@@ -42,6 +43,7 @@ export async function listCalendars(
 			name: true,
 			color: true,
 			isActive: true,
+			requiresApproval: true,
 			_count: { select: { events: { where: { deletedAt: null } } } },
 		},
 	});
@@ -60,6 +62,8 @@ export type CalendarEvent = {
 	/** Set for services: they open on the service page. */
 	servicePlanId: string | null;
 	repeats: boolean;
+	/** Waiting for approval (docs/07 § 30). */
+	pending: boolean;
 };
 
 const FALLBACK = { name: "Services", color: "#0197B2" };
@@ -75,6 +79,7 @@ const eventSelect = {
 	servicePlan: { select: { id: true, deletedAt: true } },
 	recurrenceRule: true,
 	recurrenceParentId: true,
+	approvalStatus: true,
 } as const;
 
 type Raw = {
@@ -88,6 +93,7 @@ type Raw = {
 	servicePlan: { id: string; deletedAt: Date | null } | null;
 	recurrenceRule: string | null;
 	recurrenceParentId: string | null;
+	approvalStatus: "pending" | "approved" | "rejected";
 };
 
 async function servicesLook() {
@@ -115,6 +121,7 @@ function toEvent(
 		servicePlanId:
 			e.servicePlan && !e.servicePlan.deletedAt ? e.servicePlan.id : null,
 		repeats: Boolean(e.recurrenceRule || e.recurrenceParentId),
+		pending: e.approvalStatus === "pending",
 	};
 }
 
@@ -123,7 +130,8 @@ export async function listEventsInRange(
 	user: AppUser,
 	from: Date,
 	to: Date,
-	opts: { calendarIds?: string[] } = {},
+	/** approvedOnly: leave out pending events (share images). */
+	opts: { calendarIds?: string[]; approvedOnly?: boolean } = {},
 ): Promise<CalendarEvent[]> {
 	requirePermission(user, "calendar.view");
 	const ids = opts.calendarIds;
@@ -139,6 +147,8 @@ export async function listEventsInRange(
 	const rows = await db.event.findMany({
 		where: {
 			deletedAt: null,
+			// Turned-down events leave the calendar.
+			approvalStatus: opts.approvedOnly ? "approved" : { not: "rejected" },
 			startsAt: { lt: to },
 			AND: [
 				{
@@ -168,6 +178,12 @@ export type EventDetail = CalendarEvent & {
 	seriesId: string | null;
 	/** The series' rule (RRULE subset), from its first occurrence. */
 	seriesRule: string | null;
+	approvalStatus: "pending" | "approved" | "rejected";
+	approvalNote: string | null;
+	/** Who approved / turned it down. */
+	decidedBy: string | null;
+	calendarRequiresApproval: boolean;
+	resources: { id: string; name: string; kind: "room" | "equipment" }[];
 };
 
 export async function getEvent(
@@ -185,6 +201,13 @@ export async function getEvent(
 			recurrenceParentId: true,
 			recurrenceParent: { select: { recurrenceRule: true } },
 			createdBy: { select: { firstName: true, lastName: true } },
+			approvalNote: true,
+			approvedBy: { select: { firstName: true, lastName: true } },
+			calendar: { select: { name: true, color: true, requiresApproval: true } },
+			resources: {
+				select: { resource: { select: { id: true, name: true, kind: true } } },
+				orderBy: { resource: { name: "asc" } },
+			},
 		},
 	});
 	if (!e) return null;
@@ -196,5 +219,86 @@ export async function getEvent(
 		createdBy: `${e.createdBy.firstName} ${e.createdBy.lastName}`.trim(),
 		seriesId: e.recurrenceParentId ?? (e.recurrenceRule ? e.id : null),
 		seriesRule: e.recurrenceParent?.recurrenceRule ?? e.recurrenceRule,
+		approvalStatus: e.approvalStatus,
+		approvalNote: e.approvalNote,
+		decidedBy: e.approvedBy
+			? `${e.approvedBy.firstName} ${e.approvedBy.lastName}`.trim()
+			: null,
+		calendarRequiresApproval: e.calendar?.requiresApproval ?? false,
+		resources: e.resources.map((r) => r.resource),
 	};
+}
+
+// ─── Approvals (docs/07 § 30) ──────────────────────────────────────────────
+
+export type PendingRow = {
+	/** First upcoming pending date (what the approver opens). */
+	id: string;
+	name: string;
+	startsAt: Date;
+	endsAt: Date | null;
+	allDay: boolean;
+	calendarName: string;
+	color: string;
+	requestedBy: string;
+	/** Pending dates in the series (1 for a one-off). */
+	count: number;
+	rooms: string[];
+};
+
+/** Upcoming pending events, one row per series. */
+export async function listPendingApprovals(
+	user: AppUser,
+	now = new Date(),
+): Promise<PendingRow[]> {
+	requirePermission(user, "event.approve");
+	const rows = await db.event.findMany({
+		where: {
+			deletedAt: null,
+			approvalStatus: "pending",
+			startsAt: { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+		},
+		orderBy: { startsAt: "asc" },
+		take: 1000,
+		select: {
+			id: true,
+			name: true,
+			startsAt: true,
+			endsAt: true,
+			allDay: true,
+			recurrenceRule: true,
+			recurrenceParentId: true,
+			calendar: { select: { name: true, color: true } },
+			createdBy: { select: { firstName: true, lastName: true } },
+			resources: { select: { resource: { select: { name: true } } } },
+		},
+	});
+	const groups = new Map<string, PendingRow>();
+	for (const r of rows) {
+		const key = r.recurrenceParentId ?? r.id;
+		const g = groups.get(key);
+		if (g) {
+			g.count++;
+			continue;
+		}
+		groups.set(key, {
+			id: r.id,
+			name: r.name,
+			startsAt: r.startsAt,
+			endsAt: r.endsAt,
+			allDay: r.allDay,
+			calendarName: r.calendar?.name ?? "Services",
+			color: r.calendar?.color ?? FALLBACK.color,
+			requestedBy: `${r.createdBy.firstName} ${r.createdBy.lastName}`.trim(),
+			count: 1,
+			rooms: r.resources.map((x) => x.resource.name).sort(),
+		});
+	}
+	return [...groups.values()];
+}
+
+/** Badge number for approvers; 0 for everyone else. */
+export async function countPendingApprovals(user: AppUser): Promise<number> {
+	if (!can(user, "event.approve")) return 0;
+	return (await listPendingApprovals(user)).length;
 }

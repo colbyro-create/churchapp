@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { moveEventAction } from "../actions";
+import { PENDING_STRIPES } from "../colors";
 
 const HOUR = 48; // px
 const PX_PER_MIN = HOUR / 60;
@@ -26,6 +27,7 @@ export type GridEvent = {
 	location: string | null;
 	draggable: boolean;
 	repeats: boolean;
+	pending: boolean;
 };
 
 export type GridDay = {
@@ -194,13 +196,23 @@ export function TimeGrid(p: TimeGridProps) {
 		setOverrides((o) => ({ ...o, [d.id]: { day: d.day, start: d.start } }));
 		setError(null);
 		startTransition(async () => {
-			const res = await moveEventAction({
+			const input = {
 				id: d.id,
 				date: p.days[d.day].ymd,
 				time: hhmm(d.start),
-			});
+			};
+			let res = await moveEventAction(input);
+			// A room is booked then: ask before double-booking.
+			if (
+				!res.ok &&
+				res.conflict &&
+				window.confirm(`${res.message}\n\nMove it anyway?`)
+			) {
+				res = await moveEventAction({ ...input, force: true });
+			}
 			if (!res.ok) {
-				setError(res.message ?? "Couldn't move that event.");
+				// Cancelled a double-booking: just snap back, no error.
+				if (!res.conflict) setError(res.message ?? "Couldn't move that event.");
 				setOverrides((o) => {
 					const { [d.id]: _, ...rest } = o;
 					return rest;
@@ -280,6 +292,7 @@ export function TimeGrid(p: TimeGridProps) {
 									gridColumn: `${s.col + 1} / span ${s.span}`,
 									gridRow: s.lane + 1,
 									background: s.ev.color,
+									backgroundImage: s.ev.pending ? PENDING_STRIPES : undefined,
 									color: s.ev.ink,
 								}}
 								className={`mx-0.5 flex items-center truncate px-2 font-bold font-heading text-[10px] uppercase tracking-wide sm:text-[11px] ${s.fromBefore ? "rounded-l-none" : "rounded-l-full"} ${s.intoAfter ? "rounded-r-none" : "rounded-r-full"}`}
@@ -348,7 +361,7 @@ export function TimeGrid(p: TimeGridProps) {
 									onPointerUp={onPointerUp}
 									onPointerCancel={onPointerUp}
 									onContextMenu={(e) => t.ev.draggable && e.preventDefault()}
-									title={`${t.ev.name} · ${t.ev.timeLabel}`}
+									title={`${t.ev.name} · ${t.ev.timeLabel}${t.ev.pending ? " · pending approval" : ""}`}
 									className={`absolute overflow-hidden rounded-lg px-1.5 py-1 text-[11px] leading-tight shadow-sm ring-1 ring-hc-sand select-none sm:text-xs ${live ? "z-30 opacity-90 shadow-xl ring-2 ring-hc-deep" : "z-10 hover:brightness-105"} ${t.ev.draggable ? "touch-manipulation" : ""}`}
 									style={{
 										top: start * PX_PER_MIN + 1,
@@ -356,6 +369,7 @@ export function TimeGrid(p: TimeGridProps) {
 										left: `calc(${day * colW + (lane * colW) / lanes}% + 2px)`,
 										width: `calc(${colW / lanes}% - 4px)`,
 										background: t.ev.color,
+										backgroundImage: t.ev.pending ? PENDING_STRIPES : undefined,
 										color: t.ev.ink,
 										WebkitTouchCallout: "none",
 									}}
@@ -369,6 +383,11 @@ export function TimeGrid(p: TimeGridProps) {
 											/>
 										) : null}
 									</span>
+									{t.ev.pending ? (
+										<span className="block font-semibold text-[10px] uppercase tracking-wide">
+											Pending
+										</span>
+									) : null}
 									<span className="block truncate opacity-90">
 										{live || o
 											? `${label(start)} – ${label(start + length)}`

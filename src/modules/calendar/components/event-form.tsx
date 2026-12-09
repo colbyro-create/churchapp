@@ -26,6 +26,20 @@ export type EventFormValues = {
 	count: string;
 	/** Set when editing one event of a repeating series. */
 	seriesRule?: string;
+	resourceIds: string[];
+};
+
+export type FormCalendar = {
+	id: string;
+	name: string;
+	color: string;
+	requiresApproval?: boolean;
+};
+export type FormResource = {
+	id: string;
+	name: string;
+	kind: "room" | "equipment";
+	capacity: number | null;
 };
 
 const DAY_LETTERS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -44,7 +58,10 @@ const selectClass =
 
 export function EventForm(p: {
 	initial: EventFormValues;
-	calendars: { id: string; name: string; color: string }[];
+	calendars: FormCalendar[];
+	resources?: FormResource[];
+	/** Can approve events (their events skip the approval wait). */
+	canApprove?: boolean;
 	cancelHref: string;
 }) {
 	const [state, action, pending] = useActionState<EventFormState, FormData>(
@@ -61,6 +78,7 @@ export function EventForm(p: {
 				repeat: (sv.repeat || "none") as RepeatChoice,
 				ends: sv.ends === "count" ? "count" : "until",
 				days: sv.days ? sv.days.split(",").map(Number) : [],
+				resourceIds: sv.resourceIds ? sv.resourceIds.split(",") : [],
 			}
 		: p.initial;
 	return (
@@ -71,6 +89,8 @@ export function EventForm(p: {
 			action={action}
 			pending={pending}
 			calendars={p.calendars}
+			resources={p.resources ?? []}
+			canApprove={p.canApprove ?? false}
 			cancelHref={p.cancelHref}
 		/>
 	);
@@ -81,13 +101,16 @@ function Fields(p: {
 	state: EventFormState;
 	action: (f: FormData) => void;
 	pending: boolean;
-	calendars: { id: string; name: string; color: string }[];
+	calendars: FormCalendar[];
+	resources: FormResource[];
+	canApprove: boolean;
 	cancelHref: string;
 }) {
 	const { v, state } = p;
 	const [allDay, setAllDay] = useState(v.allDay);
 	const [calId, setCalId] = useState(v.calendarId);
-	const color = p.calendars.find((c) => c.id === calId)?.color;
+	const chosen = p.calendars.find((c) => c.id === calId);
+	const color = chosen?.color;
 	const [start, setStart] = useState(v.startDate);
 	const [repeat, setRepeat] = useState<RepeatChoice>(v.repeat);
 	const [ends, setEnds] = useState(v.ends);
@@ -116,6 +139,7 @@ function Fields(p: {
 				"until",
 				"count",
 				"days",
+				"conflicts",
 			].includes(state.field ?? "") ? (
 				<p
 					className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
@@ -167,6 +191,12 @@ function Fields(p: {
 					</select>
 				</div>
 				{err("calendarId")}
+				{chosen?.requiresApproval && !p.canApprove ? (
+					<p className="text-muted-foreground text-xs">
+						This calendar needs approval — your event will show as
+						&ldquo;Pending&rdquo; until it&rsquo;s approved.
+					</p>
+				) : null}
 			</div>
 
 			<label className="flex w-fit items-center gap-2 text-sm">
@@ -379,6 +409,58 @@ function Fields(p: {
 			) : (
 				<input type="hidden" name="repeat" value="none" />
 			)}
+
+			{p.resources.length ? (
+				<fieldset className="flex flex-col gap-2">
+					<legend className="mb-1 font-medium text-sm">
+						Rooms &amp; equipment (optional)
+					</legend>
+					<div className="flex flex-wrap gap-2">
+						{p.resources.map((r) => (
+							<label key={r.id} className="cursor-pointer">
+								<input
+									type="checkbox"
+									name="resourceIds"
+									value={r.id}
+									defaultChecked={v.resourceIds.includes(r.id)}
+									className="peer sr-only"
+								/>
+								<span className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm peer-checked:border-hc-teal peer-checked:bg-hc-teal peer-checked:text-hc-deep peer-focus-visible:ring-[3px] peer-focus-visible:ring-ring/50">
+									{r.name}
+									{r.capacity ? (
+										<span className="text-xs opacity-70">· {r.capacity}</span>
+									) : null}
+								</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+			) : null}
+
+			{state.field === "conflicts" && state.conflicts?.length ? (
+				<div
+					role="alert"
+					className="flex flex-col gap-2 rounded-2xl border border-hc-coral bg-hc-coral/10 p-3 text-sm"
+				>
+					<p className="font-semibold">{state.error}</p>
+					<ul className="list-disc pl-5">
+						{state.conflicts.map((c) => (
+							<li key={c}>{c}</li>
+						))}
+					</ul>
+					<p>
+						Pick another room or time — or, if you've worked it out with them:
+					</p>
+					<label className="flex w-fit items-center gap-2 font-medium">
+						<input
+							type="checkbox"
+							name="allowConflicts"
+							className="size-4 accent-[var(--color-hc-coral)]"
+						/>
+						Book anyway
+					</label>
+				</div>
+			) : null}
 
 			<div className="flex flex-col gap-1">
 				<label htmlFor="ev-loc" className="font-medium text-sm">

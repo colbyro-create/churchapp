@@ -142,6 +142,35 @@ export async function seedDatabase(
 		});
 	}
 
+	// ─── Calendars (docs/07 § 1B) ─────────────────────────────────────────
+	const calendarSpecs = [
+		{
+			id: "seed-calendar-services",
+			name: "Services",
+			color: "#0197B2",
+			sortOrder: 1,
+		},
+		{
+			id: "seed-calendar-church",
+			name: "Church-wide",
+			color: "#F5B841",
+			sortOrder: 2,
+		},
+		{
+			id: "seed-calendar-ministries",
+			name: "Ministries & groups",
+			color: "#F26B4F",
+			sortOrder: 3,
+		},
+	];
+	for (const c of calendarSpecs) {
+		await db.calendar.upsert({
+			where: { name: c.name },
+			update: {},
+			create: c,
+		});
+	}
+
 	// ─── Team Positions ───────────────────────────────────────────────────
 	const positionSpecs = [
 		{ slug: "worship-leader", name: "Worship Leader" },

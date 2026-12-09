@@ -57,6 +57,8 @@ export type Permission =
 	| "event.create"
 	| "event.update"
 	| "event.delete"
+	| "calendar.view"
+	| "calendar.manage"
 	| "serviceplan.read"
 	| "serviceplan.create"
 	| "serviceplan.update"
@@ -191,6 +193,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"event.create": true,
 		"event.update": true,
 		"event.delete": true,
+		"calendar.view": true,
+		"calendar.manage": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -234,6 +238,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"event.create": true,
 		"event.update": true,
 		"event.delete": true,
+		"calendar.view": true,
+		"calendar.manage": true,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -276,6 +282,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"event.create": true,
 		"event.update": true,
 		"event.delete": false,
+		"calendar.view": true,
+		"calendar.manage": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -323,6 +331,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"event.create": grant("calendar", "edit"),
 		"event.update": grant("calendar", "edit"),
 		"event.delete": grant("calendar", "manage"),
+		"calendar.view": grant("calendar", "view"),
+		"calendar.manage": grant("calendar", "manage"),
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -365,6 +375,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"event.create": false,
 		"event.update": false,
 		"event.delete": false,
+		"calendar.view": grant("calendar", "view"),
+		"calendar.manage": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -407,6 +419,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"event.create": false,
 		"event.update": false,
 		"event.delete": false,
+		"calendar.view": false,
+		"calendar.manage": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,
 		"serviceplan.update": false,

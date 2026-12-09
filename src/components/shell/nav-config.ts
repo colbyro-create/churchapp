@@ -46,6 +46,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		description: "Events, rooms and approvals",
 		icon: CalendarDays,
 		chip: "bg-hc-teal text-white",
+		href: "/calendar",
 	},
 	{
 		key: "check-ins",
@@ -121,6 +122,7 @@ export const PAGE_TITLES: {
 	{ prefix: "/people", title: "People", icon: Users },
 	{ prefix: "/households", title: "People", icon: Users },
 	{ prefix: "/services", title: "Services", icon: Music },
+	{ prefix: "/calendar", title: "Calendar", icon: CalendarDays },
 	{ prefix: "/admin", title: "Account settings", icon: Settings },
 	{ prefix: "/", title: "My Dashboard", icon: LayoutDashboard },
 ];
@@ -136,9 +138,14 @@ export function titleForPath(pathname: string) {
 export function isActive(href: string, pathname: string): boolean {
 	if (href === "/") return pathname === "/";
 	if (href === "/browse") {
-		return ["/browse", "/people", "/households", "/services", "/admin"].some(
-			(p) => pathname.startsWith(p),
-		);
+		return [
+			"/browse",
+			"/people",
+			"/households",
+			"/services",
+			"/calendar",
+			"/admin",
+		].some((p) => pathname.startsWith(p));
 	}
 	return pathname.startsWith(href);
 }

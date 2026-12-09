@@ -12,6 +12,7 @@ export default async function BrowsePage() {
 	const allowed: Record<string, boolean> = {
 		// No resource → true only with directory-wide / module-wide access.
 		people: can(user, "people.read"),
+		calendar: can(user, "calendar.view"),
 		services: can(user, "serviceplan.read"),
 		account: user.role === "admin",
 	};

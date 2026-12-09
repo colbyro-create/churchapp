@@ -92,6 +92,8 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `event.read` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | `event.create` / `event.update` | ✅ | ✅ | ✅ | G:calendar edit | ❌ | ❌ | |
 | `event.delete` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | |
+| `calendar.view` | ✅ | ✅ | ✅ | G:calendar view | G:calendar view | ❌ | Open `/calendar`, list events, download share images. Members get the congregation app later. |
+| `calendar.manage` | ✅ | ✅ | ❌ | G:calendar manage | ❌ | ❌ | Add, rename, recolor, archive calendars. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

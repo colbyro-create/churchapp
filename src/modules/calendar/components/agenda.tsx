@@ -1,0 +1,90 @@
+// List view: each day of the month that has something on it.
+
+import Link from "next/link";
+import { inkOn } from "../colors";
+import { daysCovered, dayTitle, type Ymd } from "../grid";
+import type { CalendarEvent } from "../queries";
+import { describeTiming } from "../timing";
+import { eventHref } from "./month-grid";
+
+export function Agenda(p: {
+	year: number;
+	month: number;
+	today: Ymd;
+	tz: string;
+	events: CalendarEvent[];
+}) {
+	const prefix = `${p.year}-${String(p.month).padStart(2, "0")}`;
+	const byDay = new Map<Ymd, CalendarEvent[]>();
+	for (const e of p.events) {
+		// A multi-day event shows once: on its first day in this month.
+		const d = daysCovered(e, p.tz).find((x) => x.startsWith(prefix));
+		if (d) byDay.set(d, [...(byDay.get(d) ?? []), e]);
+	}
+	const days = [...byDay.keys()].sort();
+	if (days.length === 0) {
+		return (
+			<p className="rounded-3xl border border-dashed p-10 text-center text-muted-foreground text-sm">
+				Nothing on the calendar this month.
+			</p>
+		);
+	}
+	return (
+		<ol className="flex flex-col gap-3">
+			{days.map((d) => {
+				const [weekday, rest] = dayTitle(d).split(", ");
+				const isToday = d === p.today;
+				return (
+					<li
+						key={d}
+						id={`d-${d}`}
+						className="flex scroll-mt-24 gap-3 rounded-3xl bg-hc-sand p-3 text-hc-deep shadow-sm sm:gap-4 sm:p-4"
+					>
+						<div className="flex w-14 shrink-0 flex-col items-center pt-0.5 sm:w-16">
+							<span className="font-bold font-heading text-[11px] text-hc-teal-dark uppercase tracking-widest">
+								{weekday.slice(0, 3)}
+							</span>
+							<span
+								className={`mt-0.5 flex size-10 items-center justify-center rounded-full font-extrabold font-heading text-xl ${isToday ? "bg-hc-coral" : ""}`}
+							>
+								{Number(d.slice(8))}
+							</span>
+							<span className="sr-only">{rest}</span>
+						</div>
+						<ul className="flex min-w-0 flex-1 flex-col gap-2">
+							{(byDay.get(d) ?? []).map((e) => (
+								<li key={e.id}>
+									<Link
+										href={eventHref(e)}
+										className="flex items-stretch overflow-hidden rounded-2xl bg-white/70 transition hover:bg-white"
+									>
+										<span
+											aria-hidden="true"
+											className="w-2 shrink-0"
+											style={{ background: e.color }}
+										/>
+										<span className="flex min-w-0 flex-1 flex-col px-3 py-2">
+											<span className="truncate font-bold font-heading">
+												{e.name}
+											</span>
+											<span className="text-hc-deep/70 text-sm">
+												{describeTiming(e, p.tz)}
+												{e.location ? ` · ${e.location}` : ""}
+											</span>
+										</span>
+										<span
+											className="m-2 hidden self-center rounded-full px-2.5 py-0.5 font-semibold text-xs sm:inline"
+											style={{ background: e.color, color: inkOn(e.color) }}
+										>
+											{e.calendarName}
+										</span>
+									</Link>
+								</li>
+							))}
+						</ul>
+					</li>
+				);
+			})}
+		</ol>
+	);
+}

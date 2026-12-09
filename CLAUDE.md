@@ -170,6 +170,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Step 6 (stats & dashboard):** `src/modules/stats/` (pure `compute.ts`, `getPeopleStats`, bar components); `/people/stats`; `/people?missing=<field>`; Home "Church at a glance" + anniversaries; perm `people.stats`. See docs/07 § 26.
 
+**Step 7 part 1 (calendar):** `calendars` table + `events.calendar_id/all_day`; `src/modules/calendar/` (pure `grid/timing/layout`, Google-style month + list views, sand card); `/calendar`, `/calendar/calendars`, `/calendar/share` (PNG share images via `next/og` at `/calendar/share/image`); perms `calendar.view/manage`. See docs/07 § 27.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

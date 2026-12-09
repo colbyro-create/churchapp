@@ -321,12 +321,20 @@ model Event {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
   deletedAt       DateTime? @map("deleted_at")
+  /// Which calendar it's on (docs/07 § 1B). Services made before calendars
+  /// existed have none and show on the built-in "Services" color.
+  calendarId      String?   @map("calendar_id")
+  /// All-day events: startsAt/endsAt are midnight (campus time) of the first
+  /// day / day after the last day.
+  allDay          Boolean   @default(false) @map("all_day")
 
   campus      Campus       @relation(fields: [campusId], references: [id])
   createdBy   User         @relation("EventCreator", fields: [createdByUserId], references: [id])
+  calendar    Calendar?    @relation(fields: [calendarId], references: [id])
   servicePlan ServicePlan?
 
   @@index([campusId, startsAt])
+  @@index([calendarId, startsAt])
   @@index([eventType])
   @@index([startsAt])
   @@index([deletedAt])
@@ -673,4 +681,22 @@ model CustomFieldValue {
   @@id([personId, fieldId])
   @@index([fieldId])
   @@map("custom_field_values")
+}
+
+// A colored calendar events belong to ("Church-wide", "Youth", "Facilities").
+// Config entity: archived via isActive. `requiresApproval` is used by
+// Step 8 (approvals); stored now so admins can set it up front.
+model Calendar {
+  id               String   @id @default(cuid())
+  name             String   @unique
+  /// Hex color, e.g. "#0197B2".
+  color            String
+  requiresApproval Boolean  @default(false) @map("requires_approval")
+  sortOrder        Int      @default(0) @map("sort_order")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  events Event[]
+
+  @@map("calendars")
 }

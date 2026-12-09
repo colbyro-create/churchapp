@@ -73,6 +73,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.create": true,
 		"event.update": true,
 		"event.delete": true,
+		"calendar.view": true,
+		"calendar.manage": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -114,6 +116,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.create": true,
 		"event.update": true,
 		"event.delete": true,
+		"calendar.view": true,
+		"calendar.manage": true,
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -155,6 +159,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.create": true,
 		"event.update": true,
 		"event.delete": false,
+		"calendar.view": true,
+		"calendar.manage": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -196,6 +202,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.create": "scoped",
 		"event.update": "scoped",
 		"event.delete": "scoped",
+		"calendar.view": "scoped",
+		"calendar.manage": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -237,6 +245,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.create": false,
 		"event.update": false,
 		"event.delete": false,
+		"calendar.view": "scoped",
+		"calendar.manage": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -278,6 +288,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"event.create": false,
 		"event.update": false,
 		"event.delete": false,
+		"calendar.view": false,
+		"calendar.manage": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -715,5 +727,21 @@ describe("people.stats — leaders need People: view", () => {
 				"people.stats",
 			),
 		).toBe(false);
+	});
+});
+
+describe("calendar — leaders/volunteers need a Calendar grant", () => {
+	it("leader: view sees the calendar, manage edits calendars", () => {
+		const viewer = fixtureUser("leader", { grants: { calendar: "view" } });
+		expect(can(viewer, "calendar.view")).toBe(true);
+		expect(can(viewer, "calendar.manage")).toBe(false);
+		const manager = fixtureUser("leader", { grants: { calendar: "manage" } });
+		expect(can(manager, "calendar.manage")).toBe(true);
+		expect(can(fixtureUser("leader"), "calendar.view")).toBe(false);
+	});
+	it("volunteers can view with a grant but never manage", () => {
+		const vol = fixtureUser("volunteer", { grants: { calendar: "manage" } });
+		expect(can(vol, "calendar.view")).toBe(true);
+		expect(can(vol, "calendar.manage")).toBe(false);
 	});
 });

@@ -54,6 +54,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
+		"notes.staff": true,
+		"notes.leaders": true,
+		"notes.delete_any": true,
 		"campus.read": true,
 		"campus.manage": true,
 		"event.read": true,
@@ -82,6 +85,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
+		"notes.staff": true,
+		"notes.leaders": true,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -110,6 +116,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"household.read": true,
 		"household.manage": true,
 		"household.family_edit": true,
+		"notes.staff": false,
+		"notes.leaders": false,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -138,6 +147,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"household.read": "scoped",
 		"household.manage": "scoped",
 		"household.family_edit": "scoped",
+		"notes.staff": false,
+		"notes.leaders": "scoped",
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -166,6 +178,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"household.read": "scoped",
 		"household.manage": false,
 		"household.family_edit": "scoped",
+		"notes.staff": false,
+		"notes.leaders": false,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -194,6 +209,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"household.read": "scoped",
 		"household.manage": false,
 		"household.family_edit": "scoped",
+		"notes.staff": false,
+		"notes.leaders": false,
+		"notes.delete_any": false,
 		"campus.read": true,
 		"campus.manage": false,
 		"event.read": true,
@@ -551,4 +569,33 @@ describe("household.family_edit — adults in the household", () => {
 			).toBe(false);
 		});
 	}
+});
+
+describe("notes.leaders — leaders need People: manage", () => {
+	it("leader with People: manage → allowed", () => {
+		expect(
+			can(
+				fixtureUser("leader", { grants: { people: "manage" } }),
+				"notes.leaders",
+			),
+		).toBe(true);
+	});
+	for (const level of ["view", "edit"] as const) {
+		it(`leader with People: ${level} → denied`, () => {
+			expect(
+				can(
+					fixtureUser("leader", { grants: { people: level } }),
+					"notes.leaders",
+				),
+			).toBe(false);
+		});
+	}
+	it("volunteer with People: manage → denied (volunteers never see notes)", () => {
+		expect(
+			can(
+				fixtureUser("volunteer", { grants: { people: "manage" } }),
+				"notes.leaders",
+			),
+		).toBe(false);
+	});
 });

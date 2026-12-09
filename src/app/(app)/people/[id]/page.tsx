@@ -10,6 +10,8 @@ import {
 	ADULT_HOUSEHOLD_ROLES,
 	HOUSEHOLD_ROLE_LABEL,
 } from "@/modules/households/schema";
+import { NotesCard } from "@/modules/notes/components/notes-card";
+import { listPersonNotes } from "@/modules/notes/queries";
 import { DeletePersonButton } from "@/modules/people/components/delete-person-button";
 import {
 	addressLines,
@@ -63,6 +65,8 @@ export default async function PersonDetailPage({
 	const user = await getCurrentUser();
 	const person = await getPerson(user, id);
 	if (!person) notFound();
+	// Logs a view in the audit trail whenever notes are shown.
+	const notes = await listPersonNotes(user, person.id);
 
 	const familyResource = person.household
 		? {
@@ -306,6 +310,7 @@ export default async function PersonDetailPage({
 					</form>
 				</section>
 			) : null}
+			{notes ? <NotesCard personId={person.id} view={notes} /> : null}
 		</main>
 	);
 }

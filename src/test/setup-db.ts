@@ -24,6 +24,7 @@ const TABLES = [
 	"household_members",
 	"invites",
 	"module_grants",
+	"person_notes",
 	"service_plan_assignments",
 	"service_plan_items",
 	"service_plans",

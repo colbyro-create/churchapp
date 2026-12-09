@@ -8,6 +8,7 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { audit } from "@/lib/audit/log";
+import { claimPersonForUser } from "@/lib/auth/claim-person";
 import { UnauthorizedError } from "@/lib/auth/errors";
 import { pickPendingInvite } from "@/lib/auth/invites";
 import { db } from "@/lib/db";
@@ -58,6 +59,8 @@ export async function provisionUserFromAuth<S extends Prisma.UserSelect>(
 			},
 			tx,
 		);
+		// Link their imported Person record (or create one) — docs/07 § 21.
+		await claimPersonForUser(tx, created.id, now);
 		return tx.user.findUniqueOrThrow({
 			where: { id: created.id },
 			select,

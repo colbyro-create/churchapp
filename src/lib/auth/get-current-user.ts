@@ -24,6 +24,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { audit } from "@/lib/audit/log";
 import { decideAuthLink } from "@/lib/auth/auth-link";
+import { claimPersonForUser } from "@/lib/auth/claim-person";
 import { UnauthorizedError } from "@/lib/auth/errors";
 import { isMfaEnforced, mfaStep, TWO_STEP_PATH } from "@/lib/auth/mfa";
 import { provisionUserFromAuth } from "@/lib/auth/provision-user";
@@ -200,6 +201,21 @@ async function resolveSupabaseBackedUser(opts: {
 		);
 	} else {
 		throw new UnauthorizedError();
+	}
+
+	// Accounts made before their record was imported (or linked by hand
+	// earlier) get linked on a later sign-in. No-op once linked — docs/07 § 21.
+	if (!row.person) {
+		const userId = row.id;
+		const personId = await db.$transaction((tx) =>
+			claimPersonForUser(tx, userId),
+		);
+		if (personId) {
+			row = await db.user.findUniqueOrThrow({
+				where: { id: userId },
+				select: USER_SELECT,
+			});
+		}
 	}
 
 	// Two-step verification gate (docs/07 § 3.2): admins/staff without a

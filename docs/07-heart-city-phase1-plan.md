@@ -354,3 +354,11 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Not imported:** medical notes, notes, photos. Membership text is matched to our statuses (Visitor / Member / Serve Team).
 - **Audit:** one `people.imported` entry per batch with counts.
 - **Before a real import:** move Supabase Free → Pro (backups).
+
+## 21. Step 5 part 2 — accounts find their own record (Dec 10, 2026)
+
+- When someone signs in with a confirmed email, their account is linked to the **one adult Person record** with that email (`src/lib/auth/person-claim.ts` rules, `claim-person.ts` applies them). Blank account names are filled in from the record. Audit: `person.claimed`.
+- **Never a child's record:** people 18 and under, or listed as a child in a household, are never claimed, even when the family shares one email.
+- **Two adults sharing one email** (a couple): left unlinked on purpose, so nobody sees someone else's profile. Staff link it by hand (later step) or give each person their own email in the record.
+- **No record yet:** a new Person is created only when we know the person's name (`person.created_on_signup`); otherwise the account stays unlinked.
+- Runs on the first sign-in and again on later visits while the account has no record, so importing after someone signed up still links them.

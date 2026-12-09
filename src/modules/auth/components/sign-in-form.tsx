@@ -15,6 +15,13 @@ const IDLE: AuthFormState = { status: "idle" };
 
 type Mode = "password" | "code" | "reset";
 
+/**
+ * Supabase's built-in email sender can't use our template, so its emails hold
+ * only a link (no 6-digit code). Turn this on (NEXT_PUBLIC_EMAIL_CODES=on)
+ * once our own sender (Resend) is connected and the templates show the code.
+ */
+const EMAIL_CODES = process.env.NEXT_PUBLIC_EMAIL_CODES === "on";
+
 const inputClass = "h-11 rounded-xl px-3.5";
 
 function ErrorNote({ message }: { message?: string }) {
@@ -120,9 +127,15 @@ export function SignInForm({ next }: { next?: string }) {
 			<form action={codeAction} className="flex flex-col gap-4" noValidate>
 				<input type="hidden" name="next" value={next ?? ""} />
 				<div className="flex flex-col gap-1 text-center">
-					<h2 className="font-bold text-xl">Sign in with an email code</h2>
+					<h2 className="font-bold text-xl">
+						{EMAIL_CODES
+							? "Sign in with an email code"
+							: "Sign in with an email link"}
+					</h2>
 					<p className="text-muted-foreground text-sm">
-						We&rsquo;ll email you a one-time code. No password needed.
+						{EMAIL_CODES
+							? "We\u2019ll email you a one-time code. No password needed."
+							: "We\u2019ll email you a sign-in link. Open it on this same device, in this same browser."}
 					</p>
 				</div>
 				<EmailField autoFocus />
@@ -134,7 +147,11 @@ export function SignInForm({ next }: { next?: string }) {
 					disabled={codePending}
 					className="h-11 rounded-full font-semibold text-base"
 				>
-					{codePending ? "One moment…" : "Email me a code"}
+					{codePending
+						? "One moment…"
+						: EMAIL_CODES
+							? "Email me a code"
+							: "Email me a link"}
 				</Button>
 				<Button
 					type="button"
@@ -194,7 +211,7 @@ export function SignInForm({ next }: { next?: string }) {
 				onClick={() => setMode("code")}
 				className="h-11 rounded-full"
 			>
-				Email me a sign-in code
+				{EMAIL_CODES ? "Email me a sign-in code" : "Email me a sign-in link"}
 			</Button>
 		</form>
 	);
@@ -206,6 +223,32 @@ export function SignInForm({ next }: { next?: string }) {
  */
 function CodeStep({ email, next }: { email: string; next?: string }) {
 	const [state, action, pending] = useActionState(verifyEmailCodeAction, IDLE);
+	if (!EMAIL_CODES) {
+		return (
+			<div className="flex flex-col gap-5">
+				<div className="flex flex-col gap-1.5 text-center">
+					<h2 className="font-bold text-xl">Check your email</h2>
+					<p className="text-muted-foreground text-sm">
+						We sent a sign-in link to{" "}
+						<span className="font-medium text-foreground">{email}</span>. It can
+						take a minute — check spam too.
+					</p>
+					<p className="text-muted-foreground text-sm">
+						Open the link on this same device, in this same browser. If you use
+						the app from your home screen, a password is easier: sign in once,
+						then set one from your account menu.
+					</p>
+				</div>
+				<Button
+					type="button"
+					variant="ghost"
+					onClick={() => window.location.reload()}
+				>
+					Use a different email
+				</Button>
+			</div>
+		);
+	}
 	return (
 		<div className="flex flex-col gap-5">
 			<div className="flex flex-col gap-1.5 text-center">

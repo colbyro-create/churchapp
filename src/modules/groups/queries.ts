@@ -120,6 +120,10 @@ export type GroupCard = {
 	contactEmail: string | null;
 	showLeaders: boolean;
 	showSchedule: boolean;
+	reminderDaysBefore: number | null;
+	askRsvp: boolean;
+	allowGuests: boolean;
+	attendanceReminder: boolean;
 	/** Taking people right now (closed / past date / full taken into account). */
 	enrollment: Enrollment;
 	memberCount: number;
@@ -153,6 +157,10 @@ const cardSelect = {
 	contactEmail: true,
 	showLeaders: true,
 	showSchedule: true,
+	reminderDaysBefore: true,
+	askRsvp: true,
+	allowGuests: true,
+	attendanceReminder: true,
 	groupType: { select: { id: true, name: true } },
 	tags: {
 		select: { tag: { select: { id: true, category: true, name: true } } },
@@ -211,6 +219,10 @@ function toCard(g: CardRow, todayKey: string): GroupCard {
 		contactEmail: g.contactEmail,
 		showLeaders: g.showLeaders,
 		showSchedule: g.showSchedule,
+		reminderDaysBefore: g.reminderDaysBefore,
+		askRsvp: g.askRsvp,
+		allowGuests: g.allowGuests,
+		attendanceReminder: g.attendanceReminder,
 		enrollment: enrollment(
 			{ joinMode: g.joinMode, autoCloseOn, closeAtCount: g.closeAtCount },
 			active.length,

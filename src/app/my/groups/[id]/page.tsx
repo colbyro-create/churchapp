@@ -10,14 +10,17 @@ import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { signedImageUrl } from "@/lib/storage/image-url";
+import { getChurchPlace } from "@/modules/calendar/queries";
 import {
 	joinGroupFormAction,
 	leaveGroupFormAction,
 } from "@/modules/groups/actions";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { EventList } from "@/modules/groups/components/event-views";
 import { LeaderGroupForm } from "@/modules/groups/components/group-form";
 import { StatusBadge } from "@/modules/groups/components/member-ui";
 import { RequestList, RosterList } from "@/modules/groups/components/roster";
+import { listGroupEvents } from "@/modules/groups/event-queries";
 import { getGroupForMember } from "@/modules/groups/queries";
 
 export const metadata: Metadata = { title: "Group" };
@@ -36,6 +39,10 @@ export default async function MyGroupPage({
 	const g = await getGroupForMember(user, id);
 	if (!g) notFound();
 	const imageUrl = await signedImageUrl(g.imageKey);
+	const [events, { timezone }] = await Promise.all([
+		listGroupEvents(user, g.id),
+		getChurchPlace(),
+	]);
 	const back = `/my/groups/${g.id}`;
 	const canJoin = g.family.filter((f) => f.status === null);
 	const joined = g.family.filter((f) => f.status !== null);
@@ -281,6 +288,25 @@ export default async function MyGroupPage({
 					can&rsquo;t join groups here. The church office can link it for you.
 				</p>
 			)}
+
+			{events ? (
+				<section className="hc-card flex flex-col gap-2 p-5">
+					<div className="flex items-end justify-between gap-3">
+						<h2 className="font-extrabold font-heading text-lg">Coming up</h2>
+						<Link
+							href={`${back}/events`}
+							className="font-semibold text-hc-teal-dark text-sm hover:underline"
+						>
+							{events.canLead ? "Plan & attendance" : "All events"}
+						</Link>
+					</div>
+					<EventList
+						events={events.upcoming.slice(0, 3)}
+						base={back}
+						timezone={timezone}
+					/>
+				</section>
+			) : null}
 
 			{g.canLead && (g.requests.length > 0 || g.hiddenRequests > 0) ? (
 				<section className="hc-card flex flex-col gap-2 p-5">

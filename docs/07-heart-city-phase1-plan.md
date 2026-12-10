@@ -559,3 +559,45 @@ The pastor asked for Planning Center's group layout and settings. This is the fi
 
 **Next PRs:** group events (RSVPs, guests, reminder emails, meeting schedule defaults) and attendance (leader reminders, Attendance report); Resources (files and links); group chat; Automations.
 
+
+## 39. Group events, RSVPs, reminders + attendance (Dec 10, 2026)
+
+The second Planning Center groups PR. **Decided (pastor, Dec 10):** group meetings are **separate from the church calendar**. Only the group, its families and leader-app viewers with Groups access see them. They never show on `/calendar`, `/events` or the feeds.
+
+**Data.**
+- New tables `group_events`, `group_event_rsvps` (yes / maybe / no + guests) and `group_event_attendance` (attended true/false per person), all with RLS on.
+- Event defaults on `groups`: `reminder_days_before`, `ask_rsvp`, `allow_guests`, `attendance_reminder`.
+- Migration `20261226000000_group_events`.
+
+**Pure rules** are in `src/modules/groups/events-rules.ts`:
+- `meetingDates`: monthly means the same nth weekday, and months without one are skipped.
+- `rsvpCounts`, `reminderDue`, `attendanceNudgeDue` (within 7 days after the meeting) and `attendanceRate`.
+
+**Who does what.** No new permissions; the existing ones carry it.
+- **Plan, edit, cancel or delete events and take attendance:** `group.lead`, meaning the group's own leaders plus Groups edit/manage, admin and staff.
+- **Default reminder, RSVP and guest settings:** `group.edit`, under Settings → Event defaults.
+- **RSVP:** `group.join`, for yourself or a child in your family. Only active members can answer, and only before the event starts. Guests are counted only when the event allows them.
+- **Attendance:** only after the event starts. A leader who can't see children leaves their rows untouched.
+- **Audited:** `group.event_created/updated/canceled/restored/deleted`, `group.events_added` and `group.attendance_taken`.
+
+**Leader app.** The **Events** and **Attendance** tabs are now live.
+- **Events tab:**
+  - **Add the next N meetings** from the group's schedule. Dates that already have an event at that time are skipped.
+  - **New event**.
+  - Upcoming and past meetings.
+- **Event page:** RSVP counts, the attendance list (people who said yes start ticked), a visitor count, Edit, and Cancel or Delete.
+- **Attendance report:** the last 12 meetings, average attendance, the average share of members who came, and a per-person list showing the fewest visits first.
+
+**Members app.**
+- `/my/groups/[id]` shows "Coming up" to people in the group.
+- `/my/groups/[id]/events` and `/events/[eventId]` let members answer Yes, Maybe or No for themselves and their children.
+- Group leaders plan meetings and take attendance there too.
+
+**Emails.**
+- `GET /api/cron/group-reminders` runs every day at 14:17 UTC (`vercel.json`) and calls `runGroupReminders`:
+  - an RSVP reminder N days before the event to members with an email;
+  - an attendance nudge to the leaders after a meeting with no attendance taken.
+- Each email is sent once: the row is claimed before sending.
+- The route needs `CRON_SECRET` in Vercel (Vercel sends it as a Bearer token) and sends nothing until `RESEND_API_KEY` is set.
+
+**Still to come:** Resources (files and links), group chat (safety questions first, especially for youth groups) and Automations.

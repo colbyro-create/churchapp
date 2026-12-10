@@ -216,3 +216,61 @@ export const setGroupTagsSchema = z.object({
 	groupId: id,
 	tagIds: z.array(id).max(50),
 });
+
+// ─── Group events (docs/07 § 39) ───────────────────────────────────────────
+
+export const REMINDER_CHOICES = [1, 2, 3, 7] as const;
+
+const reminderDays = optional(z.coerce.number().int().min(0).max(14));
+
+export const eventDefaultsSchema = z.object({
+	id,
+	reminderDaysBefore: reminderDays,
+	askRsvp: checkbox,
+	allowGuests: checkbox,
+	attendanceReminder: checkbox,
+});
+
+export const groupEventSchema = z
+	.object({
+		groupId: id,
+		id: optional(id),
+		name: z.string().trim().min(1, "Give it a name.").max(120),
+		description: optional(z.string().trim().max(2000)),
+		date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date."),
+		start: time,
+		end: time,
+		location: optional(z.string().trim().max(200)),
+		askRsvp: checkbox,
+		allowGuests: checkbox,
+		reminderDaysBefore: reminderDays,
+	})
+	.refine((v) => v.end > v.start, {
+		path: ["end"],
+		message: "End after it starts.",
+	});
+
+export const addMeetingsSchema = z.object({
+	groupId: id,
+	count: z.coerce.number().int().min(1).max(12),
+});
+
+export const eventIdSchema = z.object({ eventId: id });
+
+export const cancelEventSchema = z.object({
+	eventId: id,
+	canceled: z.boolean(),
+});
+
+export const rsvpSchema = z.object({
+	eventId: id,
+	personId: id,
+	response: z.enum(["yes", "maybe", "no"]),
+	guests: z.coerce.number().int().min(0).max(10).default(0),
+});
+
+export const attendanceSchema = z.object({
+	eventId: id,
+	presentPersonIds: z.array(id).max(500),
+	visitorCount: z.coerce.number().int().min(0).max(500).default(0),
+});

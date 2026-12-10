@@ -21,7 +21,7 @@ export function MemberGroupCard({
 	group: FinderGroup;
 	imageUrl: string | null | undefined;
 }) {
-	const meta = [g.schedule, g.location].filter(Boolean).join(" · ");
+	const meta = [g.scheduleText, g.location].filter(Boolean).join(" · ");
 	return (
 		<Link
 			href={`/my/groups/${g.id}`}
@@ -56,7 +56,7 @@ export function MemberGroupCard({
 						<span className="mt-auto pt-1">
 							<StatusBadge status={g.myStatus} />
 						</span>
-					) : g.joinMode === "closed" ? (
+					) : !g.enrollment.open ? (
 						<span className="mt-auto pt-1">
 							<Badge tone="muted">Full for now</Badge>
 						</span>

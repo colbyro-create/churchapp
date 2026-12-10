@@ -2,6 +2,7 @@
 // "Find a group" sorted by type. Pictures show when a leader added one.
 
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { signedImageUrls } from "@/lib/storage/image-url";
 import { Section } from "@/modules/congregation/components/ui";
@@ -9,6 +10,7 @@ import { MemberGroupCard } from "@/modules/groups/components/member-ui";
 import {
 	type FinderGroup,
 	listFinderGroups,
+	listFinderTags,
 	listMyGroups,
 } from "@/modules/groups/queries";
 
@@ -26,14 +28,22 @@ function byType(groups: FinderGroup[]) {
 	);
 }
 
-export default async function MyGroupsPage() {
+export default async function MyGroupsPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ tag?: string }>;
+}) {
+	const { tag } = await searchParams;
 	const user = await getCurrentUser();
-	const [mine, finder] = await Promise.all([
+	const [mine, finder, tags] = await Promise.all([
 		listMyGroups(user),
-		listFinderGroups(user),
+		listFinderGroups(user, { tagId: tag }),
+		listFinderTags(),
 	]);
+	const activeTag = tags.find((t) => t.id === tag) ?? null;
 	const mineIds = new Set(mine.map((g) => g.id));
-	const others = finder.filter((g) => !mineIds.has(g.id));
+	// With a tag picked, show every matching group (yours too).
+	const others = activeTag ? finder : finder.filter((g) => !mineIds.has(g.id));
 	const pictures = await signedImageUrls(
 		[...mine, ...others].map((g) => g.imageKey),
 	);
@@ -53,7 +63,7 @@ export default async function MyGroupsPage() {
 				</p>
 			</header>
 
-			{mine.length > 0 ? (
+			{mine.length > 0 && !activeTag ? (
 				<Section title="My groups">
 					<ul className="grid gap-3 sm:grid-cols-2">
 						{mine.map((g) => (
@@ -65,11 +75,38 @@ export default async function MyGroupsPage() {
 				</Section>
 			) : null}
 
+			{tags.length > 0 ? (
+				<nav aria-label="Filter by tag" className="-mx-4 overflow-x-auto px-4">
+					<ul className="flex gap-2 pb-1">
+						<li>
+							<Link
+								href="/my/groups"
+								className={`block whitespace-nowrap rounded-xl px-3 py-1.5 font-semibold text-sm ${activeTag ? "hc-card" : "bg-hc-deep text-white"}`}
+							>
+								All
+							</Link>
+						</li>
+						{tags.map((t) => (
+							<li key={t.id}>
+								<Link
+									href={`/my/groups?tag=${t.id}`}
+									className={`block whitespace-nowrap rounded-xl px-3 py-1.5 font-semibold text-sm ${activeTag?.id === t.id ? "bg-hc-deep text-white" : "hc-card"}`}
+								>
+									{t.label}
+								</Link>
+							</li>
+						))}
+					</ul>
+				</nav>
+			) : null}
+
 			{others.length === 0 ? (
 				<p className="hc-card p-8 text-center text-muted-foreground">
-					{mine.length > 0
-						? "You're in every group we list right now."
-						: "No groups are listed yet — check back soon."}
+					{activeTag
+						? "No groups with that tag right now."
+						: mine.length > 0
+							? "You're in every group we list right now."
+							: "No groups are listed yet — check back soon."}
 				</p>
 			) : (
 				byType(others).map(([type, list]) => (

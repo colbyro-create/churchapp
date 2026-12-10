@@ -3,7 +3,7 @@
 // for the group's own leaders: requests, remove people, edit details.
 // Pictures are changed only in the leader app.
 
-import { CalendarClock, MapPin, UserRound } from "lucide-react";
+import { CalendarClock, Mail, MapPin, UserRound, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,7 +15,7 @@ import {
 	leaveGroupFormAction,
 } from "@/modules/groups/actions";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
-import { GroupForm } from "@/modules/groups/components/group-form";
+import { LeaderGroupForm } from "@/modules/groups/components/group-form";
 import { StatusBadge } from "@/modules/groups/components/member-ui";
 import { RequestList, RosterList } from "@/modules/groups/components/roster";
 import { getGroupForMember } from "@/modules/groups/queries";
@@ -39,7 +39,12 @@ export default async function MyGroupPage({
 	const back = `/my/groups/${g.id}`;
 	const canJoin = g.family.filter((f) => f.status === null);
 	const joined = g.family.filter((f) => f.status !== null);
-	const askFirst = g.joinMode === "request";
+	const askFirst = g.enrollment.open && g.enrollment.mode === "request";
+	const closedText =
+		g.closedMessage ||
+		(!g.enrollment.open && g.enrollment.reason === "full"
+			? "This group is full right now."
+			: "This group isn't taking new people right now.");
 
 	return (
 		<main className="flex flex-col gap-6">
@@ -85,34 +90,95 @@ export default async function MyGroupPage({
 						<StatusBadge status={g.myStatus} />
 					</div>
 					<dl className="flex flex-col gap-1.5 text-sm">
-						{g.schedule ? (
+						{g.scheduleText ? (
 							<div className="flex items-center gap-2">
 								<CalendarClock
-									className="size-4 text-hc-teal-dark"
+									className="size-4 shrink-0 text-hc-teal-dark"
 									aria-label="When"
 								/>
-								<dd>{g.schedule}</dd>
+								<dd>{g.scheduleText}</dd>
 							</div>
 						) : null}
-						{g.location ? (
+						{g.locationType === "virtual" ? (
 							<div className="flex items-center gap-2">
-								<MapPin
-									className="size-4 text-hc-teal-dark"
+								<Video
+									className="size-4 shrink-0 text-hc-teal-dark"
 									aria-label="Where"
 								/>
-								<dd>{g.location}</dd>
+								<dd>
+									{g.virtualUrl ? (
+										<a
+											href={g.virtualUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="font-semibold text-hc-teal-dark hover:underline"
+										>
+											Join online
+										</a>
+									) : (
+										(g.location ?? "Online")
+									)}
+								</dd>
+							</div>
+						) : g.location || g.address ? (
+							<div className="flex items-start gap-2">
+								<MapPin
+									className="mt-0.5 size-4 shrink-0 text-hc-teal-dark"
+									aria-label="Where"
+								/>
+								<dd>
+									{g.location}
+									{g.address ? (
+										<a
+											href={`https://maps.apple.com/?q=${encodeURIComponent(g.address)}`}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="block text-hc-teal-dark hover:underline"
+										>
+											{g.address}
+										</a>
+									) : null}
+								</dd>
 							</div>
 						) : null}
 						{g.leaders.length > 0 ? (
 							<div className="flex items-center gap-2">
 								<UserRound
-									className="size-4 text-hc-teal-dark"
+									className="size-4 shrink-0 text-hc-teal-dark"
 									aria-label="Leaders"
 								/>
 								<dd>Led by {g.leaders.join(", ")}</dd>
 							</div>
 						) : null}
+						{g.contactEmail ? (
+							<div className="flex items-center gap-2">
+								<Mail
+									className="size-4 shrink-0 text-hc-teal-dark"
+									aria-label="Contact"
+								/>
+								<dd>
+									<a
+										href={`mailto:${g.contactEmail}`}
+										className="text-hc-teal-dark hover:underline"
+									>
+										{g.contactEmail}
+									</a>
+								</dd>
+							</div>
+						) : null}
 					</dl>
+					{g.tags.length ? (
+						<ul className="flex flex-wrap gap-1.5">
+							{g.tags.map((t) => (
+								<li
+									key={t.id}
+									className="rounded-md bg-muted px-2 py-0.5 text-muted-foreground text-xs"
+								>
+									{t.label}
+								</li>
+							))}
+						</ul>
+					) : null}
 					{g.description ? (
 						<p className="whitespace-pre-wrap border-border border-t pt-3 text-sm">
 							{g.description}
@@ -155,13 +221,12 @@ export default async function MyGroupPage({
 						</ul>
 					) : null}
 
-					{canJoin.length === 0 ? null : g.joinMode === "closed" ? (
+					{canJoin.length === 0 ? null : g.visibility === "private" ? (
 						<p className="text-muted-foreground text-sm">
-							This group isn&apos;t taking new people right now.
-							{g.leaders.length > 0
-								? ` You can ask ${g.leaders[0]} about it.`
-								: ""}
+							A leader adds people to this group.
 						</p>
+					) : !g.enrollment.open ? (
+						<p className="text-muted-foreground text-sm">{closedText}</p>
 					) : (
 						<form action={joinGroupFormAction} className="flex flex-col gap-3">
 							<input type="hidden" name="groupId" value={g.id} />
@@ -230,6 +295,12 @@ export default async function MyGroupPage({
 				</section>
 			) : null}
 
+			{g.rosterConfidential ? (
+				<p className="hc-card p-4 text-muted-foreground text-sm">
+					The member list for this group is private.
+				</p>
+			) : null}
+
 			{g.roster ? (
 				<section className="hc-card flex flex-col gap-2 p-5">
 					<h2 className="font-extrabold font-heading text-lg">
@@ -256,18 +327,31 @@ export default async function MyGroupPage({
 							join. The church office handles the name and picture.
 						</p>
 					</div>
-					<GroupForm
-						variant="leader"
-						types={[]}
-						initial={{
+					<LeaderGroupForm
+						v={{
 							id: g.id,
 							name: g.name,
 							groupTypeId: g.typeId ?? "",
 							description: g.description ?? "",
-							schedule: g.schedule ?? "",
-							location: g.location ?? "",
+							contactEmail: g.contactEmail ?? "",
+							showLeaders: g.showLeaders,
+							showSchedule: g.showSchedule,
+							meetsEvery: g.meetsEvery,
+							meetsDay: g.meetsDay,
+							meetsStart: g.meetsStart,
+							meetsEnd: g.meetsEnd,
+							schedule: g.schedule,
+							locationType: g.locationType,
+							location: g.location,
+							address: g.address,
+							virtualUrl: g.virtualUrl,
 							joinMode: g.joinMode,
-							isListed: g.isListed,
+							closedMessage: g.closedMessage,
+							autoCloseOn: g.autoCloseOn,
+							closeAtCount: g.closeAtCount,
+							alertAtCount: g.alertAtCount,
+							visibility: g.visibility,
+							membersConfidential: g.membersConfidential,
 						}}
 					/>
 				</section>

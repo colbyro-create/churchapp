@@ -1,5 +1,6 @@
 // Session refresh for src/proxy.ts. Runs on every matched request: refreshes
-// the Supabase access token if needed and returns the signed-in user (or null).
+// the Supabase access token if needed and returns the session's user id (or
+// null). Not a security check — see below.
 
 import { createServerClient } from "@supabase/ssr";
 import { type NextRequest, NextResponse } from "next/server";
@@ -33,10 +34,14 @@ export async function refreshSupabaseSession(
 			},
 		},
 	});
-	// getUser() verifies the token with Supabase — never trust getSession()
-	// alone for authorization.
+	// Speed (docs/07 § 40): getSession() reads the cookie and only calls
+	// Supabase when the token needs refreshing, instead of a round trip on
+	// every tap. This is just the "send signed-out people to /sign-in"
+	// gate — it is NOT authorization. Every page and action still verifies
+	// the token with Supabase through getCurrentUser() (getUser()), once per
+	// request, and sends unverified sessions to /sign-in.
 	const {
-		data: { user },
-	} = await supabase.auth.getUser();
-	return { response, userId: user?.id ?? null };
+		data: { session },
+	} = await supabase.auth.getSession();
+	return { response, userId: session?.user?.id ?? null };
 }

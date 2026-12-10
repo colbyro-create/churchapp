@@ -22,6 +22,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { cache } from "react";
 import { audit } from "@/lib/audit/log";
 import { decideAuthLink } from "@/lib/auth/auth-link";
 import { claimPersonForUser } from "@/lib/auth/claim-person";
@@ -142,7 +143,9 @@ async function resolveSupabaseBackedUser(opts: {
 	const {
 		data: { user: authUser },
 	} = await supabase.auth.getUser();
-	if (!authUser) throw new UnauthorizedError();
+	// A cookie that Supabase doesn't accept (signed out elsewhere, account
+	// removed): back to sign-in. The proxy only reads the cookie.
+	if (!authUser) redirect("/sign-in");
 
 	const email = authUser.email?.trim().toLowerCase() ?? "";
 	const emailConfirmed = Boolean(authUser.email_confirmed_at) && email !== "";
@@ -262,6 +265,17 @@ async function resolveSupabaseBackedUser(opts: {
 export async function getCurrentUser(
 	opts: { allowPendingMfa?: boolean } = {},
 ): Promise<AppUser> {
+	return resolveCurrentUser(opts.allowPendingMfa ?? false);
+}
+
+/**
+ * Once per request: the layout, the page and its queries all ask for the
+ * user, and each ask used to be a round trip to Supabase Auth plus database
+ * reads. React's cache() shares one answer for the whole request.
+ */
+const resolveCurrentUser = cache(async function resolveCurrentUser(
+	allowPendingMfa: boolean,
+): Promise<AppUser> {
 	const inProd = process.env.NODE_ENV === "production";
 
 	// ── Path 1: dev-stub cookie override (non-prod only) ────────────────────
@@ -279,9 +293,7 @@ export async function getCurrentUser(
 
 	// ── Path 2: Supabase Auth ───────────────────────────────────────────────
 	if (isSupabaseAuthEnabled()) {
-		return resolveSupabaseBackedUser({
-			allowPendingMfa: opts.allowPendingMfa ?? false,
-		});
+		return resolveSupabaseBackedUser({ allowPendingMfa });
 	}
 
 	// ── Path 3: dev-stub env fallback ──────────────────────────────────────
@@ -297,4 +309,4 @@ export async function getCurrentUser(
 		);
 	}
 	return DEV_USERS[raw];
-}
+});

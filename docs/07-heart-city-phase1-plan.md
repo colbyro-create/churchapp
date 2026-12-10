@@ -601,3 +601,13 @@ The second Planning Center groups PR. **Decided (pastor, Dec 10):** group meetin
 - The route needs `CRON_SECRET` in Vercel (Vercel sends it as a Bearer token) and sends nothing until `RESEND_API_KEY` is set.
 
 **Still to come:** Resources (files and links), group chat (safety questions first, especially for youth groups) and Automations.
+
+## 40. Speed: taps feel instant (Dec 10, 2026)
+
+The pastor reported lag when tapping around. Before any page showed, each tap waited on three back-to-back checks with Supabase Auth: the proxy, the layout and the page each called `getUser()`. Several reads, such as the church's time zone, also ran more than once, and nothing showed on screen until the whole page was ready.
+
+- **One verified sign-in check per request.** `getCurrentUser()` is wrapped in React `cache()`, so the layout, page and queries share one `getUser()` call and one set of user lookups. `getChurchPlace()` is cached the same way.
+- **Proxy reads the cookie.** `src/lib/supabase/proxy-session.ts` uses `getSession()`. It only contacts Supabase when the token needs refreshing. This is just the "send signed-out people to /sign-in" gate. Authorization is unchanged: every page and action still verifies the token through `getCurrentUser()` → `getUser()`. A cookie that Supabase rejects is sent to `/sign-in` there.
+- **Loading screens.** `loading.tsx` in `(app)`, `my` and `groups/[id]` shows a pulsing placeholder (`src/components/shell/page-loading.tsx`) the moment someone taps, inside the app's frame.
+
+Not changed: the Supabase plan or region, and the Vercel region. If pages are still slow, check next that the Vercel Functions region matches the Supabase region (US East).

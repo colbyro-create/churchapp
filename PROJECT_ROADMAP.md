@@ -137,7 +137,7 @@ Comes from the pastor, based on a comparison of Planning Center, Subsplash, Push
 4. **Forms and workflows:** connect card, prayer, always-open baptism and serve-interest forms feeding workflows. Automatic steps: email, text, field update, task. Starter 6-week guest workflow; birthday and anniversary emails.
 5. **Volunteer scheduling:** blockouts, accept/decline by phone, reminders, pick-your-replacement, gap alerts, signup sheets, multi-week matrix.
 6. **Calendar and events:** rooms and resources with conflict checks; registration with capacity, waitlist, add-ons, codes and questions; Overflow or Stripe checkout with Apple/Google Pay; social share image; public feed.
-7. **Groups:** ✅ types, finder, join per group (open / ask / closed), leaders, roster, pictures (Dec 10 2026, docs/07 § 37). Settings + tabs (§ 38) and events with RSVP, reminders and attendance report (§ 39) ✅. Resources (§ 41) ✅. Still to do: group chat, automations, QR join.
+7. **Groups:** ✅ types, finder, join per group (open / ask / closed), leaders, roster, pictures (Dec 10 2026, docs/07 § 37). Settings + tabs (§ 38) and events with RSVP, reminders and attendance report (§ 39) ✅. Resources (§ 41) and group chat (§ 42) ✅. Still to do: push notifications, automations, QR join.
 8. **Congregation app:** Give, Events, Groups, My Schedule, Sermons, Profile (no Directory); phone login; push notifications.
 9. **Giving:** Planning Center Giving (changed from Overflow, Dec 10 2026). Give link live; gift history and statements via the Planning Center Giving API.
 10. **Kids check-in:** pre-check-in with QR, kiosk, tags with allergies and pickup codes, live rosters.

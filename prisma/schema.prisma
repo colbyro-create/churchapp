@@ -155,27 +155,30 @@ model User {
   updatedAt  DateTime  @updatedAt @map("updated_at")
   deletedAt  DateTime? @map("deleted_at")
 
-  campus              Campus?            @relation(fields: [campusId], references: [id])
-  person              Person?
-  createdEvents       Event[]            @relation("EventCreator")
-  approvedEvents      Event[]            @relation("EventApprover")
-  registrationsMade   Registration[]     @relation("RegistrationCreator")
-  signupsMade         Registrant[]       @relation("RegistrantSigner")
-  createdServicePlans ServicePlan[]      @relation("ServicePlanCreator")
-  uploadedAttachments SongAttachment[]
-  auditEntries        AuditLog[]
-  moduleGrants        ModuleGrant[]
-  invitesSent         Invite[]           @relation("InviteSender")
-  invitesAccepted     Invite[]           @relation("InviteAcceptor")
-  notesWritten        PersonNote[]       @relation("NoteAuthor")
-  tagsApplied         PersonTag[]
-  savedLists          SavedList[]
-  customValuesSet     CustomFieldValue[]
-  notesDeleted        PersonNote[]       @relation("NoteDeleter")
-  groupsCreated       Group[]            @relation("GroupCreator")
-  groupEventsCreated  GroupEvent[]       @relation("GroupEventCreator")
-  groupResourcesAdded GroupResource[]    @relation("GroupResourceCreator")
-  groupMembersAdded   GroupMember[]      @relation("GroupMemberAdder")
+  campus               Campus?              @relation(fields: [campusId], references: [id])
+  person               Person?
+  createdEvents        Event[]              @relation("EventCreator")
+  approvedEvents       Event[]              @relation("EventApprover")
+  registrationsMade    Registration[]       @relation("RegistrationCreator")
+  signupsMade          Registrant[]         @relation("RegistrantSigner")
+  createdServicePlans  ServicePlan[]        @relation("ServicePlanCreator")
+  uploadedAttachments  SongAttachment[]
+  auditEntries         AuditLog[]
+  moduleGrants         ModuleGrant[]
+  invitesSent          Invite[]             @relation("InviteSender")
+  invitesAccepted      Invite[]             @relation("InviteAcceptor")
+  notesWritten         PersonNote[]         @relation("NoteAuthor")
+  tagsApplied          PersonTag[]
+  savedLists           SavedList[]
+  customValuesSet      CustomFieldValue[]
+  notesDeleted         PersonNote[]         @relation("NoteDeleter")
+  groupsCreated        Group[]              @relation("GroupCreator")
+  groupEventsCreated   GroupEvent[]         @relation("GroupEventCreator")
+  groupResourcesAdded  GroupResource[]      @relation("GroupResourceCreator")
+  groupMessages        GroupMessage[]       @relation("GroupMessageAuthor")
+  groupMessagesRemoved GroupMessage[]       @relation("GroupMessageRemover")
+  groupMessageReports  GroupMessageReport[]
+  groupMembersAdded    GroupMember[]        @relation("GroupMemberAdder")
 
   @@index([role])
   @@index([deletedAt])
@@ -987,6 +990,7 @@ model Group {
   tags      GroupTagLink[]
   events    GroupEvent[]
   resources GroupResource[]
+  messages  GroupMessage[]
 
   @@index([groupTypeId])
   @@index([deletedAt])
@@ -1139,6 +1143,44 @@ model GroupResource {
 
   @@index([groupId, createdAt])
   @@map("group_resources")
+}
+
+/// Group chat (docs/07 § 42). One conversation per group; no private
+/// messages. In a group with anyone 18 or under only leaders post.
+/// Admins + staff can read any chat (group.chat_oversee, audited).
+model GroupMessage {
+  id              String    @id @default(cuid())
+  groupId         String    @map("group_id")
+  authorUserId    String    @map("author_user_id")
+  body            String
+  createdAt       DateTime  @default(now()) @map("created_at")
+  /// Removed by its author, a group leader or staff: the text is cleared.
+  deletedAt       DateTime? @map("deleted_at")
+  deletedByUserId String?   @map("deleted_by_user_id")
+
+  group     Group                @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author    User                 @relation("GroupMessageAuthor", fields: [authorUserId], references: [id])
+  deletedBy User?                @relation("GroupMessageRemover", fields: [deletedByUserId], references: [id])
+  reports   GroupMessageReport[]
+
+  @@index([groupId, createdAt])
+  @@map("group_messages")
+}
+
+/// "Report this message" — staff see reported messages and resolve them.
+model GroupMessageReport {
+  id             String    @id @default(cuid())
+  messageId      String    @map("message_id")
+  reporterUserId String    @map("reporter_user_id")
+  reason         String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  resolvedAt     DateTime? @map("resolved_at")
+
+  message  GroupMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  reporter User         @relation(fields: [reporterUserId], references: [id])
+
+  @@unique([messageId, reporterUserId])
+  @@map("group_message_reports")
 }
 
 model GroupMember {

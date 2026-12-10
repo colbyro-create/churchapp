@@ -1,5 +1,5 @@
 // A group in the leader app (docs/07 § 38): header + left-hand tabs like
-// Members, Events, Resources, Settings and Reports.
+// Members, Chat, Events, Resources, Settings and Reports.
 
 import {
 	Check,
@@ -36,6 +36,7 @@ export default async function GroupLayout({
 	const base = `/groups/${g.id}`;
 	const tabs: GroupTab[] = [
 		{ href: base, label: "Members", badge: g.memberCount },
+		{ href: `${base}/chat`, label: "Chat" },
 		{ href: `${base}/events`, label: "Events" },
 		{ href: `${base}/resources`, label: "Resources" },
 		...(g.canEdit ? [{ href: `${base}/settings`, label: "Settings" }] : []),

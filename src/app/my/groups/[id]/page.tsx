@@ -15,6 +15,7 @@ import {
 	joinGroupFormAction,
 	leaveGroupFormAction,
 } from "@/modules/groups/actions";
+import { loadChatAccess } from "@/modules/groups/chat-access";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { EventList } from "@/modules/groups/components/event-views";
 import { LeaderGroupForm } from "@/modules/groups/components/group-form";
@@ -40,10 +41,11 @@ export default async function MyGroupPage({
 	const g = await getGroupForMember(user, id);
 	if (!g) notFound();
 	const imageUrl = await signedImageUrl(g.imageKey);
-	const [events, { timezone }, resources] = await Promise.all([
+	const [events, { timezone }, resources, chat] = await Promise.all([
 		listGroupEvents(user, g.id),
 		getChurchPlace(),
 		listGroupResources(user, g.id),
+		loadChatAccess(user, g.id),
 	]);
 	const back = `/my/groups/${g.id}`;
 	const canJoin = g.family.filter((f) => f.status === null);
@@ -308,6 +310,27 @@ export default async function MyGroupPage({
 						timezone={timezone}
 					/>
 				</section>
+			) : null}
+
+			{chat?.access.read ? (
+				<Link
+					href={`${back}/chat`}
+					className="hc-card flex items-center justify-between gap-3 p-5"
+				>
+					<span>
+						<span className="block font-extrabold font-heading text-lg">
+							Chat
+						</span>
+						<span className="block text-muted-foreground text-sm">
+							{chat.access.post
+								? "Talk with the group"
+								: "Announcements from the leaders"}
+						</span>
+					</span>
+					<span aria-hidden className="text-hc-teal-dark text-xl">
+						→
+					</span>
+				</Link>
 			) : null}
 
 			{resources && (resources.canLead || resources.items.length > 0) ? (

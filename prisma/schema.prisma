@@ -174,6 +174,7 @@ model User {
   notesDeleted        PersonNote[]       @relation("NoteDeleter")
   groupsCreated       Group[]            @relation("GroupCreator")
   groupEventsCreated  GroupEvent[]       @relation("GroupEventCreator")
+  groupResourcesAdded GroupResource[]    @relation("GroupResourceCreator")
   groupMembersAdded   GroupMember[]      @relation("GroupMemberAdder")
 
   @@index([role])
@@ -979,12 +980,13 @@ model Group {
   updatedAt           DateTime          @updatedAt @map("updated_at")
   deletedAt           DateTime?         @map("deleted_at")
 
-  campus    Campus         @relation(fields: [campusId], references: [id])
-  groupType GroupType?     @relation(fields: [groupTypeId], references: [id])
-  createdBy User           @relation("GroupCreator", fields: [createdByUserId], references: [id])
+  campus    Campus          @relation(fields: [campusId], references: [id])
+  groupType GroupType?      @relation(fields: [groupTypeId], references: [id])
+  createdBy User            @relation("GroupCreator", fields: [createdByUserId], references: [id])
   members   GroupMember[]
   tags      GroupTagLink[]
   events    GroupEvent[]
+  resources GroupResource[]
 
   @@index([groupTypeId])
   @@index([deletedAt])
@@ -1099,6 +1101,44 @@ model GroupEventAttendance {
 
   @@unique([eventId, personId])
   @@map("group_event_attendance")
+}
+
+enum GroupResourceKind {
+  link
+  file
+}
+
+enum GroupResourceVisibility {
+  /// Everyone in the group (and their families' parents).
+  members
+  /// Only the group's leaders (and Groups staff).
+  leaders
+}
+
+/// Files and links for a group (docs/07 § 41). Files live in private
+/// storage — `file_key` is the object key, never a URL. `url` is an
+/// outside link someone pasted (https only).
+model GroupResource {
+  id              String                  @id @default(cuid())
+  groupId         String                  @map("group_id")
+  kind            GroupResourceKind
+  name            String
+  description     String?
+  url             String?
+  fileKey         String?                 @map("file_key")
+  fileName        String?                 @map("file_name")
+  fileType        String?                 @map("file_type")
+  fileSize        Int?                    @map("file_size")
+  visibility      GroupResourceVisibility @default(members)
+  createdByUserId String                  @map("created_by_user_id")
+  createdAt       DateTime                @default(now()) @map("created_at")
+  updatedAt       DateTime                @updatedAt @map("updated_at")
+
+  group     Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdBy User  @relation("GroupResourceCreator", fields: [createdByUserId], references: [id])
+
+  @@index([groupId, createdAt])
+  @@map("group_resources")
 }
 
 model GroupMember {

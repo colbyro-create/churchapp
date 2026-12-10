@@ -457,6 +457,20 @@ async function seedSampleGroups(
 			create: { eventId: "seed-gevent-contend-past", personId, attended },
 		});
 	}
+	// A shared link (docs/07 § 41). Files need storage, so the seed has none.
+	await db.groupResource.upsert({
+		where: { id: "seed-gres-contend-plan" },
+		update: {},
+		create: {
+			id: "seed-gres-contend-plan",
+			groupId: "seed-group-contend",
+			kind: "link",
+			name: "Reading plan",
+			description: "This season's chapters, one a week.",
+			url: "https://example.com/reading-plan",
+			createdByUserId: adminId,
+		},
+	});
 	await db.groupEventRsvp.upsert({
 		where: {
 			eventId_personId: {

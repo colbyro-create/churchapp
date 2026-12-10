@@ -56,7 +56,7 @@ function ReminderField({ days }: { days: number | null }) {
 			<select
 				name="reminderDaysBefore"
 				defaultValue={String(days ?? 3)}
-				className={`${selectClass} w-40`}
+				className={selectClass.replace("w-full", "w-40")}
 				aria-label="How many days before"
 			>
 				{REMINDER_CHOICES.map((d) => (

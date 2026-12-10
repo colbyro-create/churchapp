@@ -22,6 +22,7 @@ import { StatusBadge } from "@/modules/groups/components/member-ui";
 import { RequestList, RosterList } from "@/modules/groups/components/roster";
 import { listGroupEvents } from "@/modules/groups/event-queries";
 import { getGroupForMember } from "@/modules/groups/queries";
+import { listGroupResources } from "@/modules/groups/resource-queries";
 
 export const metadata: Metadata = { title: "Group" };
 export const dynamic = "force-dynamic";
@@ -39,9 +40,10 @@ export default async function MyGroupPage({
 	const g = await getGroupForMember(user, id);
 	if (!g) notFound();
 	const imageUrl = await signedImageUrl(g.imageKey);
-	const [events, { timezone }] = await Promise.all([
+	const [events, { timezone }, resources] = await Promise.all([
 		listGroupEvents(user, g.id),
 		getChurchPlace(),
+		listGroupResources(user, g.id),
 	]);
 	const back = `/my/groups/${g.id}`;
 	const canJoin = g.family.filter((f) => f.status === null);
@@ -306,6 +308,29 @@ export default async function MyGroupPage({
 						timezone={timezone}
 					/>
 				</section>
+			) : null}
+
+			{resources && (resources.canLead || resources.items.length > 0) ? (
+				<Link
+					href={`${back}/resources`}
+					className="hc-card flex items-center justify-between gap-3 p-5"
+				>
+					<span>
+						<span className="block font-extrabold font-heading text-lg">
+							Resources
+						</span>
+						<span className="block text-muted-foreground text-sm">
+							{resources.items.length === 0
+								? "Share files and links with the group"
+								: resources.items.length === 1
+									? "1 file or link"
+									: `${resources.items.length} files and links`}
+						</span>
+					</span>
+					<span aria-hidden className="text-hc-teal-dark text-xl">
+						→
+					</span>
+				</Link>
 			) : null}
 
 			{g.canLead && (g.requests.length > 0 || g.hiddenRequests > 0) ? (

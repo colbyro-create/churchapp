@@ -274,3 +274,52 @@ export const attendanceSchema = z.object({
 	presentPersonIds: z.array(id).max(500),
 	visitorCount: z.coerce.number().int().min(0).max(500).default(0),
 });
+
+// ─── Resources (docs/07 § 41) ──────────────────────────────────────────────
+
+export const RESOURCE_VISIBILITIES = ["members", "leaders"] as const;
+export const RESOURCE_VISIBILITY_LABEL = {
+	members: "Everyone in the group",
+	leaders: "Leaders only",
+} as const;
+
+const resourceName = z.string().trim().min(1, "Give it a name.").max(120);
+const resourceDescription = optional(z.string().trim().max(1000));
+const httpsLink = z
+	.string()
+	.trim()
+	.url("Paste the full link, starting with https://")
+	.max(1000)
+	.refine(
+		(u) => /^https:\/\//i.test(u),
+		"Use a link that starts with https://",
+	);
+
+/** Add a link, or change any resource's details (and a link's address). */
+export const resourceSchema = z.object({
+	groupId: id,
+	id: optional(id),
+	name: resourceName,
+	description: resourceDescription,
+	visibility: z.enum(RESOURCE_VISIBILITIES).default("members"),
+	url: optional(httpsLink),
+});
+
+/** Ask for a signed upload link before the browser sends a file. */
+export const startUploadSchema = z.object({
+	groupId: id,
+	fileName: z.string().trim().min(1).max(200),
+	size: z.coerce.number().int(),
+});
+
+/** Save a file that the browser just uploaded. */
+export const saveFileSchema = z.object({
+	groupId: id,
+	key: z.string().min(1).max(300),
+	fileName: z.string().trim().min(1).max(200),
+	name: resourceName,
+	description: resourceDescription,
+	visibility: z.enum(RESOURCE_VISIBILITIES).default("members"),
+});
+
+export const resourceIdSchema = z.object({ resourceId: id });

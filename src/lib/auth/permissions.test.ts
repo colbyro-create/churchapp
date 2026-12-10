@@ -92,6 +92,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"notifications.subscribe": true,
 		"people.create_self": "scoped",
 		"people.merge": true,
+		"team.manage": true,
+		"blockout.edit": true,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -153,6 +155,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"notifications.subscribe": true,
 		"people.create_self": "scoped",
 		"people.merge": true,
+		"team.manage": "scoped",
+		"blockout.edit": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
@@ -214,6 +218,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"notifications.subscribe": true,
 		"people.create_self": "scoped",
 		"people.merge": false,
+		"team.manage": false,
+		"blockout.edit": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -275,6 +281,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"notifications.subscribe": true,
 		"people.create_self": "scoped",
 		"people.merge": false,
+		"team.manage": "scoped",
+		"blockout.edit": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
@@ -336,6 +344,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"notifications.subscribe": true,
 		"people.create_self": "scoped",
 		"people.merge": false,
+		"team.manage": false,
+		"blockout.edit": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -397,6 +407,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"notifications.subscribe": true,
 		"people.create_self": "scoped",
 		"people.merge": false,
+		"team.manage": false,
+		"blockout.edit": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -1015,5 +1027,36 @@ describe("people.create_self — only without a church record", () => {
 			can(fixtureUser(role, { personId: null }), "people.create_self"),
 		).toBe(true);
 		expect(can(fixtureUser(role), "people.create_self")).toBe(false);
+	});
+});
+
+describe("team.manage — Services manage grant for staff and leaders", () => {
+	it.each(["staff", "leader"] as AppRole[])("%s", (role) => {
+		expect(can(fixtureUser(role), "team.manage")).toBe(false);
+		expect(
+			can(fixtureUser(role, { grants: { services: "edit" } }), "team.manage"),
+		).toBe(false);
+		expect(
+			can(fixtureUser(role, { grants: { services: "manage" } }), "team.manage"),
+		).toBe(true);
+	});
+});
+
+describe("blockout.edit — own dates only (admin + staff: anyone)", () => {
+	it.each([
+		"planner",
+		"leader",
+		"volunteer",
+		"member",
+	] as AppRole[])("%s", (role) => {
+		const u = fixtureUser(role);
+		expect(can(u, "blockout.edit", { personId: u.personId ?? "" })).toBe(true);
+		expect(can(u, "blockout.edit", { personId: "someone-else" })).toBe(false);
+		expect(can(u, "blockout.edit")).toBe(false);
+	});
+	it("staff can edit anyone's", () => {
+		expect(can(fixtureUser("staff"), "blockout.edit", { personId: "x" })).toBe(
+			true,
+		);
 	});
 });

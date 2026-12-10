@@ -41,22 +41,19 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 	await expect(page.getByRole("heading", { name: "Sunday AM" })).toBeVisible();
 
 	// The seed has 2 assignments (Worship Leader + Vocalist). Guitarist is
-	// open — pick it from the assign form.
+	// open on the scheduling board (docs/07 § 47) — pick Mike for it.
+	const row = (position: string) =>
+		page
+			.getByRole("listitem")
+			.filter({ has: page.getByText(position, { exact: true }) });
 	await page
-		.getByRole("combobox", { name: "Team position" })
-		.selectOption({ label: "Guitarist" });
-	await page
-		.getByRole("combobox", { name: "Person" })
-		.selectOption({ label: "Thompson, Mike" });
-	// Exact match — the unassign buttons have aria-label "Unassign" and would
-	// substring-match "Assign".
-	await page.getByRole("button", { name: "Assign", exact: true }).click();
+		.getByRole("combobox", { name: "Pick someone for Guitarist" })
+		.selectOption({ label: "Mike Thompson" });
+	await row("Guitarist").getByRole("button", { name: "Schedule" }).click();
 
-	// After the form action reloads the page, a Guitarist row should appear.
-	await expect(page.getByText("Guitarist").first()).toBeVisible();
-	await expect(
-		page.getByRole("listitem").filter({ hasText: "Guitarist" }),
-	).toContainText("Mike Thompson");
+	// After the form action reloads the page, Mike holds Guitarist.
+	await expect(row("Guitarist")).toContainText("Mike Thompson");
+	await expect(row("Guitarist")).toContainText("Waiting");
 
 	// ─── Act 2: member lands on the congregation app, confirms Vocalist ───
 	await setDevAuthAs(context, "member", base);
@@ -89,9 +86,6 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 	await setDevAuthAs(context, "admin", base);
 	await page.goto(PLAN_URL);
 
-	const vocalistRow = page.getByRole("listitem").filter({
-		hasText: "Vocalist",
-	});
-	await expect(vocalistRow).toContainText("Dev Member");
-	await expect(vocalistRow).toContainText("Confirmed");
+	await expect(row("Vocalist")).toContainText("Dev Member");
+	await expect(row("Vocalist")).toContainText("Accepted");
 });

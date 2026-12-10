@@ -242,6 +242,8 @@ model Person {
   groupMemberships       GroupMember[]
   groupEventRsvps        GroupEventRsvp[]
   groupAttendance        GroupEventAttendance[]
+  servePositions         PositionVolunteer[]
+  blockouts              Blockout[]
 
   @@index([campusId])
   @@index([householdId])
@@ -371,10 +373,44 @@ model TeamPosition {
 
   defaultMinistry Ministry?               @relation(fields: [defaultMinistryId], references: [id])
   assignments     ServicePlanAssignment[]
+  volunteers      PositionVolunteer[]
 
   @@index([defaultMinistryId])
   @@index([isActive])
   @@map("team_positions")
+}
+
+/// Who can serve a position (the team roster, docs/07 § 47). Scheduling
+/// shows these people first for that position.
+model PositionVolunteer {
+  id             String   @id @default(cuid())
+  teamPositionId String   @map("team_position_id")
+  personId       String   @map("person_id")
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  teamPosition TeamPosition @relation(fields: [teamPositionId], references: [id], onDelete: Cascade)
+  person       Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([teamPositionId, personId])
+  @@index([personId])
+  @@map("position_volunteers")
+}
+
+/// Dates someone can't serve (docs/07 § 47). Whole days, church time,
+/// first and last day both included.
+model Blockout {
+  id        String   @id @default(cuid())
+  personId  String   @map("person_id")
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  note      String?
+  createdAt DateTime @default(now()) @map("created_at")
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([personId])
+  @@index([endsOn])
+  @@map("blockouts")
 }
 
 // ═══ EVENTS + SERVICE PLANS ══════════════════════════════════════════════════
@@ -493,6 +529,8 @@ model ServicePlanAssignment {
   status         AssignmentStatus @default(unconfirmed)
   notes          String?
   respondedAt    DateTime?        @map("responded_at")
+  /// Daily "you're serving in 2 days" reminder went out (docs/07 § 47).
+  reminderSentAt DateTime?        @map("reminder_sent_at")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 

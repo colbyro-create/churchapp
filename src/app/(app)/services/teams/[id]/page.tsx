@@ -1,0 +1,275 @@
+// One serve team (docs/07 § 47): its positions and who can serve each.
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
+import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import {
+	addPositionFormAction,
+	addVolunteerFormAction,
+	removeVolunteerFormAction,
+	renamePositionFormAction,
+	renameTeamFormAction,
+	setPositionActiveFormAction,
+	setTeamActiveFormAction,
+} from "@/modules/scheduling/actions";
+import { getTeam } from "@/modules/scheduling/queries";
+
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: "Serve team" };
+
+const selectCls =
+	"h-9 min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+export default async function TeamPage({
+	params,
+	searchParams,
+}: {
+	params: Promise<{ id: string }>;
+	searchParams: Promise<{ msg?: string }>;
+}) {
+	const [{ id }, { msg }] = await Promise.all([params, searchParams]);
+	const user = await getCurrentUser();
+	const canManage = can(user, "team.manage");
+	const canRoster = can(user, "serviceplan.assign");
+	if (!canManage && !canRoster) notFound();
+	const team = await getTeam(user, id);
+	if (!team) notFound();
+	const here = `/services/teams/${team.id}`;
+	const active = team.positions.filter((p) => p.isActive);
+	const archived = team.positions.filter((p) => !p.isActive);
+
+	return (
+		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+			<Link
+				href="/services/teams"
+				className="text-muted-foreground text-sm hover:underline"
+			>
+				← Serve teams
+			</Link>
+			<div className="flex flex-wrap items-center gap-3">
+				<h1 className="font-extrabold font-heading text-2xl tracking-tight">
+					{team.name}
+				</h1>
+				{!team.isActive ? (
+					<span className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
+						Archived
+					</span>
+				) : null}
+			</div>
+			{msg ? (
+				<p
+					role="alert"
+					className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
+				>
+					{msg}
+				</p>
+			) : null}
+
+			{active.length === 0 ? (
+				<p className="rounded-3xl border border-dashed p-6 text-center text-muted-foreground text-sm">
+					No positions yet.
+					{canManage
+						? " Add one below — for example Vocals, Greeter, Camera."
+						: ""}
+				</p>
+			) : null}
+
+			{active.map((p) => {
+				const onIt = new Set(p.volunteers.map((v) => v.id));
+				const addable = team.people.filter((x) => !onIt.has(x.id));
+				return (
+					<section
+						key={p.id}
+						className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4"
+					>
+						<div className="flex items-center gap-2">
+							<h2 className="flex-1 font-semibold">{p.name}</h2>
+							<span className="text-muted-foreground text-xs">
+								{p.volunteers.length}{" "}
+								{p.volunteers.length === 1 ? "person" : "people"}
+							</span>
+						</div>
+						{p.volunteers.length ? (
+							<ul className="flex flex-wrap gap-2">
+								{p.volunteers.map((v) => (
+									<li
+										key={v.id}
+										className="flex items-center gap-1 rounded-full bg-muted py-0.5 pr-1 pl-3 text-sm"
+									>
+										{v.name}
+										{canRoster ? (
+											<form action={removeVolunteerFormAction}>
+												<input type="hidden" name="positionId" value={p.id} />
+												<input type="hidden" name="personId" value={v.id} />
+												<input type="hidden" name="back" value={here} />
+												<Button
+													type="submit"
+													variant="ghost"
+													size="sm"
+													className="h-6 px-2"
+													aria-label={`Take ${v.name} off ${p.name}`}
+												>
+													×
+												</Button>
+											</form>
+										) : null}
+									</li>
+								))}
+							</ul>
+						) : (
+							<p className="text-muted-foreground text-sm">No one yet.</p>
+						)}
+						{canRoster && addable.length ? (
+							<form action={addVolunteerFormAction} className="flex gap-2">
+								<input type="hidden" name="positionId" value={p.id} />
+								<input type="hidden" name="back" value={here} />
+								<select
+									name="personId"
+									required
+									defaultValue=""
+									aria-label={`Add someone to ${p.name}`}
+									className={selectCls}
+								>
+									<option value="" disabled>
+										Add someone…
+									</option>
+									{addable.map((x) => (
+										<option key={x.id} value={x.id}>
+											{x.name}
+										</option>
+									))}
+								</select>
+								<Button type="submit" size="sm" variant="outline">
+									Add
+								</Button>
+							</form>
+						) : null}
+						{canManage ? (
+							<details className="text-sm">
+								<summary className="cursor-pointer text-muted-foreground">
+									Rename or archive
+								</summary>
+								<div className="mt-2 flex flex-wrap gap-2">
+									<form
+										action={renamePositionFormAction}
+										className="flex flex-1 gap-2"
+									>
+										<input type="hidden" name="id" value={p.id} />
+										<input type="hidden" name="back" value={here} />
+										<Input
+											name="name"
+											defaultValue={p.name}
+											required
+											maxLength={80}
+											aria-label="Position name"
+										/>
+										<Button type="submit" size="sm" variant="outline">
+											Save
+										</Button>
+									</form>
+									<form action={setPositionActiveFormAction}>
+										<input type="hidden" name="id" value={p.id} />
+										<input type="hidden" name="active" value="0" />
+										<input type="hidden" name="back" value={here} />
+										<ConfirmSubmit
+											message={`Archive ${p.name}? It stops showing when you schedule. People already scheduled keep their spot.`}
+											variant="outline"
+										>
+											Archive
+										</ConfirmSubmit>
+									</form>
+								</div>
+							</details>
+						) : null}
+					</section>
+				);
+			})}
+
+			{canManage && team.isActive ? (
+				<section className="rounded-3xl border border-border bg-card p-4">
+					<h2 className="mb-3 font-semibold text-sm">Add a position</h2>
+					<form action={addPositionFormAction} className="flex gap-2">
+						<input type="hidden" name="teamId" value={team.id} />
+						<input type="hidden" name="back" value={here} />
+						<Input
+							name="name"
+							required
+							maxLength={80}
+							placeholder="e.g. Vocals, Greeter, Camera"
+							aria-label="Position name"
+						/>
+						<Button type="submit">Add</Button>
+					</form>
+				</section>
+			) : null}
+
+			{canManage && archived.length ? (
+				<section className="flex flex-col gap-2">
+					<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
+						Archived positions
+					</h2>
+					<ul className="divide-y divide-border rounded-3xl border border-border bg-card">
+						{archived.map((p) => (
+							<li key={p.id} className="flex items-center gap-3 px-4 py-2">
+								<span className="flex-1 text-muted-foreground">{p.name}</span>
+								<form action={setPositionActiveFormAction}>
+									<input type="hidden" name="id" value={p.id} />
+									<input type="hidden" name="active" value="1" />
+									<input type="hidden" name="back" value={here} />
+									<Button type="submit" size="sm" variant="outline">
+										Restore
+									</Button>
+								</form>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
+
+			{canManage ? (
+				<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">
+					<h2 className="font-semibold text-sm">Team settings</h2>
+					<form action={renameTeamFormAction} className="flex gap-2">
+						<input type="hidden" name="id" value={team.id} />
+						<input type="hidden" name="back" value={here} />
+						<Input
+							name="name"
+							defaultValue={team.name}
+							required
+							maxLength={80}
+							aria-label="Team name"
+						/>
+						<Button type="submit" variant="outline">
+							Rename
+						</Button>
+					</form>
+					{team.isActive ? (
+						<form action={setTeamActiveFormAction}>
+							<input type="hidden" name="id" value={team.id} />
+							<input type="hidden" name="active" value="0" />
+							<ConfirmSubmit
+								message={`Archive ${team.name}? Its positions stop showing when you schedule. You can restore it later.`}
+								variant="outline"
+							>
+								Archive team
+							</ConfirmSubmit>
+						</form>
+					) : (
+						<form action={setTeamActiveFormAction}>
+							<input type="hidden" name="id" value={team.id} />
+							<input type="hidden" name="active" value="1" />
+							<input type="hidden" name="back" value={here} />
+							<Button type="submit" variant="outline" size="sm">
+								Restore team
+							</Button>
+						</form>
+					)}
+				</section>
+			) : null}
+		</main>
+	);
+}

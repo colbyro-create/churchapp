@@ -762,3 +762,50 @@ Two records for the same person (from the Planning Center import, a QR sign-up, 
 - There is no undo button. The hidden record's details and the audit entry are there if a merge has to be put back by hand.
 
 **Not built:** merging three or more at once, merging households, and automatic merges.
+
+## 47. Volunteer scheduling, part 1 (Dec 10, 2026)
+
+Teams, rosters, blockout dates, warnings while scheduling, and messages to volunteers. Built on the existing service plans (`service_plan_assignments`, one person per position per service).
+
+**Pastor's decisions:**
+- **Who schedules:** admins, staff, and leaders with **Services: edit**. This is the existing `serviceplan.assign` permission.
+- **What volunteers see:** the **first names and positions of the adults** serving with them that day. Anyone 18 or under, and anyone who declined, is never shown.
+- **Messages:** an email and app notification when someone is scheduled; a reminder **2 days before**, only if they accepted; when someone declines, everyone who schedules is told.
+
+**Serve teams** (`/services/teams`, + `/[id]`; a "Serve teams" button on Services). These use the existing `ministries` and `team_positions` tables.
+- A team has positions.
+- Each position has a roster of people who can serve it (`position_volunteers`, RLS on).
+- Adding, renaming, archiving and restoring teams or positions needs the new perm `team.manage` (admin; staff and leaders with Services: **manage**). Archiving a team or position is audited.
+- Filling rosters needs `serviceplan.assign`.
+- Schedulers see adults' names even without People access; children appear only for admins and staff (`people.read_minors`).
+
+**Blockouts** (`blockouts`, RLS on): whole days in church time, first and last day included, with an optional note.
+- Volunteers add their own on **Serving → Dates I can't serve** (`/my/serving/blockouts`). This needs the new perm `blockout.edit`: everyone for their own dates; admins and staff for anyone (there's no screen for editing someone else's yet).
+- A blockout can't end before it starts, can't be entirely in the past, lasts at most a year, and must start within two years.
+
+**Scheduling a service** (`/services/[id]`, for `serviceplan.assign`) replaces the old single "Assign someone" form with a board.
+- Every active position appears, grouped by team, showing Open / Waiting / Accepted / Declined.
+- Each open (or declined) position has a picker listing **that position's roster first**, then everyone else.
+- Names carry warnings (pure `src/modules/scheduling/rules.ts`):
+  - blocked out
+  - already in another position on this service
+  - serving another service that day
+  - declined this
+  - served 3 or more times in the last 4 weeks
+- "Blocked out this day" lists who's away.
+- Warnings never stop you; they're there to help.
+- A leader can't schedule a child: the action refuses (`_assignPerson`).
+
+**Messages** (`src/modules/scheduling/notify.ts`, sent after the response with `after()`):
+- **Scheduled:** an email (needs `RESEND_API_KEY`) and app notification (needs the notification keys) asking the person to accept or decline. For someone 18 or under, their household's grown-ups get it too ("Ella is scheduled…"). It isn't re-sent when you re-pick someone who hasn't replied yet.
+- **Reminder:** two church-days before, only to people who accepted, sent once (`service_plan_assignments.reminder_sent_at`). It runs in the existing daily job (`/api/cron/group-reminders`, needs `CRON_SECRET`), because Vercel's free plan allows only a few daily jobs. App reminders go out even while email is off.
+- **Declined:** an email and app notification to everyone with `serviceplan.assign`, except the person who declined, linking to the service. A child is called "a youth volunteer", never named.
+
+**Volunteers' Serving tab:**
+- Each spot shows "Serving with you" (adults' first names and positions).
+- Accepted spots have **Can't make it?**, which declines and alerts the schedulers.
+- A **Dates I can't serve** card links to blockouts.
+
+**Duplicate merge** moves blockouts and roster spots too (no duplicate roster rows).
+
+**Next parts (not built):** pick-your-replacement / swap requests, sign-up sheets ("serve where you're needed"), a multi-week matrix view, scheduling several people per position, rehearsal times, and leaders adding blockouts for someone.

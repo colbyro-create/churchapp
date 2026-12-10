@@ -8,6 +8,7 @@
 import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
+import { visibleTeammates } from "@/modules/scheduling/rules";
 
 export type MyAssignmentRow = {
 	id: string;
@@ -21,6 +22,8 @@ export type MyAssignmentRow = {
 			campus: { name: string; timezone: string };
 		};
 	};
+	/** Adults serving with them that day: first names + positions (docs/07 § 47). */
+	teammates: { firstName: string; positionName: string }[];
 };
 
 /**
@@ -36,7 +39,7 @@ export async function listMyAssignments(
 	const since = new Date();
 	since.setDate(since.getDate() - 1);
 
-	return db.servicePlanAssignment.findMany({
+	const rows = await db.servicePlanAssignment.findMany({
 		where: {
 			personId: user.personId,
 			plan: {
@@ -65,8 +68,37 @@ export async function listMyAssignments(
 							campus: { select: { name: true, timezone: true } },
 						},
 					},
+					assignments: {
+						where: { person: { deletedAt: null } },
+						select: {
+							personId: true,
+							status: true,
+							teamPosition: { select: { name: true } },
+							person: {
+								select: { firstName: true, nickname: true, birthdate: true },
+							},
+						},
+					},
 				},
 			},
 		},
 	});
+	const today = new Date();
+	const me = user.personId;
+	return rows.map(({ plan: { assignments, ...plan }, ...a }) => ({
+		...a,
+		plan,
+		teammates: visibleTeammates(
+			assignments.map((t) => ({
+				personId: t.personId,
+				firstName: t.person.firstName,
+				nickname: t.person.nickname,
+				birthdate: t.person.birthdate,
+				positionName: t.teamPosition.name,
+				status: t.status,
+			})),
+			me,
+			today,
+		),
+	}));
 }

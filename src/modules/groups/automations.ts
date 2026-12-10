@@ -103,7 +103,7 @@ export async function releaseJoinTag(
  * there's nothing to send through, so it's skipped; tests call the
  * send functions directly.
  */
-function later(task: (origin: string) => Promise<unknown>): void {
+export function later(task: (origin: string) => Promise<unknown>): void {
 	try {
 		after(async () => {
 			try {
@@ -117,7 +117,7 @@ function later(task: (origin: string) => Promise<unknown>): void {
 	}
 }
 
-const nameSelect = {
+export const nameSelect = {
 	id: true,
 	firstName: true,
 	nickname: true,
@@ -128,13 +128,13 @@ const nameSelect = {
 	userId: true,
 } as const;
 
-type PersonRow = Prisma.PersonGetPayload<{ select: typeof nameSelect }>;
+export type PersonRow = Prisma.PersonGetPayload<{ select: typeof nameSelect }>;
 
 const nameOf = (p: Pick<PersonRow, "firstName" | "nickname" | "lastName">) =>
 	`${p.nickname || p.firstName} ${p.lastName}`.trim();
 
 /** Adults in a child's household (who hear on the child's behalf). */
-async function grownUpsOf(householdId: string | null, now: Date) {
+export async function grownUpsOf(householdId: string | null, now: Date) {
 	if (!householdId) return [];
 	const rows = await db.householdMember.findMany({
 		where: {
@@ -149,7 +149,7 @@ async function grownUpsOf(householdId: string | null, now: Date) {
 		.filter((p) => !isProtectedMinor(p.birthdate, now));
 }
 
-async function liveUserIds(people: PersonRow[]): Promise<string[]> {
+export async function liveUserIds(people: PersonRow[]): Promise<string[]> {
 	const ids = people.map((p) => p.userId).filter((u): u is string => !!u);
 	if (!ids.length) return [];
 	const users = await db.user.findMany({

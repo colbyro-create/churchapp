@@ -1,13 +1,17 @@
 // Calendar reads (docs/07 § 27). Page access needs calendar.view.
 
 import "server-only";
+import { cache } from "react";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { SERVICES_CALENDAR_ID } from "./constants";
 
-/** One location: the default campus supplies the time zone. */
-export async function getChurchPlace(): Promise<{
+/**
+ * One location: the default campus supplies the time zone. Cached per
+ * request — many pages and helpers ask for it.
+ */
+export const getChurchPlace = cache(async function getChurchPlace(): Promise<{
 	campusId: string;
 	timezone: string;
 }> {
@@ -19,7 +23,7 @@ export async function getChurchPlace(): Promise<{
 		})) ?? null;
 	if (!campus) throw new Error("No active campus is set up.");
 	return { campusId: campus.id, timezone: campus.timezone };
-}
+});
 
 export type CalendarRow = {
 	id: string;

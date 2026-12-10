@@ -741,3 +741,24 @@ New group chat messages pop up on the phone as an **app notification**, like a t
 - New permission `people.create_self`: true only while the account has no record, so it can't be used to make a second one. A stale session is refused (Conflict).
 
 **Not built:** a code for the whole church or for events, scan counts, and merging duplicate people (staff do that by hand for now).
+
+## 46. Duplicate merge (Dec 10, 2026)
+
+Two records for the same person (from the Planning Center import, a QR sign-up, or typing someone in twice) can be combined into one. Admins and staff only (new perm `people.merge`).
+
+**Finding them:** People → **Duplicates** lists likely pairs, most likely first (up to 100). Pure rules in `src/modules/people-merge/duplicates.ts`:
+- **Same name** (first name or "goes by", plus last name; case and accents ignored) is suggested. A matching email, phone (last 10 digits) or birthday makes it likelier.
+- **Same first name with the same email or phone** catches a changed last name.
+- A shared email or phone **alone** is not enough, since families share them. **Different birthdays** mean two people (a parent and child named alike).
+- **Not the same person** hides a pair for good (`person_duplicate_dismissals`, RLS on).
+- From any profile, **Merge** shows that person's suggestions and a search to pick the other record.
+
+**Merging** (`/people/merge?keep=&other=`, `src/modules/people-merge/merge.ts`, one transaction):
+- The two records appear side by side, with **Swap** to keep the other one instead. Each detail that differs gets a choice: name, goes by, email, phone, birthday, gender, marital status, anniversary, join date, status, address, photo. The default keeps the kept record's value and fills its blanks from the other (pure `plan.ts`).
+- **What moves over:** household and family roles, notes, tags, custom fields, serving spots, sign-ups, groups, group RSVPs and attendance, and the sign-in account and Planning Center ID if the kept record has none.
+- **When both have the same thing**, the kept record's stays, unless the other's is better: active over asking, leader over member, signed up over cancelled.
+- **Both have a sign-in account:** refused. Remove one account first.
+- **The other record** is soft-deleted with `people.merged_into_id`, and its old details stay as history. Old links to it go to the kept record. If both had a Planning Center ID, the dropped one is noted in the audit log. Audited as `person.merged` with what moved.
+- There is no undo button. The hidden record's details and the audit entry are there if a merge has to be put back by hand.
+
+**Not built:** merging three or more at once, merging households, and automatic merges.

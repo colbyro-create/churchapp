@@ -155,32 +155,33 @@ model User {
   updatedAt  DateTime  @updatedAt @map("updated_at")
   deletedAt  DateTime? @map("deleted_at")
 
-  campus               Campus?              @relation(fields: [campusId], references: [id])
+  campus               Campus?                    @relation(fields: [campusId], references: [id])
   person               Person?
-  createdEvents        Event[]              @relation("EventCreator")
-  approvedEvents       Event[]              @relation("EventApprover")
-  registrationsMade    Registration[]       @relation("RegistrationCreator")
-  signupsMade          Registrant[]         @relation("RegistrantSigner")
-  createdServicePlans  ServicePlan[]        @relation("ServicePlanCreator")
+  createdEvents        Event[]                    @relation("EventCreator")
+  approvedEvents       Event[]                    @relation("EventApprover")
+  registrationsMade    Registration[]             @relation("RegistrationCreator")
+  signupsMade          Registrant[]               @relation("RegistrantSigner")
+  createdServicePlans  ServicePlan[]              @relation("ServicePlanCreator")
   uploadedAttachments  SongAttachment[]
   auditEntries         AuditLog[]
   moduleGrants         ModuleGrant[]
-  invitesSent          Invite[]             @relation("InviteSender")
-  invitesAccepted      Invite[]             @relation("InviteAcceptor")
-  notesWritten         PersonNote[]         @relation("NoteAuthor")
+  invitesSent          Invite[]                   @relation("InviteSender")
+  invitesAccepted      Invite[]                   @relation("InviteAcceptor")
+  notesWritten         PersonNote[]               @relation("NoteAuthor")
   tagsApplied          PersonTag[]
   savedLists           SavedList[]
   customValuesSet      CustomFieldValue[]
-  notesDeleted         PersonNote[]         @relation("NoteDeleter")
-  groupsCreated        Group[]              @relation("GroupCreator")
-  groupEventsCreated   GroupEvent[]         @relation("GroupEventCreator")
-  groupResourcesAdded  GroupResource[]      @relation("GroupResourceCreator")
-  groupMessages        GroupMessage[]       @relation("GroupMessageAuthor")
-  groupMessagesRemoved GroupMessage[]       @relation("GroupMessageRemover")
+  notesDeleted         PersonNote[]               @relation("NoteDeleter")
+  groupsCreated        Group[]                    @relation("GroupCreator")
+  groupEventsCreated   GroupEvent[]               @relation("GroupEventCreator")
+  groupResourcesAdded  GroupResource[]            @relation("GroupResourceCreator")
+  groupMessages        GroupMessage[]             @relation("GroupMessageAuthor")
+  groupMessagesRemoved GroupMessage[]             @relation("GroupMessageRemover")
   groupMessageReports  GroupMessageReport[]
-  groupMembersAdded    GroupMember[]        @relation("GroupMemberAdder")
+  groupMembersAdded    GroupMember[]              @relation("GroupMemberAdder")
   pushSubscriptions    PushSubscription[]
   groupChatMutes       GroupChatMute[]
+  duplicateDismissals  PersonDuplicateDismissal[]
 
   @@index([role])
   @@index([deletedAt])
@@ -219,16 +220,23 @@ model Person {
   createdAt          DateTime       @default(now()) @map("created_at")
   updatedAt          DateTime       @updatedAt @map("updated_at")
   deletedAt          DateTime?      @map("deleted_at")
+  /// Set when this record was merged into another (docs/07 § 46); it is
+  /// then soft-deleted and its old details stay here as history.
+  mergedIntoId       String?        @map("merged_into_id")
 
-  user                   User?                   @relation(fields: [userId], references: [id])
-  campus                 Campus                  @relation(fields: [campusId], references: [id])
-  household              Household?              @relation("HouseholdMembers", fields: [householdId], references: [id])
-  membershipStatus       MembershipStatus?       @relation(fields: [membershipStatusId], references: [id])
+  user                   User?                      @relation(fields: [userId], references: [id])
+  mergedInto             Person?                    @relation("PersonMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom             Person[]                   @relation("PersonMerge")
+  duplicateDismissalsA   PersonDuplicateDismissal[] @relation("DismissalA")
+  duplicateDismissalsB   PersonDuplicateDismissal[] @relation("DismissalB")
+  campus                 Campus                     @relation(fields: [campusId], references: [id])
+  household              Household?                 @relation("HouseholdMembers", fields: [householdId], references: [id])
+  membershipStatus       MembershipStatus?          @relation(fields: [membershipStatusId], references: [id])
   householdMemberships   HouseholdMember[]
   notes                  PersonNote[]
   tags                   PersonTag[]
   customValues           CustomFieldValue[]
-  primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
+  primaryInHouseholds    Household[]                @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
   registrations          Registrant[]
   groupMemberships       GroupMember[]
@@ -242,6 +250,23 @@ model Person {
   @@index([lastName, firstName])
   @@index([membershipStatusId])
   @@map("people")
+}
+
+/// "These two aren't the same person" (docs/07 § 46), so the duplicate
+/// finder stops suggesting the pair. personAId < personBId.
+model PersonDuplicateDismissal {
+  id                String   @id @default(cuid())
+  personAId         String   @map("person_a_id")
+  personBId         String   @map("person_b_id")
+  dismissedByUserId String?  @map("dismissed_by_user_id")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  personA     Person @relation("DismissalA", fields: [personAId], references: [id], onDelete: Cascade)
+  personB     Person @relation("DismissalB", fields: [personBId], references: [id], onDelete: Cascade)
+  dismissedBy User?  @relation(fields: [dismissedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([personAId, personBId])
+  @@map("person_duplicate_dismissals")
 }
 
 /// Configurable list (docs/07 § 4): Visitor, Member, Serve Team. What someone

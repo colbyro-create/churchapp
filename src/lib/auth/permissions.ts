@@ -87,6 +87,8 @@ export type Permission =
 	| "notifications.subscribe"
 	/** Make your own Visitor record when the church has none for you (QR join, docs/07 § 45). */
 	| "people.create_self"
+	/** Find duplicate records and merge two into one (docs/07 § 46). */
+	| "people.merge"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
 	| "notifications.setup"
 	| "serviceplan.read"
@@ -284,6 +286,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
+		"people.merge": true,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -346,6 +349,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
+		"people.merge": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
@@ -407,6 +411,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
+		"people.merge": false,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -473,6 +478,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
+		"people.merge": false,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
@@ -534,6 +540,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
+		"people.merge": false,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
@@ -595,6 +602,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
+		"people.merge": false,
 		"notifications.setup": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,

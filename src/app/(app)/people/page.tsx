@@ -63,6 +63,11 @@ export default async function PeopleListPage({
 			show: can(user, "fields.manage"),
 		},
 		{
+			href: "/people/duplicates",
+			label: "Duplicates",
+			show: can(user, "people.merge"),
+		},
+		{
 			href: "/people/import",
 			label: "Import",
 			show: can(user, "people.import"),

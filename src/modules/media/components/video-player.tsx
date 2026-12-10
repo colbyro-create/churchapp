@@ -3,10 +3,21 @@
 
 import { isVideoId } from "../youtube";
 
-export function VideoPlayer({ id, title }: { id: string; title: string }) {
+export function VideoPlayer({
+	id,
+	title,
+	flat = false,
+}: {
+	id: string;
+	title: string;
+	/** No rounding/shadow, for use at the top of a card. */
+	flat?: boolean;
+}) {
 	if (!isVideoId(id)) return null;
 	return (
-		<div className="relative aspect-video w-full overflow-hidden rounded-3xl bg-black shadow-lg">
+		<div
+			className={`relative aspect-video w-full overflow-hidden bg-black ${flat ? "" : "rounded-2xl shadow-lg"}`}
+		>
 			<iframe
 				src={`https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1&playsinline=1`}
 				title={title}
@@ -33,7 +44,7 @@ export function VideoThumb({
 			src={`https://i.ytimg.com/vi/${id}/hqdefault.jpg`}
 			alt=""
 			loading="lazy"
-			className={`aspect-video w-full rounded-2xl bg-muted object-cover ${className}`}
+			className={`aspect-video w-full rounded-xl bg-muted object-cover ${className}`}
 		/>
 	);
 }

@@ -485,3 +485,15 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Media tab** (`/my/media`): Watch live (YouTube live link), latest message playing in the app, recent messages grouped by series, link to the full channel, Podcast "coming soon". `/my/media/[id]` plays one message — only ids from the church's own feed. Player uses privacy-enhanced `youtube-nocookie.com`. Home shows a **Latest message** card.
 - **Older messages:** the free feed only has the newest 15. A full sermon archive needs a YouTube Data API key (later, saved in Vercel, never in code).
 - **Giving provider:** the church gives through **Planning Center Giving** (pastor, Dec 10 2026), replacing the roadmap's Overflow plan. Give button = Church Center giving page: set `GIVING_URL=https://heartcitytx.churchcenter.com/giving` in Vercel. **Later:** each person's giving history and year-end statements via the Planning Center Giving API (needs a Planning Center app key in Vercel; donors matched by `people.pco_id`).
+
+## 35. Congregation app: warm, light look (Dec 10, 2026)
+
+The pastor felt the congregation app was too dark ("mainly black and blue") and asked for something warmer, more modern and closer to heartcitychurch.net, keeping our brand colors and fonts.
+
+- **Always light.** `/my` is wrapped in `.hc-warm` (`globals.css`), which sets light tokens (cream/sand background, white cards, Deep Water text) and turns off the `dark:` variant inside it. The leader app keeps its light/dark toggle; the congregation app hides it.
+- **Website look:** white rounded cards (`.hc-card`, 20px corners, soft shadow), thin colored top bands (teal / coral / sunshine), coral call-to-action buttons, Deep Water solid buttons, serif italic teal for greetings and scripture.
+- **Home:** greeting, latest-message hero picture with a Watch button, 2×2 tiles (Give, Sermons, Events, Groups), swipeable "Coming up" cards, your sign-ups, serving, "Join us this Sunday" with directions.
+- **Giving:** warm coral-to-sunshine card with the scripture and a large Give now button; giving history / statements / recurring listed as "Soon".
+- **Media:** Watch live button, latest message, each series as a swipeable row.
+- **Bottom bar:** light, full width; the active tab is bold with a coral marker.
+- Shared pieces in `src/modules/congregation/components/ui.tsx` (`Section`, `DateBlock`, `Tile`, `Badge`). No data, permission or database changes.

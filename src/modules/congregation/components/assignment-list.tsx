@@ -41,7 +41,7 @@ export function AssignmentList({ rows }: { rows: MyAssignmentRow[] }) {
 							</span>
 						</div>
 						<span
-							className={`shrink-0 rounded-full px-2 py-0.5 font-medium text-xs ${STATUS[a.status].cls}`}
+							className={`shrink-0 rounded-md px-2 py-0.5 font-semibold text-xs ${STATUS[a.status].cls}`}
 						>
 							{STATUS[a.status].label}
 						</span>
@@ -57,7 +57,7 @@ export function AssignmentList({ rows }: { rows: MyAssignmentRow[] }) {
 										type="submit"
 										size="sm"
 										variant={r === "confirmed" ? "default" : "outline"}
-										className="rounded-full"
+										className="rounded-xl"
 									>
 										{r === "confirmed" ? "Accept" : "Decline"}
 									</Button>

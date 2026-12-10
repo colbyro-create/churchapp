@@ -1,17 +1,19 @@
-// Congregation app — Giving. "Give" opens the church's secure Planning
-// Center giving page (GIVING_URL); we never see or store card details.
-// Giving history and statements come once Planning Center Giving is
-// connected (needs a Planning Center key in Vercel).
+// Congregation app — Giving (docs/07 § 33–35). "Give now" opens the
+// church's secure Planning Center giving page (GIVING_URL); we never see or
+// store card details. Giving history and statements come once Planning
+// Center Giving is connected (needs a Planning Center key in Vercel).
 
 import {
-	ExternalLink,
+	ArrowRight,
 	FileText,
 	HandCoins,
 	History,
+	Lock,
 	Repeat,
 } from "lucide-react";
 import type { Metadata } from "next";
 import { givingUrl } from "@/lib/giving";
+import { Badge } from "@/modules/congregation/components/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Giving" };
@@ -19,73 +21,94 @@ export const metadata: Metadata = { title: "Giving" };
 export default function MyGivingPage() {
 	const url = givingUrl();
 	return (
-		<main className="flex flex-col gap-5">
-			<section className="hc-hero relative overflow-hidden rounded-3xl px-5 py-7 text-white shadow-lg sm:px-8">
-				<p className="font-serif text-hc-sun text-lg italic">
+		<main className="flex flex-col gap-7">
+			<header>
+				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+					Giving
+				</h1>
+				<p className="text-muted-foreground text-sm">
+					Thank you for your generosity.
+				</p>
+			</header>
+
+			<section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-hc-coral to-hc-sun p-6 text-hc-deep shadow-xl">
+				<HandCoins
+					aria-hidden="true"
+					className="-right-6 -bottom-6 absolute size-40 text-white/25"
+				/>
+				<p className="font-serif text-lg italic">
 					&ldquo;God loves a cheerful giver.&rdquo;
 				</p>
-				<p className="text-sm text-white/70">2 Corinthians 9:7</p>
-				<h2 className="mt-4 font-extrabold font-heading text-3xl">
-					Give to Heart City
-				</h2>
-				<p className="mt-1 max-w-md text-sm text-white/80">
-					Thank you for your generosity. Your gift goes to work right here in
-					Angleton and beyond.
+				<p className="font-semibold text-hc-deep/70 text-xs">
+					2 Corinthians 9:7
 				</p>
+				<h2 className="mt-5 max-w-xs font-extrabold font-heading text-2xl leading-tight">
+					Your gift goes to work right here in Angleton and beyond.
+				</h2>
 				{url ? (
 					<a
 						href={url}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="mt-5 inline-flex h-12 items-center gap-2 rounded-full bg-hc-sun px-6 font-bold font-heading text-hc-deep shadow-sm hover:brightness-105"
+						className="relative mt-5 flex h-14 items-center justify-center gap-2 rounded-2xl bg-hc-deep font-bold font-heading text-lg text-white shadow-lg transition hover:bg-hc-deep/90"
 					>
-						<HandCoins className="size-5" aria-hidden="true" /> Give now
-						<ExternalLink className="size-4" aria-hidden="true" />
+						Give now
+						<ArrowRight className="size-5" aria-hidden="true" />
 					</a>
 				) : (
-					<p className="mt-5 inline-flex rounded-full bg-white/15 px-4 py-2 font-semibold text-sm">
+					<p className="relative mt-5 flex h-14 items-center justify-center rounded-2xl bg-white/50 font-bold font-heading">
 						Online giving is coming soon
 					</p>
 				)}
 			</section>
 
 			{url ? (
-				<p className="text-muted-foreground text-sm">
-					Giving opens our secure Planning Center giving page. Card and bank
-					details are handled there — never stored in this app.
+				<p className="-mt-3 flex items-center gap-2 text-muted-foreground text-xs">
+					<Lock className="size-3.5 shrink-0" aria-hidden="true" />
+					Opens our secure Planning Center giving page. Card and bank details
+					are never stored in this app.
 				</p>
 			) : null}
 
-			<section className="grid gap-3 sm:grid-cols-3">
-				{[
-					{
-						icon: History,
-						title: "Giving history",
-						text: "See every gift you've made.",
-					},
-					{
-						icon: FileText,
-						title: "Year-end statements",
-						text: "Download your records for taxes.",
-					},
-					{
-						icon: Repeat,
-						title: "Recurring gifts",
-						text: "Set up and manage regular giving.",
-					},
-				].map((c) => (
-					<div
-						key={c.title}
-						className="flex flex-col gap-2 rounded-3xl border border-border border-dashed p-4"
-					>
-						<c.icon className="size-6 text-hc-teal" aria-hidden="true" />
-						<h3 className="font-bold font-heading">{c.title}</h3>
-						<p className="text-muted-foreground text-sm">{c.text}</p>
-						<span className="w-fit rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground text-xs">
-							Coming soon
-						</span>
-					</div>
-				))}
+			<section className="flex flex-col gap-3">
+				<h2 className="font-extrabold font-heading text-lg tracking-tight">
+					Your giving
+				</h2>
+				<ul className="hc-card divide-y divide-border overflow-hidden">
+					{[
+						{
+							icon: History,
+							title: "Giving history",
+							text: "Every gift you've made",
+							chip: "bg-hc-teal text-white",
+						},
+						{
+							icon: FileText,
+							title: "Year-end statements",
+							text: "Your records for taxes",
+							chip: "bg-hc-deep text-white",
+						},
+						{
+							icon: Repeat,
+							title: "Recurring gifts",
+							text: "Set up regular giving",
+							chip: "bg-hc-coral text-white",
+						},
+					].map((c) => (
+						<li key={c.title} className="flex items-center gap-3 p-4">
+							<span
+								className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${c.chip}`}
+							>
+								<c.icon className="size-5" aria-hidden="true" />
+							</span>
+							<span className="min-w-0 flex-1">
+								<span className="block font-bold font-heading">{c.title}</span>
+								<span className="text-muted-foreground text-sm">{c.text}</span>
+							</span>
+							<Badge tone="muted">Soon</Badge>
+						</li>
+					))}
+				</ul>
 			</section>
 		</main>
 	);

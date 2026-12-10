@@ -5,31 +5,42 @@ import { usePathname } from "next/navigation";
 import { CONGREGATION_NAV, isCongregationTabActive } from "./nav-config";
 
 /**
- * Congregation app tabs: Home, Events, Family, Groups, Profile. Same
- * floating pill / phone tab bar as the leader app.
+ * Congregation app tabs: Home, Giving, Media, Events, Serving. A light,
+ * full-width bottom bar (phone-style on every screen); the active tab gets
+ * a Coral bar and icon.
  */
 export function CongregationNav() {
 	const pathname = usePathname();
 	return (
 		<nav
 			aria-label="Main"
-			className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:inset-x-auto sm:bottom-5 sm:left-1/2 sm:-translate-x-1/2 sm:rounded-full sm:border sm:pb-0 sm:shadow-2xl"
+			className="fixed inset-x-0 bottom-0 z-40 border-border border-t bg-card/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_-16px_rgb(11_46_54/0.25)] backdrop-blur"
 		>
-			<ul className="mx-auto flex max-w-md items-stretch justify-around sm:max-w-none sm:gap-1 sm:p-1.5">
+			<ul className="mx-auto flex max-w-xl items-stretch justify-around">
 				{CONGREGATION_NAV.map(({ href, label, icon: Icon }) => {
 					const active = isCongregationTabActive(href, pathname);
 					return (
-						<li key={href} className="flex-1 sm:flex-none">
+						<li key={href} className="flex-1">
 							<Link
 								href={href}
 								aria-current={active ? "page" : undefined}
-								className={`flex flex-col items-center gap-0.5 px-2 py-2 text-[11px] font-medium transition-colors sm:flex-row sm:gap-2 sm:rounded-full sm:px-4 sm:text-sm ${
+								className={`relative flex flex-col items-center gap-1 px-1 pt-2.5 pb-2 text-[11px] transition-colors ${
 									active
-										? "text-primary sm:bg-primary sm:text-primary-foreground"
-										: "text-muted-foreground hover:text-foreground"
+										? "font-bold text-foreground"
+										: "font-medium text-muted-foreground hover:text-foreground"
 								}`}
 							>
-								<Icon className="size-5 sm:size-4" aria-hidden="true" />
+								{active ? (
+									<span
+										aria-hidden="true"
+										className="absolute inset-x-5 top-0 h-[3px] rounded-b bg-hc-coral"
+									/>
+								) : null}
+								<Icon
+									className={`size-6 ${active ? "text-hc-coral" : ""}`}
+									strokeWidth={active ? 2.25 : 1.75}
+									aria-hidden="true"
+								/>
 								<span>{label}</span>
 							</Link>
 						</li>

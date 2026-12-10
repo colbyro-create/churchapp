@@ -78,24 +78,41 @@ export function ShellHeader({
 	}
 
 	return (
-		<header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
+		<header
+			className={`sticky top-0 z-30 border-b backdrop-blur ${congregation ? "bg-card/90" : "bg-background/85"}`}
+		>
 			<div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-				<Link
-					href={home}
-					aria-label="Heart City Church home"
-					className="shrink-0"
-				>
-					<HcMark className="h-6 w-auto text-hc-teal" title="" />
-				</Link>
-				<span className="h-6 w-px bg-border" aria-hidden="true" />
-				<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl">
-					<span
-						className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${chip}`}
+				{congregation ? (
+					<Link
+						href={home}
+						aria-label="Heart City Church home"
+						className="flex min-w-0 items-center gap-2.5"
 					>
-						<Icon className="size-4.5" aria-hidden="true" />
-					</span>
-					<span className="truncate">{title}</span>
-				</h1>
+						<HcMark className="h-6 w-auto shrink-0 text-hc-teal" title="" />
+						<span className="truncate font-extrabold font-heading text-base tracking-tight">
+							Heart City Church
+						</span>
+					</Link>
+				) : (
+					<>
+						<Link
+							href={home}
+							aria-label="Heart City Church home"
+							className="shrink-0"
+						>
+							<HcMark className="h-6 w-auto text-hc-teal" title="" />
+						</Link>
+						<span className="h-6 w-px bg-border" aria-hidden="true" />
+						<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl">
+							<span
+								className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${chip}`}
+							>
+								<Icon className="size-4.5" aria-hidden="true" />
+							</span>
+							<span className="truncate">{title}</span>
+						</h1>
+					</>
+				)}
 
 				<div ref={menuRef} className="relative ml-auto">
 					<button
@@ -170,29 +187,31 @@ export function ShellHeader({
 									Account settings
 								</MenuLink>
 							) : null}
-							<button
-								type="button"
-								role="menuitem"
-								onClick={() => {
-									const next = dark ? "light" : "dark";
-									setTheme(next);
-									setDark(!dark);
-								}}
-								className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
-							>
-								{dark ? (
-									<Sun
-										className="size-4 text-muted-foreground"
-										aria-hidden="true"
-									/>
-								) : (
-									<Moon
-										className="size-4 text-muted-foreground"
-										aria-hidden="true"
-									/>
-								)}
-								{dark ? "Light mode" : "Dark mode"}
-							</button>
+							{congregation ? null : (
+								<button
+									type="button"
+									role="menuitem"
+									onClick={() => {
+										const next = dark ? "light" : "dark";
+										setTheme(next);
+										setDark(!dark);
+									}}
+									className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
+								>
+									{dark ? (
+										<Sun
+											className="size-4 text-muted-foreground"
+											aria-hidden="true"
+										/>
+									) : (
+										<Moon
+											className="size-4 text-muted-foreground"
+											aria-hidden="true"
+										/>
+									)}
+									{dark ? "Light mode" : "Dark mode"}
+								</button>
+							)}
 							{user.canSignOut ? (
 								<>
 									<div className="my-1 h-px bg-border" />

@@ -90,6 +90,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.join": "scoped",
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
+		"people.create_self": "scoped",
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -149,6 +150,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.join": "scoped",
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
+		"people.create_self": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
@@ -208,6 +210,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.join": "scoped",
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -267,6 +270,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.join": "scoped",
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
@@ -326,6 +330,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.join": "scoped",
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -385,6 +390,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.join": "scoped",
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -986,5 +992,22 @@ describe("groups", () => {
 			false,
 		);
 		expect(can(m, "group.join")).toBe(false);
+	});
+});
+
+describe("people.create_self — only without a church record", () => {
+	const roles: AppRole[] = [
+		"admin",
+		"staff",
+		"planner",
+		"leader",
+		"volunteer",
+		"member",
+	];
+	it.each(roles)("%s: allowed only while unlinked", (role) => {
+		expect(
+			can(fixtureUser(role, { personId: null }), "people.create_self"),
+		).toBe(true);
+		expect(can(fixtureUser(role), "people.create_self")).toBe(false);
 	});
 });

@@ -717,3 +717,27 @@ New group chat messages pop up on the phone as an **app notification**, like a t
 - No new permissions.
 
 **Not built:** filling a group from a saved list, automations on leaving (for example, a goodbye message), and anything beyond groups.
+
+## 45. QR code join (Dec 10, 2026)
+
+**Decided (pastor, Dec 10):**
+- A first-time guest who scans a code and has **no church record** types their name (and phone, if they like) and gets a **Visitor** record. Staff can merge it later if it turns out to be a duplicate.
+- **Group leaders and staff** can show and print a group's code.
+
+**The code** opens `/my/groups/<id>?ref=qr` in the members app. Leader-app addresses (`leaders.…`) point at `my.…`.
+- People who aren't signed in go through sign-in and come back to the group (`?next=`).
+- Anyone can sign in with their email; new accounts start as members (§ 12).
+- **Private** groups have no code, because only a leader can add people to them.
+
+**Where:**
+- Leader app: group → **QR code** tab (`group.lead`).
+- Members app: group leaders tap "Show QR code to join" on their group page (`/my/groups/<id>/qr`).
+- Each screen shows the code with three buttons: **Download poster** (letter-size PNG with the HC mark, group name and meeting time), **QR code only** (PNG for bulletins and slides) and **Copy link**.
+- The code is made on the server (`qrcode` library, `src/modules/groups/qr.ts`) and drawn by the browser. Nothing is stored.
+
+**First-time guests** (`src/modules/people/self-record.ts`):
+- On a group page, an account with no record sees a short form: first name, last name, phone (optional). One tap creates their record and joins, or asks to join, under the group's usual rules.
+- The record gets the default campus, the **Visitor** status and the account's email, and is linked to the account. Audited as `person.self_created`.
+- New permission `people.create_self`: true only while the account has no record, so it can't be used to make a second one. A stale session is refused (Conflict).
+
+**Not built:** a code for the whole church or for events, scan counts, and merging duplicate people (staff do that by hand for now).

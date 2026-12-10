@@ -8,10 +8,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import {
+	joinAsNewPersonFormAction,
 	joinGroupFormAction,
 	leaveGroupFormAction,
 } from "@/modules/groups/actions";
@@ -292,11 +294,76 @@ export default async function MyGroupPage({
 						</form>
 					)}
 				</section>
-			) : (
+			) : g.visibility === "private" ? (
 				<p className="hc-card p-4 text-sm">
-					Your account isn&rsquo;t linked to your church record yet, so you
-					can&rsquo;t join groups here. The church office can link it for you.
+					A leader adds people to this group.
 				</p>
+			) : !g.enrollment.open ? (
+				<p className="hc-card p-4 text-sm">{closedText}</p>
+			) : (
+				<section className="hc-card flex flex-col gap-3 p-5">
+					<h2 className="font-extrabold font-heading text-lg">
+						{askFirst ? "Ask to join" : "Join this group"}
+					</h2>
+					<p className="text-muted-foreground text-sm">
+						Welcome! Tell us your name so the group knows who you are.
+					</p>
+					<form
+						action={joinAsNewPersonFormAction}
+						className="flex flex-col gap-3"
+					>
+						<input type="hidden" name="groupId" value={g.id} />
+						<input type="hidden" name="back" value={back} />
+						<div className="grid gap-3 sm:grid-cols-2">
+							<div className="flex flex-col gap-1 text-sm">
+								<label htmlFor="new-firstName" className="font-medium">
+									First name
+								</label>
+								<Input
+									id="new-firstName"
+									name="firstName"
+									required
+									maxLength={80}
+									autoComplete="given-name"
+									defaultValue={user.firstName}
+								/>
+							</div>
+							<div className="flex flex-col gap-1 text-sm">
+								<label htmlFor="new-lastName" className="font-medium">
+									Last name
+								</label>
+								<Input
+									id="new-lastName"
+									name="lastName"
+									required
+									maxLength={80}
+									autoComplete="family-name"
+									defaultValue={user.lastName}
+								/>
+							</div>
+						</div>
+						<div className="flex flex-col gap-1 text-sm">
+							<label htmlFor="new-phone" className="font-medium">
+								Phone (optional)
+							</label>
+							<Input
+								id="new-phone"
+								name="phone"
+								type="tel"
+								maxLength={30}
+								autoComplete="tel"
+							/>
+						</div>
+						{askFirst ? (
+							<p className="text-muted-foreground text-xs">
+								A leader will look at your request and let you in.
+							</p>
+						) : null}
+						<div>
+							<Button type="submit">{askFirst ? "Ask to join" : "Join"}</Button>
+						</div>
+					</form>
+				</section>
 			)}
 
 			{events ? (
@@ -407,6 +474,14 @@ export default async function MyGroupPage({
 							join. The church office handles the name and picture.
 						</p>
 					</div>
+					{g.visibility !== "private" ? (
+						<Link
+							href={`/my/groups/${g.id}/qr`}
+							className="self-start rounded-xl border border-border px-3 py-1.5 font-semibold text-hc-teal-dark text-sm hover:bg-accent"
+						>
+							Show QR code to join
+						</Link>
+					) : null}
 					<LeaderGroupForm
 						v={{
 							id: g.id,

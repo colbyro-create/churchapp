@@ -26,6 +26,7 @@ import { emailEnabled, sendEmail } from "@/lib/email/send";
 import { siteOrigin } from "@/lib/site-origin";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { _createMyRecord } from "@/modules/people/self-record";
 import { familyFor } from "@/modules/registrations/family";
 import {
 	applyJoinTag,
@@ -975,6 +976,45 @@ export async function joinGroupFormAction(formData: FormData): Promise<void> {
 		_joinGroup(user, {
 			groupId,
 			personIds: formData.getAll("personId").map(String),
+		}),
+	);
+}
+
+/**
+ * QR join for a first-time guest (docs/07 § 45): make their Visitor record,
+ * then join (or ask to join) like anyone else.
+ */
+export async function _joinAsNewPerson(
+	user: AppUser,
+	input: {
+		groupId: string;
+		firstName: string;
+		lastName: string;
+		phone: string;
+	},
+	today = new Date(),
+): Promise<{ status: "active" | "pending"; added: number }> {
+	const { groupId, ...record } = input;
+	const { group } = await requireGroup(groupId);
+	if (group.visibility === "private") throw new NotFoundError("Group", groupId);
+	const personId = await _createMyRecord(user, record, "group-join");
+	return _joinGroup(
+		{ ...user, personId },
+		{ groupId, personIds: [personId] },
+		today,
+	);
+}
+
+export async function joinAsNewPersonFormAction(
+	formData: FormData,
+): Promise<void> {
+	const groupId = str(formData, "groupId");
+	await run(formData, `/my/groups/${groupId}`, (user) =>
+		_joinAsNewPerson(user, {
+			groupId,
+			firstName: str(formData, "firstName"),
+			lastName: str(formData, "lastName"),
+			phone: str(formData, "phone"),
 		}),
 	);
 }

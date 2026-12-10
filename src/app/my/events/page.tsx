@@ -134,6 +134,8 @@ export default async function MyEventsPage() {
 												imageUrl={pic(e.imageKey)}
 												color={e.color}
 												name={e.name}
+												date={e.startsAt < now ? now : e.startsAt}
+												timezone={timezone}
 												meta={`${describeTiming(e, timezone)}${e.location ? ` · ${e.location}` : ""}`}
 												badge={
 													e.registrationId ? (

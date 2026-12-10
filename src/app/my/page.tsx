@@ -192,6 +192,8 @@ export default async function CongregationHome() {
 									imageUrl={pic(r.imageKey)}
 									color={r.color}
 									name={r.eventName}
+									date={r.startsAt}
+									timezone={timezone}
 									meta={formatInCampusTz(
 										r.startsAt,
 										timezone,

@@ -239,8 +239,8 @@ export default async function EventPage({
 						/>
 					) : (
 						<p className="text-muted-foreground text-sm">
-							Pictures turn on once file storage is set up. Until then the
-							congregation app shows a branded graphic in the calendar color.
+							Pictures turn on once file storage is set up. Until then events
+							show their usual date-block look.
 						</p>
 					)}
 				</section>

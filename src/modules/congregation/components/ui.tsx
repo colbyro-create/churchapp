@@ -5,7 +5,7 @@
 import type { LucideIcon } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { EventArt } from "@/modules/calendar/components/event-art";
+import { EventPicture } from "@/modules/calendar/components/event-picture";
 
 export function Section({
 	title,
@@ -149,9 +149,22 @@ function monthDay(date: Date, timezone: string) {
 	};
 }
 
+type EventCardProps = {
+	href: string;
+	/** Signed link to the event's picture, if a leader added one. */
+	imageUrl: string | null | undefined;
+	color: string;
+	name: string;
+	date: Date;
+	timezone: string;
+	meta?: string;
+	badge?: React.ReactNode;
+};
+
 /**
- * Event card with its graphic on top (docs/07 § 36) and a small date chip
- * over the picture. Used in the swipeable rows.
+ * Event card for the swipeable rows (docs/07 § 36). With a picture: the
+ * picture on top and a small date chip over it. Without one: the plain
+ * card — a thin band in the calendar color and a date block.
  */
 export function EventCard({
 	href,
@@ -162,24 +175,40 @@ export function EventCard({
 	timezone,
 	meta,
 	badge,
-}: {
-	href: string;
-	imageUrl: string | null | undefined;
-	color: string;
-	name: string;
-	date: Date;
-	timezone: string;
-	meta?: string;
-	badge?: React.ReactNode;
-}) {
+}: EventCardProps) {
+	const text = (
+		<>
+			<span className="line-clamp-2 font-bold font-heading text-sm leading-snug">
+				{name}
+			</span>
+			{meta ? (
+				<span className="truncate text-muted-foreground text-xs">{meta}</span>
+			) : null}
+			{badge ? <span className="mt-auto pt-1">{badge}</span> : null}
+		</>
+	);
+	const cls =
+		"hc-card flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg";
+	if (!imageUrl) {
+		return (
+			<Link href={href} className={cls}>
+				<span
+					aria-hidden="true"
+					className="h-1.5"
+					style={{ background: color }}
+				/>
+				<span className="flex flex-1 gap-3 p-3">
+					<DateBlock date={date} timezone={timezone} color={color} />
+					<span className="flex min-w-0 flex-1 flex-col gap-1">{text}</span>
+				</span>
+			</Link>
+		);
+	}
 	const { month, day } = monthDay(date, timezone);
 	return (
-		<Link
-			href={href}
-			className="hc-card group flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg"
-		>
+		<Link href={href} className={cls}>
 			<span className="relative block">
-				<EventArt src={imageUrl} color={color} name={name} showName />
+				<EventPicture src={imageUrl} />
 				<span className="absolute top-2.5 left-2.5 flex flex-col items-center rounded-lg bg-white/95 px-2 py-1 leading-none text-hc-deep shadow-sm">
 					<span
 						className="font-bold font-heading text-[9px] tracking-widest"
@@ -190,47 +219,37 @@ export function EventCard({
 					<span className="font-extrabold font-heading text-base">{day}</span>
 				</span>
 			</span>
-			<span className="flex flex-1 flex-col gap-1 p-3">
-				{imageUrl ? (
-					<span className="line-clamp-2 font-bold font-heading text-sm leading-snug">
-						{name}
-					</span>
-				) : (
-					<span className="sr-only">{name}</span>
-				)}
-				{meta ? (
-					<span className="truncate text-muted-foreground text-xs">{meta}</span>
-				) : null}
-				{badge ? <span className="mt-auto pt-1">{badge}</span> : null}
-			</span>
+			<span className="flex flex-1 flex-col gap-1 p-3">{text}</span>
 		</Link>
 	);
 }
 
-/** List row: small graphic on the left, name and time on the right. */
+/**
+ * List row: the event's picture on the left when it has one, otherwise the
+ * date block; name and time on the right.
+ */
 export function EventRow({
 	href,
 	imageUrl,
 	color,
 	name,
+	date,
+	timezone,
 	meta,
 	badge,
-}: {
-	href: string;
-	imageUrl: string | null | undefined;
-	color: string;
-	name: string;
-	meta?: string;
-	badge?: React.ReactNode;
-}) {
+}: EventCardProps) {
 	return (
 		<Link
 			href={href}
 			className="hc-card flex items-center gap-3 p-2.5 pr-3 transition hover:shadow-lg"
 		>
-			<span className="w-28 shrink-0 overflow-hidden rounded-xl">
-				<EventArt src={imageUrl} color={color} name={name} />
-			</span>
+			{imageUrl ? (
+				<span className="w-28 shrink-0 overflow-hidden rounded-xl">
+					<EventPicture src={imageUrl} />
+				</span>
+			) : (
+				<DateBlock date={date} timezone={timezone} color={color} />
+			)}
 			<span className="flex min-w-0 flex-1 flex-col gap-0.5">
 				<span className="line-clamp-2 font-bold font-heading text-sm leading-snug">
 					{name}
@@ -240,6 +259,12 @@ export function EventRow({
 				) : null}
 				{badge ? <span className="pt-1">{badge}</span> : null}
 			</span>
+			{badge ? null : (
+				<ChevronRight
+					className="size-4 shrink-0 text-muted-foreground"
+					aria-hidden="true"
+				/>
+			)}
 		</Link>
 	);
 }

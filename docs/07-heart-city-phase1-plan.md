@@ -689,3 +689,31 @@ New group chat messages pop up on the phone as an **app notification**, like a t
 - New perms `notifications.subscribe` (everyone, own devices only) and `notifications.setup` (admin; audited `notifications.keys_made`, without the keys).
 
 **Not built:** notifications for anything but chat (events, sign-ups, assignments), quiet hours, and a per-person list of devices.
+
+## 44. Group automations (Dec 10, 2026)
+
+**Decided (pastor, Dec 10):** three automations, set per group: **tag on join**, **welcome message**, and **tell leaders about requests**. Filling a group from a saved list was not chosen. (If it's added later: add people only, never remove.)
+
+**Tag on join** (leader app → group → **Automations**; staff with `group.edit` + `tags.apply`):
+- Choosing a tag gives it to everyone already in the group, and to each person who joins later. This happens when someone joins an open group, when a request is approved, or when staff add someone.
+- The tag comes off when they leave, are removed, or the group is deleted, **unless** another group they're still in gives the same tag. That group then "keeps" it.
+- Tags given **by hand** are never taken off. `person_tags.source_group_id` records which group gave a tag; it is null for tags given by hand.
+- Switching to another tag takes the old one off (only where this group gave it) and gives the new one. Choosing "No tag" takes it off. Audited as `group.join_tag_set` with counts.
+- Archived tags can't be chosen, and an archived join tag isn't given.
+
+**Welcome** (group's own leaders in the members app, or staff in the leader app; `group.lead`):
+- Off by default.
+- When someone becomes an active member, they get an email and an app notification with the group's welcome note, when and where it meets, and a link to the group. Leaders added by staff don't get one.
+- For anyone 18 or under, the welcome goes to the grown-ups in their household instead ("Ellie joined Youth").
+
+**Request alerts** (same people; **on by default**):
+- When someone asks to join, the group's leaders get an app notification and an email. The group's contact email gets the email too.
+- Children are never named, only counted ("Sam Lee asked for 1 child to join"), because a group's own leaders may not see children (§ 37).
+
+**How it works.**
+- New columns `groups.join_tag_id`, `welcome_on`, `welcome_message`, `notify_leaders_of_requests`, and `person_tags.source_group_id`. Migration `20261230000000_group_automations` (additive).
+- Code: `src/modules/groups/automations.ts` (tags, recipients, sending) and pure `automation-rules.ts` (wording).
+- Messages go out after the response (`after()`) and never fail the action. Email needs `RESEND_API_KEY`; notifications need the § 43 keys.
+- No new permissions.
+
+**Not built:** filling a group from a saved list, automations on leaving (for example, a goodbye message), and anything beyond groups.

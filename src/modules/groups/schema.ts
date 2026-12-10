@@ -323,3 +323,19 @@ export const saveFileSchema = z.object({
 });
 
 export const resourceIdSchema = z.object({ resourceId: id });
+
+// ─── Automations (docs/07 § 44) ────────────────────────────────────────────
+
+/** Welcome + request alert: a group's own leaders or staff. */
+export const automationsSchema = z.object({
+	id,
+	welcomeOn: checkbox,
+	welcomeMessage: optional(z.string().trim().max(2000)),
+	notifyLeadersOfRequests: checkbox,
+});
+
+/** Tag on join: staff who can tag people. Empty = off. */
+export const joinTagSchema = z.object({
+	id,
+	joinTagId: optional(id),
+});

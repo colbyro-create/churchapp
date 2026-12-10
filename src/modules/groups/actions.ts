@@ -27,10 +27,17 @@ import { siteOrigin } from "@/lib/site-origin";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { familyFor } from "@/modules/registrations/family";
+import {
+	applyJoinTag,
+	releaseJoinTag,
+	requestAlertLater,
+	welcomeLater,
+} from "./automations";
 import { loadGroupResource } from "./queries";
 import { crossedAlert, enrollment, joinOutcome } from "./rules";
 import {
 	addMemberSchema,
+	automationsSchema,
 	availabilitySchema,
 	basicsSchema,
 	decideRequestSchema,
@@ -40,6 +47,7 @@ import {
 	groupTagSchema,
 	groupTypeSchema,
 	joinGroupSchema,
+	joinTagSchema,
 	leaderGroupFormSchema,
 	leaveGroupSchema,
 	meetingSchema,
@@ -289,6 +297,7 @@ export async function _deleteGroup(
 			where: { id: groupId },
 			data: { deletedAt: new Date() },
 		});
+		await releaseJoinTag(tx, groupId);
 		await audit(
 			{
 				actorUserId: user.id,
@@ -364,6 +373,9 @@ export async function _joinGroup(
 				})),
 				skipDuplicates: true,
 			});
+			if (outcome === "active") {
+				await applyJoinTag(tx, groupId, fresh, user.id);
+			}
 			await audit(
 				{
 					actorUserId: user.id,
@@ -377,7 +389,12 @@ export async function _joinGroup(
 			);
 		});
 	}
-	if (outcome === "active" && fresh.length) await alertIfOver(groupId, before);
+	if (outcome === "active" && fresh.length) {
+		await alertIfOver(groupId, before);
+		welcomeLater(groupId, fresh);
+	} else if (fresh.length) {
+		requestAlertLater(groupId, user.personId, fresh);
+	}
 	return { status: outcome, added: fresh.length };
 }
 
@@ -400,6 +417,7 @@ export async function _leaveGroup(
 	if (!m) return;
 	await db.$transaction(async (tx) => {
 		await tx.groupMember.delete({ where: { id: m.id } });
+		if (m.status === "active") await releaseJoinTag(tx, groupId, [personId]);
 		await audit(
 			{
 				actorUserId: user.id,
@@ -448,6 +466,7 @@ export async function _decideRequest(
 				where: { id: memberId },
 				data: { status: "active", joinedAt: new Date() },
 			});
+			await applyJoinTag(tx, m.groupId, [m.personId], user.id);
 		} else {
 			await tx.groupMember.delete({ where: { id: memberId } });
 		}
@@ -462,7 +481,10 @@ export async function _decideRequest(
 			tx,
 		);
 	});
-	if (approve) await alertIfOver(m.groupId, before);
+	if (approve) {
+		await alertIfOver(m.groupId, before);
+		welcomeLater(m.groupId, [m.personId]);
+	}
 }
 
 export async function _removeGroupMember(
@@ -476,6 +498,9 @@ export async function _removeGroupMember(
 	if (m.role === "leader") requirePermission(user, "group.edit");
 	await db.$transaction(async (tx) => {
 		await tx.groupMember.delete({ where: { id: memberId } });
+		if (m.status === "active") {
+			await releaseJoinTag(tx, m.groupId, [m.personId]);
+		}
 		await audit(
 			{
 				actorUserId: user.id,
@@ -506,6 +531,10 @@ export async function _addGroupMember(
 		requirePermission(user, "people.read_minors");
 	}
 	const before = await activeCount(groupId);
+	const was = await db.groupMember.findUnique({
+		where: { groupId_personId: { groupId, personId } },
+		select: { status: true },
+	});
 	await db.$transaction(async (tx) => {
 		await tx.groupMember.upsert({
 			where: { groupId_personId: { groupId, personId } },
@@ -519,6 +548,7 @@ export async function _addGroupMember(
 			},
 			update: { role, status: "active", joinedAt: new Date() },
 		});
+		await applyJoinTag(tx, groupId, [personId], user.id);
 		await audit(
 			{
 				actorUserId: user.id,
@@ -531,6 +561,9 @@ export async function _addGroupMember(
 		);
 	});
 	await alertIfOver(groupId, before);
+	if (was?.status !== "active" && role === "member") {
+		welcomeLater(groupId, [personId]);
+	}
 }
 
 export async function _setGroupRole(
@@ -555,6 +588,95 @@ export async function _setGroupRole(
 			},
 			tx,
 		);
+	});
+}
+
+// ─── Automations (docs/07 § 44) ────────────────────────────────────────────
+
+/** Welcome note + "tell leaders about requests": the group's leaders or staff. */
+export async function _saveGroupAutomations(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const f = automationsSchema.parse(input);
+	const { resource } = await requireGroup(f.id);
+	requirePermission(user, "group.lead", resource);
+	await db.$transaction(async (tx) => {
+		await tx.group.update({
+			where: { id: f.id },
+			data: {
+				welcomeOn: f.welcomeOn,
+				welcomeMessage: f.welcomeMessage ?? null,
+				notifyLeadersOfRequests: f.notifyLeadersOfRequests,
+			},
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "group.updated",
+				entityType: "Group",
+				entityId: f.id,
+				metadata: { section: "automations" },
+			},
+			tx,
+		);
+	});
+}
+
+/**
+ * Choose the tag everyone in the group gets (or none). Tags this group gave
+ * under the old choice come off; everyone in the group now gets the new one.
+ * Tags given by hand are never touched.
+ */
+export async function _setGroupJoinTag(
+	user: AppUser,
+	input: unknown,
+): Promise<{ added: number; removed: number }> {
+	const f = joinTagSchema.parse(input);
+	requirePermission(user, "group.edit");
+	requirePermission(user, "tags.apply");
+	const { group } = await requireGroup(f.id);
+	const next = f.joinTagId ?? null;
+	const current = await db.group.findUniqueOrThrow({
+		where: { id: f.id },
+		select: { joinTagId: true },
+	});
+	if (current.joinTagId === next) return { added: 0, removed: 0 };
+	if (next) {
+		const tag = await db.tag.findFirst({
+			where: { id: next, isActive: true },
+			select: { id: true },
+		});
+		if (!tag) {
+			throw new ValidationError("Choose a tag from the list.", [
+				{ path: ["joinTagId"], message: "Unknown tag" },
+			]);
+		}
+	}
+	return db.$transaction(async (tx) => {
+		const removed = await releaseJoinTag(tx, f.id);
+		await tx.group.update({ where: { id: f.id }, data: { joinTagId: next } });
+		const active = await tx.groupMember.findMany({
+			where: { groupId: f.id, status: "active", person: { deletedAt: null } },
+			select: { personId: true },
+		});
+		const added = await applyJoinTag(
+			tx,
+			f.id,
+			active.map((a) => a.personId),
+			user.id,
+		);
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "group.join_tag_set",
+				entityType: "Group",
+				entityId: f.id,
+				metadata: { name: group.name, tagId: next, added, removed },
+			},
+			tx,
+		);
+		return { added, removed };
 	});
 }
 
@@ -965,4 +1087,45 @@ export async function setGroupTagsFormAction(
 	}
 	refresh();
 	return { attempt: prev.attempt + 1, saved: Date.now() };
+}
+
+export async function saveGroupAutomationsFormAction(
+	prev: SectionFormState,
+	formData: FormData,
+): Promise<SectionFormState> {
+	const user = await getCurrentUser();
+	try {
+		await _saveGroupAutomations(user, {
+			id: str(formData, "id"),
+			welcomeOn: bool(formData, "welcomeOn"),
+			welcomeMessage: str(formData, "welcomeMessage"),
+			notifyLeadersOfRequests: bool(formData, "notifyLeadersOfRequests"),
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	refresh();
+	return { attempt: prev.attempt + 1, saved: Date.now() };
+}
+
+export type JoinTagFormState = SectionFormState & {
+	added?: number;
+	removed?: number;
+};
+
+export async function setGroupJoinTagFormAction(
+	prev: JoinTagFormState,
+	formData: FormData,
+): Promise<JoinTagFormState> {
+	const user = await getCurrentUser();
+	try {
+		const r = await _setGroupJoinTag(user, {
+			id: str(formData, "id"),
+			joinTagId: str(formData, "joinTagId"),
+		});
+		refresh();
+		return { attempt: prev.attempt + 1, saved: Date.now(), ...r };
+	} catch (err) {
+		return failure(err, prev);
+	}
 }

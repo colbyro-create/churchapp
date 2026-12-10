@@ -8,6 +8,7 @@ import { isStorageConfigured } from "@/lib/storage/s3";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { deleteGroupFormAction } from "@/modules/groups/actions";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { EventDefaultsCard } from "@/modules/groups/components/event-forms";
 import {
 	AvailabilityCard,
 	BasicsCard,
@@ -120,6 +121,17 @@ export default async function GroupSettingsPage({
 				note="Who can find this group and how people join."
 			/>
 			<AvailabilityCard v={v} />
+
+			<Heading title="Event defaults" note="Make new events quick to set up." />
+			<EventDefaultsCard
+				groupId={g.id}
+				v={{
+					reminderDaysBefore: g.reminderDaysBefore,
+					askRsvp: g.askRsvp,
+					allowGuests: g.allowGuests,
+					attendanceReminder: g.attendanceReminder,
+				}}
+			/>
 
 			{g.canManage ? (
 				<form

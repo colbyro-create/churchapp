@@ -20,6 +20,9 @@ import { seedDatabase } from "../../prisma/seed-fixtures";
  *  handles the FK graph, but an explicit list keeps the intent visible. */
 const TABLES = [
 	"audit_log",
+	"group_event_attendance",
+	"group_event_rsvps",
+	"group_events",
 	"group_tag_links",
 	"group_tags",
 	"group_members",

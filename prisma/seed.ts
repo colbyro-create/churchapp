@@ -414,4 +414,62 @@ async function seedSampleGroups(
 			});
 		}
 	}
+
+	// Group meetings (docs/07 § 39): one past Contend breakfast with
+	// attendance, one coming up with an RSVP. Saturdays, 8 AM CST.
+	const meetings = [
+		{
+			id: "seed-gevent-contend-past",
+			startsAt: new Date("2026-11-28T14:00:00Z"),
+			endsAt: new Date("2026-11-28T15:30:00Z"),
+			attendanceTakenAt: new Date("2026-11-28T16:00:00Z"),
+			visitorCount: 1,
+		},
+		{
+			id: "seed-gevent-contend-next",
+			startsAt: new Date("2027-01-09T14:00:00Z"),
+			endsAt: new Date("2027-01-09T15:30:00Z"),
+			reminderDaysBefore: 2,
+		},
+	];
+	for (const m of meetings) {
+		await db.groupEvent.upsert({
+			where: { id: m.id },
+			update: {},
+			create: {
+				...m,
+				groupId: "seed-group-contend",
+				name: "Contend Men",
+				location: "Fellowship Hall",
+				createdByUserId: adminId,
+			},
+		});
+	}
+	for (const [personId, attended] of [
+		["seed-person-mike", true],
+		["seed-person-jordan", false],
+	] as const) {
+		await db.groupEventAttendance.upsert({
+			where: {
+				eventId_personId: { eventId: "seed-gevent-contend-past", personId },
+			},
+			update: {},
+			create: { eventId: "seed-gevent-contend-past", personId, attended },
+		});
+	}
+	await db.groupEventRsvp.upsert({
+		where: {
+			eventId_personId: {
+				eventId: "seed-gevent-contend-next",
+				personId: "seed-person-mike",
+			},
+		},
+		update: {},
+		create: {
+			eventId: "seed-gevent-contend-next",
+			personId: "seed-person-mike",
+			response: "yes",
+			guests: 1,
+		},
+	});
 }

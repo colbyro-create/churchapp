@@ -103,7 +103,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `registration.signup` | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = yourself plus people in a household where you're a grown-up (head, spouse, adult). Needs a linked person record. Also covers cancelling them. |
 | `group.view` | ✅ | ✅ | ❌ | G:groups view | G:groups view | ❌ | See every group in the leader app (`/groups`), hidden ones too. |
 | `group.edit` | ✅ | ✅ | ❌ | G:groups edit | ❌ | ❌ | Change any group's details and picture; add people; make/unmake leaders. Adding a child needs `people.read_minors`. |
-| `group.manage` | ✅ | ✅ | ❌ | G:groups manage | ❌ | ❌ | Create / delete groups; group types; group tags (Groups → Tags). `group.edit` puts tags on a group. |
+| `group.manage` | ✅ | ✅ | ❌ | G:groups manage | ❌ | ❌ | Create / delete groups; group types; group tags (Groups → Tags). `group.edit` puts tags on a group and sets event defaults. Group events (docs/07 § 39) use `group.lead` (plan, attendance) and `group.join` (RSVP) — no new perms. |
 | `group.lead` | ✅ | ✅ | 🔒 | 🔒 / G:groups edit | 🔒 | 🔒 | 🔒 = a leader of this group. Approve/decline join requests, remove members, change how it meets and who can join (members app). |
 | `group.roster` | ✅ | ✅ | 🔒 | 🔒 / G:groups view | 🔒 / G:groups view | 🔒 | 🔒 = an active member of this group. See names, phone and email. Children (18 and under) still show only to admins/staff and their own family. |
 | `group.join` | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = yourself plus people in a household where you're a grown-up (same rule as `registration.signup`). Also covers leaving. |

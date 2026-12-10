@@ -89,6 +89,10 @@ export type Permission =
 	| "people.create_self"
 	/** Find duplicate records and merge two into one (docs/07 § 46). */
 	| "people.merge"
+	/** Add, rename and archive serve teams and their positions (docs/07 § 47). */
+	| "team.manage"
+	/** Add or remove dates someone can't serve. Members: their own (docs/07 § 47). */
+	| "blockout.edit"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
 	| "notifications.setup"
 	| "serviceplan.read"
@@ -287,6 +291,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
+		"team.manage": true,
+		"blockout.edit": true,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -350,6 +356,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
+		"team.manage": grant("services", "manage"),
+		"blockout.edit": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
@@ -412,6 +420,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
+		"team.manage": false,
+		"blockout.edit": isOwnAssignment,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -479,6 +489,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
+		"team.manage": grant("services", "manage"),
+		"blockout.edit": isOwnAssignment,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
@@ -541,6 +553,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
+		"team.manage": false,
+		"blockout.edit": isOwnAssignment,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
@@ -603,6 +617,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
+		"team.manage": false,
+		"blockout.edit": isOwnAssignment,
 		"notifications.setup": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,

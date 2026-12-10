@@ -17,8 +17,10 @@ import { audit } from "@/lib/audit/log";
 import { NotFoundError, ValidationError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { requirePermission } from "@/lib/auth/permissions";
+import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
+import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { declinedLater, scheduledLater } from "@/modules/scheduling/notify";
 import {
 	type AssignPersonInput,
 	assignPersonSchema,
@@ -37,7 +39,7 @@ export async function _assignPerson(
 	requirePermission(user, "serviceplan.assign");
 	const parsed: AssignPersonInput = assignPersonSchema.parse(input);
 
-	return db.$transaction(async (tx) => {
+	const result = await db.$transaction(async (tx) => {
 		const [plan, position, person, priorAssignment] = await Promise.all([
 			tx.servicePlan.findFirst({
 				where: { id: parsed.planId, deletedAt: null },
@@ -49,7 +51,7 @@ export async function _assignPerson(
 			}),
 			tx.person.findFirst({
 				where: { id: parsed.personId, deletedAt: null },
-				select: { id: true },
+				select: { id: true, birthdate: true },
 			}),
 			tx.servicePlanAssignment.findUnique({
 				where: {
@@ -58,7 +60,7 @@ export async function _assignPerson(
 						teamPositionId: parsed.teamPositionId,
 					},
 				},
-				select: { id: true, personId: true },
+				select: { id: true, personId: true, status: true },
 			}),
 		]);
 
@@ -71,7 +73,12 @@ export async function _assignPerson(
 				},
 			]);
 		}
-		if (!person) {
+		// Children (18 and under) only for those who may see them.
+		if (
+			!person ||
+			(isProtectedMinor(person.birthdate, new Date()) &&
+				!can(user, "people.read_minors"))
+		) {
 			throw new ValidationError("Person not found", [
 				{ path: ["personId"], message: "Person not found" },
 			]);
@@ -90,6 +97,7 @@ export async function _assignPerson(
 				status: "unconfirmed",
 				respondedAt: null,
 				notes: null,
+				reminderSentAt: null,
 			},
 			create: {
 				planId: parsed.planId,
@@ -118,8 +126,17 @@ export async function _assignPerson(
 			tx,
 		);
 
-		return { id: row.id, replaced: priorAssignment !== null };
+		return {
+			id: row.id,
+			replaced: priorAssignment !== null,
+			// Ask them (again) unless they were already waiting to reply.
+			notify:
+				priorAssignment?.personId !== parsed.personId ||
+				priorAssignment.status !== "unconfirmed",
+		};
 	});
+	if (result.notify) scheduledLater(result.id);
+	return { id: result.id, replaced: result.replaced };
 }
 
 export async function _unassignPerson(
@@ -173,7 +190,7 @@ export async function _respondToAssignment(
 	// personId available. Also serves as the NotFound check.
 	const existing = await db.servicePlanAssignment.findFirst({
 		where: { id: parsed.assignmentId },
-		select: { id: true, planId: true, personId: true },
+		select: { id: true, planId: true, personId: true, status: true },
 	});
 	if (!existing) {
 		throw new NotFoundError("ServicePlanAssignment", parsed.assignmentId);
@@ -183,7 +200,7 @@ export async function _respondToAssignment(
 		personId: existing.personId,
 	});
 
-	return db.$transaction(async (tx) => {
+	const updated = await db.$transaction(async (tx) => {
 		const row = await tx.servicePlanAssignment.update({
 			where: { id: parsed.assignmentId },
 			data: {
@@ -213,6 +230,11 @@ export async function _respondToAssignment(
 
 		return row;
 	});
+	// Tell the schedulers so they can fill the spot.
+	if (parsed.response === "declined" && existing.status !== "declined") {
+		declinedLater(updated.id);
+	}
+	return updated;
 }
 
 // ─── Server action wrappers ─────────────────────────────────────────────────

@@ -1,8 +1,10 @@
 // "Where you're serving" list with Accept / Decline (assignment.respond is
-// checked by the action). Used on Home and the Serving tab.
+// checked by the action), who's serving with you (adults' first names) and
+// "Can't make it?" after accepting. Used on Home and the Serving tab.
 
 import { Button } from "@/components/ui/button";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import type { MyAssignmentRow } from "@/modules/service-planning/assignments/queries";
 
@@ -46,6 +48,28 @@ export function AssignmentList({ rows }: { rows: MyAssignmentRow[] }) {
 							{STATUS[a.status].label}
 						</span>
 					</div>
+					{a.teammates.length ? (
+						<p className="text-muted-foreground text-xs">
+							<span className="font-medium">Serving with you:</span>{" "}
+							{a.teammates
+								.map((t) => `${t.firstName} (${t.positionName})`)
+								.join(", ")}
+						</p>
+					) : null}
+					{a.status === "confirmed" ? (
+						<form action={respondToAssignmentFormAction}>
+							<input type="hidden" name="assignmentId" value={a.id} />
+							<input type="hidden" name="planId" value={a.plan.id} />
+							<input type="hidden" name="response" value="declined" />
+							<ConfirmSubmit
+								message="Let your team leaders know you can't make it?"
+								variant="ghost"
+								className="h-7 rounded-xl px-2 text-muted-foreground text-xs"
+							>
+								Can't make it?
+							</ConfirmSubmit>
+						</form>
+					) : null}
 					{a.status === "unconfirmed" ? (
 						<div className="flex gap-2">
 							{(["confirmed", "declined"] as const).map((r) => (

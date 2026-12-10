@@ -6,12 +6,9 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { formatDuration, sumDurations } from "@/lib/date/format-duration";
-import { listPeople } from "@/modules/people/queries";
-import {
-	assignPersonFormAction,
-	respondToAssignmentFormAction,
-	unassignPersonFormAction,
-} from "@/modules/service-planning/assignments/actions";
+import { SchedulingBoardView } from "@/modules/scheduling/components/board";
+import { getSchedulingBoard } from "@/modules/scheduling/queries";
+import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { DeleteServiceButton } from "@/modules/service-planning/components/delete-service-button";
 import {
 	addPlanItemFormAction,
@@ -22,10 +19,7 @@ import type {
 	PlanAssignmentRow,
 	PlanItemRow,
 } from "@/modules/service-planning/queries";
-import {
-	getServicePlan,
-	listActiveTeamPositions,
-} from "@/modules/service-planning/queries";
+import { getServicePlan } from "@/modules/service-planning/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -72,11 +66,8 @@ export default async function ServicePlanDetailPage({
 	const tz = plan.event.campus.timezone;
 	const totalRuntime = sumDurations(plan.items);
 
-	// Load the assign-form data only when the current user can assign; spares
-	// the DB round-trips for members who can only view.
-	const [teamPositions, people] = canAssign
-		? await Promise.all([listActiveTeamPositions(user), listPeople(user)])
-		: [[], []];
+	// Schedulers get the scheduling board (docs/07 § 47); others see the list.
+	const board = canAssign ? await getSchedulingBoard(user, plan.id) : null;
 
 	return (
 		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
@@ -287,145 +278,86 @@ export default async function ServicePlanDetailPage({
 				)}
 			</section>
 
-			<section className="flex flex-col gap-3">
-				<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
-					Team · {plan.assignments.length}{" "}
-					{plan.assignments.length === 1 ? "assignment" : "assignments"}
-				</h2>
+			{board ? (
+				<SchedulingBoardView planId={plan.id} board={board} />
+			) : (
+				<section className="flex flex-col gap-3">
+					<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
+						Team · {plan.assignments.length}{" "}
+						{plan.assignments.length === 1 ? "assignment" : "assignments"}
+					</h2>
 
-				{plan.assignments.length === 0 ? (
-					<p className="rounded-md border border-dashed p-6 text-center text-muted-foreground text-sm">
-						No one is assigned yet.{canAssign ? " Use the form below." : ""}
-					</p>
-				) : (
-					<ul className="flex flex-col gap-1 rounded-lg border bg-card p-2 text-sm shadow-sm">
-						{plan.assignments.map((a) => {
-							const isOwn =
-								user.personId !== null && a.person.id === user.personId;
-							return (
-								<li
-									key={a.id}
-									className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/50"
-								>
-									<span className="w-40 shrink-0 font-medium">
-										{a.teamPosition.name}
-									</span>
-									<span className="min-w-0 flex-1 truncate">
-										{a.person.firstName} {a.person.lastName}
-										{isOwn ? (
-											<span className="ml-2 text-muted-foreground text-xs">
-												(you)
-											</span>
-										) : null}
-									</span>
-									<span
-										className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-xs ${ASSIGNMENT_STATUS_CLASS[a.status]}`}
+					{plan.assignments.length === 0 ? (
+						<p className="rounded-md border border-dashed p-6 text-center text-muted-foreground text-sm">
+							No one is assigned yet.
+						</p>
+					) : (
+						<ul className="flex flex-col gap-1 rounded-lg border bg-card p-2 text-sm shadow-sm">
+							{plan.assignments.map((a) => {
+								const isOwn =
+									user.personId !== null && a.person.id === user.personId;
+								return (
+									<li
+										key={a.id}
+										className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/50"
 									>
-										{ASSIGNMENT_STATUS_LABEL[a.status]}
-									</span>
-									{isOwn && a.status !== "confirmed" ? (
-										<form action={respondToAssignmentFormAction}>
-											<input type="hidden" name="assignmentId" value={a.id} />
-											<input type="hidden" name="planId" value={plan.id} />
-											<input type="hidden" name="response" value="confirmed" />
-											<Button
-												type="submit"
-												variant="outline"
-												size="sm"
-												className="shrink-0"
-											>
-												Confirm
-											</Button>
-										</form>
-									) : null}
-									{isOwn && a.status !== "declined" ? (
-										<form action={respondToAssignmentFormAction}>
-											<input type="hidden" name="assignmentId" value={a.id} />
-											<input type="hidden" name="planId" value={plan.id} />
-											<input type="hidden" name="response" value="declined" />
-											<Button
-												type="submit"
-												variant="outline"
-												size="sm"
-												className="shrink-0"
-											>
-												Decline
-											</Button>
-										</form>
-									) : null}
-									{canAssign ? (
-										<form action={unassignPersonFormAction}>
-											<input type="hidden" name="id" value={a.id} />
-											<input type="hidden" name="planId" value={plan.id} />
-											<Button
-												type="submit"
-												variant="ghost"
-												size="sm"
-												aria-label="Unassign"
-											>
-												×
-											</Button>
-										</form>
-									) : null}
-								</li>
-							);
-						})}
-					</ul>
-				)}
-
-				{canAssign && teamPositions.length > 0 && people.length > 0 ? (
-					<form
-						action={assignPersonFormAction}
-						className="flex flex-col gap-3 rounded-lg border border-dashed bg-card/30 p-4 text-sm"
-					>
-						<p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-							Assign someone
-						</p>
-						<input type="hidden" name="planId" value={plan.id} />
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_auto]">
-							<select
-								name="teamPositionId"
-								required
-								defaultValue=""
-								aria-label="Team position"
-								className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-							>
-								<option value="" disabled>
-									Pick a position…
-								</option>
-								{teamPositions.map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.name}
-									</option>
-								))}
-							</select>
-							<select
-								name="personId"
-								required
-								defaultValue=""
-								aria-label="Person"
-								className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-							>
-								<option value="" disabled>
-									Pick a person…
-								</option>
-								{people.map((p) => (
-									<option key={p.id} value={p.id}>
-										{p.lastName}, {p.firstName}
-									</option>
-								))}
-							</select>
-							<Button type="submit" size="sm">
-								Assign
-							</Button>
-						</div>
-						<p className="text-muted-foreground text-xs">
-							Assigning at a position that's already filled replaces the prior
-							person and resets their response.
-						</p>
-					</form>
-				) : null}
-			</section>
+										<span className="w-40 shrink-0 font-medium">
+											{a.teamPosition.name}
+										</span>
+										<span className="min-w-0 flex-1 truncate">
+											{a.person.firstName} {a.person.lastName}
+											{isOwn ? (
+												<span className="ml-2 text-muted-foreground text-xs">
+													(you)
+												</span>
+											) : null}
+										</span>
+										<span
+											className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-xs ${ASSIGNMENT_STATUS_CLASS[a.status]}`}
+										>
+											{ASSIGNMENT_STATUS_LABEL[a.status]}
+										</span>
+										{isOwn && a.status !== "confirmed" ? (
+											<form action={respondToAssignmentFormAction}>
+												<input type="hidden" name="assignmentId" value={a.id} />
+												<input type="hidden" name="planId" value={plan.id} />
+												<input
+													type="hidden"
+													name="response"
+													value="confirmed"
+												/>
+												<Button
+													type="submit"
+													variant="outline"
+													size="sm"
+													className="shrink-0"
+												>
+													Confirm
+												</Button>
+											</form>
+										) : null}
+										{isOwn && a.status !== "declined" ? (
+											<form action={respondToAssignmentFormAction}>
+												<input type="hidden" name="assignmentId" value={a.id} />
+												<input type="hidden" name="planId" value={plan.id} />
+												<input type="hidden" name="response" value="declined" />
+												<Button
+													type="submit"
+													variant="outline"
+													size="sm"
+													className="shrink-0"
+												>
+													Decline
+												</Button>
+											</form>
+										) : null}
+									</li>
+								);
+							})}
+						</ul>
+					)}
+				</section>
+			)}
 		</main>
 	);
 }

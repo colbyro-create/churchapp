@@ -26,13 +26,18 @@ export default async function ServicesListPage() {
 				>
 					← Browse
 				</Link>
-				{can(user, "serviceplan.create") && (
-					<div className="ml-auto">
+				<div className="ml-auto flex gap-2">
+					{can(user, "team.manage") || can(user, "serviceplan.assign") ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/services/teams">Serve teams</Link>
+						</Button>
+					) : null}
+					{can(user, "serviceplan.create") && (
 						<Button asChild size="sm">
 							<Link href="/services/new">New service</Link>
 						</Button>
-					</div>
-				)}
+					)}
+				</div>
 			</div>
 
 			{plans.length === 0 ? (

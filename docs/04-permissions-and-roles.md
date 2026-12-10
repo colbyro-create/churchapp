@@ -112,6 +112,8 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `notifications.setup` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Make the church's notification keys (shown once, never stored; audited `notifications.keys_made`). |
 | `people.create_self` | own* | own* | own* | own* | own* | own* | *Only while your account has no church record: make your own Visitor record (QR join, docs/07 § 45). Audited `person.self_created`. |
 | `people.merge` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Find duplicate records and merge two into one; mark pairs "not the same person". Audited `person.merged`. |
+| `team.manage` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | Add, rename, archive and restore serve teams and positions (docs/07 § 47). Rosters use `serviceplan.assign`. Archiving is audited. |
+| `blockout.edit` | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = their own dates they can't serve (docs/07 § 47). |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

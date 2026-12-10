@@ -1,0 +1,35 @@
+// Zod input schemas for teams, rosters and blockouts (docs/07 § 47).
+
+import { z } from "zod";
+
+const id = z.string().min(1);
+const name = z
+	.string()
+	.trim()
+	.min(1, "Give it a name.")
+	.max(80, "Keep the name under 80 characters.");
+const dayKey = z
+	.string()
+	.regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.")
+	.refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "Pick a date.");
+
+export const createTeamSchema = z.object({ name });
+export const renameTeamSchema = z.object({ id, name });
+export const setActiveSchema = z.object({ id, active: z.boolean() });
+export const addPositionSchema = z.object({ teamId: id, name });
+export const renamePositionSchema = z.object({ id, name });
+export const volunteerSchema = z.object({ positionId: id, personId: id });
+
+export const addBlockoutSchema = z.object({
+	/** Leave out for your own. */
+	personId: id.optional(),
+	startsOn: dayKey,
+	endsOn: dayKey,
+	note: z
+		.string()
+		.trim()
+		.max(200, "Keep the note short.")
+		.optional()
+		.transform((v) => v || null),
+});
+export const removeBlockoutSchema = z.object({ id });

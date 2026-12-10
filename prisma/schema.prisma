@@ -375,6 +375,9 @@ model Event {
   approvalNote       String?       @map("approval_note")
   /// Keep off the public page and feed even on a public calendar.
   hideFromPublic     Boolean       @default(false) @map("hide_from_public")
+  /// Event graphic (docs/07 § 36): storage object key of a 16:9 JPEG.
+  /// Repeating events share one picture (every row holds the same key).
+  imageKey           String?       @map("image_key")
 
   campus           Campus          @relation(fields: [campusId], references: [id])
   createdBy        User            @relation("EventCreator", fields: [createdByUserId], references: [id])

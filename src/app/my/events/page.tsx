@@ -1,15 +1,21 @@
 // Congregation app — Events: open sign-ups, then the next three months of
 // events on public calendars, with a calendar subscribe link.
 
-import { CalendarPlus, ChevronRight, Ticket, Users } from "lucide-react";
+import { CalendarPlus, ChevronRight, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { siteOrigin } from "@/lib/site-origin";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { dayOf, dayTitle } from "@/modules/calendar/grid";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
+import {
+	Badge,
+	EventCard,
+	EventRow,
+	Section,
+} from "@/modules/congregation/components/ui";
 import { listRegistrations } from "@/modules/registrations/queries";
 import { listPublicEvents, type PublicEvent } from "@/modules/sharing/public";
 
@@ -32,96 +38,111 @@ export default async function MyEventsPage() {
 		const d = dayOf(e.startsAt < now ? now : e.startsAt, timezone);
 		byDay.set(d, [...(byDay.get(d) ?? []), e]);
 	}
+	const pictures = await signedImageUrls([
+		...events.map((e) => e.imageKey),
+		...registrations.map((r) => r.imageKey),
+	]);
+	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 	const feed = `${origin.replace(/^https?:/, "webcal:")}/feeds/church.ics`;
 
 	return (
-		<main className="flex flex-col gap-6">
+		<main className="flex flex-col gap-7">
+			<header>
+				<p className="font-bold font-heading text-hc-teal-dark text-xs uppercase tracking-[0.2em]">
+					What&rsquo;s happening
+				</p>
+				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+					Upcoming events
+				</h1>
+			</header>
+
 			{registrations.length > 0 ? (
-				<section className="flex flex-col gap-2">
-					<h2 className="flex items-center gap-2 font-bold font-heading text-lg">
-						<Ticket className="size-5 text-hc-coral" aria-hidden="true" />
-						Sign-ups
-					</h2>
-					<ul className="grid gap-2 sm:grid-cols-2">
+				<Section title="Sign up">
+					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
 						{registrations.map((r) => (
-							<li key={r.id}>
-								<Link
+							<li key={r.id} className="w-64 shrink-0">
+								<EventCard
 									href={`/my/signups/${r.id}`}
-									className="flex h-full items-stretch overflow-hidden rounded-2xl border border-border bg-card transition hover:border-hc-coral/60 hover:shadow-md"
-								>
-									<span
-										aria-hidden="true"
-										className="w-2 shrink-0"
-										style={{ background: r.color }}
-									/>
-									<span className="flex min-w-0 flex-1 flex-col px-3 py-2.5">
-										<span className="truncate font-bold font-heading">
-											{r.eventName}
-										</span>
-										<span className="text-muted-foreground text-sm">
-											{formatInCampusTz(r.startsAt, timezone, "long").replace(
-												/ at .*/,
-												"",
-											)}
-										</span>
-									</span>
-									<span
-										className={`m-2 self-center rounded-full px-2.5 py-0.5 font-semibold text-xs ${r.mineCount > 0 ? "bg-hc-teal/15 text-hc-teal-dark dark:text-hc-teal" : "bg-hc-coral/25"}`}
-									>
-										{r.mineCount > 0
-											? "You're in"
-											: r.spotsLeft === 0
-												? "Full"
-												: "Sign up"}
-									</span>
-								</Link>
+									imageUrl={pic(r.imageKey)}
+									color={r.color}
+									name={r.eventName}
+									date={r.startsAt}
+									timezone={timezone}
+									badge={
+										r.mineCount > 0 ? (
+											<Badge tone="teal">You&rsquo;re in</Badge>
+										) : r.spotsLeft === 0 ? (
+											<Badge tone="muted">Full</Badge>
+										) : (
+											<Badge tone="coral">Sign up</Badge>
+										)
+									}
+								/>
 							</li>
 						))}
 					</ul>
-				</section>
+				</Section>
 			) : null}
 
-			<section className="flex flex-col gap-4">
-				<h2 className="font-bold font-heading text-lg">Church calendar</h2>
+			<Link
+				href="/my/groups"
+				className="hc-card group relative block overflow-hidden transition hover:shadow-lg"
+			>
+				<span
+					aria-hidden="true"
+					className="absolute inset-0"
+					style={{
+						background: "linear-gradient(120deg, #f26b4f 0%, #f5b841 100%)",
+					}}
+				/>
+				<Users
+					aria-hidden="true"
+					className="-right-4 -bottom-6 absolute size-36 text-white/25"
+					strokeWidth={1.5}
+				/>
+				<span className="relative flex items-center gap-3 p-5 text-hc-deep">
+					<span className="min-w-0 flex-1">
+						<span className="block font-bold font-heading text-xs uppercase tracking-widest opacity-80">
+							Coming soon
+						</span>
+						<span className="block font-extrabold font-heading text-xl">
+							Groups
+						</span>
+						<span className="text-sm">Find a group to grow with.</span>
+					</span>
+					<ChevronRight className="size-5" aria-hidden="true" />
+				</span>
+			</Link>
+
+			<Section title="Church calendar">
 				{events.length === 0 ? (
-					<p className="rounded-3xl border border-dashed p-8 text-center text-muted-foreground">
+					<p className="hc-card p-8 text-center text-muted-foreground">
 						Nothing posted yet — check back soon.
 					</p>
 				) : (
 					<ol className="flex flex-col gap-5">
 						{[...byDay].map(([d, list]) => (
 							<li key={d} className="flex flex-col gap-2">
-								<h3 className="font-bold font-heading text-muted-foreground text-sm uppercase tracking-wider">
+								<h3 className="font-bold font-heading text-muted-foreground text-xs uppercase tracking-widest">
 									{dayTitle(d)}
 								</h3>
 								<ul className="flex flex-col gap-2">
 									{list.map((e) => (
 										<li key={e.id}>
-											<Link
+											<EventRow
 												href={`/my/events/${e.id}`}
-												className="flex items-stretch overflow-hidden rounded-2xl border border-border bg-card transition hover:border-hc-teal/60 hover:shadow-md"
-											>
-												<span
-													aria-hidden="true"
-													className="w-2 shrink-0"
-													style={{ background: e.color }}
-												/>
-												<span className="flex min-w-0 flex-1 flex-col px-3 py-2.5">
-													<span className="truncate font-bold font-heading">
-														{e.name}
-													</span>
-													<span className="text-muted-foreground text-sm">
-														{describeTiming(e, timezone)}
-														{e.location ? ` · ${e.location}` : ""}
-													</span>
-												</span>
-												{e.registrationId ? (
-													<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-coral/25 px-2.5 py-0.5 font-semibold text-xs">
-														<Ticket className="size-3.5" aria-hidden="true" />
-														Sign-ups
-													</span>
-												) : null}
-											</Link>
+												imageUrl={pic(e.imageKey)}
+												color={e.color}
+												name={e.name}
+												date={e.startsAt < now ? now : e.startsAt}
+												timezone={timezone}
+												meta={`${describeTiming(e, timezone)}${e.location ? ` · ${e.location}` : ""}`}
+												badge={
+													e.registrationId ? (
+														<Badge tone="coral">Sign-ups</Badge>
+													) : null
+												}
+											/>
 										</li>
 									))}
 								</ul>
@@ -129,30 +150,14 @@ export default async function MyEventsPage() {
 						))}
 					</ol>
 				)}
-			</section>
+			</Section>
 
-			<Link
-				href="/my/groups"
-				className="flex items-center gap-3 rounded-3xl border border-border bg-card p-4 transition hover:border-hc-plum/60"
-			>
-				<span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-hc-plum text-white">
-					<Users className="size-5" aria-hidden="true" />
-				</span>
-				<span className="min-w-0 flex-1">
-					<span className="block font-bold font-heading">Groups</span>
-					<span className="text-muted-foreground text-sm">
-						Find a group to grow with — coming soon
-					</span>
-				</span>
-				<ChevronRight
-					className="size-4 text-muted-foreground"
-					aria-hidden="true"
-				/>
-			</Link>
-
-			<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4 text-sm">
-				<h2 className="flex items-center gap-2 font-bold font-heading text-base">
-					<CalendarPlus className="size-5 text-hc-teal" aria-hidden="true" />
+			<section className="hc-card flex flex-col gap-2 p-5 text-sm">
+				<h2 className="flex items-center gap-2 font-extrabold font-heading text-base">
+					<CalendarPlus
+						className="size-5 text-hc-teal-dark"
+						aria-hidden="true"
+					/>
 					Put these on your phone&rsquo;s calendar
 				</h2>
 				<p className="text-muted-foreground">
@@ -160,7 +165,7 @@ export default async function MyEventsPage() {
 				</p>
 				<a
 					href={feed}
-					className="w-fit rounded-full bg-hc-teal px-4 py-2 font-semibold text-hc-deep hover:bg-hc-teal/90"
+					className="mt-1 inline-flex h-10 w-fit items-center rounded-xl bg-hc-deep px-4 font-bold font-heading text-white hover:bg-hc-deep/90"
 				>
 					Subscribe
 				</a>

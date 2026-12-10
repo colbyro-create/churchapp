@@ -35,6 +35,7 @@ const eventPick = {
 	description: true,
 	approvalStatus: true,
 	deletedAt: true,
+	imageKey: true,
 	calendar: { select: { name: true, color: true } },
 } as const;
 
@@ -123,6 +124,8 @@ export type SignupPage = {
 		description: string | null;
 		calendarName: string;
 		color: string;
+		/** Event graphic object key (docs/07 § 36). */
+		imageKey: string | null;
 	};
 	capacity: number | null;
 	spotsLeft: number | null;
@@ -204,6 +207,7 @@ export async function getSignupPage(
 			description: r.event.description,
 			calendarName: cal.name,
 			color: cal.color,
+			imageKey: r.event.imageKey,
 		},
 		capacity: r.capacity,
 		spotsLeft: spotsLeft(r.capacity, c.confirmed),
@@ -280,6 +284,8 @@ export type RegistrationRow = {
 	startsAt: Date;
 	allDay: boolean;
 	color: string;
+	/** Event graphic object key (docs/07 § 36). */
+	imageKey: string | null;
 	capacity: number | null;
 	confirmed: number;
 	waitlisted: number;
@@ -327,6 +333,7 @@ export async function listRegistrations(
 					startsAt: true,
 					allDay: true,
 					approvalStatus: true,
+					imageKey: true,
 					calendar: { select: { color: true } },
 				},
 			},
@@ -356,6 +363,7 @@ export async function listRegistrations(
 				startsAt: r.event.startsAt,
 				allDay: r.event.allDay,
 				color: r.event.calendar?.color ?? FALLBACK.color,
+				imageKey: r.event.imageKey,
 				capacity: r.capacity,
 				...c,
 				spotsLeft: spotsLeft(r.capacity, c.confirmed),

@@ -17,21 +17,21 @@ export default async function MyServingPage() {
 	return (
 		<main className="flex flex-col gap-5">
 			<header>
-				<h2 className="font-extrabold font-heading text-2xl">
-					Where you&rsquo;re serving
-				</h2>
+				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+					Serving
+				</h1>
 				<p className="text-muted-foreground text-sm">
 					{needsReply
 						? `${needsReply} ${needsReply === 1 ? "needs" : "need"} your reply.`
-						: "Thank you for serving!"}
+						: "Where you're scheduled. Thank you for serving!"}
 				</p>
 			</header>
 			{rows.length ? (
-				<section className="rounded-3xl border border-border bg-card p-4">
+				<section className="hc-card p-4">
 					<AssignmentList rows={rows} />
 				</section>
 			) : (
-				<div className="flex flex-col items-center gap-3 rounded-3xl border border-dashed px-6 py-12 text-center">
+				<div className="hc-card flex flex-col items-center gap-3 px-6 py-12 text-center">
 					<HandHeart className="size-8 text-hc-teal" aria-hidden="true" />
 					<p className="font-bold font-heading">Nothing scheduled yet</p>
 					<p className="max-w-sm text-muted-foreground text-sm">

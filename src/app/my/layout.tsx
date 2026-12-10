@@ -1,8 +1,8 @@
-// Congregation app shell (docs/07 § 33): same header as the leader app, with
-// the congregation tabs — Home, Events, Family, Groups, Profile. Installs as
+// Congregation app shell (docs/07 § 33, § 35): always warm and light
+// (.hc-warm), header + tabs Home, Giving, Media, Events, Serving. Installs as
 // its own home-screen app ("Heart City", teal icon).
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { CongregationNav } from "@/components/shell/congregation-nav";
 import { ShellHeader } from "@/components/shell/shell-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -21,6 +21,8 @@ export const metadata: Metadata = {
 	icons: { apple: "/icons/my-180.png" },
 };
 
+export const viewport: Viewport = { themeColor: "#f5efe6" };
+
 function initialsFor(first: string, last: string, email: string): string {
 	const fromName = `${first.trim()[0] ?? ""}${last.trim()[0] ?? ""}`;
 	return (fromName || email.trim()[0] || "?").toUpperCase();
@@ -34,7 +36,7 @@ export default async function CongregationLayout({
 	const user = await getCurrentUser();
 	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
 	return (
-		<div className="hc-app-bg flex min-h-dvh flex-col">
+		<div className="hc-warm flex min-h-dvh flex-col">
 			<ShellHeader
 				app="congregation"
 				user={{
@@ -48,7 +50,7 @@ export default async function CongregationLayout({
 					showTwoStep: isMfaEnforced(),
 				}}
 			/>
-			<div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-32 sm:px-6">
+			<div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-32 sm:px-6">
 				{children}
 			</div>
 			<CongregationNav />

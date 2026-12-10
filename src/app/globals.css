@@ -2,7 +2,8 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+/* Dark mode, except inside the always-warm congregation app (.hc-warm). */
+@custom-variant dark (&:is(.dark *):not(:is(.hc-warm, .hc-warm *)));
 
 @theme inline {
 	--color-background: var(--background);
@@ -221,4 +222,60 @@
 		auto,
 		auto,
 		120px 96px;
+}
+
+/* Congregation app (/my): always warm and light, like heartcitychurch.net —
+   Sand and white surfaces, Deep Water text, Coral calls to action. Set on
+   the /my wrapper, so it wins over the leader app's dark theme. */
+.hc-warm {
+	color-scheme: light;
+	--background: #fbf7f1;
+	--foreground: #0b2e36;
+	--card: #ffffff;
+	--card-foreground: #0b2e36;
+	--popover: #ffffff;
+	--popover-foreground: #0b2e36;
+	--primary: #0b2e36;
+	--primary-foreground: #ffffff;
+	--secondary: #f5efe6;
+	--secondary-foreground: #0b2e36;
+	--muted: #f5efe6;
+	--muted-foreground: #5b6b6e;
+	--accent: #fdeee8;
+	--accent-foreground: #0b2e36;
+	--destructive: #c4412a;
+	--border: #ebe2d4;
+	--input: #ddd2c1;
+	--ring: #0197b2;
+	background-color: var(--background);
+	background-image: linear-gradient(
+		180deg,
+		#f5efe6 0%,
+		#fbf7f1 22rem,
+		#fbf7f1 100%
+	);
+	color: var(--foreground);
+}
+
+/* Soft, modern card shadow for the congregation app. */
+.hc-card {
+	background-color: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 1.25rem;
+	box-shadow:
+		0 1px 2px rgb(11 46 54 / 4%),
+		0 8px 24px -12px rgb(11 46 54 / 14%);
+}
+
+/* Horizontal swipe rows (events, sermon series) without a visible bar. */
+.hc-scroll-row {
+	scrollbar-width: none;
+	scroll-snap-type: x mandatory;
+	-webkit-overflow-scrolling: touch;
+}
+.hc-scroll-row::-webkit-scrollbar {
+	display: none;
+}
+.hc-scroll-row > * {
+	scroll-snap-align: start;
 }

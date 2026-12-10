@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { siteOrigin } from "@/lib/site-origin";
+import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
 import { getEventSignups } from "@/modules/registrations/queries";
@@ -44,6 +45,7 @@ export default async function PublicEventPage({ params }: Props) {
 	const signups = e.registrationId ? await getEventSignups(e.id) : null;
 	return (
 		<EventDetail
+			imageUrl={await signedImageUrl(e.imageKey)}
 			e={e}
 			timezone={timezone}
 			origin={origin}

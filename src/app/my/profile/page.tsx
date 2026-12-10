@@ -53,16 +53,19 @@ export default async function MyProfilePage({
 
 	return (
 		<main className="flex flex-col gap-5">
+			<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+				My profile
+			</h1>
 			{saved ? (
 				<p
 					role="status"
-					className="rounded-2xl bg-hc-teal/15 px-4 py-3 font-medium text-sm"
+					className="rounded-xl bg-hc-teal/15 px-4 py-3 font-medium text-sm"
 				>
 					Saved.
 				</p>
 			) : null}
 
-			<section className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5">
+			<section className="hc-card flex flex-col gap-4 p-5">
 				<div className="flex items-center gap-4">
 					<div className="flex flex-col items-center gap-2">
 						<PersonAvatar
@@ -90,7 +93,7 @@ export default async function MyProfilePage({
 						{person?.household ? (
 							<Link
 								href="/my/family"
-								className="text-hc-teal-dark text-sm hover:underline dark:text-hc-teal"
+								className="text-hc-teal-dark text-sm hover:underline"
 							>
 								{person.household.name}
 							</Link>
@@ -125,7 +128,7 @@ export default async function MyProfilePage({
 				)}
 
 				{person && editAccess ? (
-					<Button asChild className="w-fit rounded-full">
+					<Button asChild className="w-fit rounded-xl">
 						<Link href="/my/profile/edit">
 							<Pencil className="size-4" aria-hidden="true" /> Edit my info
 						</Link>
@@ -134,7 +137,7 @@ export default async function MyProfilePage({
 			</section>
 
 			{user.authUserId || user.role !== "member" ? (
-				<section className="flex flex-col gap-1 rounded-3xl border border-border bg-card p-2 text-sm">
+				<section className="hc-card flex flex-col gap-1 p-2 text-sm">
 					<h2 className="px-3 pt-2 pb-1 font-bold font-heading text-base">
 						Account
 					</h2>

@@ -485,3 +485,23 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Media tab** (`/my/media`): Watch live (YouTube live link), latest message playing in the app, recent messages grouped by series, link to the full channel, Podcast "coming soon". `/my/media/[id]` plays one message — only ids from the church's own feed. Player uses privacy-enhanced `youtube-nocookie.com`. Home shows a **Latest message** card.
 - **Older messages:** the free feed only has the newest 15. A full sermon archive needs a YouTube Data API key (later, saved in Vercel, never in code).
 - **Giving provider:** the church gives through **Planning Center Giving** (pastor, Dec 10 2026), replacing the roadmap's Overflow plan. Give button = Church Center giving page: set `GIVING_URL=https://heartcitytx.churchcenter.com/giving` in Vercel. **Later:** each person's giving history and year-end statements via the Planning Center Giving API (needs a Planning Center app key in Vercel; donors matched by `people.pco_id`).
+
+## 35. Congregation app: warm, light look (Dec 10, 2026)
+
+The pastor felt the congregation app was too dark ("mainly black and blue") and asked for something warmer, more modern and closer to heartcitychurch.net, keeping our brand colors and fonts.
+
+- **Always light.** `/my` is wrapped in `.hc-warm` (`globals.css`), which sets light tokens (cream/sand background, white cards, Deep Water text) and turns off the `dark:` variant inside it. The leader app keeps its light/dark toggle; the congregation app hides it.
+- **Website look:** white rounded cards (`.hc-card`, 20px corners, soft shadow), thin colored top bands (teal / coral / sunshine), coral call-to-action buttons, Deep Water solid buttons, serif italic teal for greetings and scripture.
+- **Home:** greeting, latest-message hero picture with a Watch button, 2×2 tiles (Give, Sermons, Events, Groups), swipeable "Coming up" cards, your sign-ups, serving, "Join us this Sunday" with directions.
+- **Giving:** warm coral-to-sunshine card with the scripture and a large Give now button; giving history / statements / recurring listed as "Soon".
+- **Media:** Watch live button, latest message, each series as a swipeable row.
+- **Bottom bar:** light, full width; the active tab is bold with a coral marker.
+- Shared pieces in `src/modules/congregation/components/ui.tsx` (`Section`, `DateBlock`, `Tile`, `Badge`). No data, permission or database changes.
+
+## 36. Event pictures + the Menu (Dec 10, 2026)
+
+**Event pictures.** `events.image_key` (additive migration) holds the storage key of a 16:9 JPEG. On a leader's event page (`/calendar/events/[id]`) anyone with `event.update` sees **Event picture → Add / Change / Remove**; the phone crops to 16:9 and re-draws the picture (which drops location data), the server checks it's a JPEG ≤ 1.5 MB (`src/modules/calendar/image-actions.ts`, audited as `event.image_changed` / `event.image_removed`). A repeating event shares one picture across every date, and rebuilding a series keeps it. Old files are deleted once no live event uses them. Pictures are shown through short-lived signed links (`src/lib/storage/image-url.ts`). Pictures are **optional** (pastor, Dec 10): an event without one keeps the plain look (thin calendar-color band + date block), never a placeholder graphic. Only leaders/admins with `event.update` can add or change pictures, and only in the leader app; the congregation app has no way to change them. Until file storage (`STORAGE_*`) is set up in Vercel, the picker shows a note.
+
+**Congregation app.** Events with a picture show it (`EventCard` in swipeable rows, `EventRow` in lists); events without one show the date-block card. The Events page reads "What's happening / Upcoming events". Groups (still coming soon) has a coral-to-sunshine graphic card; when Groups is built, each group gets an optional picture the same way (as in Planning Center today).
+
+**Navigation.** The five tabs stay, now in a slim floating pill at the bottom. The header has a round **Menu** button that opens a full-screen menu like the website: big links (Home, Giving, Media, Events, Serving, Groups), then My profile, My family, Watch live, Directions, Our website, Leader app (non-members), Password, and Sign out (`src/components/shell/congregation-menu.tsx`). No new permissions.

@@ -108,7 +108,12 @@ async function writeSeries(
 	f: EventForm,
 	campusId: string,
 	plan: Plan,
-	extra: { resourceIds: string[]; status: ApprovalStatus },
+	extra: {
+		resourceIds: string[];
+		status: ApprovalStatus;
+		/** Keep the event graphic when a series is rebuilt (docs/07 § 36). */
+		imageKey?: string | null;
+	},
 ): Promise<string> {
 	const common = {
 		name: f.name,
@@ -120,6 +125,7 @@ async function writeSeries(
 		createdByUserId: user.id,
 		approvalStatus: extra.status,
 		hideFromPublic: f.hideFromPublic,
+		imageKey: extra.imageKey ?? null,
 	};
 	const [first, ...rest] = plan.timings;
 	const root = await tx.event.create({
@@ -206,6 +212,7 @@ async function loadEditable(id: string) {
 			recurrenceRule: true,
 			recurrenceParentId: true,
 			approvalStatus: true,
+			imageKey: true,
 			servicePlan: { select: { id: true } },
 			calendar: { select: { requiresApproval: true } },
 			resources: { select: { resourceId: true } },
@@ -345,6 +352,7 @@ export async function _updateEvent(
 		const newId = await writeSeries(tx, user, form, place.campusId, plan, {
 			resourceIds: rooms.resourceIds,
 			status,
+			imageKey: e.imageKey,
 		});
 		await audit(
 			{

@@ -39,16 +39,19 @@ export default async function MyFamilyPage() {
 		<main className="flex flex-col gap-5">
 			<header className="flex flex-wrap items-end justify-between gap-3">
 				<div>
-					<h2 className="font-extrabold font-heading text-2xl">
+					<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+						My family
+					</h1>
+					<p className="font-semibold">
 						{family.household?.name ?? "Just you"}
-					</h2>
+					</p>
 					<p className="text-muted-foreground text-sm">
 						Only your household and church staff can see children&rsquo;s
 						information.
 					</p>
 				</div>
 				{family.canAddChild ? (
-					<Button asChild className="rounded-full">
+					<Button asChild className="rounded-xl">
 						<Link href="/my/family/add-child">
 							<UserPlus className="size-4" aria-hidden="true" /> Add a child
 						</Link>
@@ -58,10 +61,7 @@ export default async function MyFamilyPage() {
 
 			<ul className="grid gap-3 sm:grid-cols-2">
 				{family.members.map((m) => (
-					<li
-						key={m.id}
-						className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4"
-					>
+					<li key={m.id} className="hc-card flex flex-col gap-3 p-4">
 						<div className="flex items-center gap-3">
 							<PersonAvatar
 								url={m.photo}
@@ -72,7 +72,7 @@ export default async function MyFamilyPage() {
 								<p className="truncate font-bold font-heading">
 									{displayName(m)}
 									{m.isMe ? (
-										<span className="ml-2 rounded-full bg-hc-teal/15 px-2 py-0.5 align-middle font-semibold text-hc-teal-dark text-xs dark:text-hc-teal">
+										<span className="ml-2 rounded-md bg-hc-teal/15 px-2 py-0.5 align-middle font-semibold text-hc-teal-dark text-xs dark:text-hc-teal">
 											You
 										</span>
 									) : null}
@@ -91,7 +91,7 @@ export default async function MyFamilyPage() {
 									asChild
 									variant="outline"
 									size="sm"
-									className="rounded-full"
+									className="rounded-xl"
 								>
 									<Link href={m.editHref} aria-label={`Edit ${displayName(m)}`}>
 										<Pencil className="size-3.5" aria-hidden="true" /> Edit

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { siteOrigin } from "@/lib/site-origin";
+import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { getEventSignups } from "@/modules/registrations/queries";
 import { EventDetail } from "@/modules/sharing/components/event-detail";
@@ -27,6 +28,7 @@ export default async function MyEventPage({ params }: Props) {
 	]);
 	return (
 		<EventDetail
+			imageUrl={await signedImageUrl(e.imageKey)}
 			e={e}
 			timezone={timezone}
 			origin={origin}

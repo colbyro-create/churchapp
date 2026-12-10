@@ -1,0 +1,358 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/" xmlns="http://www.w3.org/2005/Atom">
+ <link rel="self" href="http://www.youtube.com/feeds/videos.xml?channel_id=UC-I0bKTZ2gvvHpTj89P9jVg"/>
+ <id>yt:channel:-I0bKTZ2gvvHpTj89P9jVg</id>
+ <yt:channelId>-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+ <title>Heart City Church</title>
+ <link rel="alternate" href="https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg"/>
+ <author>
+  <name>Heart City Church</name>
+  <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+ </author>
+ <published>2016-09-01T00:35:10+00:00</published>
+ <entry>
+  <id>yt:video:RK5AVjD05hc</id>
+  <yt:videoId>RK5AVjD05hc</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table | pt 5</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=RK5AVjD05hc"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-12-07T13:15:09+00:00</published>
+  <updated>2026-12-07T20:54:55+00:00</updated>
+  <media:group>
+   <media:title>The Table | pt 5</media:title>
+   <media:content url="https://www.youtube.com/v/RK5AVjD05hc?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/RK5AVjD05hc/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="0" average="0.00" min="1" max="5"/>
+    <media:statistics views="3"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:2hHiULumPQs</id>
+  <yt:videoId>2hHiULumPQs</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table | pt 5</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=2hHiULumPQs"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-12-07T05:27:56+00:00</published>
+  <updated>2026-12-07T06:43:09+00:00</updated>
+  <media:group>
+   <media:title>The Table | pt 5</media:title>
+   <media:content url="https://www.youtube.com/v/2hHiULumPQs?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/2hHiULumPQs/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="1" average="5.00" min="1" max="5"/>
+    <media:statistics views="43"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:dGP6Jrw9t-4</id>
+  <yt:videoId>dGP6Jrw9t-4</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table | Pt 5</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=dGP6Jrw9t-4"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-12-06T15:33:50+00:00</published>
+  <updated>2026-12-06T15:33:52+00:00</updated>
+  <media:group>
+   <media:title>The Table | Pt 5</media:title>
+   <media:content url="https://www.youtube.com/v/dGP6Jrw9t-4?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/dGP6Jrw9t-4/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="0" average="0.00" min="1" max="5"/>
+    <media:statistics views="0"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:H2FsC5XJt3I</id>
+  <yt:videoId>H2FsC5XJt3I</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table | Pt 4</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=H2FsC5XJt3I"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-12-04T14:15:31+00:00</published>
+  <updated>2026-12-06T07:06:03+00:00</updated>
+  <media:group>
+   <media:title>The Table | Pt 4</media:title>
+   <media:content url="https://www.youtube.com/v/H2FsC5XJt3I?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i1.ytimg.com/vi/H2FsC5XJt3I/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="0" average="0.00" min="1" max="5"/>
+    <media:statistics views="18"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:va_zj4pb0Wg</id>
+  <yt:videoId>va_zj4pb0Wg</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table | Pt 4</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=va_zj4pb0Wg"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-11-30T05:34:52+00:00</published>
+  <updated>2026-11-30T05:49:00+00:00</updated>
+  <media:group>
+   <media:title>The Table | Pt 4</media:title>
+   <media:content url="https://www.youtube.com/v/va_zj4pb0Wg?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/va_zj4pb0Wg/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="1" average="5.00" min="1" max="5"/>
+    <media:statistics views="47"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:_y8UbEEgklQ</id>
+  <yt:videoId>_y8UbEEgklQ</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table | pt 3</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=_y8UbEEgklQ"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-11-23T05:43:01+00:00</published>
+  <updated>2026-11-29T00:04:39+00:00</updated>
+  <media:group>
+   <media:title>The Table | pt 3</media:title>
+   <media:content url="https://www.youtube.com/v/_y8UbEEgklQ?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/_y8UbEEgklQ/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="1" average="5.00" min="1" max="5"/>
+    <media:statistics views="64"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:aUZiQ2hKQd4</id>
+  <yt:videoId>aUZiQ2hKQd4</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table | Pt 2</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=aUZiQ2hKQd4"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-11-16T05:39:39+00:00</published>
+  <updated>2026-11-16T19:40:55+00:00</updated>
+  <media:group>
+   <media:title>The Table | Pt 2</media:title>
+   <media:content url="https://www.youtube.com/v/aUZiQ2hKQd4?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/aUZiQ2hKQd4/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="2" average="5.00" min="1" max="5"/>
+    <media:statistics views="103"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:qaP2HysNCQE</id>
+  <yt:videoId>qaP2HysNCQE</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>The Table pt 1</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=qaP2HysNCQE"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-11-09T05:38:29+00:00</published>
+  <updated>2026-11-11T23:26:16+00:00</updated>
+  <media:group>
+   <media:title>The Table pt 1</media:title>
+   <media:content url="https://www.youtube.com/v/qaP2HysNCQE?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/qaP2HysNCQE/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="2" average="5.00" min="1" max="5"/>
+    <media:statistics views="88"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:eT6HhdwghKk</id>
+  <yt:videoId>eT6HhdwghKk</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>Culture setters pt 10 | Excellence</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=eT6HhdwghKk"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-11-02T06:10:25+00:00</published>
+  <updated>2026-12-02T16:34:11+00:00</updated>
+  <media:group>
+   <media:title>Culture setters pt 10 | Excellence</media:title>
+   <media:content url="https://www.youtube.com/v/eT6HhdwghKk?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/eT6HhdwghKk/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="0" average="0.00" min="1" max="5"/>
+    <media:statistics views="75"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:yrxNBu4eJfA</id>
+  <yt:videoId>yrxNBu4eJfA</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>Culture Setters pt 9 | Joy</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=yrxNBu4eJfA"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-10-26T04:32:34+00:00</published>
+  <updated>2026-12-05T23:23:34+00:00</updated>
+  <media:group>
+   <media:title>Culture Setters pt 9 | Joy</media:title>
+   <media:content url="https://www.youtube.com/v/yrxNBu4eJfA?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/yrxNBu4eJfA/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="2" average="5.00" min="1" max="5"/>
+    <media:statistics views="83"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:aQ2jx-7QqtY</id>
+  <yt:videoId>aQ2jx-7QqtY</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>Culture Setters pt 8 | Discipline</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=aQ2jx-7QqtY"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-10-19T04:29:35+00:00</published>
+  <updated>2026-11-19T12:46:35+00:00</updated>
+  <media:group>
+   <media:title>Culture Setters pt 8 | Discipline</media:title>
+   <media:content url="https://www.youtube.com/v/aQ2jx-7QqtY?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/aQ2jx-7QqtY/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="1" average="5.00" min="1" max="5"/>
+    <media:statistics views="63"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:gUAzAwIBJqk</id>
+  <yt:videoId>gUAzAwIBJqk</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>Culture Setters pt 7 | Unity 2</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=gUAzAwIBJqk"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-10-12T04:43:39+00:00</published>
+  <updated>2026-11-12T06:38:03+00:00</updated>
+  <media:group>
+   <media:title>Culture Setters pt 7 | Unity 2</media:title>
+   <media:content url="https://www.youtube.com/v/gUAzAwIBJqk?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i4.ytimg.com/vi/gUAzAwIBJqk/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="1" average="5.00" min="1" max="5"/>
+    <media:statistics views="77"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:IhcjCii5Uxk</id>
+  <yt:videoId>IhcjCii5Uxk</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>Culture Setters pt 7 | Unity pt 1</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=IhcjCii5Uxk"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-10-05T04:50:09+00:00</published>
+  <updated>2026-12-01T17:25:26+00:00</updated>
+  <media:group>
+   <media:title>Culture Setters pt 7 | Unity pt 1</media:title>
+   <media:content url="https://www.youtube.com/v/IhcjCii5Uxk?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i2.ytimg.com/vi/IhcjCii5Uxk/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="0" average="0.00" min="1" max="5"/>
+    <media:statistics views="64"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:6YbetBmmz9o</id>
+  <yt:videoId>6YbetBmmz9o</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>Culture Setters pt 6 | Faithfulness</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=6YbetBmmz9o"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-09-21T05:13:57+00:00</published>
+  <updated>2026-12-06T00:20:38+00:00</updated>
+  <media:group>
+   <media:title>Culture Setters pt 6 | Faithfulness</media:title>
+   <media:content url="https://www.youtube.com/v/6YbetBmmz9o?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/6YbetBmmz9o/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="0" average="0.00" min="1" max="5"/>
+    <media:statistics views="71"/>
+   </media:community>
+  </media:group>
+ </entry>
+ <entry>
+  <id>yt:video:rDFlVz2VRK4</id>
+  <yt:videoId>rDFlVz2VRK4</yt:videoId>
+  <yt:channelId>UC-I0bKTZ2gvvHpTj89P9jVg</yt:channelId>
+  <title>Culture Setters pt 3 | Generosity</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=rDFlVz2VRK4"/>
+  <author>
+   <name>Heart City Church</name>
+   <uri>https://www.youtube.com/channel/UC-I0bKTZ2gvvHpTj89P9jVg</uri>
+  </author>
+  <published>2026-09-14T04:48:06+00:00</published>
+  <updated>2026-11-01T23:08:52+00:00</updated>
+  <media:group>
+   <media:title>Culture Setters pt 3 | Generosity</media:title>
+   <media:content url="https://www.youtube.com/v/rDFlVz2VRK4?version=3" type="application/x-shockwave-flash" width="640" height="390"/>
+   <media:thumbnail url="https://i3.ytimg.com/vi/rDFlVz2VRK4/hqdefault.jpg" width="480" height="360"/>
+   <media:description>Thank you for joining Heart City Church this morning!</media:description>
+   <media:community>
+    <media:starRating count="1" average="5.00" min="1" max="5"/>
+    <media:statistics views="75"/>
+   </media:community>
+  </media:group>
+ </entry>
+</feed>

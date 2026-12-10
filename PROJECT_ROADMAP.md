@@ -108,12 +108,13 @@ The database keeps **one shared people/household table that every module referen
 - Pre-check-in from the congregation app; volunteer check-in.
 - Attendance history, headcounts and reports.
 
-### Giving (Overflow)
-- Sync donors, gifts, funds, recurring gifts and statements via Overflow's API and webhooks.
-- **Never store card data.** The giving form stays on Overflow's side.
+### Giving (Planning Center Giving — changed from Overflow, pastor Dec 10 2026)
+- Give button opens the Church Center giving page (`heartcitytx.churchcenter.com/giving`).
+- Show each person's gifts, recurring gifts and year-end statements via the Planning Center Giving API (key in Vercel; match donors by `pco_id`).
+- **Never store card data.** The giving form stays on Planning Center's side.
 
 ### Publishing
-- Sermon/media library.
+- Sermon/media library — **started**: latest sermons from the church's YouTube channel in the Media tab (docs/07 § 34). Full archive needs a YouTube API key.
 - Custom pages.
 - Announcements feed in the congregation app.
 - Push notifications.
@@ -138,7 +139,7 @@ Comes from the pastor, based on a comparison of Planning Center, Subsplash, Push
 6. **Calendar and events:** rooms and resources with conflict checks; registration with capacity, waitlist, add-ons, codes and questions; Overflow or Stripe checkout with Apple/Google Pay; social share image; public feed.
 7. **Groups:** finder, QR join, leader attendance, events with RSVP, group chat, confidential groups, dropped-attender report.
 8. **Congregation app:** Give, Events, Groups, My Schedule, Sermons, Profile (no Directory); phone login; push notifications.
-9. **Giving:** embed Overflow. Show gift history only if Overflow can share records (unconfirmed, check first).
+9. **Giving:** Planning Center Giving (changed from Overflow, Dec 10 2026). Give link live; gift history and statements via the Planning Center Giving API.
 10. **Kids check-in:** pre-check-in with QR, kiosk, tags with allergies and pickup codes, live rosters.
 11. **Dashboards:** guests, attendance, open spots, group health, giving, CSV export.
 12. **Later:** milestones, background checks, sermon notes, AI search.

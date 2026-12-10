@@ -17,6 +17,8 @@ import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
+import { VideoThumb } from "@/modules/media/components/video-player";
+import { getSermons } from "@/modules/media/sermons";
 import { listRegistrations } from "@/modules/registrations/queries";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 import { listPublicEvents } from "@/modules/sharing/public";
@@ -68,13 +70,15 @@ function greeting(now: Date): string {
 export default async function CongregationHome() {
 	const user = await getCurrentUser();
 	const now = new Date();
-	const [registrations, assignments, upcoming, { timezone }] =
+	const [registrations, assignments, upcoming, { timezone }, sermons] =
 		await Promise.all([
 			listRegistrations(user, now),
 			user.personId ? listMyAssignments(user) : [],
 			listPublicEvents(now, new Date(now.getTime() + 21 * DAY), { take: 5 }),
 			getChurchPlace(),
+			getSermons(),
 		]);
+	const latest = sermons.videos[0] ?? null;
 	const mine = registrations.filter((r) => r.mineCount > 0);
 	const open = registrations.filter((r) => r.window.open && r.mineCount === 0);
 	const serving = assignments.filter((a) => a.status !== "declined");
@@ -122,6 +126,28 @@ export default async function CongregationHome() {
 			) : null}
 
 			<div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+				{latest ? (
+					<DashboardCard
+						title="Latest message"
+						icon={MonitorPlay}
+						tone="lagoon"
+						href="/my/media"
+					>
+						<Link
+							href={`/my/media/${latest.id}`}
+							className="flex flex-col gap-2 hover:opacity-90"
+						>
+							<VideoThumb id={latest.id} />
+							<span className="font-bold font-heading">{latest.title}</span>
+							<span className="text-muted-foreground text-xs">
+								{formatInCampusTz(latest.publishedAt, timezone, "long").replace(
+									/ at .*/,
+									"",
+								)}
+							</span>
+						</Link>
+					</DashboardCard>
+				) : null}
 				<DashboardCard title="Your sign-ups" icon={Ticket} tone="coral">
 					{mine.length === 0 && open.length === 0 ? (
 						<EmptyState>

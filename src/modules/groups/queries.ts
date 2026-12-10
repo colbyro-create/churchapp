@@ -686,3 +686,42 @@ export async function getGroupOverview(
 			.map((m) => ({ name: m.name, joinedAt: m.joinedAt ?? m.createdAt })),
 	};
 }
+
+// ─── Automations (docs/07 § 44) ────────────────────────────────────────────
+
+export type GroupAutomations = {
+	welcomeOn: boolean;
+	welcomeMessage: string | null;
+	notifyLeadersOfRequests: boolean;
+	joinTagId: string | null;
+	joinTagName: string | null;
+	/** Tag on join is staff-only (group.edit + tags.apply). */
+	canSetTag: boolean;
+};
+
+/** For the group's own leaders and staff (group.lead); null otherwise. */
+export async function getGroupAutomations(
+	user: AppUser,
+	groupId: string,
+): Promise<GroupAutomations | null> {
+	const loaded = await loadGroupResource(groupId);
+	if (!loaded || !can(user, "group.lead", loaded.resource)) return null;
+	const g = await db.group.findUniqueOrThrow({
+		where: { id: groupId },
+		select: {
+			welcomeOn: true,
+			welcomeMessage: true,
+			notifyLeadersOfRequests: true,
+			joinTagId: true,
+			joinTag: { select: { name: true } },
+		},
+	});
+	return {
+		welcomeOn: g.welcomeOn,
+		welcomeMessage: g.welcomeMessage,
+		notifyLeadersOfRequests: g.notifyLeadersOfRequests,
+		joinTagId: g.joinTagId,
+		joinTagName: g.joinTag?.name ?? null,
+		canSetTag: can(user, "group.edit") && can(user, "tags.apply"),
+	};
+}

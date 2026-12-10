@@ -40,7 +40,9 @@ export default async function GroupLayout({
 		{ href: `${base}/events`, label: "Events" },
 		{ href: `${base}/resources`, label: "Resources" },
 		...(g.canEdit ? [{ href: `${base}/settings`, label: "Settings" }] : []),
-		{ href: `${base}/automations`, label: "Automations", soon: true },
+		...(g.canLead
+			? [{ href: `${base}/automations`, label: "Automations" }]
+			: []),
 		{ href: `${base}/overview`, label: "Overview", section: "reports" },
 		{ href: `${base}/attendance`, label: "Attendance", section: "reports" },
 	];

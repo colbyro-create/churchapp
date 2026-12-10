@@ -670,7 +670,8 @@ model Tag {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
 
-  people PersonTag[]
+  people     PersonTag[]
+  joinGroups Group[]
 
   @@map("tags")
 }
@@ -680,13 +681,18 @@ model PersonTag {
   tagId           String   @map("tag_id")
   createdAt       DateTime @default(now()) @map("created_at")
   createdByUserId String?  @map("created_by_user_id")
+  /// Set when a group's join automation gave this tag (docs/07 § 44); it
+  /// comes off when they leave. Null = given by hand, never removed for them.
+  sourceGroupId   String?  @map("source_group_id")
 
-  person    Person @relation(fields: [personId], references: [id])
-  tag       Tag    @relation(fields: [tagId], references: [id])
-  createdBy User?  @relation(fields: [createdByUserId], references: [id])
+  person      Person @relation(fields: [personId], references: [id])
+  tag         Tag    @relation(fields: [tagId], references: [id])
+  createdBy   User?  @relation(fields: [createdByUserId], references: [id])
+  sourceGroup Group? @relation(fields: [sourceGroupId], references: [id], onDelete: SetNull)
 
   @@id([personId, tagId])
   @@index([tagId])
+  @@index([sourceGroupId])
   @@map("person_tags")
 }
 
@@ -935,55 +941,62 @@ model GroupType {
 }
 
 model Group {
-  id                  String            @id @default(cuid())
-  campusId            String            @map("campus_id")
-  groupTypeId         String?           @map("group_type_id")
-  name                String
-  description         String?
+  id                      String            @id @default(cuid())
+  campusId                String            @map("campus_id")
+  groupTypeId             String?           @map("group_type_id")
+  name                    String
+  description             String?
   /// "Tuesdays at 7 PM" — plain words for now.
-  schedule            String?
-  location            String?
+  schedule                String?
+  location                String?
   /// Optional picture: storage object key of a 16:9 JPEG.
-  imageKey            String?           @map("image_key")
-  joinMode            GroupJoinMode     @default(request) @map("join_mode")
+  imageKey                String?           @map("image_key")
+  joinMode                GroupJoinMode     @default(request) @map("join_mode")
   /// Hidden groups never show in the finder (members and leaders still see them).
   /// Superseded by `visibility` (kept in sync: true ⇔ public).
-  isListed            Boolean           @default(true) @map("is_listed")
+  isListed                Boolean           @default(true) @map("is_listed")
   /// public = in "Find a group"; link = anyone signed in with the link; private = members only.
-  visibility          GroupVisibility   @default(public)
+  visibility              GroupVisibility   @default(public)
   /// Shown when the group isn't taking people (closed, past auto-close, or full).
-  closedMessage       String?           @map("closed_message")
+  closedMessage           String?           @map("closed_message")
   /// Stops taking people from this date (church time zone).
-  autoCloseOn         DateTime?         @map("auto_close_on") @db.Date
+  autoCloseOn             DateTime?         @map("auto_close_on") @db.Date
   /// Stops taking people once this many are in.
-  closeAtCount        Int?              @map("close_at_count")
+  closeAtCount            Int?              @map("close_at_count")
   /// Email leaders + group contact when membership goes over this.
-  alertAtCount        Int?              @map("alert_at_count")
+  alertAtCount            Int?              @map("alert_at_count")
   /// Member list hidden from members (leaders and staff still see it).
-  membersConfidential Boolean           @default(false) @map("members_confidential")
-  contactEmail        String?           @map("contact_email")
-  showLeaders         Boolean           @default(true) @map("show_leaders")
-  showSchedule        Boolean           @default(true) @map("show_schedule")
+  membersConfidential     Boolean           @default(false) @map("members_confidential")
+  contactEmail            String?           @map("contact_email")
+  showLeaders             Boolean           @default(true) @map("show_leaders")
+  showSchedule            Boolean           @default(true) @map("show_schedule")
   /// Meeting schedule: how often, weekday (0 = Sunday), "19:00"–"20:00".
-  meetsEvery          GroupMeetsEvery?  @map("meets_every")
-  meetsDay            Int?              @map("meets_day")
-  meetsStart          String?           @map("meets_start")
-  meetsEnd            String?           @map("meets_end")
-  locationType        GroupLocationType @default(physical) @map("location_type")
+  meetsEvery              GroupMeetsEvery?  @map("meets_every")
+  meetsDay                Int?              @map("meets_day")
+  meetsStart              String?           @map("meets_start")
+  meetsEnd                String?           @map("meets_end")
+  locationType            GroupLocationType @default(physical) @map("location_type")
   /// Street address (members only see it once they're in).
-  address             String?
+  address                 String?
   /// Online meeting link (members only).
-  virtualUrl          String?           @map("virtual_url")
+  virtualUrl              String?           @map("virtual_url")
   /// Event defaults (docs/07 § 39): reminder email N days before (null = off).
-  reminderDaysBefore  Int?              @map("reminder_days_before")
-  askRsvp             Boolean           @default(true) @map("ask_rsvp")
-  allowGuests         Boolean           @default(false) @map("allow_guests")
+  reminderDaysBefore      Int?              @map("reminder_days_before")
+  askRsvp                 Boolean           @default(true) @map("ask_rsvp")
+  allowGuests             Boolean           @default(false) @map("allow_guests")
   /// Email leaders after a meeting if attendance isn't in.
-  attendanceReminder  Boolean           @default(true) @map("attendance_reminder")
-  createdByUserId     String            @map("created_by_user_id")
-  createdAt           DateTime          @default(now()) @map("created_at")
-  updatedAt           DateTime          @updatedAt @map("updated_at")
-  deletedAt           DateTime?         @map("deleted_at")
+  attendanceReminder      Boolean           @default(true) @map("attendance_reminder")
+  /// Automations (docs/07 § 44): tag given on join, taken off on leave.
+  joinTagId               String?           @map("join_tag_id")
+  /// Send the welcome (email + app notification) when someone joins.
+  welcomeOn               Boolean           @default(false) @map("welcome_on")
+  welcomeMessage          String?           @map("welcome_message")
+  /// Tell leaders (notification + email) when someone asks to join.
+  notifyLeadersOfRequests Boolean           @default(true) @map("notify_leaders_of_requests")
+  createdByUserId         String            @map("created_by_user_id")
+  createdAt               DateTime          @default(now()) @map("created_at")
+  updatedAt               DateTime          @updatedAt @map("updated_at")
+  deletedAt               DateTime?         @map("deleted_at")
 
   campus    Campus          @relation(fields: [campusId], references: [id])
   groupType GroupType?      @relation(fields: [groupTypeId], references: [id])
@@ -994,6 +1007,9 @@ model Group {
   resources GroupResource[]
   messages  GroupMessage[]
   chatMutes GroupChatMute[]
+  joinTag   Tag?            @relation(fields: [joinTagId], references: [id], onDelete: SetNull)
+  /// Tags this group's join automation gave people.
+  givenTags PersonTag[]
 
   @@index([groupTypeId])
   @@index([deletedAt])

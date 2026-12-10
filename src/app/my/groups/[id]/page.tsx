@@ -16,13 +16,17 @@ import {
 	leaveGroupFormAction,
 } from "@/modules/groups/actions";
 import { loadChatAccess } from "@/modules/groups/chat-access";
+import { AutomationsForm } from "@/modules/groups/components/automation-forms";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { EventList } from "@/modules/groups/components/event-views";
 import { LeaderGroupForm } from "@/modules/groups/components/group-form";
 import { StatusBadge } from "@/modules/groups/components/member-ui";
 import { RequestList, RosterList } from "@/modules/groups/components/roster";
 import { listGroupEvents } from "@/modules/groups/event-queries";
-import { getGroupForMember } from "@/modules/groups/queries";
+import {
+	getGroupAutomations,
+	getGroupForMember,
+} from "@/modules/groups/queries";
 import { listGroupResources } from "@/modules/groups/resource-queries";
 
 export const metadata: Metadata = { title: "Group" };
@@ -41,12 +45,14 @@ export default async function MyGroupPage({
 	const g = await getGroupForMember(user, id);
 	if (!g) notFound();
 	const imageUrl = await signedImageUrl(g.imageKey);
-	const [events, { timezone }, resources, chat] = await Promise.all([
-		listGroupEvents(user, g.id),
-		getChurchPlace(),
-		listGroupResources(user, g.id),
-		loadChatAccess(user, g.id),
-	]);
+	const [events, { timezone }, resources, chat, automations] =
+		await Promise.all([
+			listGroupEvents(user, g.id),
+			getChurchPlace(),
+			listGroupResources(user, g.id),
+			loadChatAccess(user, g.id),
+			g.canLead ? getGroupAutomations(user, g.id) : null,
+		]);
 	const back = `/my/groups/${g.id}`;
 	const canJoin = g.family.filter((f) => f.status === null);
 	const joined = g.family.filter((f) => f.status !== null);
@@ -428,6 +434,21 @@ export default async function MyGroupPage({
 							membersConfidential: g.membersConfidential,
 						}}
 					/>
+				</section>
+			) : null}
+
+			{automations ? (
+				<section className="hc-card flex flex-col gap-3 p-5">
+					<div>
+						<h2 className="font-extrabold font-heading text-lg">
+							Welcome &amp; requests
+						</h2>
+						<p className="text-muted-foreground text-xs">
+							Greet new people automatically, and hear about requests to join
+							right away.
+						</p>
+					</div>
+					<AutomationsForm groupId={g.id} v={automations} />
 				</section>
 			) : null}
 		</main>

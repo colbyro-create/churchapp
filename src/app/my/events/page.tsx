@@ -1,7 +1,7 @@
 // Congregation app — Events: open sign-ups, then the next three months of
 // events on public calendars, with a calendar subscribe link.
 
-import { CalendarPlus, Ticket } from "lucide-react";
+import { CalendarPlus, ChevronRight, Ticket, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -82,7 +82,7 @@ export default async function MyEventsPage() {
 			) : null}
 
 			<section className="flex flex-col gap-4">
-				<h2 className="font-bold font-heading text-lg">Coming up</h2>
+				<h2 className="font-bold font-heading text-lg">Church calendar</h2>
 				{events.length === 0 ? (
 					<p className="rounded-3xl border border-dashed p-8 text-center text-muted-foreground">
 						Nothing posted yet — check back soon.
@@ -130,6 +130,25 @@ export default async function MyEventsPage() {
 					</ol>
 				)}
 			</section>
+
+			<Link
+				href="/my/groups"
+				className="flex items-center gap-3 rounded-3xl border border-border bg-card p-4 transition hover:border-hc-plum/60"
+			>
+				<span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-hc-plum text-white">
+					<Users className="size-5" aria-hidden="true" />
+				</span>
+				<span className="min-w-0 flex-1">
+					<span className="block font-bold font-heading">Groups</span>
+					<span className="text-muted-foreground text-sm">
+						Find a group to grow with — coming soon
+					</span>
+				</span>
+				<ChevronRight
+					className="size-4 text-muted-foreground"
+					aria-hidden="true"
+				/>
+			</Link>
 
 			<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4 text-sm">
 				<h2 className="flex items-center gap-2 font-bold font-heading text-base">

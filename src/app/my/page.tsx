@@ -1,27 +1,56 @@
-// Congregation app — Home: greeting, your sign-ups, serving, coming up.
+// Congregation app — Home: greeting + quick links (Give, Watch, Events,
+// Serve), your sign-ups, serving, coming up, groups.
 
 import {
-	CalendarClock,
 	CalendarDays,
 	ChevronRight,
+	HandCoins,
+	HandHeart,
+	MonitorPlay,
 	Ticket,
-	UsersRound,
+	Users,
 } from "lucide-react";
 import Link from "next/link";
 import { DashboardCard, EmptyState } from "@/components/shell/dashboard-card";
-import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
+import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import { listRegistrations } from "@/modules/registrations/queries";
-import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 import { listPublicEvents } from "@/modules/sharing/public";
 
 export const dynamic = "force-dynamic";
 
 const DAY = 24 * 3600 * 1000;
+
+const QUICK = [
+	{
+		href: "/my/giving",
+		label: "Give",
+		icon: HandCoins,
+		cls: "bg-hc-sun text-hc-deep",
+	},
+	{
+		href: "/my/media",
+		label: "Watch",
+		icon: MonitorPlay,
+		cls: "bg-hc-coral text-hc-deep",
+	},
+	{
+		href: "/my/events",
+		label: "Events",
+		icon: CalendarDays,
+		cls: "bg-hc-teal text-hc-deep",
+	},
+	{
+		href: "/my/serving",
+		label: "Serve",
+		icon: HandHeart,
+		cls: "bg-white/15 text-white ring-1 ring-white/25",
+	},
+];
 
 function greeting(now: Date): string {
 	const hour = Number(
@@ -67,19 +96,20 @@ export default async function CongregationHome() {
 						timeZone: "America/Chicago",
 					})}
 				</p>
-				<nav aria-label="Quick links" className="mt-5 flex flex-wrap gap-2">
-					<Link
-						href="/my/events"
-						className="inline-flex h-10 items-center gap-2 rounded-full bg-hc-teal px-4 font-bold font-heading text-hc-deep text-sm shadow-sm hover:brightness-105"
-					>
-						<CalendarDays className="size-4" aria-hidden="true" /> Events
-					</Link>
-					<Link
-						href="/my/family"
-						className="inline-flex h-10 items-center gap-2 rounded-full bg-hc-sun px-4 font-bold font-heading text-hc-deep text-sm shadow-sm hover:brightness-105"
-					>
-						<UsersRound className="size-4" aria-hidden="true" /> My family
-					</Link>
+				<nav
+					aria-label="Quick links"
+					className="mt-5 grid grid-cols-4 gap-2 sm:flex sm:flex-wrap"
+				>
+					{QUICK.map((q) => (
+						<Link
+							key={q.href}
+							href={q.href}
+							className={`flex flex-col items-center gap-1 rounded-2xl px-2 py-2.5 font-bold font-heading text-xs shadow-sm hover:brightness-105 sm:h-10 sm:flex-row sm:rounded-full sm:px-4 sm:py-0 sm:text-sm ${q.cls}`}
+						>
+							<q.icon className="size-5 sm:size-4" aria-hidden="true" />
+							{q.label}
+						</Link>
+					))}
 				</nav>
 			</section>
 
@@ -139,57 +169,13 @@ export default async function CongregationHome() {
 				</DashboardCard>
 
 				{serving.length > 0 ? (
-					<DashboardCard title="Serving" icon={CalendarClock} tone="teal">
-						<ul className="flex flex-col divide-y">
-							{serving.slice(0, 4).map((a) => (
-								<li key={a.id} className="flex flex-col gap-2 py-3 first:pt-0">
-									<div>
-										<span className="block truncate font-semibold">
-											{a.plan.title}
-										</span>
-										<span className="text-muted-foreground text-xs">
-											{formatInCampusTz(
-												a.plan.event.startsAt,
-												a.plan.event.campus.timezone,
-												"datetime",
-											)}{" "}
-											· {a.teamPosition.name}
-										</span>
-									</div>
-									{a.status === "unconfirmed" ? (
-										<div className="flex gap-2">
-											{(["confirmed", "declined"] as const).map((r) => (
-												<form key={r} action={respondToAssignmentFormAction}>
-													<input
-														type="hidden"
-														name="assignmentId"
-														value={a.id}
-													/>
-													<input
-														type="hidden"
-														name="planId"
-														value={a.plan.id}
-													/>
-													<input type="hidden" name="response" value={r} />
-													<Button
-														type="submit"
-														size="sm"
-														variant={r === "confirmed" ? "default" : "outline"}
-														className="rounded-full"
-													>
-														{r === "confirmed" ? "Accept" : "Decline"}
-													</Button>
-												</form>
-											))}
-										</div>
-									) : (
-										<span className="w-fit rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-700 text-xs dark:text-emerald-400">
-											Confirmed
-										</span>
-									)}
-								</li>
-							))}
-						</ul>
+					<DashboardCard
+						title="Serving"
+						icon={HandHeart}
+						tone="teal"
+						href="/my/serving"
+					>
+						<AssignmentList rows={serving.slice(0, 3)} />
 					</DashboardCard>
 				) : null}
 
@@ -235,6 +221,18 @@ export default async function CongregationHome() {
 							))}
 						</ul>
 					)}
+				</DashboardCard>
+
+				<DashboardCard
+					title="Groups"
+					icon={Users}
+					tone="plum"
+					href="/my/groups"
+				>
+					<p className="text-sm">Find a group to grow with during the week.</p>
+					<span className="mt-2 inline-block rounded-full bg-muted px-2.5 py-0.5 font-medium text-muted-foreground text-xs">
+						Coming soon
+					</span>
 				</DashboardCard>
 			</div>
 		</div>

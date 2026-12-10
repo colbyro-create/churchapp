@@ -1,6 +1,6 @@
 // GET /icons/<app>-<size>.png — home-screen icons for the two installable
 // apps (docs/07 § 2 brand rules):
-//   leaders-*  teal HC mark on Deep Water
+//   leaders-*  Deep Water HC mark on Coral (pastor's pick, Dec 10 2026)
 //   my-*       white HC mark on Teal (so the two apps are easy to tell apart)
 // Public (static files skip the sign-in gate); drawn from our own mark.
 
@@ -17,7 +17,7 @@ export function generateStaticParams() {
 }
 
 const LOOK = {
-	leaders: { bg: "#0B2E36", mark: "#0197B2" },
+	leaders: { bg: "#F26B4F", mark: "#0B2E36" },
 	my: { bg: "#0197B2", mark: "#FFFFFF" },
 } as const;
 

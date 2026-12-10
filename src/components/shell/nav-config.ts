@@ -2,6 +2,7 @@ import {
 	Bell,
 	CalendarDays,
 	HandCoins,
+	HandHeart,
 	Heart,
 	House,
 	LayoutDashboard,
@@ -9,6 +10,7 @@ import {
 	ListChecks,
 	type LucideIcon,
 	Megaphone,
+	MonitorPlay,
 	Music,
 	QrCode,
 	Search,
@@ -146,6 +148,24 @@ export const PAGE_TITLES: {
 		chip: "bg-hc-coral text-hc-deep",
 	},
 	{
+		prefix: "/my/giving",
+		title: "Giving",
+		icon: HandCoins,
+		chip: "bg-hc-sun text-hc-deep",
+	},
+	{
+		prefix: "/my/media",
+		title: "Media",
+		icon: MonitorPlay,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/my/serving",
+		title: "Serving",
+		icon: HandHeart,
+		chip: "bg-hc-teal-dark text-white",
+	},
+	{
 		prefix: "/my/profile",
 		title: "Profile",
 		icon: UserRound,
@@ -237,13 +257,17 @@ export function titleForPath(pathname: string) {
 	);
 }
 
-/** Congregation app tab bar (docs/07 § 33). */
+/**
+ * Congregation app tab bar (docs/07 § 33): Home, Giving, Media, Events,
+ * Serving. Profile and family live in the account menu (top right);
+ * groups show on Home and Events.
+ */
 export const CONGREGATION_NAV: NavItem[] = [
 	{ href: "/my", label: "Home", icon: House },
+	{ href: "/my/giving", label: "Giving", icon: HandCoins },
+	{ href: "/my/media", label: "Media", icon: MonitorPlay },
 	{ href: "/my/events", label: "Events", icon: CalendarDays },
-	{ href: "/my/family", label: "Family", icon: UsersRound },
-	{ href: "/my/groups", label: "Groups", icon: Users },
-	{ href: "/my/profile", label: "Profile", icon: UserRound },
+	{ href: "/my/serving", label: "Serving", icon: HandHeart },
 ];
 
 export function isCongregationTabActive(
@@ -251,9 +275,11 @@ export function isCongregationTabActive(
 	pathname: string,
 ): boolean {
 	if (href === "/my") return pathname === "/my";
-	// A sign-up page belongs to the Events tab.
+	// Sign-ups and groups belong to the Events tab.
 	if (href === "/my/events") {
-		return under("/my/events", pathname) || under("/my/signups", pathname);
+		return ["/my/events", "/my/signups", "/my/groups"].some((p) =>
+			under(p, pathname),
+		);
 	}
 	return under(href, pathname);
 }

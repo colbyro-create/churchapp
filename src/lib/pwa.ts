@@ -57,7 +57,7 @@ export function manifestFor(app: PwaApp): WebManifest {
 				start_url: "/",
 				scope: "/",
 				display: "standalone",
-				background_color: "#0B2E36",
+				background_color: "#F26B4F",
 				theme_color: "#0B2E36",
 				icons,
 			}
@@ -65,7 +65,8 @@ export function manifestFor(app: PwaApp): WebManifest {
 				id: "/my",
 				name: "Heart City Church",
 				short_name: "Heart City",
-				description: "Events, sign-ups and your family at Heart City Church.",
+				description:
+					"Sermons, giving, events and serving at Heart City Church.",
 				start_url: "/my",
 				scope: "/my",
 				display: "standalone",

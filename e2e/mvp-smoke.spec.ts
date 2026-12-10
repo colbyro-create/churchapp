@@ -63,8 +63,9 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 	await page.goto("/");
 	// Members are sent to the congregation app (docs/07 § 33).
 	await expect(page).toHaveURL(/\/my$/);
-
-	await expect(page.getByRole("heading", { name: "Serving" })).toBeVisible();
+	// The Serving tab lists everything they're scheduled for.
+	await page.getByRole("link", { name: "Serving" }).last().click();
+	await expect(page).toHaveURL(/\/my\/serving$/);
 
 	// The member is pre-seeded to Vocalist on Sunday AM. The home list should
 	// show exactly that.
@@ -73,6 +74,7 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 	});
 	await expect(assignmentRow).toBeVisible();
 	await expect(assignmentRow).toContainText("Vocalist");
+	await expect(assignmentRow).toContainText("Needs reply");
 
 	await assignmentRow.getByRole("button", { name: "Accept" }).click();
 

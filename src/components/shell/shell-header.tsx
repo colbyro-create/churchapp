@@ -10,6 +10,7 @@ import {
 	ShieldCheck,
 	Sun,
 	UserRound,
+	UsersRound,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -130,9 +131,14 @@ export function ShellHeader({
 							</div>
 							<div className="my-1 h-px bg-border" />
 							{congregation ? (
-								<MenuLink href="/my/profile" icon={UserRound}>
-									My profile
-								</MenuLink>
+								<>
+									<MenuLink href="/my/profile" icon={UserRound}>
+										My profile
+									</MenuLink>
+									<MenuLink href="/my/family" icon={UsersRound}>
+										My family
+									</MenuLink>
+								</>
 							) : user.personId ? (
 								<MenuLink href={`/people/${user.personId}`} icon={UserRound}>
 									My profile

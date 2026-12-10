@@ -461,3 +461,16 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Event pictures:** `GET /events/[id]/image?format=square|story` (1080×1080, 1080×1920) via `next/og`, brand look shared with the month images (`calendar/share/assets.ts`). Public events: anyone; others: signed-in people with `calendar.view` (for previews). Each event page has **Share** → `/calendar/events/[id]/share`: public link (or why it isn't public yet), previews and Save buttons.
 - **Later:** private feed for staff (every calendar) with a personal secret link; the congregation app's Events tab will reuse these reads.
 
+
+## 33. Step 11 — Congregation app (Dec 10, 2026)
+
+- **Where:** `/my` (`src/app/my/`), opened at `my.heartcitychurch.net` — the proxy sends `/` on a `my.` address to `/my`. Same project, same sign-in, same database. Tabs: **Home, Events, Family, Groups ("Coming soon"), Profile** (`CongregationNav`; header shared with the leader app via `ShellHeader app="congregation"`).
+- **Who goes where:** members (`role = member`) are sent from any leader-app address to the matching congregation page (`src/lib/congregation.ts` `memberDestination`: `/registrations/<id>` → `/my/signups/<id>`, own profile → `/my/profile`, households/people → `/my/family`, everything else → `/my`). The proxy passes the opened path in `x-hc-path` for this. Every other role stays in the leader app and can open `/my` from the account menu ("Congregation app"); `/my` has a "Leader app" link back.
+- **Home:** greeting, your sign-ups (yours first, then open ones), Serving (accept/decline, only shown when scheduled), Coming up (next 3 weeks).
+- **Events:** sign-ups list, then the next 3 months of events **on public calendars only** (same rule as the public page — internal events never show), Subscribe link. Event page `/my/events/[id]` and sign-up page `/my/signups/[id]` reuse the shared `EventDetail` / `SignupDetail` components (also used by `/events/[id]` and `/registrations/[id]`).
+- **Family:** `getMyFamily` (`src/modules/congregation/queries.ts`) — you and your own household only, every row checked with `people.read`; no directory. Grown-ups get **Edit** on children (`household.family_edit`) and **Add a child**; your own row edits at `/my/profile/edit` (`people.update`). Children's contact details aren't shown.
+- **Profile:** your record, photo (when storage is on), Edit my info, password, sign out.
+- **Forms return to the app:** person/family/add-child forms and sign-up Cancel accept a `returnTo` that must be a plain `/my…` path (`safeMyReturn`, tested against off-site tricks).
+- **Installable:** two manifests (`/manifests/leaders.webmanifest`, `/manifests/my.webmanifest`, `src/lib/pwa.ts`) with separate ids/scopes so they install as two apps. Icons drawn from our HC mark at `/icons/<app>-<size>.png`: leaders = teal mark on Deep Water, congregation = white mark on Teal. Home-screen names: "HC Leaders" and "Heart City".
+- **No new permissions** — the congregation app only uses existing rows (`people.read/update`, `household.family_edit`, `registration.signup`, `assignment.respond`).
+- **To go live on the real address:** add `my.heartcitychurch.net` (and `leaders.heartcitychurch.net`) in Vercel → Domains and the DNS records at GoDaddy (§ 7 item 3). Until then the app works at `<vercel address>/my`.

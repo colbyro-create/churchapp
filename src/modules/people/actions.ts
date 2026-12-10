@@ -21,6 +21,7 @@ import { NotFoundError, ValidationError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
+import { safeMyReturn } from "@/lib/congregation";
 import { minorBirthdateCutoff } from "@/lib/date/minors";
 import { db } from "@/lib/db";
 import { ownProfileData, toDbDate } from "./profile-data";
@@ -281,7 +282,8 @@ export async function updatePersonFormAction(
 	await _updatePerson(user, { id, ...personFormInput(formData) });
 	revalidatePath("/people");
 	revalidatePath(`/people/${id}`);
-	redirect(`/people/${id}`);
+	revalidatePath("/my", "layout");
+	redirect(safeMyReturn(formData.get("returnTo")) ?? `/people/${id}`);
 }
 
 export async function softDeletePersonFormAction(

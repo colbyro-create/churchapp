@@ -22,6 +22,7 @@ import {
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
+import { safeMyReturn } from "@/lib/congregation";
 import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { emailEnabled, sendEmail } from "@/lib/email/send";
@@ -970,6 +971,7 @@ export async function signUpFormAction(
 		});
 		revalidatePath(`/registrations/${registrationId}`);
 		revalidatePath("/calendar");
+		revalidatePath("/my", "layout");
 		return { attempt: (prev?.attempt ?? 0) + 1, result };
 	} catch (err) {
 		return { ...failure(err, prev), values, personIds };
@@ -1006,8 +1008,9 @@ export async function cancelRegistrantFormAction(
 	await _cancelRegistrant(user, { id: str(formData, "id") });
 	revalidatePath("/registrations");
 	revalidatePath("/calendar");
+	revalidatePath("/my", "layout");
 	const back = str(formData, "back");
-	if (back.startsWith("/registrations/")) redirect(back);
+	if (back.startsWith("/registrations/") || safeMyReturn(back)) redirect(back);
 }
 
 export async function confirmRegistrantFormAction(

@@ -6,10 +6,14 @@
 //     verified Supabase user or is redirected to /sign-in?next=…
 //     Outside production the `dev-auth-as` cookie short-circuits (Playwright).
 //
+//   • Always: `/` on my.heartcitychurch.net opens the congregation app, and
+//     the opened path is passed on in `x-hc-path` (see src/lib/congregation.ts).
+//
 //   • **Not configured** (local dev, tests): passthrough — getCurrentUser()
 //     falls back to the dev stub, which is hard-disabled in production.
 
 import { type NextRequest, NextResponse } from "next/server";
+import { isCongregationHost, MY_HOME, PATH_HEADER } from "@/lib/congregation";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { refreshSupabaseSession } from "@/lib/supabase/proxy-session";
 
@@ -21,20 +25,39 @@ function isPublicPath(pathname: string): boolean {
 	return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 }
 
+function passThrough(req: NextRequest, extra: Record<string, string>) {
+	const headers = new Headers(req.headers);
+	for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+	return NextResponse.next({ request: { headers } });
+}
+
 export default async function proxy(req: NextRequest) {
+	// my.heartcitychurch.net opens the congregation app.
+	if (
+		req.nextUrl.pathname === "/" &&
+		isCongregationHost(req.headers.get("host"))
+	) {
+		return NextResponse.redirect(new URL(MY_HOME, req.url));
+	}
+	const extra = { [PATH_HEADER]: req.nextUrl.pathname + req.nextUrl.search };
+
 	const supabase = getSupabaseConfig();
 	if (!supabase) {
-		return NextResponse.next();
+		return passThrough(req, extra);
 	}
 
 	if (
 		process.env.NODE_ENV !== "production" &&
 		req.cookies.get("dev-auth-as")?.value
 	) {
-		return NextResponse.next();
+		return passThrough(req, extra);
 	}
 
-	const { response, userId } = await refreshSupabaseSession(req, supabase);
+	const { response, userId } = await refreshSupabaseSession(
+		req,
+		supabase,
+		extra,
+	);
 	if (userId || isPublicPath(req.nextUrl.pathname)) {
 		return response;
 	}

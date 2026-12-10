@@ -31,6 +31,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
 	title: { default: "Heart City Church", template: "%s · Heart City Church" },
 	description: "Heart City Church — people, calendar, services and more.",
+	// Leader app install settings; the congregation app (/my) overrides
+	// these in its own layout (src/lib/pwa.ts).
+	manifest: "/manifests/leaders.webmanifest",
+	appleWebApp: {
+		capable: true,
+		title: "HC Leaders",
+		statusBarStyle: "default",
+	},
+	icons: { apple: "/icons/leaders-180.png" },
 };
 
 export const viewport: Viewport = { themeColor: "#0b2e36" };

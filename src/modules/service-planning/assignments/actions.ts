@@ -262,4 +262,5 @@ export async function respondToAssignmentFormAction(
 	// Revalidate both the plan detail and home (member's "my assignments").
 	if (planId) revalidatePath(`/services/${planId}`);
 	revalidatePath("/");
+	revalidatePath("/my");
 }

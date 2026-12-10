@@ -1,7 +1,7 @@
 // MVP smoke test — the full journey described in docs/01 § "Key workflows":
 //
 //   1. Admin opens the seeded service, assigns an unassigned team position.
-//   2. "Become" the member (via the `dev-auth-as` cookie). Home page lists
+//   2. "Become" the member (via the `dev-auth-as` cookie). Congregation home lists
 //      the pre-seeded Vocalist assignment. Member confirms it.
 //   3. Back as admin, verify the Vocalist status now reads Confirmed.
 //
@@ -58,13 +58,13 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 		page.getByRole("listitem").filter({ hasText: "Guitarist" }),
 	).toContainText("Mike Thompson");
 
-	// ─── Act 2: member lands on home, confirms their Vocalist assignment ──
+	// ─── Act 2: member lands on the congregation app, confirms Vocalist ───
 	await setDevAuthAs(context, "member", base);
 	await page.goto("/");
+	// Members are sent to the congregation app (docs/07 § 33).
+	await expect(page).toHaveURL(/\/my$/);
 
-	await expect(
-		page.getByRole("heading", { name: "My schedule" }),
-	).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Serving" })).toBeVisible();
 
 	// The member is pre-seeded to Vocalist on Sunday AM. The home list should
 	// show exactly that.
@@ -73,7 +73,6 @@ test("planner creates plan content; member confirms; admin verifies", async ({
 	});
 	await expect(assignmentRow).toBeVisible();
 	await expect(assignmentRow).toContainText("Vocalist");
-	await expect(assignmentRow).toContainText("Needs reply");
 
 	await assignmentRow.getByRole("button", { name: "Accept" }).click();
 

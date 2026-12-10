@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	ArrowLeftRight,
 	KeyRound,
 	LogOut,
 	Moon,
@@ -34,7 +35,16 @@ function setTheme(theme: "light" | "dark") {
 	document.cookie = `hc-theme=${theme}; path=/; max-age=31536000; samesite=lax`;
 }
 
-export function ShellHeader({ user }: { user: ShellUser }) {
+export function ShellHeader({
+	user,
+	app,
+}: {
+	user: ShellUser;
+	/** Leader app (/) or congregation app (/my) — changes home and links. */
+	app: "leader" | "congregation";
+}) {
+	const congregation = app === "congregation";
+	const home = congregation ? "/my" : "/";
 	const pathname = usePathname();
 	const { title, icon: Icon, chip } = titleForPath(pathname);
 	const [open, setOpen] = useState(false);
@@ -69,7 +79,11 @@ export function ShellHeader({ user }: { user: ShellUser }) {
 	return (
 		<header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
 			<div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
-				<Link href="/" aria-label="Heart City Church home" className="shrink-0">
+				<Link
+					href={home}
+					aria-label="Heart City Church home"
+					className="shrink-0"
+				>
 					<HcMark className="h-6 w-auto text-hc-teal" title="" />
 				</Link>
 				<span className="h-6 w-px bg-border" aria-hidden="true" />
@@ -115,9 +129,22 @@ export function ShellHeader({ user }: { user: ShellUser }) {
 								</p>
 							</div>
 							<div className="my-1 h-px bg-border" />
-							{user.personId ? (
+							{congregation ? (
+								<MenuLink href="/my/profile" icon={UserRound}>
+									My profile
+								</MenuLink>
+							) : user.personId ? (
 								<MenuLink href={`/people/${user.personId}`} icon={UserRound}>
 									My profile
+								</MenuLink>
+							) : null}
+							{!congregation ? (
+								<MenuLink href="/my" icon={ArrowLeftRight}>
+									Congregation app
+								</MenuLink>
+							) : user.role !== "member" ? (
+								<MenuLink href="/" icon={ArrowLeftRight}>
+									Leader app
 								</MenuLink>
 							) : null}
 							{user.canSignOut ? (
@@ -132,7 +159,7 @@ export function ShellHeader({ user }: { user: ShellUser }) {
 									) : null}
 								</>
 							) : null}
-							{user.isAdmin ? (
+							{user.isAdmin && !congregation ? (
 								<MenuLink href="/admin" icon={Settings}>
 									Account settings
 								</MenuLink>

@@ -13,6 +13,7 @@ import { NotFoundError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
+import { safeMyReturn } from "@/lib/congregation";
 import { db } from "@/lib/db";
 import { ownProfileData, toDbDate } from "@/modules/people/profile-data";
 import { updateOwnProfileSchema } from "@/modules/people/schema";
@@ -152,7 +153,8 @@ export async function updateFamilyMemberFormAction(
 		postalCode: opt("postalCode"),
 	});
 	revalidatePath(`/people/${id}`);
-	redirect(`/people/${id}`);
+	revalidatePath("/my", "layout");
+	redirect(safeMyReturn(formData.get("returnTo")) ?? `/people/${id}`);
 }
 
 export async function addChildFormAction(formData: FormData): Promise<void> {
@@ -164,5 +166,6 @@ export async function addChildFormAction(formData: FormData): Promise<void> {
 		birthdate: str(formData, "birthdate"),
 		gender: str(formData, "gender"),
 	});
-	redirect(`/people/${id}`);
+	revalidatePath("/my", "layout");
+	redirect(safeMyReturn(formData.get("returnTo")) ?? `/people/${id}`);
 }

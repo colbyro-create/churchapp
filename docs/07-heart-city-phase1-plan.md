@@ -642,3 +642,30 @@ The third Planning Center groups PR. Each group gets a **Resources** tab in the 
 **Not built:** folders, version history and download counts.
 
 **Still to come:** group chat (safety questions first, especially for youth groups) and Automations.
+
+## 42. Group chat (Dec 10, 2026)
+
+**Decided (pastor, Dec 10):**
+- **Students:** in any group with someone **18 or under**, only the group's leaders post. These work as announcements; everyone else in the group reads.
+- **No private messages.** There is one chat per group.
+- **Admins and staff can read any group's chat.** Members are told so on the chat page, and each staff visit to a chat they're not part of is logged.
+- **Notifications:** the pastor wants new messages to appear as **app notifications** (push). That is the next PR (§ 43). This PR sends no notifications.
+
+**Data.**
+- New tables `group_messages` and `group_message_reports`, with RLS on; migration `20261228000000_group_chat`.
+- When a message is removed, its row keeps the text and gets `deleted_at` and `deleted_by_user_id`. Everyone sees "Message removed"; only staff see what it said.
+
+**Rules** (pure `chat-rules.ts`, loaded by `chat-access.ts`):
+- **Read:** the group's active members and leaders, parents of a member (family), and admins or staff (`group.chat_oversee`, new permission, admin + staff only).
+- **Post:** the group's own leaders, plus its active members unless the group has someone 18 or under. Staff who aren't in the group read but don't post. Leader-app Groups grants don't give chat access by themselves.
+- **Remove:** your own message. Group leaders and staff can remove any message. Audited as `group.message_removed`.
+- **Report:** anyone who can read. Staff get an email (when email is on). Leaders and staff see "Reported", and staff mark it handled. Audited as `group.message_reported` and `group.report_resolved`.
+- **Staff oversight read:** audited as `group.chat_viewed`, at most once per person per chat every 30 minutes, because the page refreshes itself.
+
+**Screens.**
+- Leader app: a **Chat** tab on each group.
+- Members app: a "Chat" card on the group page opens `/my/groups/[id]/chat`.
+- The page refreshes quietly every 15 seconds while it's open, but not while someone is typing.
+- Messages can be up to 2,000 characters.
+
+**Not built:** pictures in chat, reactions, editing a sent message, and read receipts.

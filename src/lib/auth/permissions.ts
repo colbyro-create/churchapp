@@ -78,6 +78,11 @@ export type Permission =
 	| "group.roster"
 	/** Join / ask to join for yourself and your own children (scoped). */
 	| "group.join"
+	/**
+	 * Read any group's chat and remove any message (admin + staff; each read
+	 * of a chat you're not in is audited). docs/07 § 42.
+	 */
+	| "group.chat_oversee"
 	| "serviceplan.read"
 	| "serviceplan.create"
 	| "serviceplan.update"
@@ -267,6 +272,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.lead": true,
 		"group.roster": true,
 		"group.join": isOwnFamilySignup,
+		"group.chat_oversee": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -325,6 +331,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.lead": true,
 		"group.roster": true,
 		"group.join": isOwnFamilySignup,
+		"group.chat_oversee": true,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -382,6 +389,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.lead": isGroupLeader,
 		"group.roster": isGroupMember,
 		"group.join": isOwnFamilySignup,
+		"group.chat_oversee": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -444,6 +452,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.lead": anyOf(grant("groups", "edit"), isGroupLeader),
 		"group.roster": anyOf(grant("groups", "view"), isGroupMember),
 		"group.join": isOwnFamilySignup,
+		"group.chat_oversee": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -501,6 +510,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.lead": isGroupLeader,
 		"group.roster": anyOf(grant("groups", "view"), isGroupMember),
 		"group.join": isOwnFamilySignup,
+		"group.chat_oversee": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -558,6 +568,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.lead": isGroupLeader,
 		"group.roster": isGroupMember,
 		"group.join": isOwnFamilySignup,
+		"group.chat_oversee": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,
 		"serviceplan.update": false,

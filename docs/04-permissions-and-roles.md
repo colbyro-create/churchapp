@@ -107,6 +107,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `group.lead` | ✅ | ✅ | 🔒 | 🔒 / G:groups edit | 🔒 | 🔒 | 🔒 = a leader of this group. Approve/decline join requests, remove members, change how it meets and who can join (members app). |
 | `group.roster` | ✅ | ✅ | 🔒 | 🔒 / G:groups view | 🔒 / G:groups view | 🔒 | 🔒 = an active member of this group. See names, phone and email. Children (18 and under) still show only to admins/staff and their own family. |
 | `group.join` | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = yourself plus people in a household where you're a grown-up (same rule as `registration.signup`). Also covers leaving. |
+| `group.chat_oversee` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Read any group's chat (audited `group.chat_viewed`) and remove any message; resolve reports. Group chat itself (docs/07 § 42) is open to the group's own members/leaders and parents of members — no grant needed. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

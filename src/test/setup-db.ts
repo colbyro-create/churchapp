@@ -22,6 +22,8 @@ const TABLES = [
 	"audit_log",
 	"group_event_attendance",
 	"group_resources",
+	"group_message_reports",
+	"group_messages",
 	"group_event_rsvps",
 	"group_events",
 	"group_tag_links",

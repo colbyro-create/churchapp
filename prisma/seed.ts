@@ -457,6 +457,18 @@ async function seedSampleGroups(
 			create: { eventId: "seed-gevent-contend-past", personId, attended },
 		});
 	}
+	// Group chat (docs/07 § 42): a welcome from the Prayer Partners leader.
+	await db.groupMessage.upsert({
+		where: { id: "seed-gmsg-prayer-welcome" },
+		update: {},
+		create: {
+			id: "seed-gmsg-prayer-welcome",
+			groupId: "seed-group-prayer",
+			authorUserId: "seed-user-member",
+			body: "Welcome to Prayer Partners! Share requests here any time.",
+			createdAt: new Date("2026-12-01T15:00:00Z"),
+		},
+	});
 	// A shared link (docs/07 § 41). Files need storage, so the seed has none.
 	await db.groupResource.upsert({
 		where: { id: "seed-gres-contend-plan" },

@@ -85,6 +85,8 @@ export type Permission =
 	| "group.chat_oversee"
 	/** Turn app notifications on/off on your own devices; mute chats (everyone). */
 	| "notifications.subscribe"
+	/** Make your own Visitor record when the church has none for you (QR join, docs/07 § 45). */
+	| "people.create_self"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
 	| "notifications.setup"
 	| "serviceplan.read"
@@ -180,6 +182,9 @@ const anyOf =
 	(...preds: ResourcePredicate[]): ResourcePredicate =>
 	(user, resource) =>
 		preds.some((p) => p(user, resource));
+
+/** Only someone whose account isn't linked to a church record yet. */
+const hasNoRecord: ResourcePredicate = (user) => user.personId === null;
 
 const isOwnPerson: ResourcePredicate = (user, resource) => {
 	const r = resource as PersonResource | undefined;
@@ -278,6 +283,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
+		"people.create_self": hasNoRecord,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -339,6 +345,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
+		"people.create_self": hasNoRecord,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
@@ -399,6 +406,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": hasNoRecord,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -464,6 +472,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": hasNoRecord,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
@@ -524,6 +533,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": hasNoRecord,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
@@ -584,6 +594,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"people.create_self": hasNoRecord,
 		"notifications.setup": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,

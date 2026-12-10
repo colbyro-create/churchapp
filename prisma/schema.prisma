@@ -45,6 +45,7 @@ enum AppModule {
   services
   calendar
   registrations
+  groups
 }
 
 /// view < edit < manage
@@ -171,6 +172,8 @@ model User {
   savedLists          SavedList[]
   customValuesSet     CustomFieldValue[]
   notesDeleted        PersonNote[]       @relation("NoteDeleter")
+  groupsCreated       Group[]            @relation("GroupCreator")
+  groupMembersAdded   GroupMember[]      @relation("GroupMemberAdder")
 
   @@index([role])
   @@index([deletedAt])
@@ -221,6 +224,7 @@ model Person {
   primaryInHouseholds    Household[]             @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
   registrations          Registrant[]
+  groupMemberships       GroupMember[]
 
   @@index([campusId])
   @@index([householdId])
@@ -291,6 +295,7 @@ model Campus {
   events     Event[]
   ministries Ministry[]
   resources  Resource[]
+  groups     Group[]
 
   @@index([isActive])
   @@map("campuses")
@@ -883,4 +888,88 @@ model RegistrationAnswer {
 
   @@id([registrantId, questionId])
   @@map("registration_answers")
+}
+
+// ─── Groups (docs/07 § 37) ───────────────────────────────────────────────────
+
+/// How new people get in: right away, or by asking a leader first. `closed`
+/// groups aren't taking anyone new.
+enum GroupJoinMode {
+  open
+  request
+  closed
+}
+
+enum GroupRole {
+  leader
+  member
+}
+
+/// pending = asked to join, waiting for a leader.
+enum GroupMemberStatus {
+  pending
+  active
+}
+
+/// Kinds of group (Small Groups, Men's Ministry, Youth…), for the finder.
+model GroupType {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  groups Group[]
+
+  @@map("group_types")
+}
+
+model Group {
+  id              String        @id @default(cuid())
+  campusId        String        @map("campus_id")
+  groupTypeId     String?       @map("group_type_id")
+  name            String
+  description     String?
+  /// "Tuesdays at 7 PM" — plain words for now.
+  schedule        String?
+  location        String?
+  /// Optional picture: storage object key of a 16:9 JPEG.
+  imageKey        String?       @map("image_key")
+  joinMode        GroupJoinMode @default(request) @map("join_mode")
+  /// Hidden groups never show in the finder (members and leaders still see them).
+  isListed        Boolean       @default(true) @map("is_listed")
+  createdByUserId String        @map("created_by_user_id")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+  deletedAt       DateTime?     @map("deleted_at")
+
+  campus    Campus        @relation(fields: [campusId], references: [id])
+  groupType GroupType?    @relation(fields: [groupTypeId], references: [id])
+  createdBy User          @relation("GroupCreator", fields: [createdByUserId], references: [id])
+  members   GroupMember[]
+
+  @@index([groupTypeId])
+  @@index([deletedAt])
+  @@map("groups")
+}
+
+model GroupMember {
+  id            String            @id @default(cuid())
+  groupId       String            @map("group_id")
+  personId      String            @map("person_id")
+  role          GroupRole         @default(member)
+  status        GroupMemberStatus @default(active)
+  addedByUserId String?           @map("added_by_user_id")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  /// When they became an active member.
+  joinedAt      DateTime?         @map("joined_at")
+
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  person  Person @relation(fields: [personId], references: [id])
+  addedBy User?  @relation("GroupMemberAdder", fields: [addedByUserId], references: [id])
+
+  @@unique([groupId, personId])
+  @@index([personId])
+  @@map("group_members")
 }

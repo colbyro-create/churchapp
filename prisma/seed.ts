@@ -188,6 +188,7 @@ async function seedSampleCalendar(db: PrismaClient): Promise<void> {
 	});
 
 	await seedSampleSignups(db, admin.id);
+	await seedSampleGroups(db, campus.id, admin.id);
 	// Public page + feed demo (docs/07 § 32): Church-wide and Services public.
 	await db.calendar.updateMany({
 		where: { id: { in: ["seed-calendar-church", "seed-calendar-services"] } },
@@ -275,6 +276,101 @@ async function seedSampleSignups(
 					},
 				});
 			}
+		}
+	}
+}
+
+// Dev only: group types and a few groups (docs/07 § 37). Fixed IDs →
+// deterministic. "seed-person-member" leads Prayer Partners so a member
+// account can try the leader tools in the members app.
+async function seedSampleGroups(
+	db: PrismaClient,
+	campusId: string,
+	adminId: string,
+): Promise<void> {
+	const types = [
+		{ id: "seed-gtype-small", name: "Small Groups", sortOrder: 1 },
+		{ id: "seed-gtype-men", name: "Men's Ministry", sortOrder: 2 },
+		{ id: "seed-gtype-youth", name: "Youth", sortOrder: 3 },
+	];
+	for (const t of types) {
+		await db.groupType.upsert({ where: { id: t.id }, update: {}, create: t });
+	}
+	const groups = [
+		{
+			id: "seed-group-contend",
+			groupTypeId: "seed-gtype-men",
+			name: "Contend Men",
+			description: "Men sharpening men. Breakfast, the Word and prayer.",
+			schedule: "Saturdays at 8 AM",
+			location: "Fellowship Hall",
+			joinMode: "open" as const,
+			members: [
+				["seed-person-mike", "leader"],
+				["seed-person-jordan", "member"],
+			],
+			pending: [] as string[],
+		},
+		{
+			id: "seed-group-prayer",
+			groupTypeId: "seed-gtype-small",
+			name: "Prayer Partners",
+			description: "We meet to pray for the church, the city and each other.",
+			schedule: "Wednesdays at 6:30 PM",
+			location: "Prayer Room",
+			joinMode: "request" as const,
+			members: [
+				["seed-person-member", "leader"],
+				["seed-person-sarah", "member"],
+			],
+			pending: ["seed-person-pat"],
+		},
+		{
+			id: "seed-group-youth",
+			groupTypeId: "seed-gtype-youth",
+			name: "Youth Group",
+			description: "Grades 6–12. Games, worship and small groups.",
+			schedule: "Wednesdays at 7 PM",
+			location: "Youth Room",
+			joinMode: "request" as const,
+			members: [
+				["seed-person-planner", "leader"],
+				["seed-person-ellie", "member"],
+			],
+			pending: [] as string[],
+		},
+	];
+	for (const g of groups) {
+		const { members, pending, ...data } = g;
+		await db.group.upsert({
+			where: { id: g.id },
+			update: {},
+			create: { ...data, campusId, createdByUserId: adminId },
+		});
+		const rows = [
+			...members.map(([personId, role]) => ({
+				personId,
+				role: role as "leader" | "member",
+				status: "active" as const,
+			})),
+			...pending.map((personId) => ({
+				personId,
+				role: "member" as const,
+				status: "pending" as const,
+			})),
+		];
+		for (const r of rows) {
+			await db.groupMember.upsert({
+				where: { groupId_personId: { groupId: g.id, personId: r.personId } },
+				update: {},
+				create: {
+					groupId: g.id,
+					...r,
+					addedByUserId: adminId,
+					joinedAt:
+						r.status === "active" ? new Date("2026-09-01T12:00:00Z") : null,
+				},
+			});
 		}
 	}
 }

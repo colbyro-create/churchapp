@@ -505,3 +505,18 @@ The pastor felt the congregation app was too dark ("mainly black and blue") and 
 **Congregation app.** Events with a picture show it (`EventCard` in swipeable rows, `EventRow` in lists); events without one show the date-block card. The Events page reads "What's happening / Upcoming events". Groups (still coming soon) has a coral-to-sunshine graphic card; when Groups is built, each group gets an optional picture the same way (as in Planning Center today).
 
 **Navigation.** The five tabs stay, now in a slim floating pill at the bottom. The header has a round **Menu** button that opens a full-screen menu like the website: big links (Home, Giving, Media, Events, Serving, Groups), then My profile, My family, Watch live, Directions, Our website, Leader app (non-members), Password, and Sign out (`src/components/shell/congregation-menu.tsx`). No new permissions.
+
+## 37. Groups (Dec 10, 2026)
+
+**Data.** Additive migration `20261224000000_groups`: `group_types`, `groups` (name, type, description, when it meets, where, optional `image_key`, `join_mode` open / request / closed, `is_listed`, soft delete) and `group_members` (person, role leader / member, status active / pending). RLS is on for all three. New module grant `groups` (Admin → Users) and module `src/modules/groups/` (pure `rules.ts`: what joining does, which roster rows a viewer may see).
+
+**Pastor's answers (Dec 10).** Joining is **set per group**: *Anyone can join* (in right away), *Ask to join* (a leader approves), or *Not taking new people*. **Roster:** group members see each other's names, phone and email; children (18 and under) still show only to admins/staff and their own family ("Plus 1 child in this group"). **Managing:** admins, staff and leaders with a Groups grant run every group; a group's own leaders (even members) run their group from the members app. Group pictures are optional, like events, and are changed **only in the leader app** (`group.edit`).
+
+**Leader app** (`/groups`, Browse → Groups): groups sorted by type with people count, leaders, "N asking" and "Hidden"; New group and Types (`group.manage`); a group page with picture, details, Edit, requests (Approve / Decline), the roster (Make leader / Remove), "Add someone" search and Delete.
+
+**Members app** (`/my/groups`): My groups, then "Find a group" by type (listed groups only). A group page shows details, leaders, Join / Ask to join (with checkboxes for your family), Leave / Cancel request, the roster once you're in, and — for the group's own leaders — requests, Remove, and a short form for description, when, where and joining. Home shows "My groups". Unlisted groups are seen only by people in them, their family and leader-app viewers.
+
+**Permissions.** `group.view / edit / manage / lead / roster / join` (docs/04). Audited: group created / updated / deleted, joined / join requested / left, request approved / declined, member added / removed, role changed, picture changed / removed. Dev seed adds three types and Contend Men, Prayer Partners (led by the dev member) and Youth Group.
+
+**Later (roadmap):** QR join, attendance, group events with RSVP, chat, dropped-attender report, Planning Center groups import.
+

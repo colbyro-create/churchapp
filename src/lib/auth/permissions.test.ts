@@ -82,6 +82,12 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.edit": true,
 		"registration.manage": true,
 		"registration.signup": "scoped",
+		"group.view": true,
+		"group.edit": true,
+		"group.manage": true,
+		"group.lead": true,
+		"group.roster": true,
+		"group.join": "scoped",
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -132,6 +138,12 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.edit": true,
 		"registration.manage": true,
 		"registration.signup": "scoped",
+		"group.view": true,
+		"group.edit": true,
+		"group.manage": true,
+		"group.lead": true,
+		"group.roster": true,
+		"group.join": "scoped",
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -182,6 +194,12 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.edit": false,
 		"registration.manage": false,
 		"registration.signup": "scoped",
+		"group.view": false,
+		"group.edit": false,
+		"group.manage": false,
+		"group.lead": "scoped",
+		"group.roster": "scoped",
+		"group.join": "scoped",
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -232,6 +250,12 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.edit": "scoped",
 		"registration.manage": "scoped",
 		"registration.signup": "scoped",
+		"group.view": "scoped",
+		"group.edit": "scoped",
+		"group.manage": "scoped",
+		"group.lead": "scoped",
+		"group.roster": "scoped",
+		"group.join": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
@@ -282,6 +306,12 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.edit": false,
 		"registration.manage": false,
 		"registration.signup": "scoped",
+		"group.view": "scoped",
+		"group.edit": false,
+		"group.manage": false,
+		"group.lead": "scoped",
+		"group.roster": "scoped",
+		"group.join": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -332,6 +362,12 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.edit": false,
 		"registration.manage": false,
 		"registration.signup": "scoped",
+		"group.view": false,
+		"group.edit": false,
+		"group.manage": false,
+		"group.lead": "scoped",
+		"group.roster": "scoped",
+		"group.join": "scoped",
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -878,5 +914,59 @@ describe("registrations", () => {
 				personIds: ["stranger"],
 			}),
 		).toBe(false);
+	});
+});
+
+describe("groups", () => {
+	const group = { leaderPersonIds: ["lead"], memberPersonIds: ["mem", "lead"] };
+	it("leaders need a Groups grant; volunteers can only look", () => {
+		const v = fixtureUser("leader", { grants: { groups: "view" } });
+		expect(can(v, "group.view")).toBe(true);
+		expect(can(v, "group.edit")).toBe(false);
+		expect(can(v, "group.roster", group)).toBe(true);
+		expect(can(v, "group.lead", group)).toBe(false);
+		const e = fixtureUser("leader", { grants: { groups: "edit" } });
+		expect(can(e, "group.edit")).toBe(true);
+		expect(can(e, "group.lead", group)).toBe(true);
+		expect(can(e, "group.manage")).toBe(false);
+		const m = fixtureUser("leader", { grants: { groups: "manage" } });
+		expect(can(m, "group.manage")).toBe(true);
+		const vol = fixtureUser("volunteer", { grants: { groups: "manage" } });
+		expect(can(vol, "group.view")).toBe(true);
+		expect(can(vol, "group.edit")).toBe(false);
+		expect(can(vol, "group.lead", group)).toBe(false);
+		expect(can(fixtureUser("member"), "group.view")).toBe(false);
+		expect(can(fixtureUser("planner"), "group.view")).toBe(false);
+	});
+	it("a group's own leader runs that group, from any role", () => {
+		for (const role of ["member", "volunteer", "planner", "leader"] as const) {
+			const u = fixtureUser(role, { personId: "lead" });
+			expect(can(u, "group.lead", group)).toBe(true);
+			expect(can(u, "group.roster", group)).toBe(true);
+			expect(can(u, "group.edit")).toBe(false);
+		}
+		const other = fixtureUser("member", { personId: "mem" });
+		expect(can(other, "group.lead", group)).toBe(false);
+		expect(can(fixtureUser("member"), "group.lead")).toBe(false);
+	});
+	it("only active members (and leaders) see the roster", () => {
+		expect(
+			can(fixtureUser("member", { personId: "mem" }), "group.roster", group),
+		).toBe(true);
+		expect(
+			can(fixtureUser("member", { personId: "out" }), "group.roster", group),
+		).toBe(false);
+		expect(
+			can(fixtureUser("member", { personId: null }), "group.roster", group),
+		).toBe(false);
+	});
+	it("anyone joins themselves and their own family — nobody else", () => {
+		const m = fixtureUser("member", { personId: "me" });
+		const family = { familyPersonIds: ["me", "kid"] };
+		expect(can(m, "group.join", { ...family, personIds: ["kid"] })).toBe(true);
+		expect(can(m, "group.join", { ...family, personIds: ["stranger"] })).toBe(
+			false,
+		);
+		expect(can(m, "group.join")).toBe(false);
 	});
 });

@@ -180,6 +180,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Step 10 (sharing):** `calendars.is_public` + `events.hide_from_public`; `src/modules/sharing/` (`public.ts` visibility rules, pure `ics.ts`, `event-image.tsx`); public route group `(public)`: `/events`, `/events/[id]` (+ `/ics`, `/image`), `/feeds/church.ics` + per-calendar feeds; leader Share page `/calendar/events/[id]/share`; perm `calendar.publish` (admin + staff). See docs/07 § 32.
 
+**Step 11 (congregation app):** `/my` (`src/app/my/`, opened at `my.heartcitychurch.net`): tabs Home, Giving (Overflow link via `GIVING_URL`), Media (coming soon), Events, Serving; profile + family in the account menu; Groups as a card on Home/Events; members are sent here from leader-app addresses (`src/lib/congregation.ts`, `x-hc-path` header from the proxy); `getMyFamily` in `src/modules/congregation/`; shared `EventDetail` / `SignupDetail`; two PWA manifests + icons (`src/lib/pwa.ts`; leaders icon = Deep Water mark on Coral). No new permissions. See docs/07 § 33.
+
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.
 
 **Phase 9 partially complete — app is deployed on Vercel and connected to Neon Postgres. Clerk integration on the deployed URL is blocked on one dashboard setting (adding the Vercel origin to Clerk's allowed hosts). Pick this up when you're fresh.**

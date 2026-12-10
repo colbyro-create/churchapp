@@ -2,17 +2,21 @@ import {
 	Bell,
 	CalendarDays,
 	HandCoins,
+	HandHeart,
+	Heart,
 	House,
 	LayoutDashboard,
 	LayoutGrid,
 	ListChecks,
 	type LucideIcon,
 	Megaphone,
+	MonitorPlay,
 	Music,
 	QrCode,
 	Search,
 	Settings,
 	Ticket,
+	UserRound,
 	Users,
 	UsersRound,
 } from "lucide-react";
@@ -118,6 +122,61 @@ export const PAGE_TITLES: {
 	/** Icon chip colors in the header. */
 	chip: string;
 }[] = [
+	// Congregation app (/my) — listed first so "/my…" never falls through.
+	{
+		prefix: "/my/events",
+		title: "Events",
+		icon: CalendarDays,
+		chip: "bg-hc-teal text-hc-deep",
+	},
+	{
+		prefix: "/my/signups",
+		title: "Sign up",
+		icon: Ticket,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/my/family",
+		title: "Family",
+		icon: UsersRound,
+		chip: "bg-hc-sun text-hc-deep",
+	},
+	{
+		prefix: "/my/groups",
+		title: "Groups",
+		icon: Users,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/my/giving",
+		title: "Giving",
+		icon: HandCoins,
+		chip: "bg-hc-sun text-hc-deep",
+	},
+	{
+		prefix: "/my/media",
+		title: "Media",
+		icon: MonitorPlay,
+		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/my/serving",
+		title: "Serving",
+		icon: HandHeart,
+		chip: "bg-hc-teal-dark text-white",
+	},
+	{
+		prefix: "/my/profile",
+		title: "Profile",
+		icon: UserRound,
+		chip: "bg-hc-teal-dark text-white",
+	},
+	{
+		prefix: "/my",
+		title: "Heart City",
+		icon: Heart,
+		chip: "bg-hc-teal text-hc-deep",
+	},
 	{
 		prefix: "/tasks",
 		title: "Tasks",
@@ -186,12 +245,43 @@ export const PAGE_TITLES: {
 	},
 ];
 
+function under(prefix: string, pathname: string): boolean {
+	return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
 export function titleForPath(pathname: string) {
 	return (
 		PAGE_TITLES.find((t) =>
-			t.prefix === "/" ? pathname === "/" : pathname.startsWith(t.prefix),
+			t.prefix === "/" ? pathname === "/" : under(t.prefix, pathname),
 		) ?? PAGE_TITLES[PAGE_TITLES.length - 1]
 	);
+}
+
+/**
+ * Congregation app tab bar (docs/07 § 33): Home, Giving, Media, Events,
+ * Serving. Profile and family live in the account menu (top right);
+ * groups show on Home and Events.
+ */
+export const CONGREGATION_NAV: NavItem[] = [
+	{ href: "/my", label: "Home", icon: House },
+	{ href: "/my/giving", label: "Giving", icon: HandCoins },
+	{ href: "/my/media", label: "Media", icon: MonitorPlay },
+	{ href: "/my/events", label: "Events", icon: CalendarDays },
+	{ href: "/my/serving", label: "Serving", icon: HandHeart },
+];
+
+export function isCongregationTabActive(
+	href: string,
+	pathname: string,
+): boolean {
+	if (href === "/my") return pathname === "/my";
+	// Sign-ups and groups belong to the Events tab.
+	if (href === "/my/events") {
+		return ["/my/events", "/my/signups", "/my/groups"].some((p) =>
+			under(p, pathname),
+		);
+	}
+	return under(href, pathname);
 }
 
 export function isActive(href: string, pathname: string): boolean {

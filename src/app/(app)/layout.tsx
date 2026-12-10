@@ -1,10 +1,17 @@
 // Leader app shell: sticky header (page title + account menu) and the
 // floating pill / bottom tab nav. Every signed-in page lives under here.
 
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { LeaderNav } from "@/components/shell/leader-nav";
 import { ShellHeader } from "@/components/shell/shell-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isMfaEnforced } from "@/lib/auth/mfa";
+import {
+	memberDestination,
+	PATH_HEADER,
+	usesCongregationApp,
+} from "@/lib/congregation";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +26,11 @@ export default async function AppLayout({
 	children: React.ReactNode;
 }) {
 	const user = await getCurrentUser();
+	// Members use the congregation app (docs/07 § 33).
+	if (usesCongregationApp(user.role)) {
+		const opened = (await headers()).get(PATH_HEADER) ?? "/";
+		redirect(memberDestination(opened, user.personId));
+	}
 	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
 	return (
 		<div className="hc-app-bg flex min-h-dvh flex-col">
@@ -33,6 +45,7 @@ export default async function AppLayout({
 					canSignOut: Boolean(user.authUserId),
 					showTwoStep: isMfaEnforced(),
 				}}
+				app="leader"
 			/>
 			<div className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:px-6">
 				{children}

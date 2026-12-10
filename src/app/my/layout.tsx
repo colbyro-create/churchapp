@@ -1,0 +1,57 @@
+// Congregation app shell (docs/07 § 33): same header as the leader app, with
+// the congregation tabs — Home, Events, Family, Groups, Profile. Installs as
+// its own home-screen app ("Heart City", teal icon).
+
+import type { Metadata } from "next";
+import { CongregationNav } from "@/components/shell/congregation-nav";
+import { ShellHeader } from "@/components/shell/shell-header";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { isMfaEnforced } from "@/lib/auth/mfa";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+	title: { default: "Heart City Church", template: "%s · Heart City Church" },
+	manifest: "/manifests/my.webmanifest",
+	appleWebApp: {
+		capable: true,
+		title: "Heart City",
+		statusBarStyle: "default",
+	},
+	icons: { apple: "/icons/my-180.png" },
+};
+
+function initialsFor(first: string, last: string, email: string): string {
+	const fromName = `${first.trim()[0] ?? ""}${last.trim()[0] ?? ""}`;
+	return (fromName || email.trim()[0] || "?").toUpperCase();
+}
+
+export default async function CongregationLayout({
+	children,
+}: {
+	children: React.ReactNode;
+}) {
+	const user = await getCurrentUser();
+	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
+	return (
+		<div className="hc-app-bg flex min-h-dvh flex-col">
+			<ShellHeader
+				app="congregation"
+				user={{
+					initials: initialsFor(user.firstName, user.lastName, user.email),
+					name,
+					email: user.email,
+					role: user.role === "planner" ? "leader" : user.role,
+					isAdmin: user.role === "admin",
+					personId: user.personId,
+					canSignOut: Boolean(user.authUserId),
+					showTwoStep: isMfaEnforced(),
+				}}
+			/>
+			<div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-32 sm:px-6">
+				{children}
+			</div>
+			<CongregationNav />
+		</div>
+	);
+}

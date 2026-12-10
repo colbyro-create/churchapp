@@ -84,6 +84,7 @@ export function PersonForm({
 	statuses,
 	submitLabel,
 	cancelHref,
+	returnTo,
 }: {
 	mode: "full" | "own";
 	action: (formData: FormData) => Promise<void>;
@@ -92,12 +93,17 @@ export function PersonForm({
 	statuses: Array<{ id: string; name: string }>;
 	submitLabel: string;
 	cancelHref: string;
+	/** Congregation app page to go back to after saving (/my/…). */
+	returnTo?: string;
 }) {
 	const v = values;
 	const showCampusPicker = mode === "full" && campuses.length > 1;
 	return (
 		<form action={action} className="flex flex-col gap-5">
 			{v.id ? <input type="hidden" name="id" value={v.id} /> : null}
+			{returnTo ? (
+				<input type="hidden" name="returnTo" value={returnTo} />
+			) : null}
 			{mode === "full" && !showCampusPicker ? (
 				<input
 					type="hidden"

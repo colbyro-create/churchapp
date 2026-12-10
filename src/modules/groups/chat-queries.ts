@@ -27,6 +27,8 @@ export type GroupChat = {
 	groupName: string;
 	access: ChatAccess;
 	messages: ChatMessageRow[];
+	/** This user muted app notifications for this chat. */
+	muted: boolean;
 };
 
 const LIMIT = 150;
@@ -60,6 +62,10 @@ export async function getGroupChat(
 			entityId: groupId,
 		});
 	}
+	const muted =
+		(await db.groupChatMute.count({
+			where: { groupId, userId: user.id },
+		})) > 0;
 	const rows = await db.groupMessage.findMany({
 		where: { groupId },
 		orderBy: { createdAt: "desc" },
@@ -80,6 +86,7 @@ export async function getGroupChat(
 		groupId,
 		groupName,
 		access,
+		muted,
 		messages: rows.reverse().map((m) => {
 			const name = `${m.author.firstName} ${m.author.lastName}`.trim();
 			return {

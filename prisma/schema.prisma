@@ -179,6 +179,8 @@ model User {
   groupMessagesRemoved GroupMessage[]       @relation("GroupMessageRemover")
   groupMessageReports  GroupMessageReport[]
   groupMembersAdded    GroupMember[]        @relation("GroupMemberAdder")
+  pushSubscriptions    PushSubscription[]
+  groupChatMutes       GroupChatMute[]
 
   @@index([role])
   @@index([deletedAt])
@@ -991,6 +993,7 @@ model Group {
   events    GroupEvent[]
   resources GroupResource[]
   messages  GroupMessage[]
+  chatMutes GroupChatMute[]
 
   @@index([groupTypeId])
   @@index([deletedAt])
@@ -1181,6 +1184,39 @@ model GroupMessageReport {
 
   @@unique([messageId, reporterUserId])
   @@map("group_message_reports")
+}
+
+/// A phone or computer that has app notifications turned on (docs/07
+/// § 43). `endpoint` + keys come from the browser's push service; they
+/// are not secrets of ours, but they're only used server-side.
+model PushSubscription {
+  id         String    @id @default(cuid())
+  userId     String    @map("user_id")
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?   @map("user_agent")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+
+/// "Mute this chat": no app notifications from this group for this user.
+model GroupChatMute {
+  id        String   @id @default(cuid())
+  groupId   String   @map("group_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@map("group_chat_mutes")
 }
 
 model GroupMember {

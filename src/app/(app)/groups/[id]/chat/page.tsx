@@ -8,6 +8,7 @@ import { getChurchPlace } from "@/modules/calendar/queries";
 import { getGroupChat } from "@/modules/groups/chat-queries";
 import { ChatView } from "@/modules/groups/components/chat-view";
 import { loadLeaderGroup } from "@/modules/groups/queries";
+import { pushPublicKey } from "@/modules/notifications/config";
 
 export const metadata: Metadata = { title: "Group chat" };
 export const dynamic = "force-dynamic";
@@ -31,5 +32,12 @@ export default async function GroupChatPage({
 		);
 	}
 	const { timezone } = await getChurchPlace();
-	return <ChatView chat={chat} timezone={timezone} now={new Date()} />;
+	return (
+		<ChatView
+			chat={chat}
+			timezone={timezone}
+			now={new Date()}
+			pushKey={pushPublicKey()}
+		/>
+	);
 }

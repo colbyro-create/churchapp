@@ -83,6 +83,10 @@ export type Permission =
 	 * of a chat you're not in is audited). docs/07 § 42.
 	 */
 	| "group.chat_oversee"
+	/** Turn app notifications on/off on your own devices; mute chats (everyone). */
+	| "notifications.subscribe"
+	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
+	| "notifications.setup"
 	| "serviceplan.read"
 	| "serviceplan.create"
 	| "serviceplan.update"
@@ -273,6 +277,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.roster": true,
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": true,
+		"notifications.subscribe": true,
+		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -332,6 +338,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.roster": true,
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": true,
+		"notifications.subscribe": true,
+		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -390,6 +398,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.roster": isGroupMember,
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
+		"notifications.subscribe": true,
+		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -453,6 +463,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.roster": anyOf(grant("groups", "view"), isGroupMember),
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
+		"notifications.subscribe": true,
+		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -511,6 +523,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.roster": anyOf(grant("groups", "view"), isGroupMember),
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
+		"notifications.subscribe": true,
+		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -569,6 +583,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.roster": isGroupMember,
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
+		"notifications.subscribe": true,
+		"notifications.setup": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,
 		"serviceplan.update": false,

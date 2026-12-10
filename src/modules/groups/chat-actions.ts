@@ -21,6 +21,7 @@ import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { emailEnabled, sendEmail } from "@/lib/email/send";
 import { siteOrigin } from "@/lib/site-origin";
+import { notifyChatMessage } from "@/modules/notifications/chat-notify";
 import { loadChatAccess } from "./chat-access";
 import { canRemoveMessage, MAX_MESSAGE_LENGTH } from "./chat-rules";
 
@@ -194,10 +195,12 @@ export async function postMessageFormAction(
 ): Promise<ChatFormState> {
 	const user = await getCurrentUser();
 	try {
-		await _postMessage(user, {
+		const { id } = await _postMessage(user, {
 			groupId: str(formData, "groupId"),
 			body: str(formData, "body"),
 		});
+		// App notifications go out after the reply (docs/07 § 43).
+		after(() => notifyChatMessage(id).then(() => undefined));
 	} catch (err) {
 		const e = toActionError(err);
 		if (e.error.code === "UNKNOWN") throw err;

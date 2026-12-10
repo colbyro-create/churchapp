@@ -1,4 +1,4 @@
-import { History, MapPin, ShieldCheck } from "lucide-react";
+import { Bell, History, MapPin, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +21,12 @@ const SECTIONS = [
 		title: "Location",
 		body: "Church location name and time zone.",
 		icon: MapPin,
+	},
+	{
+		href: "/admin/notifications",
+		title: "Notifications",
+		body: "Switch on app notifications (one-time setup) and see how many devices use them.",
+		icon: Bell,
 	},
 ];
 

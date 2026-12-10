@@ -3,15 +3,10 @@
 // new upload shows up on its own without hammering YouTube.
 
 import "server-only";
+import { YOUTUBE } from "./links";
 import { dedupeByTitle, parseYouTubeFeed, type Video } from "./youtube";
 
-/** Heart City Church on YouTube (@heartcitychurch1280). */
-export const YOUTUBE = {
-	handle: "heartcitychurch1280",
-	channelId: "UC-I0bKTZ2gvvHpTj89P9jVg",
-	channelUrl: "https://www.youtube.com/@heartcitychurch1280",
-	liveUrl: "https://www.youtube.com/@heartcitychurch1280/live",
-} as const;
+export { YOUTUBE };
 
 const FEED_URL = `https://www.youtube.com/feeds/videos.xml?channel_id=${YOUTUBE.channelId}`;
 

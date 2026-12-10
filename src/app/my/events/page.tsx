@@ -6,12 +6,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { siteOrigin } from "@/lib/site-origin";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { dayOf, dayTitle } from "@/modules/calendar/grid";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
 import {
 	Badge,
-	DateBlock,
+	EventCard,
+	EventRow,
 	Section,
 } from "@/modules/congregation/components/ui";
 import { listRegistrations } from "@/modules/registrations/queries";
@@ -36,17 +38,22 @@ export default async function MyEventsPage() {
 		const d = dayOf(e.startsAt < now ? now : e.startsAt, timezone);
 		byDay.set(d, [...(byDay.get(d) ?? []), e]);
 	}
+	const pictures = await signedImageUrls([
+		...events.map((e) => e.imageKey),
+		...registrations.map((r) => r.imageKey),
+	]);
+	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 	const feed = `${origin.replace(/^https?:/, "webcal:")}/feeds/church.ics`;
 
 	return (
 		<main className="flex flex-col gap-7">
 			<header>
-				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-					Events
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					What&rsquo;s happening at Heart City.
+				<p className="font-bold font-heading text-hc-teal-dark text-xs uppercase tracking-[0.2em]">
+					What&rsquo;s happening
 				</p>
+				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+					Upcoming events
+				</h1>
 			</header>
 
 			{registrations.length > 0 ? (
@@ -54,37 +61,23 @@ export default async function MyEventsPage() {
 					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
 						{registrations.map((r) => (
 							<li key={r.id} className="w-64 shrink-0">
-								<Link
+								<EventCard
 									href={`/my/signups/${r.id}`}
-									className="hc-card flex h-full flex-col overflow-hidden transition hover:shadow-lg"
-								>
-									<span
-										aria-hidden="true"
-										className="h-1.5"
-										style={{ background: r.color }}
-									/>
-									<span className="flex flex-1 gap-3 p-3">
-										<DateBlock
-											date={r.startsAt}
-											timezone={timezone}
-											color={r.color}
-										/>
-										<span className="flex min-w-0 flex-1 flex-col gap-1.5">
-											<span className="line-clamp-2 font-bold font-heading text-sm leading-snug">
-												{r.eventName}
-											</span>
-											<span>
-												{r.mineCount > 0 ? (
-													<Badge tone="teal">You&rsquo;re in</Badge>
-												) : r.spotsLeft === 0 ? (
-													<Badge tone="muted">Full</Badge>
-												) : (
-													<Badge tone="coral">Sign up</Badge>
-												)}
-											</span>
-										</span>
-									</span>
-								</Link>
+									imageUrl={pic(r.imageKey)}
+									color={r.color}
+									name={r.eventName}
+									date={r.startsAt}
+									timezone={timezone}
+									badge={
+										r.mineCount > 0 ? (
+											<Badge tone="teal">You&rsquo;re in</Badge>
+										) : r.spotsLeft === 0 ? (
+											<Badge tone="muted">Full</Badge>
+										) : (
+											<Badge tone="coral">Sign up</Badge>
+										)
+									}
+								/>
 							</li>
 						))}
 					</ul>
@@ -93,21 +86,32 @@ export default async function MyEventsPage() {
 
 			<Link
 				href="/my/groups"
-				className="hc-card flex items-center gap-3 p-4 transition hover:shadow-lg"
+				className="hc-card group relative block overflow-hidden transition hover:shadow-lg"
 			>
-				<span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-hc-deep text-white">
-					<Users className="size-5" aria-hidden="true" />
-				</span>
-				<span className="min-w-0 flex-1">
-					<span className="block font-extrabold font-heading">Groups</span>
-					<span className="text-muted-foreground text-sm">
-						Find a group to grow with — coming soon
-					</span>
-				</span>
-				<ChevronRight
-					className="size-5 text-muted-foreground"
+				<span
 					aria-hidden="true"
+					className="absolute inset-0"
+					style={{
+						background: "linear-gradient(120deg, #f26b4f 0%, #f5b841 100%)",
+					}}
 				/>
+				<Users
+					aria-hidden="true"
+					className="-right-4 -bottom-6 absolute size-36 text-white/25"
+					strokeWidth={1.5}
+				/>
+				<span className="relative flex items-center gap-3 p-5 text-hc-deep">
+					<span className="min-w-0 flex-1">
+						<span className="block font-bold font-heading text-xs uppercase tracking-widest opacity-80">
+							Coming soon
+						</span>
+						<span className="block font-extrabold font-heading text-xl">
+							Groups
+						</span>
+						<span className="text-sm">Find a group to grow with.</span>
+					</span>
+					<ChevronRight className="size-5" aria-hidden="true" />
+				</span>
 			</Link>
 
 			<Section title="Church calendar">
@@ -125,33 +129,18 @@ export default async function MyEventsPage() {
 								<ul className="flex flex-col gap-2">
 									{list.map((e) => (
 										<li key={e.id}>
-											<Link
+											<EventRow
 												href={`/my/events/${e.id}`}
-												className="hc-card flex items-center gap-3 p-3 transition hover:shadow-lg"
-											>
-												<DateBlock
-													date={e.startsAt < now ? now : e.startsAt}
-													timezone={timezone}
-													color={e.color}
-												/>
-												<span className="flex min-w-0 flex-1 flex-col">
-													<span className="truncate font-bold font-heading">
-														{e.name}
-													</span>
-													<span className="truncate text-muted-foreground text-sm">
-														{describeTiming(e, timezone)}
-														{e.location ? ` · ${e.location}` : ""}
-													</span>
-												</span>
-												{e.registrationId ? (
-													<Badge tone="coral">Sign-ups</Badge>
-												) : (
-													<ChevronRight
-														className="size-4 shrink-0 text-muted-foreground"
-														aria-hidden="true"
-													/>
-												)}
-											</Link>
+												imageUrl={pic(e.imageKey)}
+												color={e.color}
+												name={e.name}
+												meta={`${describeTiming(e, timezone)}${e.location ? ` · ${e.location}` : ""}`}
+												badge={
+													e.registrationId ? (
+														<Badge tone="coral">Sign-ups</Badge>
+													) : null
+												}
+											/>
 										</li>
 									))}
 								</ul>

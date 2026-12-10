@@ -17,6 +17,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { HcMark } from "@/components/brand/hc-mark";
 import { signOutAction } from "@/modules/auth/actions";
+import { CongregationMenu } from "./congregation-menu";
 import { titleForPath } from "./nav-config";
 
 export type ShellUser = {
@@ -114,125 +115,131 @@ export function ShellHeader({
 					</>
 				)}
 
-				<div ref={menuRef} className="relative ml-auto">
-					<button
-						type="button"
-						onClick={() => setOpen((v) => !v)}
-						aria-haspopup="menu"
-						aria-expanded={open}
-						aria-label="Account menu"
-						className="flex items-center gap-1.5 rounded-full border bg-card py-1 pr-2 pl-1 transition-colors hover:bg-accent"
-					>
-						<span className="flex size-8 items-center justify-center rounded-full bg-hc-teal font-semibold text-sm text-white">
-							{user.initials}
-						</span>
-						<MoreHorizontal
-							className="size-4 text-muted-foreground"
-							aria-hidden="true"
-						/>
-					</button>
-
-					{open ? (
-						<div
-							role="menu"
-							className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border bg-popover p-1.5 text-sm shadow-2xl"
+				{congregation ? (
+					<div className="ml-auto">
+						<CongregationMenu user={user} />
+					</div>
+				) : (
+					<div ref={menuRef} className="relative ml-auto">
+						<button
+							type="button"
+							onClick={() => setOpen((v) => !v)}
+							aria-haspopup="menu"
+							aria-expanded={open}
+							aria-label="Account menu"
+							className="flex items-center gap-1.5 rounded-full border bg-card py-1 pr-2 pl-1 transition-colors hover:bg-accent"
 						>
-							<div className="px-3 py-2.5">
-								<p className="truncate font-semibold">{user.name}</p>
-								<p className="truncate text-muted-foreground text-xs">
-									{user.email}
-								</p>
-								<p className="mt-1 text-muted-foreground text-xs capitalize">
-									{user.role}
-								</p>
-							</div>
-							<div className="my-1 h-px bg-border" />
-							{congregation ? (
-								<>
-									<MenuLink href="/my/profile" icon={UserRound}>
+							<span className="flex size-8 items-center justify-center rounded-full bg-hc-teal font-semibold text-sm text-white">
+								{user.initials}
+							</span>
+							<MoreHorizontal
+								className="size-4 text-muted-foreground"
+								aria-hidden="true"
+							/>
+						</button>
+
+						{open ? (
+							<div
+								role="menu"
+								className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border bg-popover p-1.5 text-sm shadow-2xl"
+							>
+								<div className="px-3 py-2.5">
+									<p className="truncate font-semibold">{user.name}</p>
+									<p className="truncate text-muted-foreground text-xs">
+										{user.email}
+									</p>
+									<p className="mt-1 text-muted-foreground text-xs capitalize">
+										{user.role}
+									</p>
+								</div>
+								<div className="my-1 h-px bg-border" />
+								{congregation ? (
+									<>
+										<MenuLink href="/my/profile" icon={UserRound}>
+											My profile
+										</MenuLink>
+										<MenuLink href="/my/family" icon={UsersRound}>
+											My family
+										</MenuLink>
+									</>
+								) : user.personId ? (
+									<MenuLink href={`/people/${user.personId}`} icon={UserRound}>
 										My profile
 									</MenuLink>
-									<MenuLink href="/my/family" icon={UsersRound}>
-										My family
+								) : null}
+								{!congregation ? (
+									<MenuLink href="/my" icon={ArrowLeftRight}>
+										Congregation app
 									</MenuLink>
-								</>
-							) : user.personId ? (
-								<MenuLink href={`/people/${user.personId}`} icon={UserRound}>
-									My profile
-								</MenuLink>
-							) : null}
-							{!congregation ? (
-								<MenuLink href="/my" icon={ArrowLeftRight}>
-									Congregation app
-								</MenuLink>
-							) : user.role !== "member" ? (
-								<MenuLink href="/" icon={ArrowLeftRight}>
-									Leader app
-								</MenuLink>
-							) : null}
-							{user.canSignOut ? (
-								<>
-									<MenuLink href="/account/password" icon={KeyRound}>
-										Set or change password
+								) : user.role !== "member" ? (
+									<MenuLink href="/" icon={ArrowLeftRight}>
+										Leader app
 									</MenuLink>
-									{user.showTwoStep ? (
-										<MenuLink href="/account/two-step" icon={ShieldCheck}>
-											Two-step verification
+								) : null}
+								{user.canSignOut ? (
+									<>
+										<MenuLink href="/account/password" icon={KeyRound}>
+											Set or change password
 										</MenuLink>
-									) : null}
-								</>
-							) : null}
-							{user.isAdmin && !congregation ? (
-								<MenuLink href="/admin" icon={Settings}>
-									Account settings
-								</MenuLink>
-							) : null}
-							{congregation ? null : (
-								<button
-									type="button"
-									role="menuitem"
-									onClick={() => {
-										const next = dark ? "light" : "dark";
-										setTheme(next);
-										setDark(!dark);
-									}}
-									className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
-								>
-									{dark ? (
-										<Sun
-											className="size-4 text-muted-foreground"
-											aria-hidden="true"
-										/>
-									) : (
-										<Moon
-											className="size-4 text-muted-foreground"
-											aria-hidden="true"
-										/>
-									)}
-									{dark ? "Light mode" : "Dark mode"}
-								</button>
-							)}
-							{user.canSignOut ? (
-								<>
-									<div className="my-1 h-px bg-border" />
-									<form action={signOutAction}>
-										<button
-											type="submit"
-											role="menuitem"
-											className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
-										>
-											<LogOut
+										{user.showTwoStep ? (
+											<MenuLink href="/account/two-step" icon={ShieldCheck}>
+												Two-step verification
+											</MenuLink>
+										) : null}
+									</>
+								) : null}
+								{user.isAdmin && !congregation ? (
+									<MenuLink href="/admin" icon={Settings}>
+										Account settings
+									</MenuLink>
+								) : null}
+								{congregation ? null : (
+									<button
+										type="button"
+										role="menuitem"
+										onClick={() => {
+											const next = dark ? "light" : "dark";
+											setTheme(next);
+											setDark(!dark);
+										}}
+										className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
+									>
+										{dark ? (
+											<Sun
 												className="size-4 text-muted-foreground"
 												aria-hidden="true"
 											/>
-											Sign out
-										</button>
-									</form>
-								</>
-							) : null}
-						</div>
-					) : null}
-				</div>
+										) : (
+											<Moon
+												className="size-4 text-muted-foreground"
+												aria-hidden="true"
+											/>
+										)}
+										{dark ? "Light mode" : "Dark mode"}
+									</button>
+								)}
+								{user.canSignOut ? (
+									<>
+										<div className="my-1 h-px bg-border" />
+										<form action={signOutAction}>
+											<button
+												type="submit"
+												role="menuitem"
+												className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left hover:bg-accent"
+											>
+												<LogOut
+													className="size-4 text-muted-foreground"
+													aria-hidden="true"
+												/>
+												Sign out
+											</button>
+										</form>
+									</>
+								) : null}
+							</div>
+						) : null}
+					</div>
+				)}
 			</div>
 		</header>
 	);

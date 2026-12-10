@@ -38,6 +38,7 @@ const publicSelect = {
 	description: true,
 	updatedAt: true,
 	calendarId: true,
+	imageKey: true,
 	calendar: { select: { name: true, color: true } },
 	registration: {
 		select: {
@@ -61,6 +62,8 @@ export type PublicEvent = {
 	updatedAt: Date;
 	calendarName: string;
 	color: string;
+	/** Event graphic object key (docs/07 § 36); sign it before showing. */
+	imageKey: string | null;
 	/** Sign-up page (members sign in to use it), when sign-ups are on. */
 	registrationId: string | null;
 };
@@ -82,6 +85,7 @@ function toPublic(r: Row): PublicEvent {
 		updatedAt: r.updatedAt,
 		calendarName: cal.name,
 		color: cal.color,
+		imageKey: r.imageKey,
 		registrationId:
 			r.registration && !r.registration.deletedAt ? r.registration.id : null,
 	};

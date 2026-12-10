@@ -497,3 +497,11 @@ The pastor felt the congregation app was too dark ("mainly black and blue") and 
 - **Media:** Watch live button, latest message, each series as a swipeable row.
 - **Bottom bar:** light, full width; the active tab is bold with a coral marker.
 - Shared pieces in `src/modules/congregation/components/ui.tsx` (`Section`, `DateBlock`, `Tile`, `Badge`). No data, permission or database changes.
+
+## 36. Event pictures + the Menu (Dec 10, 2026)
+
+**Event pictures.** `events.image_key` (additive migration) holds the storage key of a 16:9 JPEG. On a leader's event page (`/calendar/events/[id]`) anyone with `event.update` sees **Event picture → Add / Change / Remove**; the phone crops to 16:9 and re-draws the picture (which drops location data), the server checks it's a JPEG ≤ 1.5 MB (`src/modules/calendar/image-actions.ts`, audited as `event.image_changed` / `event.image_removed`). A repeating event shares one picture across every date, and rebuilding a series keeps it. Old files are deleted once no live event uses them. Pictures are shown through short-lived signed links (`src/lib/storage/image-url.ts`). Without a picture, `EventArt` draws a branded stand-in (calendar color → Deep Water, with a large faint HC mark), so every event still has artwork. Until file storage (`STORAGE_*`) is set up in Vercel, the picker shows a note and only the stand-ins appear.
+
+**Congregation app.** Events show as picture cards (`EventCard` in swipeable rows; `EventRow` in lists). The Events page reads "What's happening / Upcoming events". Groups (still coming soon) has a coral-to-sunshine graphic card; when Groups is built, each group gets its own picture the same way.
+
+**Navigation.** The five tabs stay, now in a slim floating pill at the bottom. The header has a round **Menu** button that opens a full-screen menu like the website: big links (Home, Giving, Media, Events, Serving, Groups), then My profile, My family, Watch live, Directions, Our website, Leader app (non-members), Password, and Sign out (`src/components/shell/congregation-menu.tsx`). No new permissions.

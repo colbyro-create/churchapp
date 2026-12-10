@@ -28,6 +28,8 @@ export function EventDetail(p: {
 	signupHref: (registrationId: string) => string;
 	/** Signed-in viewers aren't told to sign in. */
 	signedIn: boolean;
+	/** Signed event picture link (docs/07 § 36). */
+	imageUrl?: string | null;
 }) {
 	const { e, timezone, origin, signups } = p;
 	const day = formatInCampusTz(e.startsAt, timezone, "long").replace(
@@ -45,6 +47,14 @@ export function EventDetail(p: {
 				← All events
 			</Link>
 			<article className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg">
+				{p.imageUrl ? (
+					// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
+					<img
+						src={p.imageUrl}
+						alt=""
+						className="aspect-video w-full object-cover"
+					/>
+				) : null}
 				<div
 					className="px-5 py-4"
 					style={{ background: e.color, color: inkOn(e.color) }}

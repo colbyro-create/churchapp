@@ -18,11 +18,14 @@ import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { signedImageUrl } from "@/lib/storage/image-url";
+import { isStorageConfigured } from "@/lib/storage/s3";
 import {
 	decideEventFormAction,
 	deleteEventFormAction,
 } from "@/modules/calendar/actions";
 import { inkOn } from "@/modules/calendar/colors";
+import { EventImagePicker } from "@/modules/calendar/components/event-image-picker";
 import { dayOf } from "@/modules/calendar/grid";
 import { getChurchPlace, getEvent } from "@/modules/calendar/queries";
 import { describeRule, parseRule } from "@/modules/calendar/recurrence";
@@ -49,6 +52,8 @@ export default async function EventPage({
 	const rule = e.seriesId && e.seriesRule ? parseRule(e.seriesRule) : null;
 	const signups = await getEventSignups(e.id);
 	const canManageSignups = can(user, "registration.manage");
+	const imageUrl = await signedImageUrl(e.imageKey);
+	const canPicture = can(user, "event.update");
 
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
@@ -127,6 +132,14 @@ export default async function EventPage({
 				</div>
 			) : null}
 			<article className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg">
+				{imageUrl ? (
+					// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
+					<img
+						src={imageUrl}
+						alt=""
+						className="aspect-video w-full object-cover"
+					/>
+				) : null}
 				<div
 					className="px-5 py-4"
 					style={{ background: e.color, color: inkOn(e.color) }}
@@ -215,6 +228,23 @@ export default async function EventPage({
 					) : null}
 				</dl>
 			</article>
+			{canPicture ? (
+				<section className="flex flex-col gap-2 rounded-3xl border p-4">
+					<h2 className="font-bold font-heading">Event picture</h2>
+					{isStorageConfigured() ? (
+						<EventImagePicker
+							eventId={e.id}
+							hasImage={!!e.imageKey}
+							repeating={!!e.seriesId}
+						/>
+					) : (
+						<p className="text-muted-foreground text-sm">
+							Pictures turn on once file storage is set up. Until then the
+							congregation app shows a branded graphic in the calendar color.
+						</p>
+					)}
+				</section>
+			) : null}
 			{signups ? (
 				<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
 					<h2 className="flex items-center gap-2 font-bold font-heading">

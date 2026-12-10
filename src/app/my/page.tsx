@@ -14,14 +14,17 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { givingUrl } from "@/lib/giving";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { describeTiming } from "@/modules/calendar/timing";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import {
 	Badge,
-	DateBlock,
+	EventCard,
+	EventRow,
 	Section,
 	Tile,
 } from "@/modules/congregation/components/ui";
@@ -65,6 +68,11 @@ export default async function CongregationHome() {
 	const signups = [...mine, ...open].slice(0, 4);
 	const serving = assignments.filter((a) => a.status !== "declined");
 	const give = givingUrl();
+	const pictures = await signedImageUrls([
+		...upcoming.map((e) => e.imageKey),
+		...signups.map((r) => r.imageKey),
+	]);
+	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 
 	return (
 		<div className="flex flex-col gap-7">
@@ -153,30 +161,21 @@ export default async function CongregationHome() {
 				<Section title="Coming up" href="/my/events">
 					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
 						{upcoming.map((e) => (
-							<li key={e.id} className="w-60 shrink-0">
-								<Link
+							<li key={e.id} className="w-64 shrink-0">
+								<EventCard
 									href={`/my/events/${e.id}`}
-									className="hc-card flex h-full gap-3 p-3 transition hover:shadow-lg"
-								>
-									<DateBlock
-										date={e.startsAt < now ? now : e.startsAt}
-										timezone={timezone}
-										color={e.color}
-									/>
-									<span className="min-w-0 flex-1">
-										<span className="line-clamp-2 font-bold font-heading text-sm leading-snug">
-											{e.name}
-										</span>
-										<span className="mt-0.5 block text-muted-foreground text-xs">
-											{describeTiming(e, timezone)}
-										</span>
-										{e.registrationId ? (
-											<span className="mt-1.5 inline-block">
-												<Badge tone="coral">Sign-ups open</Badge>
-											</span>
-										) : null}
-									</span>
-								</Link>
+									imageUrl={pic(e.imageKey)}
+									color={e.color}
+									name={e.name}
+									date={e.startsAt < now ? now : e.startsAt}
+									timezone={timezone}
+									meta={describeTiming(e, timezone)}
+									badge={
+										e.registrationId ? (
+											<Badge tone="coral">Sign-ups open</Badge>
+										) : null
+									}
+								/>
 							</li>
 						))}
 					</ul>
@@ -185,29 +184,29 @@ export default async function CongregationHome() {
 
 			{signups.length > 0 ? (
 				<Section title="Your sign-ups" href="/my/events">
-					<ul className="hc-card divide-y divide-border overflow-hidden">
+					<ul className="flex flex-col gap-2">
 						{signups.map((r) => (
 							<li key={r.id}>
-								<Link
+								<EventRow
 									href={`/my/signups/${r.id}`}
-									className="flex items-center gap-3 p-3 hover:bg-muted/60"
-								>
-									<DateBlock
-										date={r.startsAt}
-										timezone={timezone}
-										color={r.color}
-									/>
-									<span className="min-w-0 flex-1 truncate font-bold font-heading text-sm">
-										{r.eventName}
-									</span>
-									{r.mineCount > 0 ? (
-										<Badge tone="teal">
-											{r.mineCount === 1 ? "You're in" : `${r.mineCount} in`}
-										</Badge>
-									) : (
-										<Badge tone="coral">Sign up</Badge>
-									)}
-								</Link>
+									imageUrl={pic(r.imageKey)}
+									color={r.color}
+									name={r.eventName}
+									meta={formatInCampusTz(
+										r.startsAt,
+										timezone,
+										r.allDay ? "date" : "datetime",
+									).replace(/, \d{4}/, "")}
+									badge={
+										r.mineCount > 0 ? (
+											<Badge tone="teal">
+												{r.mineCount === 1 ? "You're in" : `${r.mineCount} in`}
+											</Badge>
+										) : (
+											<Badge tone="coral">Sign up</Badge>
+										)
+									}
+								/>
 							</li>
 						))}
 					</ul>

@@ -31,6 +31,8 @@ export function SignupDetail(p: {
 	selfHref: string;
 	/** Roster / settings / calendar buttons, for leaders. */
 	leaderLinks: { settings: boolean; calendar: boolean } | null;
+	/** Signed event picture link (docs/07 § 36). */
+	imageUrl?: string | null;
 }) {
 	const { s, timezone } = p;
 	const e = s.event;
@@ -53,6 +55,14 @@ export function SignupDetail(p: {
 			</Link>
 
 			<article className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg">
+				{p.imageUrl ? (
+					// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
+					<img
+						src={p.imageUrl}
+						alt=""
+						className="aspect-video w-full object-cover"
+					/>
+				) : null}
 				<div
 					className="px-5 py-4"
 					style={{ background: e.color, color: inkOn(e.color) }}

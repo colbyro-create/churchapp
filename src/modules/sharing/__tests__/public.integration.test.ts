@@ -103,7 +103,7 @@ describe("what goes public", () => {
 		const e = await getPublicEvent(id);
 		expect(e?.name).toBe("Family Picnic");
 		expect(await whyNotPublic(id)).toBeNull();
-		// Only event basics — nothing about people.
+		// Only event basics (and the picture's storage key) — nothing about people.
 		expect(Object.keys(e ?? {}).sort()).toEqual(
 			[
 				"allDay",
@@ -112,6 +112,7 @@ describe("what goes public", () => {
 				"description",
 				"endsAt",
 				"id",
+				"imageKey",
 				"location",
 				"name",
 				"registrationId",

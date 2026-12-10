@@ -611,3 +611,34 @@ The pastor reported lag when tapping around. Before any page showed, each tap wa
 - **Loading screens.** `loading.tsx` in `(app)`, `my` and `groups/[id]` shows a pulsing placeholder (`src/components/shell/page-loading.tsx`) the moment someone taps, inside the app's frame.
 
 Not changed: the Supabase plan or region, and the Vercel region. If pages are still slow, check next that the Vercel Functions region matches the Supabase region (US East).
+
+## 41. Group resources: files and links (Dec 10, 2026)
+
+The third Planning Center groups PR. Each group gets a **Resources** tab in the leader app and a Resources page in the members app (`/my/groups/[id]/resources`, linked from the group page).
+
+**Data.**
+- New table `group_resources` (RLS on), migration `20261227000000_group_resources`.
+- Each row has a kind (link / file), a name, an optional description and a visibility: **Everyone in the group** or **Leaders only**.
+- For a link it holds an https URL. For a file it holds the storage object key, original file name, type and size. File URLs are never stored.
+
+**Who does what.** No new permissions.
+- **Add, change or remove:** `group.lead`, meaning the group's own leaders plus Groups edit/manage, admin and staff.
+- **See "Everyone in the group" items:** the same people who see group events (members, their families' parents, leaders and leader-app Groups viewers).
+- **See "Leaders only" items:** `group.lead`.
+- **People outside the group:** see nothing.
+- **Audited:** `group.resource_added/updated/deleted`.
+
+**Files** (`src/modules/groups/resource-actions.ts`, pure rules in `resources-rules.ts`).
+- **Allowed:** PDF, pictures (JPEG/PNG/HEIC/WebP), Word, Excel, PowerPoint, Keynote, Pages, text, MP3/M4A, up to **25 MB**. The type comes from the file's extension, not from the browser.
+- **Upload flow** (the bytes never pass through our server):
+  1. `startResourceUploadAction` checks permission and the file, then returns a 10-minute signed PUT link. The type and exact size are part of the signature.
+  2. The browser uploads the file straight to the private bucket.
+  3. `saveResourceFileAction` checks that the key belongs to this group and that the stored object's size and type match, then writes the row. A mismatched upload is deleted.
+- **Opening a file:** `GET /api/group-resources/<id>` checks access, then redirects to a 5-minute signed download link that saves under the original name.
+- **Removing** a resource also deletes its file.
+- **Until file storage is set up** (`STORAGE_*` env vars, § 19), the File option explains that files come later. Links work now.
+- **Upload leftovers:** a file whose save step never ran (for example, the phone lost its connection) stays in the bucket with no row.
+
+**Not built:** folders, version history and download counts.
+
+**Still to come:** group chat (safety questions first, especially for youth groups) and Automations.

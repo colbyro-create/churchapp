@@ -37,7 +37,7 @@ export default async function GroupLayout({
 	const tabs: GroupTab[] = [
 		{ href: base, label: "Members", badge: g.memberCount },
 		{ href: `${base}/events`, label: "Events" },
-		{ href: `${base}/resources`, label: "Resources", soon: true },
+		{ href: `${base}/resources`, label: "Resources" },
 		...(g.canEdit ? [{ href: `${base}/settings`, label: "Settings" }] : []),
 		{ href: `${base}/automations`, label: "Automations", soon: true },
 		{ href: `${base}/overview`, label: "Overview", section: "reports" },

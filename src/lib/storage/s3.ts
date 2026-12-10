@@ -83,7 +83,7 @@ function requireConfig(): StorageConfig {
  * Upload a small object from the server. Used for profile photos, which the
  * phone shrinks to ~150 KB first (and caps at 900 KB), so passing them
  * through a server action is cheap and avoids browser-to-storage CORS setup.
- * Larger files (later) should use signed browser uploads instead.
+ * Larger files use signUpload (signed browser uploads) instead.
  */
 export async function putObject(
 	key: string,
@@ -101,19 +101,68 @@ export async function putObject(
 	);
 }
 
-/** Signed GET link, valid for a few minutes. */
+/**
+ * Signed GET link, valid for a few minutes. `downloadAs` makes the browser
+ * save the file under that name instead of opening it inline.
+ */
 export async function signDownload(
 	key: string,
+	expiresIn = 600,
+	downloadAs?: string,
+): Promise<string> {
+	const cfg = requireConfig();
+	return getSignedUrl(
+		client(cfg),
+		new GetObjectCommand({
+			Bucket: cfg.bucket,
+			Key: key,
+			...(downloadAs
+				? {
+						ResponseContentDisposition: `attachment; filename="${downloadAs}"; filename*=UTF-8''${encodeURIComponent(downloadAs)}`,
+					}
+				: {}),
+		}),
+		{ expiresIn },
+	);
+}
+
+/**
+ * Signed PUT link so the browser uploads a larger file straight to storage
+ * (group resources, docs/07 § 41) — the bytes never pass through our
+ * server. The type and exact size are part of the signature.
+ */
+export async function signUpload(
+	key: string,
+	contentType: string,
+	size: number,
 	expiresIn = 600,
 ): Promise<string> {
 	const cfg = requireConfig();
 	return getSignedUrl(
 		client(cfg),
-		new GetObjectCommand({ Bucket: cfg.bucket, Key: key }),
-		{
-			expiresIn,
-		},
+		new PutObjectCommand({
+			Bucket: cfg.bucket,
+			Key: key,
+			ContentType: contentType,
+			ContentLength: size,
+		}),
+		{ expiresIn, signableHeaders: new Set(["content-type", "content-length"]) },
 	);
+}
+
+/** Size and type of a stored object, or null when it isn't there. */
+export async function headObject(
+	key: string,
+): Promise<{ size: number; contentType: string | null } | null> {
+	const cfg = requireConfig();
+	try {
+		const r = await client(cfg).send(
+			new HeadObjectCommand({ Bucket: cfg.bucket, Key: key }),
+		);
+		return { size: r.ContentLength ?? 0, contentType: r.ContentType ?? null };
+	} catch {
+		return null;
+	}
 }
 
 export async function objectExists(key: string): Promise<boolean> {

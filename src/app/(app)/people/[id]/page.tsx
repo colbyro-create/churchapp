@@ -1,6 +1,6 @@
-import { Mail, MessageSquare, Pencil, Phone } from "lucide-react";
+import { Combine, Mail, MessageSquare, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -31,6 +31,7 @@ import {
 import { resolveProfileEditAccess } from "@/modules/people/edit-access";
 import { photoUrl } from "@/modules/people/photo-url";
 import { getPerson } from "@/modules/people/queries";
+import { mergedInto } from "@/modules/people-merge/queries";
 import { TagsCard } from "@/modules/tags/components/tags-card";
 import { listTags, listTagsForPerson } from "@/modules/tags/queries";
 
@@ -62,13 +63,21 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export default async function PersonDetailPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ id: string }>;
+	searchParams: Promise<{ merged?: string }>;
 }) {
 	const { id } = await params;
+	const { merged } = await searchParams;
 	const user = await getCurrentUser();
 	const person = await getPerson(user, id);
-	if (!person) notFound();
+	if (!person) {
+		// Old links to a merged record go to the record it became.
+		const to = await mergedInto(id);
+		if (to && to !== id) redirect(`/people/${to}`);
+		notFound();
+	}
 	// Logs a view in the audit trail whenever notes are shown.
 	const canApplyTags = can(user, "tags.apply");
 	const [notes, photo, editAccess, tags, allTags, custom] = await Promise.all([
@@ -123,6 +132,15 @@ export default async function PersonDetailPage({
 				← {back.label}
 			</Link>
 
+			{merged ? (
+				<p
+					role="status"
+					className="rounded-xl bg-hc-teal/15 p-3 text-hc-teal-dark text-sm dark:text-hc-teal"
+				>
+					Records merged. Everything from the other record is now here.
+				</p>
+			) : null}
+
 			<header className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-5 text-center sm:flex-row sm:text-left">
 				<div className="flex flex-col items-center gap-2">
 					<PersonAvatar
@@ -168,6 +186,18 @@ export default async function PersonDetailPage({
 						>
 							<Link href={`/people/${person.id}/edit`}>
 								<Pencil className="size-4" /> Edit
+							</Link>
+						</Button>
+					) : null}
+					{can(user, "people.merge") ? (
+						<Button
+							asChild
+							size="sm"
+							variant="outline"
+							className="rounded-full"
+						>
+							<Link href={`/people/duplicates?person=${person.id}`}>
+								<Combine className="size-4" /> Merge
 							</Link>
 						</Button>
 					) : null}

@@ -111,6 +111,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `notifications.subscribe` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Turn app notifications on/off for your own devices; mute a chat you can read (docs/07 § 43). |
 | `notifications.setup` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Make the church's notification keys (shown once, never stored; audited `notifications.keys_made`). |
 | `people.create_self` | own* | own* | own* | own* | own* | own* | *Only while your account has no church record: make your own Visitor record (QR join, docs/07 § 45). Audited `person.self_created`. |
+| `people.merge` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Find duplicate records and merge two into one; mark pairs "not the same person". Audited `person.merged`. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

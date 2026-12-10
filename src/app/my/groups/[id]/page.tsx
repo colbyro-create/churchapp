@@ -1,0 +1,277 @@
+// Congregation app — one group (docs/07 § 37): details, join / ask to join
+// for you and your family, the roster (names + contact) once you're in, and
+// for the group's own leaders: requests, remove people, edit details.
+// Pictures are changed only in the leader app.
+
+import { CalendarClock, MapPin, UserRound } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { signedImageUrl } from "@/lib/storage/image-url";
+import {
+	joinGroupFormAction,
+	leaveGroupFormAction,
+} from "@/modules/groups/actions";
+import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { GroupForm } from "@/modules/groups/components/group-form";
+import { StatusBadge } from "@/modules/groups/components/member-ui";
+import { RequestList, RosterList } from "@/modules/groups/components/roster";
+import { getGroupForMember } from "@/modules/groups/queries";
+
+export const metadata: Metadata = { title: "Group" };
+export const dynamic = "force-dynamic";
+
+export default async function MyGroupPage({
+	params,
+	searchParams,
+}: {
+	params: Promise<{ id: string }>;
+	searchParams: Promise<{ msg?: string }>;
+}) {
+	const { id } = await params;
+	const { msg } = await searchParams;
+	const user = await getCurrentUser();
+	const g = await getGroupForMember(user, id);
+	if (!g) notFound();
+	const imageUrl = await signedImageUrl(g.imageKey);
+	const back = `/my/groups/${g.id}`;
+	const canJoin = g.family.filter((f) => f.status === null);
+	const joined = g.family.filter((f) => f.status !== null);
+	const askFirst = g.joinMode === "request";
+
+	return (
+		<main className="flex flex-col gap-6">
+			<Link
+				href="/my/groups"
+				className="font-semibold text-hc-teal-dark text-sm hover:underline"
+			>
+				← Groups
+			</Link>
+
+			{msg ? (
+				<p
+					role="alert"
+					className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
+				>
+					{msg}
+				</p>
+			) : null}
+
+			<article className="hc-card overflow-hidden">
+				{imageUrl ? (
+					// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
+					<img
+						src={imageUrl}
+						alt=""
+						className="aspect-video w-full object-cover"
+					/>
+				) : (
+					<span aria-hidden="true" className="block h-2 bg-hc-coral" />
+				)}
+				<div className="flex flex-col gap-3 p-5">
+					<div className="flex flex-wrap items-start justify-between gap-2">
+						<div>
+							{g.typeName ? (
+								<p className="font-bold font-heading text-[#b5452d] text-xs uppercase tracking-widest">
+									{g.typeName}
+								</p>
+							) : null}
+							<h1 className="font-extrabold font-heading text-2xl leading-tight tracking-tight">
+								{g.name}
+							</h1>
+						</div>
+						<StatusBadge status={g.myStatus} />
+					</div>
+					<dl className="flex flex-col gap-1.5 text-sm">
+						{g.schedule ? (
+							<div className="flex items-center gap-2">
+								<CalendarClock
+									className="size-4 text-hc-teal-dark"
+									aria-label="When"
+								/>
+								<dd>{g.schedule}</dd>
+							</div>
+						) : null}
+						{g.location ? (
+							<div className="flex items-center gap-2">
+								<MapPin
+									className="size-4 text-hc-teal-dark"
+									aria-label="Where"
+								/>
+								<dd>{g.location}</dd>
+							</div>
+						) : null}
+						{g.leaders.length > 0 ? (
+							<div className="flex items-center gap-2">
+								<UserRound
+									className="size-4 text-hc-teal-dark"
+									aria-label="Leaders"
+								/>
+								<dd>Led by {g.leaders.join(", ")}</dd>
+							</div>
+						) : null}
+					</dl>
+					{g.description ? (
+						<p className="whitespace-pre-wrap border-border border-t pt-3 text-sm">
+							{g.description}
+						</p>
+					) : null}
+				</div>
+			</article>
+
+			{user.personId ? (
+				<section className="hc-card flex flex-col gap-3 p-5">
+					{joined.length > 0 ? (
+						<ul className="flex flex-col divide-y divide-border">
+							{joined.map((f) => (
+								<li
+									key={f.personId}
+									className="flex items-center justify-between gap-2 py-2"
+								>
+									<span className="flex items-center gap-2">
+										<span className="font-medium">
+											{f.isSelf ? "You" : f.name}
+										</span>
+										<StatusBadge status={f.status} />
+									</span>
+									<form action={leaveGroupFormAction}>
+										<input type="hidden" name="groupId" value={g.id} />
+										<input type="hidden" name="personId" value={f.personId} />
+										<input type="hidden" name="back" value={back} />
+										<ConfirmSubmit
+											message={
+												f.status === "pending"
+													? "Take back the request to join?"
+													: `Leave ${g.name}?`
+											}
+										>
+											{f.status === "pending" ? "Cancel request" : "Leave"}
+										</ConfirmSubmit>
+									</form>
+								</li>
+							))}
+						</ul>
+					) : null}
+
+					{canJoin.length === 0 ? null : g.joinMode === "closed" ? (
+						<p className="text-muted-foreground text-sm">
+							This group isn&apos;t taking new people right now.
+							{g.leaders.length > 0
+								? ` You can ask ${g.leaders[0]} about it.`
+								: ""}
+						</p>
+					) : (
+						<form action={joinGroupFormAction} className="flex flex-col gap-3">
+							<input type="hidden" name="groupId" value={g.id} />
+							<input type="hidden" name="back" value={back} />
+							<h2 className="font-extrabold font-heading text-lg">
+								{askFirst ? "Ask to join" : "Join this group"}
+							</h2>
+							{canJoin.length === 1 ? (
+								<input
+									type="hidden"
+									name="personId"
+									value={canJoin[0]?.personId}
+								/>
+							) : (
+								<fieldset className="flex flex-col gap-2">
+									<legend className="mb-1 text-muted-foreground text-sm">
+										Who&apos;s joining?
+									</legend>
+									{canJoin.map((f) => (
+										<label
+											key={f.personId}
+											className="flex items-center gap-2 text-sm"
+										>
+											<input
+												type="checkbox"
+												name="personId"
+												value={f.personId}
+												defaultChecked={f.isSelf}
+												className="size-4 accent-[#0197B2]"
+											/>
+											{f.isSelf ? `${f.name} (you)` : f.name}
+										</label>
+									))}
+								</fieldset>
+							)}
+							{askFirst ? (
+								<p className="text-muted-foreground text-xs">
+									A leader will look at your request and let you in.
+								</p>
+							) : null}
+							<div>
+								<Button type="submit">
+									{askFirst ? "Ask to join" : "Join"}
+								</Button>
+							</div>
+						</form>
+					)}
+				</section>
+			) : (
+				<p className="hc-card p-4 text-sm">
+					Your account isn&rsquo;t linked to your church record yet, so you
+					can&rsquo;t join groups here. The church office can link it for you.
+				</p>
+			)}
+
+			{g.canLead && (g.requests.length > 0 || g.hiddenRequests > 0) ? (
+				<section className="hc-card flex flex-col gap-2 p-5">
+					<h2 className="font-extrabold font-heading text-lg">
+						Asking to join
+					</h2>
+					<RequestList
+						requests={g.requests}
+						hidden={g.hiddenRequests}
+						back={back}
+					/>
+				</section>
+			) : null}
+
+			{g.roster ? (
+				<section className="hc-card flex flex-col gap-2 p-5">
+					<h2 className="font-extrabold font-heading text-lg">
+						Who&apos;s in this group
+					</h2>
+					<RosterList
+						members={g.roster}
+						hidden={g.hiddenChildren}
+						back={back}
+						canRemove={g.canLead}
+						canSetRole={false}
+					/>
+				</section>
+			) : null}
+
+			{g.canLead ? (
+				<section className="hc-card flex flex-col gap-3 p-5">
+					<div>
+						<h2 className="font-extrabold font-heading text-lg">
+							Group details
+						</h2>
+						<p className="text-muted-foreground text-xs">
+							You lead this group, so you can change how it meets and who can
+							join. The church office handles the name and picture.
+						</p>
+					</div>
+					<GroupForm
+						variant="leader"
+						types={[]}
+						initial={{
+							id: g.id,
+							name: g.name,
+							groupTypeId: g.typeId ?? "",
+							description: g.description ?? "",
+							schedule: g.schedule ?? "",
+							location: g.location ?? "",
+							joinMode: g.joinMode,
+							isListed: g.isListed,
+						}}
+					/>
+				</section>
+			) : null}
+		</main>
+	);
+}

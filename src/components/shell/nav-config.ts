@@ -72,6 +72,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		description: "Small groups and classes",
 		icon: UsersRound,
 		chip: "bg-hc-plum text-white",
+		href: "/groups",
 	},
 	{
 		key: "people",
@@ -176,6 +177,12 @@ export const PAGE_TITLES: {
 		title: "Heart City",
 		icon: Heart,
 		chip: "bg-hc-teal text-hc-deep",
+	},
+	{
+		prefix: "/groups",
+		title: "Groups",
+		icon: Users,
+		chip: "bg-hc-coral text-hc-deep",
 	},
 	{
 		prefix: "/tasks",

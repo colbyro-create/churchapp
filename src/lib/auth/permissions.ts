@@ -66,6 +66,18 @@ export type Permission =
 	| "registration.edit"
 	| "registration.manage"
 	| "registration.signup"
+	/** Leader app: see every group (hidden ones too) and its roster. */
+	| "group.view"
+	/** Edit any group: details, picture, members, requests. */
+	| "group.edit"
+	/** Create and delete groups; manage group types. */
+	| "group.manage"
+	/** Run one group (scoped: a leader of that group), or group.edit. */
+	| "group.lead"
+	/** See a group's members with contact info (scoped: active members). */
+	| "group.roster"
+	/** Join / ask to join for yourself and your own children (scoped). */
+	| "group.join"
 	| "serviceplan.read"
 	| "serviceplan.create"
 	| "serviceplan.update"
@@ -115,6 +127,15 @@ export type HouseholdFamilyResource = {
 export type SignupResource = {
 	personIds: ReadonlyArray<string>;
 	familyPersonIds: ReadonlyArray<string>;
+};
+
+/**
+ * Shape for resource-scoped `group.lead` / `group.roster`: the group's
+ * leaders and its active members (leaders included), as person ids.
+ */
+export type GroupResource = {
+	leaderPersonIds: ReadonlyArray<string>;
+	memberPersonIds: ReadonlyArray<string>;
 };
 
 /** Shape required to evaluate resource-scoped `serviceplan.read` (member → assigned). */
@@ -175,6 +196,21 @@ const isOwnFamilySignup: ResourcePredicate = (user, resource) => {
 	return r.personIds.every((id) => r.familyPersonIds.includes(id));
 };
 
+const isGroupLeader: ResourcePredicate = (user, resource) => {
+	const r = resource as GroupResource | undefined;
+	if (!r || user.personId === null) return false;
+	return r.leaderPersonIds.includes(user.personId);
+};
+
+const isGroupMember: ResourcePredicate = (user, resource) => {
+	const r = resource as GroupResource | undefined;
+	if (!r || user.personId === null) return false;
+	return (
+		r.memberPersonIds.includes(user.personId) ||
+		r.leaderPersonIds.includes(user.personId)
+	);
+};
+
 const isAssignedToPlan: ResourcePredicate = (user, resource) => {
 	const r = resource as PlanResource | undefined;
 	if (!r || user.personId === null) return false;
@@ -225,6 +261,12 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.edit": true,
 		"registration.manage": true,
 		"registration.signup": isOwnFamilySignup,
+		"group.view": true,
+		"group.edit": true,
+		"group.manage": true,
+		"group.lead": true,
+		"group.roster": true,
+		"group.join": isOwnFamilySignup,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -277,6 +319,12 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.edit": true,
 		"registration.manage": true,
 		"registration.signup": isOwnFamilySignup,
+		"group.view": true,
+		"group.edit": true,
+		"group.manage": true,
+		"group.lead": true,
+		"group.roster": true,
+		"group.join": isOwnFamilySignup,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -328,6 +376,12 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.edit": false,
 		"registration.manage": false,
 		"registration.signup": isOwnFamilySignup,
+		"group.view": false,
+		"group.edit": false,
+		"group.manage": false,
+		"group.lead": isGroupLeader,
+		"group.roster": isGroupMember,
+		"group.join": isOwnFamilySignup,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
@@ -384,6 +438,12 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.edit": grant("registrations", "edit"),
 		"registration.manage": grant("registrations", "manage"),
 		"registration.signup": isOwnFamilySignup,
+		"group.view": grant("groups", "view"),
+		"group.edit": grant("groups", "edit"),
+		"group.manage": grant("groups", "manage"),
+		"group.lead": anyOf(grant("groups", "edit"), isGroupLeader),
+		"group.roster": anyOf(grant("groups", "view"), isGroupMember),
+		"group.join": isOwnFamilySignup,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
@@ -435,6 +495,12 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.edit": false,
 		"registration.manage": false,
 		"registration.signup": isOwnFamilySignup,
+		"group.view": grant("groups", "view"),
+		"group.edit": false,
+		"group.manage": false,
+		"group.lead": isGroupLeader,
+		"group.roster": anyOf(grant("groups", "view"), isGroupMember),
+		"group.join": isOwnFamilySignup,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
 		"serviceplan.update": false,
@@ -486,6 +552,12 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.edit": false,
 		"registration.manage": false,
 		"registration.signup": isOwnFamilySignup,
+		"group.view": false,
+		"group.edit": false,
+		"group.manage": false,
+		"group.lead": isGroupLeader,
+		"group.roster": isGroupMember,
+		"group.join": isOwnFamilySignup,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,
 		"serviceplan.update": false,

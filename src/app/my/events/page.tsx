@@ -103,12 +103,14 @@ export default async function MyEventsPage() {
 				<span className="relative flex items-center gap-3 p-5 text-hc-deep">
 					<span className="min-w-0 flex-1">
 						<span className="block font-bold font-heading text-xs uppercase tracking-widest opacity-80">
-							Coming soon
+							Find your people
 						</span>
 						<span className="block font-extrabold font-heading text-xl">
 							Groups
 						</span>
-						<span className="text-sm">Find a group to grow with.</span>
+						<span className="text-sm">
+							Small groups and classes to grow with.
+						</span>
 					</span>
 					<ChevronRight className="size-5" aria-hidden="true" />
 				</span>

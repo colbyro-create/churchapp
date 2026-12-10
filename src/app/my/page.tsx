@@ -28,6 +28,8 @@ import {
 	Section,
 	Tile,
 } from "@/modules/congregation/components/ui";
+import { MemberGroupCard } from "@/modules/groups/components/member-ui";
+import { listMyGroups } from "@/modules/groups/queries";
 import { getSermons } from "@/modules/media/sermons";
 import { isVideoId } from "@/modules/media/youtube";
 import { listRegistrations } from "@/modules/registrations/queries";
@@ -54,13 +56,14 @@ function greeting(now: Date): string {
 export default async function CongregationHome() {
 	const user = await getCurrentUser();
 	const now = new Date();
-	const [registrations, assignments, upcoming, { timezone }, sermons] =
+	const [registrations, assignments, upcoming, { timezone }, sermons, groups] =
 		await Promise.all([
 			listRegistrations(user, now),
 			user.personId ? listMyAssignments(user) : [],
 			listPublicEvents(now, new Date(now.getTime() + 21 * DAY), { take: 8 }),
 			getChurchPlace(),
 			getSermons(),
+			listMyGroups(user),
 		]);
 	const latest = sermons.videos[0] ?? null;
 	const mine = registrations.filter((r) => r.mineCount > 0);
@@ -71,6 +74,7 @@ export default async function CongregationHome() {
 	const pictures = await signedImageUrls([
 		...upcoming.map((e) => e.imageKey),
 		...signups.map((r) => r.imageKey),
+		...groups.map((g) => g.imageKey),
 	]);
 	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 
@@ -209,6 +213,18 @@ export default async function CongregationHome() {
 										)
 									}
 								/>
+							</li>
+						))}
+					</ul>
+				</Section>
+			) : null}
+
+			{groups.length > 0 ? (
+				<Section title="My groups" href="/my/groups">
+					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+						{groups.map((g) => (
+							<li key={g.id} className="w-64 shrink-0">
+								<MemberGroupCard group={g} imageUrl={pic(g.imageKey)} />
 							</li>
 						))}
 					</ul>

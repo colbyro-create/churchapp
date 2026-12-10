@@ -40,7 +40,12 @@ export type AppRole =
 	| "volunteer"
 	| "member";
 
-export type AppModule = "people" | "services" | "calendar" | "registrations";
+export type AppModule =
+	| "people"
+	| "services"
+	| "calendar"
+	| "registrations"
+	| "groups";
 export type GrantLevel = "view" | "edit" | "manage";
 /** Per-module access from the `module_grants` table (docs/07 § 3.4). */
 export type ModuleGrants = Partial<Record<AppModule, GrantLevel>>;

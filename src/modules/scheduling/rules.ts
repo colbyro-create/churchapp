@@ -188,24 +188,205 @@ export type DeclineText = {
 	positionName: string;
 	when: string;
 	origin: string;
+	/** What happened next, from the team's "can't serve" setting. */
+	outcome?: DeclineOutcome;
 };
 
 export function declineLine(d: DeclineText): string {
 	return `${d.personName ?? "A youth volunteer"} can't serve ${d.positionName} at ${d.planTitle} (${d.when}).`;
 }
 
+/** Leaders still need to act unless someone was asked to cover. */
+function stillOpen(d: DeclineText): boolean {
+	const o = d.outcome;
+	return !o || o.kind === "leader" || o.kind === "open_to_team" || !o.coverName;
+}
+
 export function declineEmail(d: DeclineText) {
+	const next = outcomeLine(d.outcome ?? { kind: "leader" });
 	return {
-		subject: `Open spot: ${d.positionName} — ${d.planTitle}`,
-		text: `${declineLine(d)}\n\nFind someone else: ${d.origin}/services/${d.planId}${SIGN_OFF}`,
+		subject: `${stillOpen(d) ? "Open spot" : "Covered"}: ${d.positionName} — ${d.planTitle}`,
+		text: `${declineLine(d)}\n${next}\n\nSee the service: ${d.origin}/services/${d.planId}${SIGN_OFF}`,
 	};
 }
 
 export function declinePayload(d: DeclineText): PushPayload {
 	return {
-		title: clip(`Open spot: ${d.positionName}`, 60),
-		body: clip(declineLine(d), 160),
+		title: clip(
+			`${stillOpen(d) ? "Open spot" : "Covered"}: ${d.positionName}`,
+			60,
+		),
+		body: clip(
+			`${declineLine(d)} ${outcomeLine(d.outcome ?? { kind: "leader" })}`,
+			160,
+		),
 		url: `/services/${d.planId}`,
 		tag: `decline-${d.planId}`,
 	};
+}
+
+// ─── When someone can't serve (docs/07 § 48) ───────────────────────────────
+
+export type DeclineMode = "leader" | "replacement" | "open_to_team" | "auto";
+
+export const DECLINE_MODES: ReadonlyArray<{
+	value: DeclineMode;
+	label: string;
+	help: string;
+}> = [
+	{
+		value: "leader",
+		label: "Leaders find someone",
+		help: "Leaders get an alert and schedule someone else.",
+	},
+	{
+		value: "replacement",
+		label: "Volunteer picks a replacement",
+		help: "The person who can't make it picks a teammate on the same position to ask. Leaders are told.",
+	},
+	{
+		value: "open_to_team",
+		label: "Open to the team",
+		help: "Everyone on that position gets an alert, and the first to take it gets the spot. Leaders are told.",
+	},
+	{
+		value: "auto",
+		label: "Ask the next person automatically",
+		help: "The app asks the best-fit person on that position: not blocked out, not serving that day, served least lately. Leaders are told.",
+	},
+];
+
+export function declineModeLabel(mode: DeclineMode): string {
+	return DECLINE_MODES.find((m) => m.value === mode)?.label ?? mode;
+}
+
+export type SpotCandidate = {
+	personId: string;
+	name: string;
+	isMinor: boolean;
+	blockedOut: boolean;
+	/** Already has a (not declined) spot that church day. */
+	servingThatDay: boolean;
+	recentCount: number;
+};
+
+/**
+ * Who self-service may offer a spot to: adults on the position's roster who
+ * aren't the person giving it up, aren't blocked out and aren't already
+ * serving that day. Youth (18 and under) are scheduled by leaders only.
+ */
+export function eligibleForSpot(
+	c: SpotCandidate,
+	excludePersonId: string | null,
+): boolean {
+	return (
+		c.personId !== excludePersonId &&
+		!c.isMinor &&
+		!c.blockedOut &&
+		!c.servingThatDay
+	);
+}
+
+/** The best-fit person for "ask the next person": served least, then by name. */
+export function pickNext(
+	candidates: ReadonlyArray<SpotCandidate>,
+	excludePersonIds: ReadonlyArray<string>,
+): SpotCandidate | null {
+	const ok = candidates
+		.filter(
+			(c) => !excludePersonIds.includes(c.personId) && eligibleForSpot(c, null),
+		)
+		.sort(
+			(a, b) => a.recentCount - b.recentCount || a.name.localeCompare(b.name),
+		);
+	return ok[0] ?? null;
+}
+
+/** A spot is open when no one holds it or the person holding it declined. */
+export function isOpenSpot(
+	status: "unconfirmed" | "confirmed" | "declined" | null,
+) {
+	return status === null || status === "declined";
+}
+
+/**
+ * Can a team member take this open spot themselves? With sign-up sheets on,
+ * any open spot; with "open to the team", a spot someone gave up.
+ */
+export function claimAllowed(t: {
+	signupsOn: boolean;
+	declineMode: DeclineMode;
+	status: "unconfirmed" | "confirmed" | "declined" | null;
+}): boolean {
+	if (!isOpenSpot(t.status)) return false;
+	return (
+		t.signupsOn || (t.declineMode === "open_to_team" && t.status === "declined")
+	);
+}
+
+/** "Mike T." — enough to tell teammates apart without full names. */
+export function shortName(
+	firstName: string,
+	nickname: string | null,
+	lastName: string,
+) {
+	const last = lastName.trim();
+	return `${nickname || firstName}${last ? ` ${last[0]}.` : ""}`;
+}
+
+export type OpenSpotText = {
+	planTitle: string;
+	positionName: string;
+	when: string;
+	origin: string;
+};
+
+export function openSpotEmail(s: OpenSpotText) {
+	return {
+		subject: `Can you serve? ${s.positionName} — ${s.planTitle}`,
+		text: `A ${s.positionName} spot just opened up.\n\n${s.planTitle}\n${s.when}\n\nIf you can take it, tap here — the first person to say yes gets it: ${s.origin}${SERVING_PATH}/open${SIGN_OFF}`,
+	};
+}
+
+export function openSpotPayload(s: OpenSpotText): PushPayload {
+	return {
+		title: clip(`Can you serve? ${s.positionName}`, 60),
+		body: clip(`${s.planTitle} · ${s.when}. First to say yes gets it.`, 160),
+		url: `${SERVING_PATH}/open`,
+		tag: "serving-open",
+	};
+}
+
+/** What leaders are told after a decline, given what happened next. */
+export type DeclineOutcome =
+	| { kind: "leader" }
+	| { kind: "replacement"; coverName: string }
+	| { kind: "open_to_team"; asked: number }
+	| { kind: "auto"; coverName: string | null };
+
+export function outcomeLine(o: DeclineOutcome): string {
+	switch (o.kind) {
+		case "leader":
+			return "Please schedule someone else.";
+		case "replacement":
+			return `They asked ${o.coverName} to cover (waiting for a reply).`;
+		case "open_to_team":
+			return o.asked
+				? `We asked ${o.asked} ${o.asked === 1 ? "person" : "people"} on that position; the first to say yes gets it.`
+				: "No one else on that position is free, so please schedule someone.";
+		case "auto":
+			return o.coverName
+				? `We asked ${o.coverName} instead (waiting for a reply).`
+				: "No one else on that position is free, so please schedule someone.";
+	}
+}
+
+/** Leaders hear when a team member takes an open spot. */
+export function claimedLine(d: {
+	personName: string;
+	positionName: string;
+	planTitle: string;
+	when: string;
+}) {
+	return `${d.personName} signed up for ${d.positionName} at ${d.planTitle} (${d.when}).`;
 }

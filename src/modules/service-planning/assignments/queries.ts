@@ -22,6 +22,8 @@ export type MyAssignmentRow = {
 			campus: { name: string; timezone: string };
 		};
 	};
+	/** Their team lets them pick a replacement when they can't serve (docs/07 § 48). */
+	findReplacement: boolean;
 	/** Adults serving with them that day: first names + positions (docs/07 § 47). */
 	teammates: { firstName: string; positionName: string }[];
 };
@@ -57,7 +59,13 @@ export async function listMyAssignments(
 		select: {
 			id: true,
 			status: true,
-			teamPosition: { select: { id: true, name: true } },
+			teamPosition: {
+				select: {
+					id: true,
+					name: true,
+					defaultMinistry: { select: { declineMode: true, isActive: true } },
+				},
+			},
 			plan: {
 				select: {
 					id: true,
@@ -85,20 +93,30 @@ export async function listMyAssignments(
 	});
 	const today = new Date();
 	const me = user.personId;
-	return rows.map(({ plan: { assignments, ...plan }, ...a }) => ({
-		...a,
-		plan,
-		teammates: visibleTeammates(
-			assignments.map((t) => ({
-				personId: t.personId,
-				firstName: t.person.firstName,
-				nickname: t.person.nickname,
-				birthdate: t.person.birthdate,
-				positionName: t.teamPosition.name,
-				status: t.status,
-			})),
-			me,
-			today,
-		),
-	}));
+	return rows.map(
+		({
+			plan: { assignments, ...plan },
+			teamPosition: { defaultMinistry, ...teamPosition },
+			...a
+		}) => ({
+			...a,
+			teamPosition,
+			plan,
+			findReplacement:
+				defaultMinistry?.isActive === true &&
+				defaultMinistry.declineMode === "replacement",
+			teammates: visibleTeammates(
+				assignments.map((t) => ({
+					personId: t.personId,
+					firstName: t.person.firstName,
+					nickname: t.person.nickname,
+					birthdate: t.person.birthdate,
+					positionName: t.teamPosition.name,
+					status: t.status,
+				})),
+				me,
+				today,
+			),
+		}),
+	);
 }

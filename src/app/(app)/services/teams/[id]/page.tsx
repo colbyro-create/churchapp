@@ -13,10 +13,12 @@ import {
 	removeVolunteerFormAction,
 	renamePositionFormAction,
 	renameTeamFormAction,
+	saveTeamSettingsFormAction,
 	setPositionActiveFormAction,
 	setTeamActiveFormAction,
 } from "@/modules/scheduling/actions";
 import { getTeam } from "@/modules/scheduling/queries";
+import { DECLINE_MODES, declineModeLabel } from "@/modules/scheduling/rules";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Serve team" };
@@ -66,6 +68,75 @@ export default async function TeamPage({
 					className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
 				>
 					{msg}
+				</p>
+			) : null}
+
+			{canManage && team.isActive ? (
+				<section className="rounded-3xl border border-border bg-card p-4">
+					<h2 className="font-semibold">When someone can't serve</h2>
+					<p className="mb-3 text-muted-foreground text-sm">
+						What happens when someone on this team declines or says they can't
+						make it.
+					</p>
+					<form
+						action={saveTeamSettingsFormAction}
+						className="flex flex-col gap-3"
+					>
+						<input type="hidden" name="id" value={team.id} />
+						<input type="hidden" name="back" value={here} />
+						<fieldset className="flex flex-col gap-2">
+							<legend className="sr-only">When someone can't serve</legend>
+							{DECLINE_MODES.map((m) => (
+								<label
+									key={m.value}
+									className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+								>
+									<input
+										type="radio"
+										name="declineMode"
+										value={m.value}
+										defaultChecked={team.declineMode === m.value}
+										className="mt-1"
+									/>
+									<span>
+										<span className="block font-medium text-sm">{m.label}</span>
+										<span className="block text-muted-foreground text-xs">
+											{m.help}
+										</span>
+									</span>
+								</label>
+							))}
+						</fieldset>
+						<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3">
+							<input
+								type="checkbox"
+								name="signupsOn"
+								defaultChecked={team.signupsOn}
+								className="mt-1"
+							/>
+							<span>
+								<span className="block font-medium text-sm">
+									Sign-up sheets
+								</span>
+								<span className="block text-muted-foreground text-xs">
+									Team members can take any open spot on their own positions in
+									the members app (Serving → Open spots). Leaders are told.
+								</span>
+							</span>
+						</label>
+						<p className="text-muted-foreground text-xs">
+							Picking a replacement, taking open spots and automatic asks are
+							for adults only. Leaders schedule anyone 18 or under.
+						</p>
+						<div>
+							<Button type="submit">Save</Button>
+						</div>
+					</form>
+				</section>
+			) : !canManage ? (
+				<p className="text-muted-foreground text-sm">
+					When someone can't serve: {declineModeLabel(team.declineMode)}.
+					{team.signupsOn ? " Sign-up sheets are on." : ""}
 				</p>
 			) : null}
 

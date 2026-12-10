@@ -25,8 +25,13 @@ import {
 import { churchTodayKey } from "@/modules/groups/queries";
 import { type PushSender, sendPushToUsers } from "@/modules/notifications/send";
 import {
+	claimedLine,
+	type DeclineOutcome,
+	type DeclineText,
 	declineEmail,
 	declinePayload,
+	openSpotEmail,
+	openSpotPayload,
 	reminderEmail,
 	reminderPayload,
 	type SpotText,
@@ -189,25 +194,19 @@ export async function schedulerUsers(): Promise<
 		.map((r) => ({ id: r.id, email: r.email, personId: r.person?.id ?? null }));
 }
 
-export function declinedLater(assignmentId: string): void {
-	later((origin) => sendDeclineAlert(assignmentId, origin));
-}
+/** The facts about a decline, taken before the spot changes hands. */
+export type DeclineSnapshot = Omit<DeclineText, "origin" | "outcome"> & {
+	declinerPersonId: string;
+};
 
-export async function sendDeclineAlert(
+export async function declineSnapshot(
 	assignmentId: string,
-	origin: string,
-	sender?: PushSender | null,
 	now = new Date(),
-): Promise<Sent & { line: string }> {
-	const out = {
-		emails: [] as string[],
-		pushedUserIds: [] as string[],
-		line: "",
-	};
+): Promise<DeclineSnapshot | null> {
 	const a = await loadSpot(assignmentId);
-	if (!a || a.status !== "declined") return out;
+	if (!a) return null;
 	const p = a.person;
-	const d = {
+	return {
 		personName: isProtectedMinor(p.birthdate, now)
 			? null
 			: `${p.nickname || p.firstName} ${p.lastName}`.trim(),
@@ -219,21 +218,145 @@ export async function sendDeclineAlert(
 			a.plan.event.campus.timezone,
 			"long",
 		),
-		origin,
+		declinerPersonId: a.personId,
 	};
-	out.line = declineEmail(d).text.split("\n")[0] ?? "";
-	// Not the person who declined (when they can schedule too).
-	const to = (await schedulerUsers()).filter((u) => u.personId !== a.personId);
+}
+
+/** Email + push to everyone who schedules, except these people. */
+async function tellSchedulers(
+	m: { subject: string; text: string },
+	payload: Parameters<typeof sendPushToUsers>[1],
+	exceptPersonIds: ReadonlyArray<string>,
+	sender: PushSender | null | undefined,
+): Promise<Sent> {
+	const to = (await schedulerUsers()).filter(
+		(u) => !u.personId || !exceptPersonIds.includes(u.personId),
+	);
 	const userIds = to.map((u) => u.id);
-	if (sender === undefined) await sendPushToUsers(userIds, declinePayload(d));
-	else await sendPushToUsers(userIds, declinePayload(d), sender);
-	out.pushedUserIds = userIds;
-	out.emails = [...new Set(to.map((u) => u.email).filter(Boolean))];
+	if (sender === undefined) await sendPushToUsers(userIds, payload);
+	else await sendPushToUsers(userIds, payload, sender);
+	const emails = [...new Set(to.map((u) => u.email).filter(Boolean))];
 	if (emailEnabled()) {
-		const m = declineEmail(d);
-		for (const email of out.emails) await sendEmail({ to: email, ...m });
+		for (const email of emails) await sendEmail({ to: email, ...m });
 	}
-	return out;
+	return { emails, pushedUserIds: userIds };
+}
+
+export function declineAlertLater(
+	snap: DeclineSnapshot,
+	outcome: DeclineOutcome,
+): void {
+	later((origin) => sendDeclineSnapshotAlert(snap, outcome, origin));
+}
+
+export async function sendDeclineSnapshotAlert(
+	snap: DeclineSnapshot,
+	outcome: DeclineOutcome,
+	origin: string,
+	sender?: PushSender | null,
+): Promise<Sent & { line: string }> {
+	const { declinerPersonId, ...rest } = snap;
+	const d: DeclineText = { ...rest, origin, outcome };
+	const m = declineEmail(d);
+	// Not the person who declined (when they can schedule too).
+	const sent = await tellSchedulers(
+		m,
+		declinePayload(d),
+		[declinerPersonId],
+		sender,
+	);
+	return { ...sent, line: m.text.split("\n").slice(0, 2).join(" ") };
+}
+
+/** Plain decline alert (leaders find someone). */
+export async function sendDeclineAlert(
+	assignmentId: string,
+	origin: string,
+	sender?: PushSender | null,
+	now = new Date(),
+): Promise<Sent & { line: string }> {
+	const a = await loadSpot(assignmentId);
+	if (!a || a.status !== "declined") {
+		return { emails: [], pushedUserIds: [], line: "" };
+	}
+	const snap = await declineSnapshot(assignmentId, now);
+	if (!snap) return { emails: [], pushedUserIds: [], line: "" };
+	return sendDeclineSnapshotAlert(snap, { kind: "leader" }, origin, sender);
+}
+
+// ─── Open spots ────────────────────────────────────────────────────────────
+
+/** "Can you serve?" to team members who are free, after a decline. */
+export function openSpotLater(snap: DeclineSnapshot, personIds: string[]) {
+	if (personIds.length) {
+		later((origin) => sendOpenSpot(snap, personIds, origin));
+	}
+}
+
+export async function sendOpenSpot(
+	snap: Pick<DeclineSnapshot, "planTitle" | "positionName" | "when">,
+	personIds: ReadonlyArray<string>,
+	origin: string,
+	sender?: PushSender | null,
+): Promise<Sent> {
+	const people = await db.person.findMany({
+		where: { id: { in: [...personIds] }, deletedAt: null },
+		select: nameSelect,
+	});
+	const text = { ...snap, origin };
+	const userIds = await liveUserIds(people);
+	if (sender === undefined)
+		await sendPushToUsers(userIds, openSpotPayload(text));
+	else await sendPushToUsers(userIds, openSpotPayload(text), sender);
+	const emails = [
+		...new Set(people.map((p) => p.email).filter((e): e is string => !!e)),
+	];
+	if (emailEnabled()) {
+		const m = openSpotEmail(text);
+		for (const to of emails) await sendEmail({ to, ...m });
+	}
+	return { emails, pushedUserIds: userIds };
+}
+
+/** Leaders hear when someone takes an open spot. */
+export function claimedLater(d: {
+	personId: string;
+	personName: string;
+	planId: string;
+	planTitle: string;
+	positionName: string;
+	when: string;
+}) {
+	later((origin) => sendClaimedAlert(d, origin));
+}
+
+export async function sendClaimedAlert(
+	d: {
+		personId: string;
+		personName: string;
+		planId: string;
+		planTitle: string;
+		positionName: string;
+		when: string;
+	},
+	origin: string,
+	sender?: PushSender | null,
+): Promise<Sent> {
+	const line = claimedLine(d);
+	return tellSchedulers(
+		{
+			subject: `Filled: ${d.positionName} — ${d.planTitle}`,
+			text: `${line}\n\nSee the service: ${origin}/services/${d.planId}\n\n— Heart City Church`,
+		},
+		{
+			title: `Filled: ${d.positionName}`,
+			body: line,
+			url: `/services/${d.planId}`,
+			tag: `claimed-${d.planId}`,
+		},
+		[d.personId],
+		sender,
+	);
 }
 
 // ─── Reminders (daily cron) ────────────────────────────────────────────────

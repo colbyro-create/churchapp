@@ -809,3 +809,33 @@ Teams, rosters, blockout dates, warnings while scheduling, and messages to volun
 **Duplicate merge** moves blockouts and roster spots too (no duplicate roster rows).
 
 **Next parts (not built):** pick-your-replacement / swap requests, sign-up sheets ("serve where you're needed"), a multi-week matrix view, scheduling several people per position, rehearsal times, and leaders adding blockouts for someone.
+
+## 48. Volunteer scheduling, part 2 (Dec 10, 2026)
+
+**When someone can't serve.** Each serve team picks one of four settings (`ministries.decline_mode`). The pastor asked for the leader, replacement and open-to-team ways, after we looked at how Planning Center does it; the automatic one is the fourth way Planning Center offers.
+- **Leaders find someone** (the default, same as part 1): leaders get an alert and schedule someone else.
+- **Volunteer picks a replacement:** Decline or *Can't make it?* opens `/my/serving/[id]/decline`.
+  - It lists teammates on the same position who are adults, free that day (not blocked out, not already serving) and not the person themselves, shown as "Mike T.".
+  - Picking one hands them the spot as *waiting for reply*. They get the usual "you're scheduled" message, and leaders are told who's covering.
+  - *Tell my leaders I can't make it* declines without picking anyone. Audited `serviceplan.assignment_replacement_chosen`.
+- **Open to the team:** the declined spot is offered to every free adult on that position's roster by email and app alert ("first to say yes gets it"). They take it on **Serving → Open spots**. Leaders are told how many were asked.
+- **Ask the next person automatically:** the app picks the free adult on the roster who has served least in 4 weeks (then by name), moves the spot to them as *waiting for reply* and messages them. Leaders are told who was asked. If no one is free, leaders schedule. Audited `serviceplan.assignment_auto_asked`.
+- The pure rules are `eligibleForSpot`, `pickNext` and `outcomeLine` in `rules.ts`; the database side is `coverage.ts` (`handleDecline` runs right after any decline).
+
+**Sign-up sheets** (`ministries.signups_on`, pastor: only their own positions):
+- Team members see open spots (empty or declined) on positions they're on the roster for, in the next 8 weeks, on days they're free, at `/my/serving/open`.
+- The Serving tab shows an "N open spots" card.
+- *I'll take it* gives them the spot as **accepted**, and leaders are told. If two people tap at once, only one gets it (unique row / conditional update); the other sees "Someone just took this spot."
+- New perm `assignment.claim` (anyone with a church record); the action checks the roster, the team setting and the day. Audited `serviceplan.assignment_claimed`.
+
+**Adults only:** picking a replacement, being picked, open-spot alerts, sign-ups and automatic asks are all for adults. Leaders schedule anyone 18 or under.
+
+**Team settings:** on `/services/teams/[id]`, a "When someone can't serve" card (four choices) plus the Sign-up sheets checkbox. Needs `team.manage`; audited `team.settings_changed`.
+
+**Several weeks at once** (`/services/schedule`, `serviceplan.assign`):
+- Positions down the side, the next 6 (or 12) services across.
+- Each cell shows the person ("Mike T.") in green for accepted, gray for waiting or red for declined, or "Open".
+- Children show as "Someone (hidden)" unless you can see children.
+- Tap a date to schedule it. There's a "Schedule" button on Services and a "Next weeks" link on each service.
+
+**Not built yet:** several people per position, rehearsal times, leaders adding blockouts for someone, and texting.

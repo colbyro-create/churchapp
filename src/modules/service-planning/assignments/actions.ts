@@ -20,7 +20,8 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
-import { declinedLater, scheduledLater } from "@/modules/scheduling/notify";
+import { handleDecline } from "@/modules/scheduling/coverage";
+import { scheduledLater } from "@/modules/scheduling/notify";
 import {
 	type AssignPersonInput,
 	assignPersonSchema,
@@ -230,9 +231,10 @@ export async function _respondToAssignment(
 
 		return row;
 	});
-	// Tell the schedulers so they can fill the spot.
+	// Follow the team's "can't serve" setting and tell the schedulers
+	// (docs/07 § 48).
 	if (parsed.response === "declined" && existing.status !== "declined") {
-		declinedLater(updated.id);
+		await handleDecline(updated.id, user.id);
 	}
 	return updated;
 }

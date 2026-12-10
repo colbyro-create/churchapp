@@ -12,23 +12,39 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
-import { NotFoundError, ValidationError } from "@/lib/auth/errors";
+import {
+	ConflictError,
+	NotFoundError,
+	ValidationError,
+} from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
+import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { churchTodayKey } from "@/modules/groups/queries";
+import { _respondToAssignment } from "@/modules/service-planning/assignments/actions";
 import { slugify } from "@/modules/sharing/ics";
-import { blockoutProblem } from "./rules";
+import { candidateFacts, replacementChoices, teamMode } from "./coverage";
+import {
+	claimedLater,
+	declineAlertLater,
+	declineSnapshot,
+	scheduledLater,
+} from "./notify";
+import { blockoutProblem, claimAllowed, shortName } from "./rules";
 import {
 	addBlockoutSchema,
 	addPositionSchema,
+	claimSpotSchema,
 	createTeamSchema,
 	removeBlockoutSchema,
 	renamePositionSchema,
 	renameTeamSchema,
+	replacementSchema,
 	setActiveSchema,
+	teamSettingsSchema,
 	volunteerSchema,
 } from "./schema";
 
@@ -97,6 +113,24 @@ export async function _setTeamActive(user: AppUser, input: unknown) {
 		action: active ? "team.restored" : "team.archived",
 		entityType: "Ministry",
 		entityId: id,
+	});
+	return { id };
+}
+
+export async function _saveTeamSettings(user: AppUser, input: unknown) {
+	requirePermission(user, "team.manage");
+	const { id, declineMode, signupsOn } = teamSettingsSchema.parse(input);
+	const r = await db.ministry.updateMany({
+		where: { id },
+		data: { declineMode, signupsOn },
+	});
+	if (r.count === 0) throw new NotFoundError("Team", id);
+	await audit({
+		actorUserId: user.id,
+		action: "team.settings_changed",
+		entityType: "Ministry",
+		entityId: id,
+		metadata: { declineMode, signupsOn },
 	});
 	return { id };
 }
@@ -227,6 +261,193 @@ export async function _removeBlockout(user: AppUser, input: unknown) {
 	if (!b) throw new NotFoundError("Blockout", id);
 	requirePermission(user, "blockout.edit", { personId: b.personId });
 	await db.blockout.delete({ where: { id } });
+	return { id };
+}
+
+// ─── Covering a spot (docs/07 § 48) ────────────────────────────────────────
+
+/**
+ * "I can't make it" on a replacement team: hand the spot to a teammate who
+ * is free (they're asked to accept), or decline without picking anyone.
+ */
+export async function _declineWithReplacement(user: AppUser, input: unknown) {
+	const { assignmentId, replacementPersonId } = replacementSchema.parse(input);
+	const a = await db.servicePlanAssignment.findUnique({
+		where: { id: assignmentId },
+		select: { id: true, personId: true, status: true },
+	});
+	if (!a) throw new NotFoundError("ServicePlanAssignment", assignmentId);
+	requirePermission(user, "assignment.respond", { personId: a.personId });
+	if (!replacementPersonId) {
+		await _respondToAssignment(user, { assignmentId, response: "declined" });
+		return { replaced: false };
+	}
+	if (a.status === "declined") {
+		throw new ValidationError("You've already said you can't make it.");
+	}
+	const options = await replacementChoices(assignmentId, a.personId);
+	const pick = options?.choices.find((c) => c.personId === replacementPersonId);
+	if (!options || options.mode !== "replacement" || !pick) {
+		throw new ValidationError("That person can't cover this spot.", [
+			{ path: ["replacementPersonId"], message: "Pick someone from the list." },
+		]);
+	}
+	const snap = await declineSnapshot(assignmentId);
+	const moved = await db.servicePlanAssignment.updateMany({
+		where: { id: a.id, personId: a.personId, status: { not: "declined" } },
+		data: {
+			personId: replacementPersonId,
+			status: "unconfirmed",
+			respondedAt: null,
+			notes: null,
+			reminderSentAt: null,
+		},
+	});
+	if (moved.count === 0) throw new ConflictError("This spot just changed.");
+	await audit({
+		actorUserId: user.id,
+		action: "serviceplan.assignment_replacement_chosen",
+		entityType: "ServicePlanAssignment",
+		entityId: a.id,
+		metadata: { from: a.personId, to: replacementPersonId },
+	});
+	scheduledLater(a.id);
+	if (snap)
+		declineAlertLater(snap, { kind: "replacement", coverName: pick.name });
+	return { replaced: true };
+}
+
+/**
+ * Take an open spot yourself: you're on that position's roster, the team
+ * allows it (sign-up sheets, or "open to the team" after a decline), and
+ * you're free that day. The first person to tap gets it.
+ */
+export async function _claimOpenSpot(user: AppUser, input: unknown) {
+	requirePermission(user, "assignment.claim");
+	const { planId, positionId } = claimSpotSchema.parse(input);
+	const personId = user.personId;
+	if (!personId) throw new ValidationError("Your account isn't linked yet.");
+	const now = new Date();
+	const [plan, position, me, onRoster, current] = await Promise.all([
+		db.servicePlan.findFirst({
+			where: {
+				id: planId,
+				deletedAt: null,
+				event: { deletedAt: null, startsAt: { gte: now } },
+			},
+			select: {
+				id: true,
+				title: true,
+				event: {
+					select: { startsAt: true, campus: { select: { timezone: true } } },
+				},
+			},
+		}),
+		db.teamPosition.findFirst({
+			where: { id: positionId, isActive: true },
+			select: {
+				name: true,
+				defaultMinistry: {
+					select: { declineMode: true, signupsOn: true, isActive: true },
+				},
+			},
+		}),
+		db.person.findFirst({
+			where: { id: personId, deletedAt: null },
+			select: {
+				id: true,
+				firstName: true,
+				nickname: true,
+				lastName: true,
+				birthdate: true,
+			},
+		}),
+		db.positionVolunteer.findUnique({
+			where: {
+				teamPositionId_personId: { teamPositionId: positionId, personId },
+			},
+			select: { id: true },
+		}),
+		db.servicePlanAssignment.findUnique({
+			where: { planId_teamPositionId: { planId, teamPositionId: positionId } },
+			select: { id: true, status: true },
+		}),
+	]);
+	if (!plan || !position || !me) throw new NotFoundError("Spot", positionId);
+	const team = position.defaultMinistry;
+	if (
+		!onRoster ||
+		!team?.isActive ||
+		isProtectedMinor(me.birthdate, now) ||
+		!claimAllowed({
+			signupsOn: team.signupsOn,
+			declineMode: teamMode(position),
+			status: current?.status ?? null,
+		})
+	) {
+		throw new ValidationError("This spot isn't open to you.");
+	}
+	const [facts] = await candidateFacts(
+		{
+			planId,
+			startsAt: plan.event.startsAt,
+			timezone: plan.event.campus.timezone,
+		},
+		[me],
+		positionId,
+		now,
+	);
+	if (facts?.blockedOut)
+		throw new ValidationError("You're blocked out that day.");
+	if (facts?.servingThatDay) {
+		throw new ValidationError("You're already serving that day.");
+	}
+	const data = {
+		personId,
+		status: "confirmed" as const,
+		respondedAt: now,
+		notes: null,
+		reminderSentAt: null,
+	};
+	let id: string;
+	if (current) {
+		const r = await db.servicePlanAssignment.updateMany({
+			where: { id: current.id, status: "declined" },
+			data,
+		});
+		if (r.count === 0) throw new ConflictError("Someone just took this spot.");
+		id = current.id;
+	} else {
+		try {
+			id = (
+				await db.servicePlanAssignment.create({
+					data: { ...data, planId, teamPositionId: positionId },
+					select: { id: true },
+				})
+			).id;
+		} catch {
+			throw new ConflictError("Someone just took this spot.");
+		}
+	}
+	await audit({
+		actorUserId: user.id,
+		action: "serviceplan.assignment_claimed",
+		entityType: "ServicePlanAssignment",
+		entityId: id,
+		metadata: { planId, teamPositionId: positionId, personId },
+	});
+	claimedLater({
+		personId,
+		personName: shortName(me.firstName, me.nickname, me.lastName),
+		planId,
+		planTitle: plan.title,
+		positionName: position.name,
+		when: formatInCampusTz(
+			plan.event.startsAt,
+			plan.event.campus.timezone,
+			"long",
+		),
+	});
 	return { id };
 }
 
@@ -361,5 +582,49 @@ export async function addBlockoutFormAction(formData: FormData) {
 export async function removeBlockoutFormAction(formData: FormData) {
 	return run(formData, "/my/serving/blockouts", (u) =>
 		_removeBlockout(u, { id: str(formData, "id") }),
+	);
+}
+
+export async function saveTeamSettingsFormAction(formData: FormData) {
+	const id = str(formData, "id");
+	return run(formData, `/services/teams/${id}`, (u) =>
+		_saveTeamSettings(u, {
+			id,
+			declineMode: str(formData, "declineMode"),
+			signupsOn: formData.get("signupsOn") === "on",
+		}),
+	);
+}
+
+export async function declineWithReplacementFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const assignmentId = str(formData, "assignmentId");
+	let msg: string | null = null;
+	try {
+		await _declineWithReplacement(user, {
+			assignmentId,
+			replacementPersonId: str(formData, "replacementPersonId") || undefined,
+		});
+	} catch (err) {
+		const e = toActionError(err);
+		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+		msg = e.error.issues?.[0]?.message ?? e.error.message;
+	}
+	revalidatePath("/my", "layout");
+	revalidatePath("/services", "layout");
+	// Done: the spot isn't theirs anymore, so go back to Serving.
+	redirect(
+		msg
+			? `/my/serving/${encodeURIComponent(assignmentId)}/decline?msg=${encodeURIComponent(msg)}`
+			: "/my/serving",
+	);
+}
+
+export async function claimOpenSpotFormAction(formData: FormData) {
+	return run(formData, "/my/serving", (u) =>
+		_claimOpenSpot(u, {
+			planId: str(formData, "planId"),
+			positionId: str(formData, "positionId"),
+		}),
 	);
 }

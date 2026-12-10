@@ -76,6 +76,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.view": true,
 		"calendar.manage": true,
 		"calendar.require_approval": true,
+		"calendar.publish": true,
 		"event.approve": true,
 		"registration.view": true,
 		"registration.edit": true,
@@ -125,6 +126,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.view": true,
 		"calendar.manage": true,
 		"calendar.require_approval": false,
+		"calendar.publish": true,
 		"event.approve": true,
 		"registration.view": true,
 		"registration.edit": true,
@@ -174,6 +176,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.view": true,
 		"calendar.manage": false,
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": false,
 		"registration.view": false,
 		"registration.edit": false,
@@ -223,6 +226,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.view": "scoped",
 		"calendar.manage": "scoped",
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": "scoped",
 		"registration.view": "scoped",
 		"registration.edit": "scoped",
@@ -272,6 +276,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.view": "scoped",
 		"calendar.manage": false,
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": false,
 		"registration.view": "scoped",
 		"registration.edit": false,
@@ -321,6 +326,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"calendar.view": false,
 		"calendar.manage": false,
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": false,
 		"registration.view": false,
 		"registration.edit": false,
@@ -805,6 +811,17 @@ describe("calendar — leaders/volunteers need a Calendar grant", () => {
 				"calendar.require_approval",
 			),
 		).toBe(false);
+	});
+	it("only admins and staff make a calendar public", () => {
+		expect(can(fixtureUser("admin"), "calendar.publish")).toBe(true);
+		expect(can(fixtureUser("staff"), "calendar.publish")).toBe(true);
+		expect(
+			can(
+				fixtureUser("leader", { grants: { calendar: "manage" } }),
+				"calendar.publish",
+			),
+		).toBe(false);
+		expect(can(fixtureUser("member"), "calendar.publish")).toBe(false);
 	});
 	it("volunteers can view with a grant but never manage", () => {
 		const vol = fixtureUser("volunteer", { grants: { calendar: "manage" } });

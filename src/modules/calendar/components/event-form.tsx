@@ -27,6 +27,7 @@ export type EventFormValues = {
 	/** Set when editing one event of a repeating series. */
 	seriesRule?: string;
 	resourceIds: string[];
+	hideFromPublic?: boolean;
 };
 
 export type FormCalendar = {
@@ -34,6 +35,7 @@ export type FormCalendar = {
 	name: string;
 	color: string;
 	requiresApproval?: boolean;
+	isPublic?: boolean;
 };
 export type FormResource = {
 	id: string;
@@ -81,6 +83,7 @@ export function EventForm(p: {
 				ends: sv.ends === "count" ? "count" : "until",
 				days: sv.days ? sv.days.split(",").map(Number) : [],
 				resourceIds: sv.resourceIds ? sv.resourceIds.split(",") : [],
+				hideFromPublic: sv.hideFromPublic === "on",
 			}
 		: p.initial;
 	return (
@@ -200,6 +203,25 @@ function Fields(p: {
 						This calendar needs approval — your event will show as
 						&ldquo;Pending&rdquo; until it&rsquo;s approved.
 					</p>
+				) : null}
+				{chosen?.isPublic ? (
+					<label className="mt-1 flex items-start gap-2 text-sm">
+						<input
+							type="checkbox"
+							name="hideFromPublic"
+							defaultChecked={v.hideFromPublic}
+							className="mt-0.5 size-4 accent-[var(--color-hc-teal)]"
+						/>
+						<span>
+							Hide from the public page
+							<span className="block text-muted-foreground text-xs">
+								This calendar is public. Tick to keep just this event private
+								(e.g. a team meeting).
+							</span>
+						</span>
+					</label>
+				) : v.hideFromPublic ? (
+					<input type="hidden" name="hideFromPublic" value="on" />
 				) : null}
 			</div>
 

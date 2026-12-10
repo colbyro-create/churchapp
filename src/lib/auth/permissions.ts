@@ -60,6 +60,7 @@ export type Permission =
 	| "calendar.view"
 	| "calendar.manage"
 	| "calendar.require_approval"
+	| "calendar.publish"
 	| "event.approve"
 	| "registration.view"
 	| "registration.edit"
@@ -218,6 +219,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.view": true,
 		"calendar.manage": true,
 		"calendar.require_approval": true,
+		"calendar.publish": true,
 		"event.approve": true,
 		"registration.view": true,
 		"registration.edit": true,
@@ -269,6 +271,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.view": true,
 		"calendar.manage": true,
 		"calendar.require_approval": false,
+		"calendar.publish": true,
 		"event.approve": true,
 		"registration.view": true,
 		"registration.edit": true,
@@ -319,6 +322,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.view": true,
 		"calendar.manage": false,
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": false,
 		"registration.view": false,
 		"registration.edit": false,
@@ -374,6 +378,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.view": grant("calendar", "view"),
 		"calendar.manage": grant("calendar", "manage"),
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": grant("calendar", "manage"),
 		"registration.view": grant("registrations", "view"),
 		"registration.edit": grant("registrations", "edit"),
@@ -424,6 +429,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.view": grant("calendar", "view"),
 		"calendar.manage": false,
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": false,
 		"registration.view": grant("registrations", "view"),
 		"registration.edit": false,
@@ -474,6 +480,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"calendar.view": false,
 		"calendar.manage": false,
 		"calendar.require_approval": false,
+		"calendar.publish": false,
 		"event.approve": false,
 		"registration.view": false,
 		"registration.edit": false,

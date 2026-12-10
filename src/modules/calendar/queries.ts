@@ -27,6 +27,7 @@ export type CalendarRow = {
 	color: string;
 	isActive: boolean;
 	requiresApproval: boolean;
+	isPublic: boolean;
 	eventCount: number;
 };
 
@@ -44,6 +45,7 @@ export async function listCalendars(
 			color: true,
 			isActive: true,
 			requiresApproval: true,
+			isPublic: true,
 			_count: { select: { events: { where: { deletedAt: null } } } },
 		},
 	});
@@ -185,6 +187,8 @@ export type EventDetail = CalendarEvent & {
 	seriesRule: string | null;
 	approvalStatus: "pending" | "approved" | "rejected";
 	approvalNote: string | null;
+	/** Kept off the public page/feed (docs/07 § 32). */
+	hideFromPublic: boolean;
 	/** Who approved / turned it down. */
 	decidedBy: string | null;
 	calendarRequiresApproval: boolean;
@@ -207,6 +211,7 @@ export async function getEvent(
 			recurrenceParent: { select: { recurrenceRule: true } },
 			createdBy: { select: { firstName: true, lastName: true } },
 			approvalNote: true,
+			hideFromPublic: true,
 			approvedBy: { select: { firstName: true, lastName: true } },
 			calendar: { select: { name: true, color: true, requiresApproval: true } },
 			resources: {
@@ -226,6 +231,7 @@ export async function getEvent(
 		seriesRule: e.recurrenceParent?.recurrenceRule ?? e.recurrenceRule,
 		approvalStatus: e.approvalStatus,
 		approvalNote: e.approvalNote,
+		hideFromPublic: e.hideFromPublic,
 		decidedBy: e.approvedBy
 			? `${e.approvedBy.firstName} ${e.approvedBy.lastName}`.trim()
 			: null,

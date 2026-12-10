@@ -188,6 +188,11 @@ async function seedSampleCalendar(db: PrismaClient): Promise<void> {
 	});
 
 	await seedSampleSignups(db, admin.id);
+	// Public page + feed demo (docs/07 § 32): Church-wide and Services public.
+	await db.calendar.updateMany({
+		where: { id: { in: ["seed-calendar-church", "seed-calendar-services"] } },
+		data: { isPublic: true },
+	});
 }
 
 // Dev only: two events that take sign-ups (docs/07 § 31).

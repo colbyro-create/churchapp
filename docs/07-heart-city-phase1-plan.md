@@ -452,3 +452,12 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Email:** confirmation on sign-up and "you're off the waitlist" go out through Resend (`src/lib/email/send.ts`) **only once `RESEND_API_KEY` is set in Vercel** — until then nothing is sent and everything else works.
 - **Later:** online payment (cost is shown, paid at the event); per-date sign-ups for repeating events; check-in.
 
+## 32. Step 10 — Sharing: public event pages, calendar feeds, event pictures (Dec 9, 2026)
+
+- **What's public is a choice:** `calendars.is_public` (default **off** — everything stays private until an admin or staff member taps **Make public** in Calendar → Calendars; perm `calendar.publish`, audited `calendar.made_public/private`). Any event can still be kept private with **Hide from the public page** (`events.hide_from_public`). Only **approved**, non-deleted events on public, active calendars go public (`src/modules/sharing/public.ts`); old services with no calendar follow the Services calendar.
+- **What leaves:** event name, date/time, location, description, calendar name/color, and whether sign-ups are on. Never who added it, rooms, rosters or anything about people (tested).
+- **Public pages** (route group `(public)`, no sign-in; `/events` and `/feeds/` added to the proxy's public list): `/events` (next 3 months, calendar chips, Subscribe button) and `/events/[id]` (Add to my calendar, Share, Directions, Sign up → the signed-in sign-up page). Link previews use the square picture (Open Graph).
+- **Feeds** (`src/modules/sharing/ics.ts`, pure, RFC 5545 escaping/folding, all-day as local dates): `/feeds/church.ics` (all public calendars) and `/feeds/<calendarId>.ics`; last 30 days through the next year; refresh hint 1 hour. `/events/[id]/ics` for one event. Feed links with Copy buttons on the Calendars page.
+- **Event pictures:** `GET /events/[id]/image?format=square|story` (1080×1080, 1080×1920) via `next/og`, brand look shared with the month images (`calendar/share/assets.ts`). Public events: anyone; others: signed-in people with `calendar.view` (for previews). Each event page has **Share** → `/calendar/events/[id]/share`: public link (or why it isn't public yet), previews and Save buttons.
+- **Later:** private feed for staff (every calendar) with a personal secret link; the congregation app's Events tab will reuse these reads.
+

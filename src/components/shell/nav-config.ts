@@ -62,7 +62,7 @@ export const MODULE_TILES: ModuleTile[] = [
 	{
 		key: "giving",
 		label: "Giving",
-		description: "Gifts and statements via Overflow",
+		description: "Gifts and statements via Planning Center",
 		icon: HandCoins,
 		chip: "bg-hc-sage text-hc-deep",
 	},

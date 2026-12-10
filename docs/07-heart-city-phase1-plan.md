@@ -162,7 +162,7 @@ The existing `events` / `service_plans` link is untouched, so services show up o
 
 ### Designed for, not built
 
-Later modules (Groups, Check-Ins, Workflows, Giving via Overflow, Publishing) each add their own tables pointing at `people` / `households` / `events`. Nothing in Phase 1 blocks them. Check-ins' medical/allergy notes will go in their own table with stricter rules than the rest of `people`.
+Later modules (Groups, Check-Ins, Workflows, Giving via Planning Center, Publishing) each add their own tables pointing at `people` / `households` / `events`. Nothing in Phase 1 blocks them. Check-ins' medical/allergy notes will go in their own table with stricter rules than the rest of `people`.
 
 ---
 
@@ -468,8 +468,8 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Tabs (pastor, Dec 10 2026): Home, Giving, Media, Events, Serving** (`CONGREGATION_NAV`). **My profile** and **My family** live in the account menu (top right). **Groups** isn't a tab (five is the most a phone bar holds comfortably): it's a card on Home and on Events, opening `/my/groups` ("Coming soon" until the Groups module).
 - **Who goes where:** members (`role = member`) are sent from any leader-app address to the matching congregation page (`src/lib/congregation.ts` `memberDestination`: `/registrations/<id>` → `/my/signups/<id>`, own profile → `/my/profile`, households/people → `/my/family`, everything else → `/my`). The proxy passes the opened path in `x-hc-path`. Every other role stays in the leader app and can open `/my` from the account menu ("Congregation app"); `/my` has "Leader app" back.
 - **Home:** greeting, quick links (Give, Watch, Events, Serve), your sign-ups, Serving (when scheduled), Coming up (3 weeks), Groups.
-- **Giving:** "Give now" opens the church's **Overflow** giving page from the `GIVING_URL` setting (https only; `src/lib/giving.ts`) — no card data ever touches the app. Until it's set the tab says "Online giving is coming soon". Giving history, year-end statements and recurring gifts show as "Coming soon" — they depend on Overflow sharing records (roadmap: unconfirmed).
-- **Media:** Sermons, Podcast, Watch live — "Coming soon" until we connect where the church posts them (Publishing module).
+- **Giving:** "Give now" opens the church's giving page from the `GIVING_URL` setting (https only; `src/lib/giving.ts`) — no card data ever touches the app. Until it's set the tab says "Online giving is coming soon". Giving history, year-end statements and recurring gifts show as "Coming soon". (Provider changed to Planning Center Giving — see § 34.)
+- **Media:** sermons from YouTube — see § 34.
 - **Events:** sign-ups, then the **church calendar** (next 3 months of events on **public** calendars only — internal events never show), Groups card, Subscribe link. Event page `/my/events/[id]` and sign-up page `/my/signups/[id]` reuse the shared `EventDetail` / `SignupDetail` (also used by `/events/[id]` and `/registrations/[id]`).
 - **Serving:** every upcoming assignment with Accept / Decline (`AssignmentList`, `assignment.respond`).
 - **Family** (`/my/family`, account menu): `getMyFamily` (`src/modules/congregation/queries.ts`) — you and your own household only, every row checked with `people.read`; **no directory** (pastor, Dec 9). Grown-ups get **Edit** on children (`household.family_edit`) and **Add a child**; your own row edits at `/my/profile/edit` (`people.update`). Children's contact details aren't shown.
@@ -478,3 +478,10 @@ Old services to switch off once the new ones work: Clerk and Neon (no real data 
 - **Installable:** two manifests (`/manifests/leaders.webmanifest`, `/manifests/my.webmanifest`, `src/lib/pwa.ts`) with separate ids/scopes so they install as two apps. Icons drawn from our HC mark at `/icons/<app>-<size>.png`: **leaders = Deep Water mark on Coral** (pastor's pick), congregation = white mark on Teal. Home-screen names: "HC Leaders" and "Heart City".
 - **No new permissions** — the congregation app only uses existing rows (`people.read/update`, `household.family_edit`, `registration.signup`, `assignment.respond`).
 - **To go live on the real address:** add `my.heartcitychurch.net` (and `leaders.heartcitychurch.net`) in Vercel → Domains and the DNS records at GoDaddy (§ 7 item 3). Until then the app works at `<vercel address>/my`.
+
+## 34. Media: YouTube sermons; giving through Planning Center (Dec 10, 2026)
+
+- **Sermons:** the church's YouTube channel **@heartcitychurch1280** (channel id `UC-I0bKTZ2gvvHpTj89P9jVg`, `src/modules/media/sermons.ts`). We read YouTube's public video feed — newest 15 videos, no account or key — cached 30 minutes, so a new upload shows up on its own. Pure parsing in `src/modules/media/youtube.ts` (tested against a real copy of the feed): series from titles ("The Table | pt 5" → "The Table"), the same message posted twice (livestream + edited) is shown once (newest).
+- **Media tab** (`/my/media`): Watch live (YouTube live link), latest message playing in the app, recent messages grouped by series, link to the full channel, Podcast "coming soon". `/my/media/[id]` plays one message — only ids from the church's own feed. Player uses privacy-enhanced `youtube-nocookie.com`. Home shows a **Latest message** card.
+- **Older messages:** the free feed only has the newest 15. A full sermon archive needs a YouTube Data API key (later, saved in Vercel, never in code).
+- **Giving provider:** the church gives through **Planning Center Giving** (pastor, Dec 10 2026), replacing the roadmap's Overflow plan. Give button = Church Center giving page: set `GIVING_URL=https://heartcitytx.churchcenter.com/giving` in Vercel. **Later:** each person's giving history and year-end statements via the Planning Center Giving API (needs a Planning Center app key in Vercel; donors matched by `people.pco_id`).

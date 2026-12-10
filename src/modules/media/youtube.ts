@@ -1,0 +1,128 @@
+// YouTube sermons (docs/07 § 34). Pure: parses the channel's public video
+// feed (https://www.youtube.com/feeds/videos.xml?channel_id=…, newest 15,
+// no account or key needed) and groups titles into series.
+
+export type Video = {
+	id: string;
+	title: string;
+	publishedAt: Date;
+	thumbnail: string;
+	description: string;
+	/** "The Table" for "The Table | pt 5"; null when there's no series. */
+	series: string | null;
+};
+
+const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
+
+export function isVideoId(id: string): boolean {
+	return VIDEO_ID.test(id);
+}
+
+const ENTITIES: Record<string, string> = {
+	amp: "&",
+	lt: "<",
+	gt: ">",
+	quot: '"',
+	apos: "'",
+};
+
+export function decodeXml(text: string): string {
+	return text.replace(
+		/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi,
+		(whole, code: string) => {
+			if (code[0] === "#") {
+				const n =
+					code[1] === "x" || code[1] === "X"
+						? Number.parseInt(code.slice(2), 16)
+						: Number.parseInt(code.slice(1), 10);
+				return Number.isFinite(n) && n > 0 && n < 0x110000
+					? String.fromCodePoint(n)
+					: whole;
+			}
+			return ENTITIES[code.toLowerCase()] ?? whole;
+		},
+	);
+}
+
+function tag(block: string, name: string): string | null {
+	const m = new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`).exec(
+		block,
+	);
+	return m ? decodeXml(m[1].trim()) : null;
+}
+
+/**
+ * Series name from a sermon title: "The Table | pt 5" → "The Table",
+ * "Culture Setters pt 9 | Joy" → "Culture Setters", "The Table pt 1" →
+ * "The Table". Titles without a part number or "|" have no series.
+ */
+export function seriesOf(title: string): string | null {
+	const t = title.replace(/\s+/g, " ").trim();
+	const part = /^(.+?)\s+(?:pt|part)\.?\s*\d+\b/i.exec(t);
+	if (part) return tidySeries(part[1]);
+	const bar = t.split("|");
+	if (bar.length > 1 && bar[0].trim()) return tidySeries(bar[0]);
+	return null;
+}
+
+function tidySeries(s: string): string | null {
+	const clean = s.replace(/[|:\-–—\s]+$/, "").trim();
+	if (!clean) return null;
+	// "Culture setters" and "Culture Setters" are the same series.
+	return clean.replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/** Parse the feed; skips entries that are missing an id, title or date. */
+export function parseYouTubeFeed(xml: string): Video[] {
+	const out: Video[] = [];
+	for (const m of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
+		const block = m[1];
+		const id = tag(block, "yt:videoId");
+		const title = tag(block, "title");
+		const published = tag(block, "published");
+		if (!id || !isVideoId(id) || !title || !published) continue;
+		const publishedAt = new Date(published);
+		if (Number.isNaN(publishedAt.getTime())) continue;
+		out.push({
+			id,
+			title,
+			publishedAt,
+			// Built from the id, so we never echo an arbitrary feed URL.
+			thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+			description: tag(block, "media:description") ?? "",
+			series: seriesOf(title),
+		});
+	}
+	return out.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+}
+
+/**
+ * The church sometimes posts the same message twice (livestream + edited
+ * upload). Keep the newest of each title.
+ */
+export function dedupeByTitle(videos: Video[]): Video[] {
+	const seen = new Set<string>();
+	return videos
+		.slice()
+		.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
+		.filter((v) => {
+			const key = v.title.toLowerCase().replace(/\s+/g, " ").trim();
+			if (seen.has(key)) return false;
+			seen.add(key);
+			return true;
+		});
+}
+
+/** Series in the order of their newest message. */
+export function groupBySeries(
+	videos: Video[],
+): Array<{ series: string | null; videos: Video[] }> {
+	const groups = new Map<string, { series: string | null; videos: Video[] }>();
+	for (const v of videos) {
+		const key = v.series ?? "";
+		const g = groups.get(key) ?? { series: v.series, videos: [] };
+		g.videos.push(v);
+		groups.set(key, g);
+	}
+	return [...groups.values()];
+}

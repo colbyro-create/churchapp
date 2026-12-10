@@ -1,6 +1,7 @@
-// Congregation app — Giving. "Give" opens the church's secure Overflow
-// giving page (GIVING_URL); we never see or store card details. Giving
-// history and statements come once Overflow's records can be connected.
+// Congregation app — Giving. "Give" opens the church's secure Planning
+// Center giving page (GIVING_URL); we never see or store card details.
+// Giving history and statements come once Planning Center Giving is
+// connected (needs a Planning Center key in Vercel).
 
 import {
 	ExternalLink,
@@ -50,8 +51,8 @@ export default function MyGivingPage() {
 
 			{url ? (
 				<p className="text-muted-foreground text-sm">
-					Giving opens our secure giving page. Card and bank details are handled
-					there — never stored in this app.
+					Giving opens our secure Planning Center giving page. Card and bank
+					details are handled there — never stored in this app.
 				</p>
 			) : null}
 

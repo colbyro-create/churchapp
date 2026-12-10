@@ -1,7 +1,8 @@
-// Online giving link (docs/07 § 33). Giving itself happens on Overflow's
-// secure page (PROJECT_ROADMAP: never store card data) — we only link to it.
-// Set GIVING_URL in Vercel to the church's Overflow giving page; until then
-// the Giving tab says online giving is coming soon.
+// Online giving link (docs/07 § 33–34). The church gives through Planning
+// Center Giving (pastor, Dec 10 2026); giving happens on Church Center's
+// secure page and we only link to it — never store card data. Set
+// GIVING_URL in Vercel (https://heartcitytx.churchcenter.com/giving); until
+// then the Giving tab says online giving is coming soon.
 
 /** The giving link, only if it's a proper https:// address. */
 export function givingUrl(

@@ -669,3 +669,23 @@ The third Planning Center groups PR. Each group gets a **Resources** tab in the 
 - Messages can be up to 2,000 characters.
 
 **Not built:** pictures in chat, reactions, editing a sent message, and read receipts.
+
+## 43. App notifications (Dec 10, 2026)
+
+New group chat messages pop up on the phone as an **app notification**, like a text. Tapping one opens that chat.
+
+**Who gets one:** everyone who can read the chat and has turned notifications on: the group's active members and leaders, plus the parents (adults in the household) of any member who is 18 or under. Not included: the person who wrote it, anyone who **muted** that chat, and staff who only oversee.
+
+**Turning it on (each person, each device):** on any group's Chat page, a "Notifications" card has a **Turn on** button. On an iPhone or iPad, this only works after **Share → Add to Home Screen** and opening the app from that icon (Apple's rule); the card says so. Each chat also has **Mute**.
+
+**Church setup (once, admin):** Account settings → Notifications → **Make notification keys**, then add the two keys in Vercel (Settings → Environment Variables, Production) as `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY`, and redeploy. The keys are shown once and never stored by the app. Optional `VAPID_SUBJECT` (default `mailto:info@heartcitychurch.net`). Until then, the Turn on button says notifications aren't switched on yet.
+
+**How it works.**
+- Tables `push_subscriptions` (one row per device; endpoint unique, reassigned when a device signs in as someone else) and `group_chat_mutes`, RLS on; migration `20261229000000_push_notifications`.
+- `src/modules/notifications/`: `config.ts` (env), pure `payload.ts` (short text, link limited to our own pages), `send.ts` (`web-push`; devices the push service reports gone, 404/410, are deleted), `chat-notify.ts` (recipients), `actions.ts`.
+- Posting a message sends notifications after the response (`after()`), so posting stays fast.
+- `public/sw.js` shows the notification and opens the chat. It does no caching.
+- Notifications show the group name and "Name: first 140 characters".
+- New perms `notifications.subscribe` (everyone, own devices only) and `notifications.setup` (admin; audited `notifications.keys_made`, without the keys).
+
+**Not built:** notifications for anything but chat (events, sign-ups, assignments), quiet hours, and a per-person list of devices.

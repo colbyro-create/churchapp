@@ -1,0 +1,82 @@
+// Who hears about a new group chat message (docs/07 § 42–43): the group's
+// active members and leaders, plus the grown-ups in the household of any
+// member who's 18 or under — minus the author and anyone who muted the
+// chat. Staff reading for oversight are not notified.
+
+import "server-only";
+import { db } from "@/lib/db";
+import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { chatPayload } from "./payload";
+import { type PushSender, sendPushToUsers } from "./send";
+
+export async function chatRecipientUserIds(
+	groupId: string,
+	authorUserId: string,
+	now = new Date(),
+): Promise<string[]> {
+	const members = await db.groupMember.findMany({
+		where: { groupId, status: "active", person: { deletedAt: null } },
+		select: {
+			personId: true,
+			person: { select: { birthdate: true, householdId: true } },
+		},
+	});
+	const personIds = new Set(members.map((m) => m.personId));
+	const kidHouseholds = members
+		.filter((m) => isProtectedMinor(m.person.birthdate, now))
+		.map((m) => m.person.householdId)
+		.filter((h): h is string => !!h);
+	if (kidHouseholds.length) {
+		const grownUps = await db.householdMember.findMany({
+			where: {
+				householdId: { in: kidHouseholds },
+				role: { in: ["head", "spouse", "adult"] },
+				person: { deletedAt: null },
+			},
+			select: { personId: true, person: { select: { birthdate: true } } },
+		});
+		for (const g of grownUps) {
+			if (!isProtectedMinor(g.person.birthdate, now)) personIds.add(g.personId);
+		}
+	}
+	const users = await db.user.findMany({
+		where: {
+			person: { id: { in: [...personIds] } },
+			deletedAt: null,
+			id: { not: authorUserId },
+			groupChatMutes: { none: { groupId } },
+		},
+		select: { id: true },
+	});
+	return users.map((u) => u.id);
+}
+
+export async function notifyChatMessage(
+	messageId: string,
+	sender?: PushSender | null,
+): Promise<{ sent: number }> {
+	const m = await db.groupMessage.findFirst({
+		where: { id: messageId, deletedAt: null, group: { deletedAt: null } },
+		select: {
+			groupId: true,
+			body: true,
+			authorUserId: true,
+			author: { select: { firstName: true, lastName: true } },
+			group: { select: { name: true } },
+		},
+	});
+	if (!m) return { sent: 0 };
+	const userIds = await chatRecipientUserIds(m.groupId, m.authorUserId);
+	const payload = chatPayload({
+		groupId: m.groupId,
+		groupName: m.group.name,
+		authorName:
+			`${m.author.firstName} ${m.author.lastName}`.trim() || "Someone",
+		body: m.body,
+	});
+	const { sent } =
+		sender === undefined
+			? await sendPushToUsers(userIds, payload)
+			: await sendPushToUsers(userIds, payload, sender);
+	return { sent };
+}

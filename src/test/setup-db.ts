@@ -24,6 +24,8 @@ const TABLES = [
 	"group_resources",
 	"group_message_reports",
 	"group_messages",
+	"group_chat_mutes",
+	"push_subscriptions",
 	"group_event_rsvps",
 	"group_events",
 	"group_tag_links",

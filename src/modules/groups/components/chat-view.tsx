@@ -3,6 +3,8 @@
 import { Flag, Megaphone, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { setChatMutedFormAction } from "@/modules/notifications/actions";
+import { NotificationsToggle } from "@/modules/notifications/components/notifications-toggle";
 import {
 	removeMessageFormAction,
 	reportMessageFormAction,
@@ -25,11 +27,14 @@ export function ChatView({
 	timezone,
 	now,
 	warm = false,
+	pushKey,
 }: {
 	chat: GroupChat;
 	timezone: string;
 	now: Date;
 	warm?: boolean;
+	/** VAPID public key, or null when notifications aren't set up. */
+	pushKey: string | null;
 }) {
 	const { access } = chat;
 	const card = warm
@@ -156,6 +161,32 @@ export function ChatView({
 					</ol>
 				)}
 			</section>
+			{access.oversight ? null : (
+				<section className={card} aria-label="Notifications">
+					<NotificationsToggle publicKey={pushKey} />
+					{pushKey ? (
+						<form
+							action={setChatMutedFormAction}
+							className="flex items-center gap-3 text-sm"
+						>
+							<input type="hidden" name="groupId" value={chat.groupId} />
+							<input
+								type="hidden"
+								name="muted"
+								value={chat.muted ? "false" : "true"}
+							/>
+							<span className="text-muted-foreground">
+								{chat.muted
+									? "This chat is muted — no notifications from it."
+									: "You'll get a notification for new messages here."}
+							</span>
+							<Button type="submit" size="sm" variant="outline">
+								{chat.muted ? "Unmute" : "Mute this chat"}
+							</Button>
+						</form>
+					) : null}
+				</section>
+			)}
 			{access.post ? (
 				<section className={card}>
 					<ChatComposer groupId={chat.groupId} />

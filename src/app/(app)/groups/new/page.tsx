@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
-import { EMPTY_GROUP, GroupForm } from "@/modules/groups/components/group-form";
+import { NewGroupForm } from "@/modules/groups/components/group-form";
 import { listGroupTypes } from "@/modules/groups/queries";
 
 export const metadata: Metadata = { title: "New group" };
@@ -23,10 +23,11 @@ export default async function NewGroupPage() {
 			</Link>
 			<h1 className="font-bold font-heading text-2xl">New group</h1>
 			<section className="rounded-3xl border border-border bg-card p-4">
-				<GroupForm initial={EMPTY_GROUP} types={types} />
+				<NewGroupForm types={types} />
 			</section>
 			<p className="text-muted-foreground text-sm">
-				After you create it you can add a picture, leaders and people.
+				Next you can add a picture, schedule, location, tags, leaders and
+				people.
 			</p>
 		</main>
 	);

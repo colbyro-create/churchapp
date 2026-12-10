@@ -302,7 +302,10 @@ async function seedSampleGroups(
 			groupTypeId: "seed-gtype-men",
 			name: "Contend Men",
 			description: "Men sharpening men. Breakfast, the Word and prayer.",
-			schedule: "Saturdays at 8 AM",
+			meetsEvery: "weekly" as const,
+			meetsDay: 6,
+			meetsStart: "08:00",
+			meetsEnd: "09:30",
 			location: "Fellowship Hall",
 			joinMode: "open" as const,
 			members: [
@@ -316,7 +319,10 @@ async function seedSampleGroups(
 			groupTypeId: "seed-gtype-small",
 			name: "Prayer Partners",
 			description: "We meet to pray for the church, the city and each other.",
-			schedule: "Wednesdays at 6:30 PM",
+			meetsEvery: "weekly" as const,
+			meetsDay: 3,
+			meetsStart: "18:30",
+			meetsEnd: "19:30",
 			location: "Prayer Room",
 			joinMode: "request" as const,
 			members: [
@@ -330,7 +336,10 @@ async function seedSampleGroups(
 			groupTypeId: "seed-gtype-youth",
 			name: "Youth Group",
 			description: "Grades 6–12. Games, worship and small groups.",
-			schedule: "Wednesdays at 7 PM",
+			meetsEvery: "weekly" as const,
+			meetsDay: 3,
+			meetsStart: "19:00",
+			meetsEnd: "20:30",
 			location: "Youth Room",
 			joinMode: "request" as const,
 			members: [
@@ -339,7 +348,32 @@ async function seedSampleGroups(
 			],
 			pending: [] as string[],
 		},
+		{
+			id: "seed-group-young-adults",
+			groupTypeId: "seed-gtype-small",
+			name: "Young Adult Small Group",
+			description: "For 18–30s. Dinner, a short study and real friends.",
+			meetsEvery: "weekly" as const,
+			meetsDay: 0,
+			meetsStart: "19:00",
+			meetsEnd: "20:00",
+			location: "Church",
+			address: "1280 Hospital Dr, Angleton, TX 77515",
+			joinMode: "request" as const,
+			contactEmail: "info@heartcitychurch.net",
+			members: [["seed-person-sarah", "leader"]],
+			pending: [] as string[],
+		},
 	];
+	const tag = await db.groupTag.upsert({
+		where: { id: "seed-gtag-young-adult" },
+		update: {},
+		create: {
+			id: "seed-gtag-young-adult",
+			category: "Stage of Life",
+			name: "Young Adult",
+		},
+	});
 	for (const g of groups) {
 		const { members, pending, ...data } = g;
 		await db.group.upsert({
@@ -347,6 +381,13 @@ async function seedSampleGroups(
 			update: {},
 			create: { ...data, campusId, createdByUserId: adminId },
 		});
+		if (g.id === "seed-group-young-adults") {
+			await db.groupTagLink.upsert({
+				where: { groupId_tagId: { groupId: g.id, tagId: tag.id } },
+				update: {},
+				create: { groupId: g.id, tagId: tag.id },
+			});
+		}
 		const rows = [
 			...members.map(([personId, role]) => ({
 				personId,

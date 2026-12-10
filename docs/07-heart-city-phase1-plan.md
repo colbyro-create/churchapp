@@ -520,3 +520,42 @@ The pastor felt the congregation app was too dark ("mainly black and blue") and 
 
 **Later (roadmap):** QR join, attendance, group events with RSVP, chat, dropped-attender report, Planning Center groups import.
 
+## 38. Group page tabs + every Planning Center group setting (Dec 10, 2026)
+
+The pastor asked for Planning Center's group layout and settings. This is the first of several PRs.
+
+**Leader app layout.** `/groups/[id]` now has a header (picture, name, schedule, type, Public/Link only/Private, Accepting members) and tabs on the left (`src/modules/groups/components/group-tabs.tsx`). On a phone the tabs become one row you can swipe. The tabs are **Members** (requests, roster, Add someone), **Settings** (`group.edit`) and **Reports → Overview** (member counts, joined in the last 30/90 days, left in the last 90 days, newest members; children are counted only for people allowed to see them). Events, Resources, Automations and Attendance show "Soon". The old `/groups/[id]/edit` redirects to Settings.
+
+**Settings cards** (each card saves on its own and shows "Saved"):
+- **Basic info:** name and type.
+- **Picture.**
+- **Description & public page:** description, group contact email, whether people outside the group see the leaders' names and the meeting schedule.
+- **Tags:** for example "Stage of Life: Young Adult". Tags are made under Groups → Tags (`group.manage`).
+- **When & where:** a meeting pattern (weekly / every other week / monthly, day, start and end) that reads like "Meets weekly on Sundays from 7–8 PM", plus optional extra words. Location is in person (place name + street address) or online (an https link).
+- **Joining & privacy:**
+  - how people join (Ask to join is recommended / Anyone can join / Not taking new people) and a message for when it's closed (100 characters);
+  - auto-close on a date (church calendar date) or once it has N people;
+  - an email alert to the leaders and the group contact when membership goes over N (sent once, only when Resend is on);
+  - who can find it: **Public** (in "Find a group"), **Link only** (not listed, anyone signed in with the link) or **Private** (only people in the group and leader-app viewers; a leader adds people);
+  - **member list private:** members don't see each other; leaders and staff still do.
+
+**Privacy rules.** People outside a group never see its street address or online link. They see the leaders and the schedule only when those are turned on.
+
+**Members app.**
+- "Find a group" has tag chips you can tap to filter.
+- A group page shows the schedule, the location (with a maps link for the address, or a "Join online" button), the contact email, tags, and the closed message when the group isn't taking people.
+- A group's own leader edits the description, when & where, and joining.
+
+**Data.** Additive migration `20261225000000_group_settings`:
+- new columns on `groups`;
+- new tables `group_tags` and `group_tag_links`, with RLS on;
+- groups that were hidden became `private`. `is_listed` is kept in sync (true means public).
+
+**No new permissions:** Settings use `group.edit`, tags use `group.manage` / `group.edit`. New audit entry: `group.tags_changed`.
+
+**Left out on purpose:**
+- Rich-text descriptions: plain text with line breaks is safer.
+- Planning Center's "let group leaders see the whole church database". Planning Center itself marks it "Not recommended", and it conflicts with least-privilege and the children's-data rules.
+
+**Next PRs:** group events (RSVPs, guests, reminder emails, meeting schedule defaults) and attendance (leader reminders, Attendance report); Resources (files and links); group chat; Automations.
+

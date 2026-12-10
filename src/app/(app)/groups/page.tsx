@@ -44,6 +44,9 @@ export default async function GroupsPage() {
 						<Button asChild variant="outline">
 							<Link href="/groups/types">Types</Link>
 						</Button>
+						<Button asChild variant="outline">
+							<Link href="/groups/tags">Tags</Link>
+						</Button>
 						<Button asChild>
 							<Link href="/groups/new">New group</Link>
 						</Button>
@@ -81,12 +84,18 @@ export default async function GroupsPage() {
 												{g.leaders.length
 													? ` · Led by ${g.leaders.join(", ")}`
 													: ""}
-												{g.schedule ? ` · ${g.schedule}` : ""}
+												{g.scheduleText ? ` · ${g.scheduleText}` : ""}
 											</span>
 										</span>
-										{!g.isListed ? (
+										{g.visibility !== "public" ? (
 											<span className="flex items-center gap-1 text-muted-foreground text-xs">
-												<EyeOff className="size-3.5" aria-hidden /> Hidden
+												<EyeOff className="size-3.5" aria-hidden />
+												{g.visibility === "link" ? "Link only" : "Private"}
+											</span>
+										) : null}
+										{!g.enrollment.open ? (
+											<span className="text-muted-foreground text-xs">
+												Closed
 											</span>
 										) : null}
 										{g.pendingCount > 0 ? (

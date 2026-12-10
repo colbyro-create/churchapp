@@ -10,6 +10,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
 import {
@@ -21,24 +22,32 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
+import { emailEnabled, sendEmail } from "@/lib/email/send";
+import { siteOrigin } from "@/lib/site-origin";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { familyFor } from "@/modules/registrations/family";
 import { loadGroupResource } from "./queries";
-import { joinOutcome } from "./rules";
+import { crossedAlert, enrollment, joinOutcome } from "./rules";
 import {
 	addMemberSchema,
+	availabilitySchema,
+	basicsSchema,
 	decideRequestSchema,
 	groupFormSchema,
 	groupIdSchema,
+	groupTagIdSchema,
+	groupTagSchema,
 	groupTypeSchema,
 	joinGroupSchema,
 	leaderGroupFormSchema,
 	leaveGroupSchema,
+	meetingSchema,
 	memberIdSchema,
+	promoteSchema,
+	setGroupTagsSchema,
 	setGroupTypeActiveSchema,
 	setRoleSchema,
-	updateGroupSchema,
 } from "./schema";
 
 async function requireGroup(groupId: string) {
@@ -60,6 +69,57 @@ async function assertTypeOk(groupTypeId: string | undefined) {
 	}
 }
 
+/** Today's date in the church's time zone, "YYYY-MM-DD". */
+async function churchToday(now: Date): Promise<string> {
+	const { timezone } = await getChurchPlace();
+	return now.toLocaleDateString("en-CA", { timeZone: timezone });
+}
+
+async function activeCount(groupId: string): Promise<number> {
+	return db.groupMember.count({
+		where: { groupId, status: "active", person: { deletedAt: null } },
+	});
+}
+
+/**
+ * After people are let in: email the group's leaders and contact when the
+ * group goes over its alert number. Sent after the response; never fails
+ * the action.
+ */
+async function alertIfOver(groupId: string, before: number) {
+	if (!emailEnabled()) return;
+	const g = await db.group.findUnique({
+		where: { id: groupId },
+		select: {
+			name: true,
+			alertAtCount: true,
+			contactEmail: true,
+			members: {
+				where: { role: "leader", status: "active" },
+				select: { person: { select: { email: true } } },
+			},
+		},
+	});
+	if (!g) return;
+	const after_ = await activeCount(groupId);
+	if (!crossedAlert(g.alertAtCount, before, after_)) return;
+	const to = new Set(
+		[g.contactEmail, ...g.members.map((m) => m.person.email)].filter(
+			(e): e is string => !!e,
+		),
+	);
+	const link = `${await siteOrigin()}/groups/${groupId}`;
+	for (const email of to) {
+		after(() =>
+			sendEmail({
+				to: email,
+				subject: `${g.name} now has ${after_} people`,
+				text: `${g.name} has gone over ${g.alertAtCount} people (now ${after_}).\n\nYou may want to close it to new people or start another group.\n\n${link}\n\n— Heart City Church`,
+			}),
+		);
+	}
+}
+
 // ─── Groups ────────────────────────────────────────────────────────────────
 
 export async function _createGroup(
@@ -76,10 +136,9 @@ export async function _createGroup(
 				name: f.name,
 				groupTypeId: f.groupTypeId ?? null,
 				description: f.description ?? null,
-				schedule: f.schedule ?? null,
-				location: f.location ?? null,
 				joinMode: f.joinMode,
-				isListed: f.isListed,
+				visibility: f.visibility,
+				isListed: f.visibility === "public",
 				campusId,
 				createdByUserId: user.id,
 			},
@@ -99,33 +158,88 @@ export async function _createGroup(
 	});
 }
 
-export async function _updateGroup(
+export type GroupSection = "basics" | "promote" | "meeting" | "availability";
+
+function meetingData(f: {
+	meetsEvery?: "weekly" | "biweekly" | "monthly";
+	meetsDay?: number;
+	meetsStart?: string;
+	meetsEnd?: string;
+	schedule?: string;
+	locationType: "physical" | "virtual";
+	location?: string;
+	address?: string;
+	virtualUrl?: string;
+}) {
+	return {
+		meetsEvery: f.meetsEvery ?? null,
+		meetsDay: f.meetsEvery ? (f.meetsDay ?? null) : null,
+		meetsStart: f.meetsStart ?? null,
+		meetsEnd: f.meetsStart ? (f.meetsEnd ?? null) : null,
+		schedule: f.schedule ?? null,
+		locationType: f.locationType,
+		location: f.location ?? null,
+		address: f.locationType === "physical" ? (f.address ?? null) : null,
+		virtualUrl: f.locationType === "virtual" ? (f.virtualUrl ?? null) : null,
+	};
+}
+
+/** Save one Settings section (leader app, group.edit). */
+export async function _updateGroupSection(
 	user: AppUser,
+	section: GroupSection,
 	input: unknown,
 ): Promise<void> {
-	const { id, ...f } = updateGroupSchema.parse(input);
-	requirePermission(user, "group.edit");
+	let id: string;
+	let data: Record<string, unknown>;
+	if (section === "basics") {
+		const f = basicsSchema.parse(input);
+		requirePermission(user, "group.edit");
+		await assertTypeOk(f.groupTypeId);
+		id = f.id;
+		data = { name: f.name, groupTypeId: f.groupTypeId ?? null };
+	} else if (section === "promote") {
+		const f = promoteSchema.parse(input);
+		requirePermission(user, "group.edit");
+		id = f.id;
+		data = {
+			description: f.description ?? null,
+			contactEmail: f.contactEmail ?? null,
+			showLeaders: f.showLeaders,
+			showSchedule: f.showSchedule,
+		};
+	} else if (section === "meeting") {
+		const f = meetingSchema.parse(input);
+		requirePermission(user, "group.edit");
+		id = f.id;
+		data = meetingData(f);
+	} else {
+		const f = availabilitySchema.parse(input);
+		requirePermission(user, "group.edit");
+		id = f.id;
+		data = {
+			joinMode: f.joinMode,
+			closedMessage: f.closedMessage ?? null,
+			autoCloseOn: f.autoCloseOn
+				? new Date(`${f.autoCloseOn}T00:00:00Z`)
+				: null,
+			closeAtCount: f.closeAtCount ?? null,
+			alertAtCount: f.alertAtCount ?? null,
+			visibility: f.visibility,
+			isListed: f.visibility === "public",
+			membersConfidential: f.membersConfidential,
+		};
+	}
 	await requireGroup(id);
-	await assertTypeOk(f.groupTypeId);
 	await db.$transaction(async (tx) => {
-		await tx.group.update({
-			where: { id },
-			data: {
-				name: f.name,
-				groupTypeId: f.groupTypeId ?? null,
-				description: f.description ?? null,
-				schedule: f.schedule ?? null,
-				location: f.location ?? null,
-				joinMode: f.joinMode,
-				isListed: f.isListed,
-			},
-		});
+		await tx.group.update({ where: { id }, data });
 		await audit(
 			{
 				actorUserId: user.id,
 				action: "group.updated",
 				entityType: "Group",
 				entityId: id,
+				metadata: { section },
 			},
 			tx,
 		);
@@ -145,9 +259,9 @@ export async function _updateGroupAsLeader(
 			where: { id },
 			data: {
 				description: f.description ?? null,
-				schedule: f.schedule ?? null,
-				location: f.location ?? null,
+				...meetingData(f),
 				joinMode: f.joinMode,
+				closedMessage: f.closedMessage ?? null,
 			},
 		});
 		await audit(
@@ -207,8 +321,24 @@ export async function _joinGroup(
 		familyPersonIds: family.map((f) => f.id),
 	});
 	const { group } = await requireGroup(groupId);
-	if (!group.isListed) throw new NotFoundError("Group", groupId);
-	const outcome = joinOutcome(group.joinMode);
+	// Private groups: people are added by a leader, never join themselves.
+	if (group.visibility === "private") throw new NotFoundError("Group", groupId);
+	const before = await activeCount(groupId);
+	const state = enrollment(
+		{
+			joinMode: group.joinMode,
+			autoCloseOn: group.autoCloseOn?.toISOString().slice(0, 10) ?? null,
+			closeAtCount: group.closeAtCount,
+		},
+		before,
+		await churchToday(today),
+	);
+	if (!state.open) {
+		throw new ConflictError(
+			group.closedMessage || "This group isn't taking new people right now.",
+		);
+	}
+	const outcome = joinOutcome(state.mode);
 	if (outcome === "refused") {
 		throw new ConflictError("This group isn't taking new people right now.");
 	}
@@ -247,6 +377,7 @@ export async function _joinGroup(
 			);
 		});
 	}
+	if (outcome === "active" && fresh.length) await alertIfOver(groupId, before);
 	return { status: outcome, added: fresh.length };
 }
 
@@ -310,6 +441,7 @@ export async function _decideRequest(
 	const { m, resource } = await loadMember(memberId);
 	requirePermission(user, "group.lead", resource);
 	if (m.status !== "pending") return;
+	const before = await activeCount(m.groupId);
 	await db.$transaction(async (tx) => {
 		if (approve) {
 			await tx.groupMember.update({
@@ -330,6 +462,7 @@ export async function _decideRequest(
 			tx,
 		);
 	});
+	if (approve) await alertIfOver(m.groupId, before);
 }
 
 export async function _removeGroupMember(
@@ -372,6 +505,7 @@ export async function _addGroupMember(
 	if (isProtectedMinor(person.birthdate, today)) {
 		requirePermission(user, "people.read_minors");
 	}
+	const before = await activeCount(groupId);
 	await db.$transaction(async (tx) => {
 		await tx.groupMember.upsert({
 			where: { groupId_personId: { groupId, personId } },
@@ -396,6 +530,7 @@ export async function _addGroupMember(
 			tx,
 		);
 	});
+	await alertIfOver(groupId, before);
 }
 
 export async function _setGroupRole(
@@ -455,6 +590,78 @@ export async function _setGroupTypeActive(
 	const { id, isActive } = setGroupTypeActiveSchema.parse(input);
 	requirePermission(user, "group.manage");
 	await db.groupType.update({ where: { id }, data: { isActive } });
+}
+
+// ─── Group tags ────────────────────────────────────────────────────────────
+
+/** Create a tag (group.manage). Same category + name twice is refused. */
+export async function _saveGroupTag(
+	user: AppUser,
+	input: unknown,
+): Promise<{ id: string }> {
+	const f = groupTagSchema.parse(input);
+	requirePermission(user, "group.manage");
+	const category = f.category ?? null;
+	const clash = await db.groupTag.findFirst({
+		where: {
+			category:
+				category === null ? null : { equals: category, mode: "insensitive" },
+			name: { equals: f.name, mode: "insensitive" },
+			...(f.id ? { NOT: { id: f.id } } : {}),
+		},
+		select: { id: true },
+	});
+	if (clash) throw new ConflictError("That tag already exists.");
+	if (f.id) {
+		await db.groupTag.update({
+			where: { id: f.id },
+			data: { category, name: f.name },
+		});
+		return { id: f.id };
+	}
+	return db.groupTag.create({
+		data: { category, name: f.name },
+		select: { id: true },
+	});
+}
+
+export async function _deleteGroupTag(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { tagId } = groupTagIdSchema.parse(input);
+	requirePermission(user, "group.manage");
+	await db.groupTag.deleteMany({ where: { id: tagId } });
+}
+
+/** Replace a group's tags (group.edit). */
+export async function _setGroupTags(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { groupId, tagIds } = setGroupTagsSchema.parse(input);
+	requirePermission(user, "group.edit");
+	await requireGroup(groupId);
+	const known = await db.groupTag.findMany({
+		where: { id: { in: tagIds } },
+		select: { id: true },
+	});
+	await db.$transaction(async (tx) => {
+		await tx.groupTagLink.deleteMany({ where: { groupId } });
+		await tx.groupTagLink.createMany({
+			data: known.map((t) => ({ groupId, tagId: t.id })),
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "group.tags_changed",
+				entityType: "Group",
+				entityId: groupId,
+				metadata: { tagIds: known.map((t) => t.id) },
+			},
+			tx,
+		);
+	});
 }
 
 // ─── Form wrappers ─────────────────────────────────────────────────────────
@@ -518,15 +725,21 @@ async function run(
 	);
 }
 
-function groupFields(formData: FormData) {
+function bool(formData: FormData, name: string): boolean {
+	return formData.get(name) === "on";
+}
+
+function meetingFields(formData: FormData) {
 	return {
-		name: str(formData, "name"),
-		groupTypeId: str(formData, "groupTypeId"),
-		description: str(formData, "description"),
+		meetsEvery: str(formData, "meetsEvery"),
+		meetsDay: str(formData, "meetsDay"),
+		meetsStart: str(formData, "meetsStart"),
+		meetsEnd: str(formData, "meetsEnd"),
 		schedule: str(formData, "schedule"),
+		locationType: str(formData, "locationType") || "physical",
 		location: str(formData, "location"),
-		joinMode: str(formData, "joinMode") || "request",
-		isListed: formData.get("isListed") === "on",
+		address: str(formData, "address"),
+		virtualUrl: str(formData, "virtualUrl"),
 	};
 }
 
@@ -537,27 +750,73 @@ export async function createGroupFormAction(
 	const user = await getCurrentUser();
 	let id: string;
 	try {
-		({ id } = await _createGroup(user, groupFields(formData)));
+		({ id } = await _createGroup(user, {
+			name: str(formData, "name"),
+			groupTypeId: str(formData, "groupTypeId"),
+			description: str(formData, "description"),
+			joinMode: str(formData, "joinMode") || "request",
+			visibility: str(formData, "visibility") || "public",
+		}));
 	} catch (err) {
 		return failure(err, prev);
 	}
 	refresh();
-	redirect(`/groups/${id}`);
+	redirect(`/groups/${id}/settings`);
 }
 
-export async function updateGroupFormAction(
-	prev: GroupFormState,
+export type SectionFormState = GroupFormState & { saved?: number };
+
+/** One Settings card. Stays on the page and says "Saved". */
+export async function saveGroupSectionFormAction(
+	prev: SectionFormState,
 	formData: FormData,
-): Promise<GroupFormState> {
+): Promise<SectionFormState> {
 	const user = await getCurrentUser();
+	const section = str(formData, "section") as GroupSection;
 	const id = str(formData, "id");
+	const input =
+		section === "basics"
+			? {
+					id,
+					name: str(formData, "name"),
+					groupTypeId: str(formData, "groupTypeId"),
+				}
+			: section === "promote"
+				? {
+						id,
+						description: str(formData, "description"),
+						contactEmail: str(formData, "contactEmail"),
+						showLeaders: bool(formData, "showLeaders"),
+						showSchedule: bool(formData, "showSchedule"),
+					}
+				: section === "meeting"
+					? { id, ...meetingFields(formData) }
+					: section === "availability"
+						? {
+								id,
+								joinMode: str(formData, "joinMode"),
+								closedMessage: str(formData, "closedMessage"),
+								autoCloseOn: bool(formData, "autoClose")
+									? str(formData, "autoCloseOn")
+									: "",
+								closeAtCount: bool(formData, "closeAt")
+									? str(formData, "closeAtCount")
+									: "",
+								alertAtCount: bool(formData, "alertAt")
+									? str(formData, "alertAtCount")
+									: "",
+								visibility: str(formData, "visibility"),
+								membersConfidential: bool(formData, "membersConfidential"),
+							}
+						: null;
+	if (!input) return { ...prev, error: "Unknown section." };
 	try {
-		await _updateGroup(user, { id, ...groupFields(formData) });
+		await _updateGroupSection(user, section, input);
 	} catch (err) {
 		return failure(err, prev);
 	}
 	refresh();
-	redirect(`/groups/${id}`);
+	return { attempt: prev.attempt + 1, saved: Date.now() };
 }
 
 export async function updateGroupAsLeaderFormAction(
@@ -570,9 +829,9 @@ export async function updateGroupAsLeaderFormAction(
 		await _updateGroupAsLeader(user, {
 			id,
 			description: str(formData, "description"),
-			schedule: str(formData, "schedule"),
-			location: str(formData, "location"),
+			...meetingFields(formData),
 			joinMode: str(formData, "joinMode"),
+			closedMessage: str(formData, "closedMessage"),
 		});
 	} catch (err) {
 		return failure(err, prev);
@@ -669,4 +928,41 @@ export async function setGroupTypeActiveFormAction(
 			isActive: str(formData, "isActive") === "true",
 		}),
 	);
+}
+
+export async function saveGroupTagFormAction(
+	formData: FormData,
+): Promise<void> {
+	await run(formData, "/groups/tags", (user) =>
+		_saveGroupTag(user, {
+			id: str(formData, "id"),
+			category: str(formData, "category"),
+			name: str(formData, "name"),
+		}),
+	);
+}
+
+export async function deleteGroupTagFormAction(
+	formData: FormData,
+): Promise<void> {
+	await run(formData, "/groups/tags", (user) =>
+		_deleteGroupTag(user, { tagId: str(formData, "tagId") }),
+	);
+}
+
+export async function setGroupTagsFormAction(
+	prev: SectionFormState,
+	formData: FormData,
+): Promise<SectionFormState> {
+	const user = await getCurrentUser();
+	try {
+		await _setGroupTags(user, {
+			groupId: str(formData, "groupId"),
+			tagIds: formData.getAll("tagId").map(String),
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	refresh();
+	return { attempt: prev.attempt + 1, saved: Date.now() };
 }

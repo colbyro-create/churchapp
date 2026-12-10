@@ -17,9 +17,11 @@ import {
 	_joinGroup,
 	_leaveGroup,
 	_removeGroupMember,
+	_saveGroupTag,
 	_setGroupRole,
-	_updateGroup,
+	_setGroupTags,
 	_updateGroupAsLeader,
+	_updateGroupSection,
 } from "../actions";
 import {
 	getGroupForLeaders,
@@ -63,7 +65,6 @@ async function makeGroup(over: Record<string, unknown> = {}) {
 	const { id } = await _createGroup(admin, {
 		name: "Tuesday Small Group",
 		joinMode: "request",
-		isListed: true,
 		...over,
 	});
 	return id;
@@ -99,19 +100,17 @@ describe("making and changing groups", () => {
 			}),
 		).toBe(1);
 		await expect(
-			_createGroup(member, { name: "X", joinMode: "open", isListed: true }),
+			_createGroup(member, { name: "X", joinMode: "open" }),
 		).rejects.toBeInstanceOf(ForbiddenError);
 		await expect(
 			_createGroup(leaderGrant("edit"), {
 				name: "X",
 				joinMode: "open",
-				isListed: true,
 			}),
 		).rejects.toBeInstanceOf(ForbiddenError);
 		await _createGroup(leaderGrant("manage"), {
 			name: "Y",
 			joinMode: "open",
-			isListed: true,
 		});
 	});
 
@@ -131,12 +130,7 @@ describe("making and changing groups", () => {
 		expect(g.schedule).toBe("Tuesdays at 7 PM");
 		expect(g.joinMode).toBe("open");
 		await expect(
-			_updateGroup(pat, {
-				id,
-				name: "Renamed",
-				joinMode: "open",
-				isListed: true,
-			}),
+			_updateGroupSection(pat, "basics", { id, name: "Renamed" }),
 		).rejects.toBeInstanceOf(ForbiddenError);
 		await expect(
 			_updateGroupAsLeader(member, { id, joinMode: "closed" }),
@@ -211,7 +205,7 @@ describe("joining", () => {
 				today,
 			),
 		).rejects.toBeInstanceOf(ConflictError);
-		const hidden = await makeGroup({ joinMode: "open", isListed: false });
+		const hidden = await makeGroup({ joinMode: "open", visibility: "private" });
 		await expect(
 			_joinGroup(
 				member,
@@ -306,7 +300,7 @@ describe("who sees the roster", () => {
 	});
 
 	it("hidden groups show only to people in them and to Groups viewers", async () => {
-		const id = await makeGroup({ isListed: false });
+		const id = await makeGroup({ visibility: "private" });
 		await _addGroupMember(
 			admin,
 			{ groupId: id, personId: "seed-person-mike" },
@@ -373,5 +367,164 @@ describe("running a group", () => {
 		expect(
 			await db.auditLog.count({ where: { action: "group.member_removed" } }),
 		).toBe(1);
+	});
+});
+
+describe("settings (docs/07 § 38)", () => {
+	it("each Settings card saves (group.edit) and is audited; leaders can't", async () => {
+		const id = await makeGroup();
+		await _updateGroupSection(leaderGrant("edit"), "meeting", {
+			id,
+			meetsEvery: "weekly",
+			meetsDay: "0",
+			meetsStart: "19:00",
+			meetsEnd: "20:00",
+			locationType: "physical",
+			location: "Church",
+			address: "1280 Hospital Dr, Angleton, TX",
+			virtualUrl: "https://example.com/x",
+		});
+		const g = await db.group.findUniqueOrThrow({ where: { id } });
+		expect(g.meetsDay).toBe(0);
+		expect(g.virtualUrl).toBeNull(); // in person → no link kept
+		const card = await getGroupForLeaders(admin, id, today);
+		expect(card?.scheduleText).toBe("Meets weekly on Sundays from 7–8 PM");
+		await expect(
+			_updateGroupSection(leaderGrant("view"), "promote", {
+				id,
+				showLeaders: true,
+				showSchedule: true,
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_updateGroupSection(admin, "meeting", {
+				id,
+				locationType: "virtual",
+				virtualUrl: "http://insecure.example",
+			}),
+		).rejects.toThrow();
+		expect(
+			await db.auditLog.count({
+				where: { action: "group.updated", entityId: id },
+			}),
+		).toBe(1);
+	});
+
+	it("auto-close date and size limit stop joining, with the custom message", async () => {
+		const id = await makeGroup({ joinMode: "open" });
+		await _updateGroupSection(admin, "availability", {
+			id,
+			joinMode: "open",
+			closeAtCount: "1",
+			closedMessage: "We're full — try Tuesdays!",
+			visibility: "public",
+			membersConfidential: false,
+		});
+		await _joinGroup(
+			member,
+			{ groupId: id, personIds: ["seed-person-member"] },
+			today,
+		);
+		await expect(
+			_joinGroup(mike, { groupId: id, personIds: ["seed-person-mike"] }, today),
+		).rejects.toThrow("We're full — try Tuesdays!");
+
+		const dated = await makeGroup({ joinMode: "open" });
+		await _updateGroupSection(admin, "availability", {
+			id: dated,
+			joinMode: "open",
+			autoCloseOn: "2026-12-10",
+			visibility: "public",
+			membersConfidential: false,
+		});
+		await expect(
+			_joinGroup(
+				mike,
+				{ groupId: dated, personIds: ["seed-person-mike"] },
+				today,
+			),
+		).rejects.toBeInstanceOf(ConflictError);
+		const before = new Date("2026-12-09T18:00:00Z");
+		await _joinGroup(
+			mike,
+			{ groupId: dated, personIds: ["seed-person-mike"] },
+			before,
+		);
+	});
+
+	it("link-only groups: not in the finder, but open with the link", async () => {
+		const id = await makeGroup({ joinMode: "open", visibility: "link" });
+		expect(await listFinderGroups(member)).toEqual([]);
+		expect(await getGroupForMember(member, id, today)).not.toBeNull();
+		await _joinGroup(
+			member,
+			{ groupId: id, personIds: ["seed-person-member"] },
+			today,
+		);
+	});
+
+	it("outsiders never see the address or link; private member lists stay private", async () => {
+		const id = await makeGroup({ joinMode: "open" });
+		await _updateGroupSection(admin, "meeting", {
+			id,
+			locationType: "physical",
+			location: "A home in Angleton",
+			address: "1 Secret Ln",
+		});
+		await _updateGroupSection(admin, "promote", {
+			id,
+			showLeaders: false,
+			showSchedule: true,
+		});
+		await _addGroupMember(
+			admin,
+			{ groupId: id, personId: "seed-person-pat", role: "leader" },
+			today,
+		);
+		const outside = await getGroupForMember(member, id, today);
+		expect(outside?.address).toBeNull();
+		expect(outside?.location).toBe("A home in Angleton");
+		expect(outside?.leaders).toEqual([]);
+		await _joinGroup(
+			member,
+			{ groupId: id, personIds: ["seed-person-member"] },
+			today,
+		);
+		const inside = await getGroupForMember(member, id, today);
+		expect(inside?.address).toBe("1 Secret Ln");
+		expect(inside?.roster?.length).toBe(2);
+
+		await _updateGroupSection(admin, "availability", {
+			id,
+			joinMode: "open",
+			visibility: "public",
+			membersConfidential: "on",
+		});
+		const hidden = await getGroupForMember(member, id, today);
+		expect(hidden?.roster).toBeNull();
+		expect(hidden?.rosterConfidential).toBe(true);
+		const asLeader = await getGroupForMember(pat, id, today);
+		expect(asLeader?.roster?.length).toBe(2);
+	});
+
+	it("tags: staff make them, editors apply them, the finder filters by them", async () => {
+		const id = await makeGroup();
+		const other = await makeGroup({ name: "Other" });
+		await expect(
+			_saveGroupTag(leaderGrant("edit"), { name: "Young Adult" }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		const { id: tagId } = await _saveGroupTag(admin, {
+			category: "Stage of Life",
+			name: "Young Adult",
+		});
+		await expect(
+			_saveGroupTag(admin, { category: "stage of life", name: "young adult" }),
+		).rejects.toBeInstanceOf(ConflictError);
+		await _setGroupTags(leaderGrant("edit"), { groupId: id, tagIds: [tagId] });
+		const found = await listFinderGroups(member, { tagId });
+		expect(found.map((g) => g.id)).toEqual([id]);
+		expect(found[0]?.tags[0]?.label).toBe("Stage of Life: Young Adult");
+		expect((await listFinderGroups(member)).length).toBe(2);
+		expect(other).toBeTruthy();
 	});
 });

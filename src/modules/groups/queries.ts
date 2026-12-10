@@ -6,6 +6,8 @@
 //   a roster are shown only to admins/staff and their own family.
 
 import "server-only";
+import type { Prisma } from "@prisma/client";
+import { cache } from "react";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import {
 	can,
@@ -13,10 +15,17 @@ import {
 	requirePermission,
 } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
+import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { displayName } from "@/modules/people/display";
 import { familyFor } from "@/modules/registrations/family";
-import { visibleRoster } from "./rules";
+import {
+	canSeeGroup,
+	type Enrollment,
+	enrollment,
+	scheduleText,
+	visibleRoster,
+} from "./rules";
 import type { JoinMode } from "./schema";
 
 // ─── Shared ────────────────────────────────────────────────────────────────
@@ -57,6 +66,11 @@ export async function loadGroupResource(groupId: string) {
 			name: true,
 			joinMode: true,
 			isListed: true,
+			visibility: true,
+			closedMessage: true,
+			autoCloseOn: true,
+			closeAtCount: true,
+			membersConfidential: true,
 			imageKey: true,
 			members: {
 				where: { status: "active", person: { deletedAt: null } },
@@ -74,20 +88,44 @@ export async function loadGroupResource(groupId: string) {
 	return { group, resource };
 }
 
+export type GroupTagChip = { id: string; label: string };
+
 export type GroupCard = {
 	id: string;
 	name: string;
 	typeId: string | null;
 	typeName: string | null;
 	description: string | null;
+	/** Free-text extra ("Starts Jan 12"). */
 	schedule: string | null;
+	/** "Meets weekly on Sundays from 7–8 PM" (pattern + extra). */
+	scheduleText: string | null;
+	meetsEvery: "weekly" | "biweekly" | "monthly" | null;
+	meetsDay: number | null;
+	meetsStart: string | null;
+	meetsEnd: string | null;
+	locationType: "physical" | "virtual";
 	location: string | null;
+	address: string | null;
+	virtualUrl: string | null;
 	imageKey: string | null;
 	joinMode: JoinMode;
+	visibility: "public" | "link" | "private";
 	isListed: boolean;
+	closedMessage: string | null;
+	autoCloseOn: string | null;
+	closeAtCount: number | null;
+	alertAtCount: number | null;
+	membersConfidential: boolean;
+	contactEmail: string | null;
+	showLeaders: boolean;
+	showSchedule: boolean;
+	/** Taking people right now (closed / past date / full taken into account). */
+	enrollment: Enrollment;
 	memberCount: number;
 	pendingCount: number;
 	leaders: string[];
+	tags: GroupTagChip[];
 };
 
 const cardSelect = {
@@ -95,40 +133,56 @@ const cardSelect = {
 	name: true,
 	description: true,
 	schedule: true,
+	meetsEvery: true,
+	meetsDay: true,
+	meetsStart: true,
+	meetsEnd: true,
+	locationType: true,
 	location: true,
+	address: true,
+	virtualUrl: true,
 	imageKey: true,
 	joinMode: true,
+	visibility: true,
 	isListed: true,
+	closedMessage: true,
+	autoCloseOn: true,
+	closeAtCount: true,
+	alertAtCount: true,
+	membersConfidential: true,
+	contactEmail: true,
+	showLeaders: true,
+	showSchedule: true,
 	groupType: { select: { id: true, name: true } },
+	tags: {
+		select: { tag: { select: { id: true, category: true, name: true } } },
+	},
 	members: {
 		where: { person: { deletedAt: null } },
 		select: {
+			personId: true,
 			status: true,
 			role: true,
 			person: { select: { firstName: true, nickname: true, lastName: true } },
 		},
 	},
-} as const;
+} satisfies Prisma.GroupSelect;
 
-type CardRow = {
-	id: string;
-	name: string;
-	description: string | null;
-	schedule: string | null;
-	location: string | null;
-	imageKey: string | null;
-	joinMode: JoinMode;
-	isListed: boolean;
-	groupType: { id: string; name: string } | null;
-	members: {
-		status: "active" | "pending";
-		role: "leader" | "member";
-		person: { firstName: string; nickname: string | null; lastName: string };
-	}[];
-};
+type CardRow = Prisma.GroupGetPayload<{ select: typeof cardSelect }>;
 
-function toCard(g: CardRow): GroupCard {
+export function tagLabel(t: { category: string | null; name: string }) {
+	return t.category ? `${t.category}: ${t.name}` : t.name;
+}
+
+/** Today in the church's time zone, "YYYY-MM-DD". */
+export async function churchTodayKey(now = new Date()): Promise<string> {
+	const { timezone } = await getChurchPlace();
+	return now.toLocaleDateString("en-CA", { timeZone: timezone });
+}
+
+function toCard(g: CardRow, todayKey: string): GroupCard {
 	const active = g.members.filter((m) => m.status === "active");
+	const autoCloseOn = g.autoCloseOn?.toISOString().slice(0, 10) ?? null;
 	return {
 		id: g.id,
 		name: g.name,
@@ -136,15 +190,40 @@ function toCard(g: CardRow): GroupCard {
 		typeName: g.groupType?.name ?? null,
 		description: g.description,
 		schedule: g.schedule,
+		scheduleText: scheduleText(g),
+		meetsEvery: g.meetsEvery,
+		meetsDay: g.meetsDay,
+		meetsStart: g.meetsStart,
+		meetsEnd: g.meetsEnd,
+		locationType: g.locationType,
 		location: g.location,
+		address: g.address,
+		virtualUrl: g.virtualUrl,
 		imageKey: g.imageKey,
 		joinMode: g.joinMode,
-		isListed: g.isListed,
+		visibility: g.visibility,
+		isListed: g.visibility === "public",
+		closedMessage: g.closedMessage,
+		autoCloseOn,
+		closeAtCount: g.closeAtCount,
+		alertAtCount: g.alertAtCount,
+		membersConfidential: g.membersConfidential,
+		contactEmail: g.contactEmail,
+		showLeaders: g.showLeaders,
+		showSchedule: g.showSchedule,
+		enrollment: enrollment(
+			{ joinMode: g.joinMode, autoCloseOn, closeAtCount: g.closeAtCount },
+			active.length,
+			todayKey,
+		),
 		memberCount: active.length,
 		pendingCount: g.members.length - active.length,
 		leaders: active
 			.filter((m) => m.role === "leader")
 			.map((m) => displayName(m.person)),
+		tags: g.tags
+			.map((t) => ({ id: t.tag.id, label: tagLabel(t.tag) }))
+			.sort((a, b) => a.label.localeCompare(b.label)),
 	};
 }
 
@@ -159,7 +238,8 @@ export async function listGroupsForLeaders(
 		orderBy: { name: "asc" },
 		select: cardSelect,
 	});
-	return rows.map(toCard);
+	const todayKey = await churchTodayKey();
+	return rows.map((r) => toCard(r, todayKey));
 }
 
 export type RosterRow = {
@@ -267,7 +347,7 @@ export async function getGroupForLeaders(
 		viewer,
 	);
 	return {
-		...toCard(row),
+		...toCard(row, await churchTodayKey(today)),
 		members: members.shown,
 		requests: requests.shown,
 		hiddenChildren: members.hiddenChildren,
@@ -295,29 +375,81 @@ function statusFor(
 	return m.role === "leader" ? "leader" : "member";
 }
 
-const finderSelect = {
-	...cardSelect,
-	members: {
-		where: { person: { deletedAt: null } },
-		select: {
-			personId: true,
-			status: true,
-			role: true,
-			person: { select: { firstName: true, nickname: true, lastName: true } },
-		},
-	},
-} as const;
+const finderSelect = cardSelect;
 
-/** Listed groups for "Find a group", with this person's own status. */
-export async function listFinderGroups(user: AppUser): Promise<FinderGroup[]> {
+/**
+ * What someone outside a group may see: no street address, online link or
+ * (when the leader turned them off) leaders and schedule.
+ */
+function forOutsider(card: GroupCard): GroupCard {
+	return {
+		...card,
+		address: null,
+		virtualUrl: null,
+		leaders: card.showLeaders ? card.leaders : [],
+		scheduleText: card.showSchedule ? card.scheduleText : null,
+		schedule: card.showSchedule ? card.schedule : null,
+	};
+}
+
+/** Public groups for "Find a group", with this person's own status. */
+export async function listFinderGroups(
+	user: AppUser,
+	opts: { tagId?: string } = {},
+): Promise<FinderGroup[]> {
 	const rows = await db.group.findMany({
-		where: { deletedAt: null, isListed: true },
+		where: {
+			deletedAt: null,
+			visibility: "public",
+			...(opts.tagId ? { tags: { some: { tagId: opts.tagId } } } : {}),
+		},
 		orderBy: { name: "asc" },
 		select: finderSelect,
 	});
-	return rows.map((g) => ({
-		...toCard(g),
-		myStatus: statusFor(g.members, user.personId),
+	const todayKey = await churchTodayKey();
+	return rows.map((g) => {
+		const myStatus = statusFor(g.members, user.personId);
+		const card = toCard(g, todayKey);
+		return { ...(myStatus ? card : forOutsider(card)), myStatus };
+	});
+}
+
+/** Tags used by at least one public group (finder filter chips). */
+export async function listFinderTags(): Promise<GroupTagChip[]> {
+	const tags = await db.groupTag.findMany({
+		where: {
+			links: { some: { group: { deletedAt: null, visibility: "public" } } },
+		},
+		orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
+		select: { id: true, category: true, name: true },
+	});
+	return tags.map((t) => ({ id: t.id, label: tagLabel(t) }));
+}
+
+export type GroupTagRow = {
+	id: string;
+	category: string | null;
+	name: string;
+	groupCount: number;
+};
+
+/** Every tag, for Groups → Tags and the Settings picker. */
+export async function listGroupTags(user: AppUser): Promise<GroupTagRow[]> {
+	requirePermission(user, "group.view");
+	const tags = await db.groupTag.findMany({
+		orderBy: [{ category: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
+		select: {
+			id: true,
+			category: true,
+			name: true,
+			_count: { select: { links: { where: { group: { deletedAt: null } } } } },
+		},
+	});
+	return tags.map((t) => ({
+		id: t.id,
+		category: t.category,
+		name: t.name,
+		groupCount: t._count.links,
 	}));
 }
 
@@ -332,8 +464,9 @@ export async function listMyGroups(user: AppUser): Promise<FinderGroup[]> {
 		orderBy: { name: "asc" },
 		select: finderSelect,
 	});
+	const todayKey = await churchTodayKey();
 	return rows.map((g) => ({
-		...toCard(g),
+		...toCard(g, todayKey),
 		myStatus: statusFor(g.members, user.personId),
 	}));
 }
@@ -352,6 +485,8 @@ export type MemberGroupView = GroupCard & {
 	family: FamilyJoinState[];
 	/** Shown only to active members (and leaders/staff). */
 	roster: RosterRow[] | null;
+	/** The leader made the member list private (you're in, but can't see it). */
+	rosterConfidential: boolean;
 	hiddenChildren: number;
 	/** This person runs this group (approve requests, edit details). */
 	canLead: boolean;
@@ -376,10 +511,21 @@ export async function getGroupForMember(
 	});
 	const { family, ids } = await viewerFamily(user, today);
 	const familyInGroup = row.members.some((m) => ids.has(m.personId));
-	if (!row.isListed && !familyInGroup && !can(user, "group.view")) return null;
+	if (
+		!canSeeGroup(row.visibility, {
+			familyInGroup,
+			leaderViewer: can(user, "group.view"),
+		})
+	) {
+		return null;
+	}
 
 	const canLead = can(user, "group.lead", loaded.resource);
-	const seesRoster = can(user, "group.roster", loaded.resource);
+	const inRoster = can(user, "group.roster", loaded.resource);
+	// Confidential: only the group's leaders and staff see the list.
+	const rosterConfidential =
+		row.membersConfidential && inRoster && !canLead && !can(user, "group.view");
+	const seesRoster = inRoster && !rosterConfidential;
 	const viewer = {
 		seesMinors: can(user, "people.read_minors"),
 		familyPersonIds: ids,
@@ -398,9 +544,17 @@ export async function getGroupForMember(
 			)
 		: { shown: [], hiddenChildren: 0 };
 
+	const myStatus = statusFor(row.members, user.personId);
+	const card = toCard(row, await churchTodayKey(today));
+	const insider =
+		row.members.some((m) => m.status === "active" && ids.has(m.personId)) ||
+		inRoster ||
+		canLead ||
+		can(user, "group.view");
 	return {
-		...toCard(row),
-		myStatus: statusFor(row.members, user.personId),
+		...(insider ? card : forOutsider(card)),
+		myStatus,
+		rosterConfidential,
 		family: family.map((f) => ({
 			personId: f.id,
 			name: f.name,
@@ -448,4 +602,75 @@ export async function searchPeopleForGroup(
 	return rows
 		.filter((p) => seeMinors || !isProtectedMinor(p.birthdate, today))
 		.map((p) => ({ id: p.id, name: displayName(p) }));
+}
+
+/** Same as getGroupForLeaders, shared by a group's layout and tab page. */
+export const loadLeaderGroup = cache(
+	(user: AppUser, groupId: string): Promise<GroupDetail | null> =>
+		getGroupForLeaders(user, groupId),
+);
+
+export type GroupOverview = {
+	members: number;
+	leaders: number;
+	asking: number;
+	/** Null when this viewer may not see children. */
+	children: number | null;
+	joined30: number;
+	joined90: number;
+	left90: number;
+	/** Newest members first (children only when the viewer may see them). */
+	recent: { name: string; joinedAt: Date }[];
+};
+
+/** Group → Overview (leader app): simple counts, no names of who left. */
+export async function getGroupOverview(
+	user: AppUser,
+	groupId: string,
+	now = new Date(),
+): Promise<GroupOverview | null> {
+	const g = await loadLeaderGroup(user, groupId);
+	if (!g) return null;
+	const day = 24 * 3600 * 1000;
+	const since30 = new Date(now.getTime() - 30 * day);
+	const since90 = new Date(now.getTime() - 90 * day);
+	const [rows, left90] = await Promise.all([
+		db.groupMember.findMany({
+			where: { groupId, status: "active", person: { deletedAt: null } },
+			select: {
+				joinedAt: true,
+				createdAt: true,
+				person: { select: { birthdate: true } },
+			},
+		}),
+		db.auditLog.count({
+			where: {
+				entityType: "Group",
+				entityId: groupId,
+				action: { in: ["group.left", "group.member_removed"] },
+				createdAt: { gte: since90 },
+			},
+		}),
+	]);
+	const joined = (r: (typeof rows)[number]) => r.joinedAt ?? r.createdAt;
+	const children = rows.filter((r) =>
+		isProtectedMinor(r.person.birthdate, now),
+	).length;
+	return {
+		members: rows.length,
+		leaders: g.members.filter((m) => m.role === "leader").length,
+		asking: g.pendingCount,
+		children: can(user, "people.read_minors") ? children : null,
+		joined30: rows.filter((r) => joined(r) >= since30).length,
+		joined90: rows.filter((r) => joined(r) >= since90).length,
+		left90,
+		recent: [...g.members]
+			.sort(
+				(a, b) =>
+					(b.joinedAt ?? b.createdAt).getTime() -
+					(a.joinedAt ?? a.createdAt).getTime(),
+			)
+			.slice(0, 5)
+			.map((m) => ({ name: m.name, joinedAt: m.joinedAt ?? m.createdAt })),
+	};
 }

@@ -40,6 +40,12 @@ export const updateServiceTypeSchema = serviceTypeSchema.extend({ id });
 
 export const setActiveSchema = z.object({ id, active: z.boolean() });
 
+/** Teams that serve at a type (docs/07 § 60); empty = every team. */
+export const typeTeamsSchema = z.object({
+	serviceTypeId: id,
+	teamIds: z.array(id).max(100),
+});
+
 export const createTemplateSchema = z.object({ serviceTypeId: id, name });
 
 export const templateFromPlanSchema = z.object({ planId: id, name });

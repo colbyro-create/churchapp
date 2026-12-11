@@ -19,6 +19,19 @@ export function Msg({ msg }: { msg?: string }) {
 	);
 }
 
+/** A green "done" note, e.g. after Fill open spots. */
+export function Done({ msg }: { msg?: string }) {
+	if (!msg) return null;
+	return (
+		<p
+			role="status"
+			className="rounded-xl bg-emerald-50 p-3 text-emerald-900 text-sm dark:bg-emerald-950 dark:text-emerald-100"
+		>
+			{msg}
+		</p>
+	);
+}
+
 export function Field({
 	label,
 	htmlFor,

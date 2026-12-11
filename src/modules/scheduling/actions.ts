@@ -24,10 +24,16 @@ import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { churchTodayKey } from "@/modules/groups/queries";
-import { _respondToAssignment } from "@/modules/service-planning/assignments/actions";
+import {
+	_assignPerson,
+	_respondToAssignment,
+	_unassignPerson,
+} from "@/modules/service-planning/assignments/actions";
 import { openCount } from "@/modules/service-planning/plan-rules";
 import { slugify } from "@/modules/sharing/ics";
 import { candidateFacts, replacementChoices, teamMode } from "./coverage";
+import { checkPicks } from "./fill";
+import { fillFactsFor } from "./matrix";
 import {
 	claimedLater,
 	declineAlertLater,
@@ -40,6 +46,8 @@ import {
 	addPositionSchema,
 	claimSpotSchema,
 	createTeamSchema,
+	fillSchema,
+	frequencySchema,
 	removeBlockoutSchema,
 	renamePositionSchema,
 	renameTeamSchema,
@@ -222,6 +230,73 @@ export async function _removeVolunteer(user: AppUser, input: unknown) {
 		where: { teamPositionId: positionId, personId },
 	});
 	return { positionId, personId };
+}
+
+/** How often someone wants to serve (docs/07 § 60). Schedulers set it here;
+ * volunteers set their own in the members app. */
+export async function _setServingFrequency(user: AppUser, input: unknown) {
+	requirePermission(user, "serviceplan.assign");
+	const v = frequencySchema.parse(input);
+	await visiblePerson(user, v.personId);
+	await db.servingPreference.upsert({
+		where: { personId: v.personId },
+		update: { maxPerMonth: v.maxPerMonth },
+		create: { personId: v.personId, maxPerMonth: v.maxPerMonth },
+	});
+	return { personId: v.personId, maxPerMonth: v.maxPerMonth };
+}
+
+// ─── Fill open spots (docs/07 § 60) ────────────────────────────────────────
+
+/**
+ * Schedules the picks the leader kept from the "Fill open spots" preview.
+ * Every pick is checked again (still open, on the roster, an adult, not
+ * blocked out, free that day, under their monthly limit); the rest are
+ * skipped. Each person gets the usual "you're scheduled" email + push.
+ */
+export async function _fillOpenSpots(user: AppUser, input: unknown) {
+	requirePermission(user, "serviceplan.assign");
+	const v = fillSchema.parse(input);
+	const planIds = [...new Set(v.planIds)].sort();
+	const picks = v.picks.filter((p) => planIds.includes(p.planId));
+	const ids = await db.$transaction(
+		async (tx) => {
+			await tx.$queryRaw`SELECT id FROM service_plans WHERE id = ANY(${planIds}) ORDER BY id FOR UPDATE`;
+			const ok = checkPicks(await fillFactsFor(planIds), picks);
+			const out: string[] = [];
+			for (const p of ok) {
+				const row = await tx.servicePlanAssignment.create({
+					data: {
+						planId: p.planId,
+						teamPositionId: p.positionId,
+						personId: p.personId,
+						status: "unconfirmed",
+					},
+					select: { id: true },
+				});
+				out.push(row.id);
+				await audit(
+					{
+						actorUserId: user.id,
+						action: "serviceplan.assignment_created",
+						entityType: "ServicePlanAssignment",
+						entityId: row.id,
+						metadata: {
+							planId: p.planId,
+							teamPositionId: p.positionId,
+							personId: p.personId,
+							via: "fill",
+						},
+					},
+					tx,
+				);
+			}
+			return out;
+		},
+		{ timeout: 30000 },
+	);
+	for (const id of ids) scheduledLater(id);
+	return { created: ids.length, skipped: picks.length - ids.length };
 }
 
 // ─── Blockouts ─────────────────────────────────────────────────────────────
@@ -568,6 +643,68 @@ export async function addVolunteerFormAction(formData: FormData) {
 			positionId: str(formData, "positionId"),
 			personId: str(formData, "personId"),
 		}),
+	);
+}
+
+export async function setServingFrequencyFormAction(formData: FormData) {
+	const raw = str(formData, "maxPerMonth");
+	return run(formData, "/services/teams", (u) =>
+		_setServingFrequency(u, {
+			personId: str(formData, "personId"),
+			maxPerMonth: raw ? Number(raw) : null,
+		}),
+	);
+}
+
+/** Schedule someone from a matrix box, then come back to the matrix. */
+export async function matrixAssignFormAction(formData: FormData) {
+	return run(formData, "/services/schedule", (u) =>
+		_assignPerson(u, {
+			planId: str(formData, "planId"),
+			teamPositionId: str(formData, "positionId"),
+			personId: str(formData, "personId"),
+		}),
+	);
+}
+
+/** Take someone off from a matrix box. */
+export async function matrixUnassignFormAction(formData: FormData) {
+	return run(formData, "/services/schedule", (u) =>
+		_unassignPerson(u, { id: str(formData, "id") }),
+	);
+}
+
+export async function fillOpenSpotsFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const to = back(formData, "/services/schedule");
+	const picks = formData
+		.getAll("pick")
+		.filter((x): x is string => typeof x === "string")
+		.map((x) => {
+			const [planId = "", positionId = "", personId = ""] = x.split(":");
+			return { planId, positionId, personId };
+		});
+	const planIds = formData
+		.getAll("plan")
+		.filter((x): x is string => typeof x === "string");
+	let msg: string;
+	let key = "msg";
+	try {
+		const r = await _fillOpenSpots(user, { planIds, picks });
+		if (r.created > 0) key = "done";
+		msg =
+			r.created === 0
+				? "Nobody was scheduled — those spots changed. Try again."
+				: `Scheduled ${r.created} ${r.created === 1 ? "person" : "people"}.${r.skipped ? ` ${r.skipped} skipped because things changed.` : ""}`;
+	} catch (err) {
+		const e = toActionError(err);
+		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+		msg = e.error.issues?.[0]?.message ?? e.error.message;
+	}
+	revalidatePath("/services", "layout");
+	revalidatePath("/my/serving", "layout");
+	redirect(
+		`${to}${to.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(msg)}`,
 	);
 }
 

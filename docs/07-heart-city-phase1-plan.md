@@ -1138,3 +1138,31 @@ The pastor asked for Services to work the way Planning Center's Services does (s
 **Schema:** migration `20270112000000_service_types_templates`. Item kinds gain `header` and `media`. New tables `service_types`, `plan_templates`, `plan_template_items`, `plan_template_needs` and `service_plan_needs`, all with RLS on. `service_plans.service_type_id/series_title`. The only non-additive change is replacing the (plan, position) unique index with (plan, position, person), approved by the pastor. No new `person_id` columns.
 
 **Code:** `src/modules/service-planning/` — pure `plan-rules.ts` (lengths, start times, needs), `plans-schema.ts`, `plans-actions.ts`, `plans-queries.ts`, `components/plan-ui.tsx` and `print-button.tsx`. Tests: `__tests__/plan-rules.test.ts`, `plans.integration.test.ts`; the scheduling tests were updated for several people per position.
+
+## 60. Services, part 2: teams per service type, how often, the matrix and "Fill open spots" (Dec 11, 2026)
+
+**Teams per service type** (`service_type_teams`): on a service type's new **Teams** tab, tick the teams that serve there (`servicetype.manage`, audited `servicetype.teams_changed`). With nothing ticked, every team shows (how it worked before). Plans, templates' "People needed" and the matrix then only show those teams' positions. A position someone is already on, or one with a number set on that plan, still shows.
+
+**How often someone serves** (`serving_preferences.max_per_month`, no row = no limit). Schedulers set it at the bottom of a team's page: **How often each person serves** (No limit, Once a month, Up to 2/3/4 times a month). It uses `serviceplan.assign`, the same as the roster. Volunteers set their own in part 3. When scheduling, a person at their limit shows "asked for 2× a month (has 2)" next to their name. "Fill open spots" never goes past it. A merge keeps the kept record's setting.
+
+**The matrix** (`/services/schedule`):
+- Service type pills (All services, Sunday Service, …) and a month with ‹ › arrows.
+- **Choose services** picks any services from the next three months (up to 16) instead of a whole month.
+- Positions go down the side, grouped by team; services go across. Positions needed on none of them are left out.
+- **Tap a box** to see who's there (with ×) and pick someone from that position's team. Warnings appear next to each name: blocked out, serving elsewhere that day, declined, monthly limit. "Open the plan" lets you pick anyone.
+- The address keeps the view (`?type=&month=&plan=`), so after each change you land back on the same matrix.
+
+**Fill open spots** (`/services/schedule/fill`): suggests someone for every open box in the services on screen. People must be on that position's team. Nobody is suggested who:
+- is 18 or under (leaders schedule youth by hand);
+- is blocked out;
+- is already serving that church day;
+- has a row at that spot (even declined);
+- is at their monthly limit.
+
+Whoever has served least that month goes first, then by name. The leader sees the list grouped by service and can untick anyone. **Schedule N people** checks every pick again under a lock on the plans (things may have changed) and creates the spots. Each pick is audited `serviceplan.assignment_created` (metadata `via: "fill"`), and each person gets the usual email + app notification. Spots nobody can fill are listed under "Still open after this."
+
+**Permissions:** no new perms. Type teams use `servicetype.manage`; frequency, the matrix and fill use `serviceplan.assign`. Children's names stay hidden in the matrix unless the viewer has `people.read_minors`.
+
+**Schema:** migration `20270113000000_service_type_teams_frequency` (additive): `service_type_teams` (service type + team) and `serving_preferences` (`person_id` primary key → handled in `merge.ts`), both with RLS on.
+
+**Code:** `src/modules/scheduling/` — pure `fill.ts` (`planFill`, `checkPicks`, frequency labels) and `matrix-params.ts`, `matrix.ts` (`teamIdsForType`, `getScheduleMatrix`, `getFillPreview`), actions `_setServingFrequency`, `_fillOpenSpots`, matrix assign/unassign wrappers; `_setServiceTypeTeams` in `service-planning/plans-actions.ts`. Tests: `__tests__/fill.test.ts`, `fill.integration.test.ts`. **Next (part 3):** members sign up to serve (leader approves), set how often and blockouts, and accept/decline easily in the members app.

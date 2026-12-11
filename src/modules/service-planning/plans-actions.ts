@@ -33,6 +33,7 @@ import {
 	templateFromPlanSchema,
 	templateItemSchema,
 	templateNeedSchema,
+	typeTeamsSchema,
 	updateServiceTypeSchema,
 	updateTemplateItemSchema,
 } from "./plans-schema";
@@ -105,6 +106,43 @@ export async function _setServiceTypeActive(user: AppUser, input: unknown) {
 		entityId: v.id,
 	});
 	return { id: v.id };
+}
+
+/** Which teams serve at a service type (docs/07 § 60). */
+export async function _setServiceTypeTeams(user: AppUser, input: unknown) {
+	requirePermission(user, "servicetype.manage");
+	const v = typeTeamsSchema.parse(input);
+	const type = await db.serviceType.findUnique({
+		where: { id: v.serviceTypeId },
+		select: { id: true },
+	});
+	if (!type) throw new NotFoundError("ServiceType", v.serviceTypeId);
+	const ids = [...new Set(v.teamIds)];
+	const found = await db.ministry.count({ where: { id: { in: ids } } });
+	if (found !== ids.length) {
+		throw new ValidationError("Pick teams from the list.", [
+			{ path: ["teamIds"], message: "Pick teams from the list." },
+		]);
+	}
+	await db.$transaction(async (tx) => {
+		await tx.serviceTypeTeam.deleteMany({ where: { serviceTypeId: type.id } });
+		if (ids.length) {
+			await tx.serviceTypeTeam.createMany({
+				data: ids.map((ministryId) => ({ serviceTypeId: type.id, ministryId })),
+			});
+		}
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "servicetype.teams_changed",
+				entityType: "ServiceType",
+				entityId: type.id,
+				metadata: { teamIds: ids },
+			},
+			tx,
+		);
+	});
+	return { id: type.id, count: ids.length };
 }
 
 // ─── Templates ─────────────────────────────────────────────────────────────
@@ -479,6 +517,16 @@ export async function setServiceTypeActiveFormAction(formData: FormData) {
 		_setServiceTypeActive(user, {
 			id,
 			active: str(formData, "active") === "true",
+		}),
+	);
+}
+
+export async function setServiceTypeTeamsFormAction(formData: FormData) {
+	const id = str(formData, "id");
+	await run(formData, `/services/types/${id}?tab=teams`, (user) =>
+		_setServiceTypeTeams(user, {
+			serviceTypeId: id,
+			teamIds: formData.getAll("team").filter((x) => typeof x === "string"),
 		}),
 	);
 }

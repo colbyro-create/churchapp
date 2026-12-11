@@ -45,3 +45,17 @@ export const replacementSchema = z.object({
 	replacementPersonId: id.optional(),
 });
 export const claimSpotSchema = z.object({ planId: id, positionId: id });
+
+/** How often someone wants to serve (docs/07 § 60); null = no limit. */
+export const frequencySchema = z.object({
+	personId: id,
+	maxPerMonth: z.number().int().min(1).max(8).nullable(),
+});
+
+/** "Fill open spots": the picks the leader kept ticked. */
+export const fillSchema = z.object({
+	planIds: z.array(id).min(1).max(16),
+	picks: z
+		.array(z.object({ planId: id, positionId: id, personId: id }))
+		.max(300),
+});

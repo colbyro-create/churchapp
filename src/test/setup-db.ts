@@ -49,6 +49,8 @@ const TABLES = [
 	"saved_lists",
 	"tags",
 	"service_plan_needs",
+	"service_type_teams",
+	"serving_preferences",
 	"plan_template_needs",
 	"plan_template_items",
 	"plan_templates",

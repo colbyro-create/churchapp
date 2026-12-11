@@ -15,6 +15,7 @@ import {
 } from "@/modules/calendar/grid";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { positionInType, teamIdsForType } from "@/modules/scheduling/matrix";
 import type { ItemKind } from "./plan-rules";
 
 export type ServiceTypeRow = {
@@ -233,19 +234,29 @@ export async function getServiceType(
 export type NeedRow = { id: string; name: string; needed: number };
 
 /** Active positions grouped by team, with a needs map applied (default 1). */
-async function positionsWithNeeds(needs: ReadonlyMap<string, number>) {
-	const positions = await db.teamPosition.findMany({
-		where: { isActive: true },
-		orderBy: { name: "asc" },
-		select: {
-			id: true,
-			name: true,
-			defaultMinistry: { select: { name: true, isActive: true } },
-		},
-	});
+async function positionsWithNeeds(
+	needs: ReadonlyMap<string, number>,
+	serviceTypeId: string,
+) {
+	const [positions, typeTeams] = await Promise.all([
+		db.teamPosition.findMany({
+			where: { isActive: true },
+			orderBy: { name: "asc" },
+			select: {
+				id: true,
+				name: true,
+				defaultMinistryId: true,
+				defaultMinistry: { select: { name: true, isActive: true } },
+			},
+		}),
+		teamIdsForType(serviceTypeId),
+	]);
 	const teams = new Map<string, NeedRow[]>();
 	for (const p of positions) {
 		if (p.defaultMinistry && !p.defaultMinistry.isActive) continue;
+		// Only the teams this service type uses (docs/07 § 60).
+		if (!positionInType(typeTeams, p.defaultMinistryId) && !needs.has(p.id))
+			continue;
 		const team = p.defaultMinistry?.name ?? "Other positions";
 		const list = teams.get(team) ?? [];
 		list.push({ id: p.id, name: p.name, needed: needs.get(p.id) ?? 1 });
@@ -311,6 +322,7 @@ export async function getTemplate(
 		items: t.items,
 		teams: await positionsWithNeeds(
 			new Map(t.needs.map((n) => [n.teamPositionId, n.needed])),
+			t.serviceType.id,
 		),
 	};
 }
@@ -434,4 +446,30 @@ export async function getPrintTeams(
 				people,
 			})),
 		}));
+}
+
+/** Every active team, ticked when it serves at this type (docs/07 § 60). */
+export async function listTypeTeams(user: AppUser, serviceTypeId: string) {
+	requirePermission(user, "serviceplan.read");
+	const [teams, chosen] = await Promise.all([
+		db.ministry.findMany({
+			where: { isActive: true },
+			orderBy: { name: "asc" },
+			select: {
+				id: true,
+				name: true,
+				_count: { select: { teamPositions: { where: { isActive: true } } } },
+			},
+		}),
+		teamIdsForType(serviceTypeId),
+	]);
+	return {
+		allTeams: chosen === null,
+		teams: teams.map((t) => ({
+			id: t.id,
+			name: t.name,
+			positionCount: t._count.teamPositions,
+			chosen: chosen?.has(t.id) ?? false,
+		})),
+	};
 }

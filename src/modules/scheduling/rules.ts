@@ -61,6 +61,9 @@ export type CandidateFacts = {
 	recentCount: number;
 	/** They already said no to this position on this plan. */
 	declinedHere: boolean;
+	/** Their "up to N a month" (docs/07 § 60) and spots that month so far. */
+	maxPerMonth?: number | null;
+	monthCount?: number;
 };
 
 /** Short warnings next to a name while scheduling (most serious first). */
@@ -75,7 +78,13 @@ export function scheduleWarnings(f: CandidateFacts): string[] {
 				: `serving another service (${s.positionName})`,
 		);
 	}
-	if (f.recentCount >= BUSY_COUNT) {
+	if (
+		f.maxPerMonth != null &&
+		f.monthCount != null &&
+		f.monthCount >= f.maxPerMonth
+	) {
+		out.push(`asked for ${f.maxPerMonth}× a month (has ${f.monthCount})`);
+	} else if (f.recentCount >= BUSY_COUNT) {
 		out.push(`served ${f.recentCount}× in 4 weeks`);
 	}
 	return out;

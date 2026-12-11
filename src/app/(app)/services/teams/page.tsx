@@ -13,6 +13,7 @@ import {
 	setTeamActiveFormAction,
 } from "@/modules/scheduling/actions";
 import { listTeams } from "@/modules/scheduling/queries";
+import { countPendingServeRequests } from "@/modules/scheduling/requests-queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Serve teams" };
@@ -26,7 +27,10 @@ export default async function TeamsPage({
 	const canManage = can(user, "team.manage");
 	if (!canManage && !can(user, "serviceplan.assign")) notFound();
 	const { msg } = await searchParams;
-	const teams = await listTeams(user);
+	const [teams, pending] = await Promise.all([
+		listTeams(user),
+		countPendingServeRequests(user),
+	]);
 	const active = teams.filter((t) => t.isActive);
 	const archived = teams.filter((t) => !t.isActive);
 	return (
@@ -46,6 +50,26 @@ export default async function TeamsPage({
 					and they'll be listed first when you schedule.
 				</p>
 			</div>
+			{pending ? (
+				<Link
+					href="/services/teams/requests"
+					className="flex items-center justify-between gap-3 rounded-3xl border border-primary/40 bg-primary/5 px-4 py-3 font-medium text-sm hover:bg-primary/10"
+				>
+					<span>
+						{pending === 1
+							? "1 person is asking to join a team"
+							: `${pending} people are asking to join a team`}
+					</span>
+					<span aria-hidden="true">→</span>
+				</Link>
+			) : (
+				<Link
+					href="/services/teams/requests"
+					className="text-muted-foreground text-sm hover:underline"
+				>
+					Requests to join →
+				</Link>
+			)}
 			{msg ? (
 				<p
 					role="alert"

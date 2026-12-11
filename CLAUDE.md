@@ -201,6 +201,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Services part 2 (§ 60):** `service_type_teams` (type's Teams tab; none ticked = every team; filters plans, templates, matrix), `serving_preferences.max_per_month` (team page "How often"; warns + caps fill), matrix `/services/schedule` (`?type=&month=&plan=`, tap a box to schedule), `/services/schedule/fill` preview → `_fillOpenSpots` (re-checked under plan locks, adults only); pure `scheduling/fill.ts`, `matrix-params.ts`, `matrix.ts`; no new perms. See docs/07 § 60.
 
+**Services part 3 (§ 61):** `serve_requests` + `ministries.accepts_requests`; members ask to join a team at `/my/serving/join` (adults only, ≤ 5 waiting), schedulers approve at `/services/teams/requests` (approve → roster); `/my/serving/preferences` (own how often); Accept all on Serving; `requests-actions.ts`, `requests-queries.ts`, pure `request-rules.ts`; new perm `serve.self`. **Services complete.** See docs/07 § 61.
+
 **Speed (§ 40):** `getCurrentUser()` + `getChurchPlace()` cached per request (React `cache()`); proxy gate uses `getSession()` (not authorization — `getCurrentUser()` still verifies with `getUser()` and redirects unverified sessions to `/sign-in`); `loading.tsx` placeholders (`page-loading.tsx`).
 
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.

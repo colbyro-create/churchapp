@@ -283,6 +283,7 @@ model Person {
   servePositions         PositionVolunteer[]
   blockouts              Blockout[]
   servingPreference      ServingPreference?
+  serveRequests          ServeRequest[]
   prayerRequests         PrayerRequest[]
 
   @@index([campusId])
@@ -392,6 +393,8 @@ model Ministry {
   declineMode      DeclineMode @default(leader) @map("decline_mode")
   /// Sign-up sheets: team members may take open spots themselves.
   signupsOn        Boolean     @default(false) @map("signups_on")
+  /// Shown in the members app so people can ask to join (docs/07 § 61).
+  acceptsRequests  Boolean     @default(true) @map("accepts_requests")
   createdAt        DateTime    @default(now()) @map("created_at")
   updatedAt        DateTime    @updatedAt @map("updated_at")
 
@@ -400,6 +403,7 @@ model Ministry {
   subMinistries  Ministry[]     @relation("MinistryHierarchy")
   teamPositions  TeamPosition[]
   serviceTypes   ServiceTypeTeam[]
+  serveRequests  ServeRequest[]
 
   @@index([campusId])
   @@index([parentMinistryId])
@@ -419,6 +423,7 @@ model TeamPosition {
   defaultMinistry Ministry?               @relation(fields: [defaultMinistryId], references: [id])
   assignments     ServicePlanAssignment[]
   volunteers      PositionVolunteer[]
+  serveRequests   ServeRequest[]
   planNeeds       ServicePlanNeed[]
   templateNeeds   PlanTemplateNeed[]
 
@@ -661,6 +666,36 @@ model ServiceTypeTeam {
   @@id([serviceTypeId, ministryId])
   @@index([ministryId])
   @@map("service_type_teams")
+}
+
+enum ServeRequestStatus {
+  pending
+  approved
+  declined
+  withdrawn
+}
+
+/// Someone asking to join a serve team position from the members app
+/// (docs/07 § 61). A scheduler approves (adds them to the roster) or declines.
+model ServeRequest {
+  id              String             @id @default(cuid())
+  personId        String             @map("person_id")
+  ministryId      String             @map("ministry_id")
+  teamPositionId  String             @map("team_position_id")
+  note            String?
+  status          ServeRequestStatus @default(pending)
+  decidedByUserId String?            @map("decided_by_user_id")
+  decidedAt       DateTime?          @map("decided_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+
+  person       Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  ministry     Ministry     @relation(fields: [ministryId], references: [id], onDelete: Cascade)
+  teamPosition TeamPosition @relation(fields: [teamPositionId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([personId])
+  @@index([teamPositionId])
+  @@map("serve_requests")
 }
 
 /// How often someone wants to serve (docs/07 § 60). No row = no limit.

@@ -97,6 +97,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": "scoped",
+		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": true,
 		"prayer.read": true,
@@ -167,6 +168,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": "scoped",
 		"blockout.edit": true,
 		"assignment.claim": "scoped",
+		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": true,
 		"prayer.read": true,
@@ -237,6 +239,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": false,
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": false,
 		"prayer.read": false,
@@ -307,6 +310,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": "scoped",
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": "scoped",
 		"prayer.read": "scoped",
@@ -377,6 +381,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": false,
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": "scoped",
 		"prayer.read": "scoped",
@@ -447,6 +452,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": false,
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": false,
 		"prayer.read": false,
@@ -502,7 +508,12 @@ describe("scoped cells deny with no resource and no grants", () => {
 		][]) {
 			// assignment.claim depends on the account, not a resource: its own
 			// describe below covers it.
-			if (expected !== "scoped" || permission === "assignment.claim") continue;
+			if (
+				expected !== "scoped" ||
+				permission === "assignment.claim" ||
+				permission === "serve.self"
+			)
+				continue;
 			it(`${role} ${permission}`, () => {
 				expect(can(fixtureUser(role, { grants: {} }), permission)).toBe(false);
 			});
@@ -1118,6 +1129,22 @@ describe("assignment.claim — anyone with a church record", () => {
 	] as AppRole[])("%s", (role) => {
 		expect(can(fixtureUser(role), "assignment.claim")).toBe(true);
 		expect(can(fixtureUser(role, { personId: null }), "assignment.claim")).toBe(
+			false,
+		);
+	});
+});
+
+describe("serve.self — ask to join a team, set how often (docs/07 § 61)", () => {
+	it.each([
+		"admin",
+		"staff",
+		"planner",
+		"leader",
+		"volunteer",
+		"member",
+	] as AppRole[])("%s", (role) => {
+		expect(can(fixtureUser(role), "serve.self")).toBe(true);
+		expect(can(fixtureUser(role, { personId: null }), "serve.self")).toBe(
 			false,
 		);
 	});

@@ -1166,3 +1166,43 @@ Whoever has served least that month goes first, then by name. The leader sees th
 **Schema:** migration `20270113000000_service_type_teams_frequency` (additive): `service_type_teams` (service type + team) and `serving_preferences` (`person_id` primary key → handled in `merge.ts`), both with RLS on.
 
 **Code:** `src/modules/scheduling/` — pure `fill.ts` (`planFill`, `checkPicks`, frequency labels) and `matrix-params.ts`, `matrix.ts` (`teamIdsForType`, `getScheduleMatrix`, `getFillPreview`), actions `_setServingFrequency`, `_fillOpenSpots`, matrix assign/unassign wrappers; `_setServiceTypeTeams` in `service-planning/plans-actions.ts`. Tests: `__tests__/fill.test.ts`, `fill.integration.test.ts`. **Next (part 3):** members sign up to serve (leader approves), set how often and blockouts, and accept/decline easily in the members app.
+
+## 61. Services, part 3: asking to serve, how often, and Accept all in the members app (Dec 11, 2026)
+
+**Asking to join a team** (`serve_requests`). In the members app: **Serving → Join a serve team** (`/my/serving/join`). It lists every active team that lets people ask, with its positions. Each position shows one of:
+- "You're on this team";
+- "Waiting for a leader", with **Withdraw my request**;
+- **I'd like to serve here**, which opens an optional note (up to 500 characters) and **Send request**.
+
+Rules:
+- Only adults with a record can ask. Children see "Signing up in the app is for adults…", and leaders add them by hand.
+- Asking twice for the same position keeps one request.
+- Someone already on the roster can't ask.
+- One person can have at most 5 requests waiting.
+- Each request is audited `serve.requested`.
+
+Everyone who schedules (`serviceplan.assign`) gets an email and an app notification, except the person who asked.
+
+**Approving** (`/services/teams/requests`, linked from Serve teams and the Services ⚙ menu with a count). Each card shows the person, the position and team, their note, the teams they already serve on, and their email. **Approve** adds them to that position's roster, so they're listed first when you schedule. **Decline** changes nothing else. Either way the person gets a kind email and an app notification, and the decision is audited (`serve.request_approved` / `serve.request_declined`). A request can only be decided once. Children's requests can't exist, and are hidden anyway from anyone without `people.read_minors`.
+
+**Per-team setting:** "Let people ask to join" on a team's page (`ministries.accepts_requests`, on by default). When it's off, the team doesn't show in the members app and asking is refused.
+
+**How often I serve** (`/my/serving/preferences`): As often as needed, Once a month, or Up to 2/3/4 times a month. It's the same `serving_preferences` row schedulers set in part 2, so the scheduling warnings and "Fill open spots" respect it.
+
+**Easy accept/decline:** when more than one spot is waiting for a reply, **Accept all N** on the Serving tab confirms every upcoming unconfirmed spot at once. Each spot goes through the normal reply (`assignment.respond`), so leaders are told as usual. Declining still goes one spot at a time, through the team's "can't serve" setting (§ 48). Blockouts are unchanged (§ 47) and sit right below "How often I serve".
+
+**Permissions:** new `serve.self` (every role, only with a linked record): ask, withdraw, and set your own "how often". Approving uses `serviceplan.assign`.
+
+**Schema:** migration `20270114000000_serve_requests` (additive):
+- `serve_requests` (person, team, position, note, status pending/approved/declined/withdrawn, who decided and when), with RLS on;
+- `ministries.accepts_requests`.
+
+`person_id` is handled in `merge.ts`.
+
+**Code:** `src/modules/scheduling/`:
+- pure `request-rules.ts` (join state, messages);
+- `requests-actions.ts` (`_requestToServe`, `_withdrawServeRequest`, `_decideServeRequest`, `_setMyServingFrequency`, `_acceptAllMine`);
+- `requests-queries.ts` (`getMyServeOverview`, `listPendingServeRequests`, `countPendingServeRequests`);
+- alerts in `notify.ts`.
+
+Members-app notices are in `congregation/components/notices.tsx`. Tests: `__tests__/request-rules.test.ts`, `requests.integration.test.ts`. **Services complete.**

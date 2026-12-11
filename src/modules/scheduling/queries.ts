@@ -91,6 +91,7 @@ export type TeamDetail = {
 	isActive: boolean;
 	declineMode: DeclineMode;
 	signupsOn: boolean;
+	acceptsRequests: boolean;
 	positions: {
 		id: string;
 		name: string;
@@ -118,6 +119,7 @@ export async function getTeam(
 				isActive: true,
 				declineMode: true,
 				signupsOn: true,
+				acceptsRequests: true,
 				teamPositions: {
 					orderBy: [{ isActive: "desc" }, { name: "asc" }],
 					select: {
@@ -158,6 +160,7 @@ export async function getTeam(
 		isActive: team.isActive,
 		declineMode: team.declineMode,
 		signupsOn: team.signupsOn,
+		acceptsRequests: team.acceptsRequests,
 		positions: team.teamPositions.map((p) => ({
 			id: p.id,
 			name: p.name,

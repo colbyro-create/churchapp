@@ -51,6 +51,7 @@ const TABLES = [
 	"service_plan_needs",
 	"service_type_teams",
 	"serving_preferences",
+	"serve_requests",
 	"plan_template_needs",
 	"plan_template_items",
 	"plan_templates",

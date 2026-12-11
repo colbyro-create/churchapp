@@ -5,6 +5,7 @@ import {
 	CalendarClock,
 	CalendarDays,
 	ClipboardList,
+	HandHeart,
 	Music,
 	Ticket,
 	UserPlus,
@@ -25,6 +26,7 @@ import {
 	listUpcomingAnniversaries,
 	listUpcomingBirthdays,
 } from "@/modules/dashboard/queries";
+import { countNewPrayerRequests } from "@/modules/prayer/queries";
 import { listRegistrations } from "@/modules/registrations/queries";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
@@ -73,6 +75,7 @@ export default async function HomePage() {
 	const seesPlans = leader && can(user, "serviceplan.read");
 	const seesStats = leader && can(user, "people.stats");
 	const approves = leader && can(user, "event.approve");
+	const readsPrayer = can(user, "prayer.manage");
 
 	const [
 		myAssignments,
@@ -83,6 +86,7 @@ export default async function HomePage() {
 		stats,
 		pendingApprovals,
 		signups,
+		newPrayers,
 	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
@@ -92,6 +96,7 @@ export default async function HomePage() {
 		seesStats ? getPeopleStats(user, { today: now }) : null,
 		approves ? listPendingApprovals(user, now) : null,
 		listRegistrations(user, now),
+		readsPrayer ? countNewPrayerRequests(user) : null,
 	]);
 	// Open sign-ups, plus any your family is in (even once closed).
 	const homeSignups = signups.filter((r) => r.window.open || r.mineCount > 0);
@@ -421,6 +426,28 @@ export default async function HomePage() {
 								+{homeSignups.length - 4} more
 							</p>
 						) : null}
+					</DashboardCard>
+				) : null}
+
+				{newPrayers !== null ? (
+					<DashboardCard
+						title="Prayer requests"
+						icon={HandHeart}
+						tone="plum"
+						href="/prayer"
+						updatedLabel={updated}
+					>
+						{newPrayers === 0 ? (
+							<EmptyState>No new prayer requests.</EmptyState>
+						) : (
+							<p>
+								<span className="font-bold font-heading text-3xl">
+									{newPrayers}
+								</span>{" "}
+								new {newPrayers === 1 ? "request" : "requests"} from the members
+								app.
+							</p>
+						)}
 					</DashboardCard>
 				) : null}
 

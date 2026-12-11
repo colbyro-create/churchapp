@@ -5,7 +5,7 @@ import "server-only";
 import { audit } from "@/lib/audit/log";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
-import { loadChatAccess } from "./chat-access";
+import { isAdultWithRecord, loadChatAccess } from "./chat-access";
 import { type ChatAccess, canRemoveMessage } from "./chat-rules";
 
 export type ChatMessageRow = {
@@ -25,6 +25,8 @@ export type ChatMessageRow = {
 export type GroupChat = {
 	groupId: string;
 	groupName: string;
+	/** The church-wide prayer group (docs/07 § 49). */
+	churchWide: boolean;
 	access: ChatAccess;
 	messages: ChatMessageRow[];
 	/** This user muted app notifications for this chat. */
@@ -40,7 +42,7 @@ export async function getGroupChat(
 ): Promise<GroupChat | { groupName: string; access: ChatAccess } | null> {
 	const loaded = await loadChatAccess(user, groupId, now);
 	if (!loaded) return null;
-	const { access, groupName } = loaded;
+	const { access, groupName, churchWide } = loaded;
 	if (!access.read) return { groupName, access };
 	// One log entry per staff visit: the page refreshes itself every 15 s,
 	// so skip if this person was logged reading this chat in the last 30 min.
@@ -85,6 +87,7 @@ export async function getGroupChat(
 	return {
 		groupId,
 		groupName,
+		churchWide,
 		access,
 		muted,
 		messages: rows.reverse().map((m) => {
@@ -106,4 +109,64 @@ export async function getGroupChat(
 			};
 		}),
 	};
+}
+
+export type ChurchChatCard = {
+	groupId: string;
+	name: string;
+	description: string | null;
+	/** Newest first, at most two, removed messages left out. */
+	recent: { id: string; authorName: string; body: string; createdAt: Date }[];
+};
+
+/**
+ * Church-wide chats (the prayer group, docs/07 § 49) for the members Home:
+ * adults with a church record only — children never see them.
+ */
+export async function listChurchChats(
+	user: AppUser,
+	now = new Date(),
+): Promise<ChurchChatCard[]> {
+	if (!(await isAdultWithRecord(user.personId, now))) return [];
+	const groups = await db.group.findMany({
+		where: { everyone: true, deletedAt: null },
+		orderBy: { createdAt: "asc" },
+		select: {
+			id: true,
+			name: true,
+			description: true,
+			messages: {
+				where: { deletedAt: null },
+				orderBy: { createdAt: "desc" },
+				take: 2,
+				select: {
+					id: true,
+					body: true,
+					createdAt: true,
+					author: { select: { firstName: true, lastName: true } },
+				},
+			},
+		},
+	});
+	return groups.map((g) => ({
+		groupId: g.id,
+		name: g.name,
+		description: g.description,
+		recent: g.messages.map((m) => ({
+			id: m.id,
+			authorName:
+				`${m.author.firstName} ${m.author.lastName}`.trim() || "Someone",
+			body: m.body,
+			createdAt: m.createdAt,
+		})),
+	}));
+}
+
+/** Is this the church-wide prayer group (or another `everyone` group)? */
+export async function isChurchWideGroup(groupId: string): Promise<boolean> {
+	const g = await db.group.findFirst({
+		where: { id: groupId, deletedAt: null },
+		select: { everyone: true },
+	});
+	return !!g?.everyone;
 }

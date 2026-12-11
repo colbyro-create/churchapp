@@ -1,12 +1,14 @@
-// Congregation app shell (docs/07 § 33, § 35): always warm and light
-// (.hc-warm), header + tabs Home, Giving, Media, Events, Serving. Installs as
-// its own home-screen app ("Heart City", teal icon).
+// Congregation app shell (docs/07 § 33, § 35, § 49): warm and light, or
+// near-black when the phone is in dark mode (.hc-warm follows the phone);
+// header + tabs Home, Groups, Serving, Giving. Installs as its own
+// home-screen app ("Heart City", teal icon).
 
 import type { Metadata, Viewport } from "next";
+import { CongregationHeader } from "@/components/shell/congregation-header";
 import { CongregationNav } from "@/components/shell/congregation-nav";
-import { ShellHeader } from "@/components/shell/shell-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isMfaEnforced } from "@/lib/auth/mfa";
+import { countMyAlerts } from "@/modules/congregation/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,12 @@ export const metadata: Metadata = {
 	icons: { apple: "/icons/my-180.png" },
 };
 
-export const viewport: Viewport = { themeColor: "#f5efe6" };
+export const viewport: Viewport = {
+	themeColor: [
+		{ media: "(prefers-color-scheme: light)", color: "#ffffff" },
+		{ media: "(prefers-color-scheme: dark)", color: "#000000" },
+	],
+};
 
 function initialsFor(first: string, last: string, email: string): string {
 	const fromName = `${first.trim()[0] ?? ""}${last.trim()[0] ?? ""}`;
@@ -35,10 +42,11 @@ export default async function CongregationLayout({
 }) {
 	const user = await getCurrentUser();
 	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
+	const alertCount = await countMyAlerts(user);
 	return (
 		<div className="hc-warm flex min-h-dvh flex-col">
-			<ShellHeader
-				app="congregation"
+			<CongregationHeader
+				alertCount={alertCount}
 				user={{
 					initials: initialsFor(user.firstName, user.lastName, user.email),
 					name,

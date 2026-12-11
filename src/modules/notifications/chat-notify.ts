@@ -1,7 +1,8 @@
 // Who hears about a new group chat message (docs/07 § 42–43): the group's
 // active members and leaders, plus the grown-ups in the household of any
 // member who's 18 or under — minus the author and anyone who muted the
-// chat. Staff reading for oversight are not notified.
+// chat. Staff reading for oversight are not notified. For a church-wide
+// group (the prayer group, docs/07 § 49): every adult with a church record.
 
 import "server-only";
 import { db } from "@/lib/db";
@@ -14,6 +15,24 @@ export async function chatRecipientUserIds(
 	authorUserId: string,
 	now = new Date(),
 ): Promise<string[]> {
+	const group = await db.group.findUnique({
+		where: { id: groupId },
+		select: { everyone: true },
+	});
+	if (group?.everyone) {
+		const users = await db.user.findMany({
+			where: {
+				deletedAt: null,
+				id: { not: authorUserId },
+				person: { deletedAt: null },
+				groupChatMutes: { none: { groupId } },
+			},
+			select: { id: true, person: { select: { birthdate: true } } },
+		});
+		return users
+			.filter((u) => u.person && !isProtectedMinor(u.person.birthdate, now))
+			.map((u) => u.id);
+	}
 	const members = await db.groupMember.findMany({
 		where: { groupId, status: "active", person: { deletedAt: null } },
 		select: {

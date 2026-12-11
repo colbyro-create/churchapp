@@ -28,7 +28,7 @@ export default async function MyGroupResourcesPage({
 		<main className="flex flex-col gap-6">
 			<Link
 				href={`/my/groups/${g.id}`}
-				className="font-semibold text-hc-teal-dark text-sm hover:underline"
+				className="font-semibold text-hc-accent text-sm hover:underline"
 			>
 				← {g.name}
 			</Link>

@@ -1,10 +1,10 @@
 "use client";
 
-// Congregation app menu (docs/07 § 36): a round Menu button in the header
-// opens a full-screen menu like heartcitychurch.net's — big links to every
+// Congregation app menu (docs/07 § 36, § 49): a round Menu button at the
+// top left of the header opens a full-screen menu — big links to every
 // part of the app, then profile, family, Watch live, directions, the
-// website and sign out. The slim bottom bar keeps the five main tabs one tap
-// away; this holds everything else.
+// website and sign out. The bottom bar keeps Home, Groups, Serving and Giving
+// one tap away; this holds everything else.
 
 import {
 	ArrowLeftRight,
@@ -27,16 +27,17 @@ import { HcMark } from "@/components/brand/hc-mark";
 import { signOutAction } from "@/modules/auth/actions";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { YOUTUBE } from "@/modules/media/links";
-import { isCongregationTabActive } from "./nav-config";
+import { isCongregationMenuActive } from "./nav-config";
 import type { ShellUser } from "./shell-header";
 
 const BIG_LINKS = [
 	{ href: "/my", label: "Home" },
-	{ href: "/my/giving", label: "Giving" },
-	{ href: "/my/media", label: "Media" },
 	{ href: "/my/events", label: "Events" },
-	{ href: "/my/serving", label: "Serving" },
+	{ href: "/my/media", label: "Sermons" },
 	{ href: "/my/groups", label: "Groups" },
+	{ href: "/my/serving", label: "Serving" },
+	{ href: "/my/giving", label: "Giving" },
+	{ href: "/my/prayer", label: "Prayer" },
 ] as const;
 
 const DIRECTIONS = `https://maps.apple.com/?q=${encodeURIComponent(`${CHURCH_INFO.address}, TX`)}`;
@@ -66,12 +67,7 @@ export function CongregationMenu({ user }: { user: ShellUser }) {
 		};
 	}, [open]);
 
-	const inGroups = pathname.startsWith("/my/groups");
-	const active = (href: string) => {
-		if (href === "/my/groups") return inGroups;
-		if (href === "/my/events" && inGroups) return false;
-		return isCongregationTabActive(href, pathname);
-	};
+	const active = (href: string) => isCongregationMenuActive(href, pathname);
 
 	const sheet = (
 		<div
@@ -108,7 +104,7 @@ export function CongregationMenu({ user }: { user: ShellUser }) {
 									href={href}
 									aria-current={on ? "page" : undefined}
 									className={`group flex items-center gap-3 py-2 font-extrabold font-heading text-4xl tracking-tight transition-colors ${
-										on ? "text-hc-coral" : "hover:text-hc-teal-dark"
+										on ? "text-hc-coral" : "hover:text-hc-accent"
 									}`}
 								>
 									{label}
@@ -193,13 +189,9 @@ export function CongregationMenu({ user }: { user: ShellUser }) {
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				aria-label="Open menu"
-				className="flex items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-3.5 font-bold font-heading text-sm shadow-sm transition-colors hover:bg-accent"
+				className="flex size-12 items-center justify-center rounded-full bg-card ring-1 ring-border transition-colors hover:bg-accent"
 			>
-				<Menu className="size-4.5" aria-hidden="true" />
-				Menu
-				<span className="flex size-8 items-center justify-center rounded-full bg-hc-teal font-semibold text-white text-xs">
-					{user.initials}
-				</span>
+				<Menu className="size-5.5" aria-hidden="true" />
 			</button>
 			{open && mounted ? createPortal(sheet, document.body) : null}
 		</>
@@ -221,7 +213,7 @@ function Pill({
 		"flex h-12 items-center gap-2.5 rounded-full bg-card px-4 font-semibold shadow-sm ring-1 ring-border transition hover:bg-accent";
 	const body = (
 		<>
-			<Icon className="size-4 shrink-0 text-hc-teal-dark" aria-hidden="true" />
+			<Icon className="size-4 shrink-0 text-hc-accent" aria-hidden="true" />
 			<span className="truncate">{children}</span>
 		</>
 	);

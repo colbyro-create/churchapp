@@ -5,7 +5,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { signedImageUrls } from "@/lib/storage/image-url";
+import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
 import { Section } from "@/modules/congregation/components/ui";
+import { listChurchChats } from "@/modules/groups/chat-queries";
 import { MemberGroupCard } from "@/modules/groups/components/member-ui";
 import {
 	type FinderGroup,
@@ -35,10 +37,11 @@ export default async function MyGroupsPage({
 }) {
 	const { tag } = await searchParams;
 	const user = await getCurrentUser();
-	const [mine, finder, tags] = await Promise.all([
+	const [mine, finder, tags, chats] = await Promise.all([
 		listMyGroups(user),
 		listFinderGroups(user, { tagId: tag }),
 		listFinderTags(),
+		listChurchChats(user),
 	]);
 	const activeTag = tags.find((t) => t.id === tag) ?? null;
 	const mineIds = new Set(mine.map((g) => g.id));
@@ -52,7 +55,7 @@ export default async function MyGroupsPage({
 	return (
 		<main className="flex flex-col gap-7">
 			<header>
-				<p className="font-bold font-heading text-hc-teal-dark text-xs uppercase tracking-[0.2em]">
+				<p className="font-bold font-heading text-hc-accent text-xs uppercase tracking-[0.2em]">
 					Find your people
 				</p>
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
@@ -62,6 +65,10 @@ export default async function MyGroupsPage({
 					Life is better together.
 				</p>
 			</header>
+
+			{!activeTag
+				? chats.map((c) => <ChurchChatCard key={c.groupId} chat={c} />)
+				: null}
 
 			{mine.length > 0 && !activeTag ? (
 				<Section title="My groups">

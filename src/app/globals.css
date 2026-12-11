@@ -2,8 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Dark mode, except inside the always-warm congregation app (.hc-warm). */
-@custom-variant dark (&:is(.dark *):not(:is(.hc-warm, .hc-warm *)));
+/* Dark mode. Leader app: the .dark class (account menu toggle). Members app
+   (.hc-warm): follows the phone's light/dark setting instead. */
+@custom-variant dark {
+	&:is(.dark *):not(:is(.hc-warm, .hc-warm *)) {
+		@slot;
+	}
+	@media (prefers-color-scheme: dark) {
+		&:is(.hc-warm *) {
+			@slot;
+		}
+	}
+}
 
 @theme inline {
 	--color-background: var(--background);
@@ -22,6 +32,8 @@
 	--color-hc-ink: #0d1416;
 	--color-hc-sage: #6e9f6b;
 	--color-hc-plum: #8a5a9e;
+	/* Teal for text/icons: dark teal on light surfaces, bright teal on dark. */
+	--color-hc-accent: var(--hc-accent);
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -61,6 +73,7 @@
 }
 
 :root {
+	--hc-accent: #016e82;
 	/* Light theme — warm Sand surfaces, Deep Water text, dark teal actions */
 	--background: #f7f1e8;
 	--foreground: #0b2e36;
@@ -98,6 +111,7 @@
 
 .dark {
 	/* Dark theme (default) — Deep Water, like the printed calendars */
+	--hc-accent: #5cc6d8;
 	--background: #08242b;
 	--foreground: #f7f1e8;
 	--card: #0f3640;
@@ -224,53 +238,73 @@
 		120px 96px;
 }
 
-/* Congregation app (/my): always warm and light, like heartcitychurch.net —
-   Sand and white surfaces, Deep Water text, Coral calls to action. Set on
-   the /my wrapper, so it wins over the leader app's dark theme. */
+/* Members app (/my): clean white when the phone is in light mode, true
+   black when it's in dark mode, so pictures and brand colors pop (pastor,
+   Dec 11 2026). Cards are a soft gray on white / charcoal on black. Set on
+   the /my wrapper, so it wins over the leader app's theme. */
 .hc-warm {
 	color-scheme: light;
-	--background: #fbf7f1;
-	--foreground: #0b2e36;
-	--card: #ffffff;
-	--card-foreground: #0b2e36;
+	--hc-accent: #016e82;
+	--background: #ffffff;
+	--foreground: #0d1416;
+	--card: #f3f4f5;
+	--card-foreground: #0d1416;
 	--popover: #ffffff;
-	--popover-foreground: #0b2e36;
-	--primary: #0b2e36;
+	--popover-foreground: #0d1416;
+	--primary: #016e82;
 	--primary-foreground: #ffffff;
-	--secondary: #f5efe6;
-	--secondary-foreground: #0b2e36;
-	--muted: #f5efe6;
-	--muted-foreground: #5b6b6e;
-	--accent: #fdeee8;
-	--accent-foreground: #0b2e36;
+	--secondary: #eceef0;
+	--secondary-foreground: #0d1416;
+	--muted: #eceef0;
+	--muted-foreground: #5f6669;
+	--accent: #e6e8ea;
+	--accent-foreground: #0d1416;
 	--destructive: #c4412a;
-	--border: #ebe2d4;
-	--input: #ddd2c1;
+	--border: #e4e6e8;
+	--input: #d5d9dc;
 	--ring: #0197b2;
 	background-color: var(--background);
-	background-image: linear-gradient(
-		180deg,
-		#f5efe6 0%,
-		#fbf7f1 22rem,
-		#fbf7f1 100%
-	);
 	color: var(--foreground);
 }
 
-/* Soft, modern card shadow for the congregation app. */
+@media (prefers-color-scheme: dark) {
+	.hc-warm {
+		color-scheme: dark;
+		--hc-accent: #5cc6d8;
+		--background: #000000;
+		--foreground: #f5f5f5;
+		--card: #151718;
+		--card-foreground: #f5f5f5;
+		--popover: #151718;
+		--popover-foreground: #f5f5f5;
+		--primary: #0197b2;
+		--primary-foreground: #ffffff;
+		--secondary: #1f2223;
+		--secondary-foreground: #f5f5f5;
+		--muted: #1f2223;
+		--muted-foreground: #a3a8aa;
+		--accent: #26292b;
+		--accent-foreground: #f5f5f5;
+		--destructive: #f26b4f;
+		--border: rgb(255 255 255 / 8%);
+		--input: rgb(255 255 255 / 16%);
+		--ring: #0197b2;
+	}
+}
+
+/* Flat, modern card for the members app. */
 .hc-card {
 	background-color: var(--card);
 	border: 1px solid var(--border);
 	border-radius: 1.25rem;
-	box-shadow:
-		0 1px 2px rgb(11 46 54 / 4%),
-		0 8px 24px -12px rgb(11 46 54 / 14%);
 }
 
 /* Horizontal swipe rows (events, sermon series) without a visible bar. */
 .hc-scroll-row {
 	scrollbar-width: none;
 	scroll-snap-type: x mandatory;
+	/* Snap cards to the page gutter, not the screen edge. */
+	scroll-padding-inline: 1rem;
 	-webkit-overflow-scrolling: touch;
 }
 .hc-scroll-row::-webkit-scrollbar {

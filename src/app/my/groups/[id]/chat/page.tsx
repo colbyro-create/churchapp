@@ -25,14 +25,25 @@ export default async function MyGroupChatPage({
 	return (
 		<main className="flex flex-col gap-4">
 			<Link
-				href={`/my/groups/${id}`}
-				className="font-semibold text-hc-teal-dark text-sm hover:underline"
+				href={chat.churchWide ? "/my" : `/my/groups/${id}`}
+				className="font-semibold text-hc-accent text-sm hover:underline"
 			>
-				← {chat.groupName}
+				← {chat.churchWide ? "Home" : chat.groupName}
 			</Link>
 			<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-				Chat
+				{chat.churchWide ? chat.groupName : "Chat"}
 			</h1>
+			{chat.churchWide ? (
+				<p className="-mt-2 text-muted-foreground text-sm">
+					Share what you need prayer for, and pray for each other. Everyone 18
+					and over at Heart City can read and reply here. For something private,
+					use{" "}
+					<Link href="/my/prayer" className="text-hc-accent underline">
+						Ask for prayer
+					</Link>{" "}
+					— only our pastors and staff see those.
+				</p>
+			) : null}
 			<ChatView
 				chat={chat}
 				timezone={timezone}

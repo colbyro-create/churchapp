@@ -1,5 +1,6 @@
 // Leader app — prayer requests from the members app (docs/07 § 49).
-// Admin + staff only (`prayer.manage`). Opening this page is audited.
+// Admin + staff, and prayer partners (`prayer.read`, docs/07 § 51).
+// Archiving needs `prayer.manage`. Opening this page is audited.
 import { HandHeart, Mail, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -30,7 +31,8 @@ export default async function PrayerInboxPage({
 	searchParams: Promise<{ view?: string; msg?: string }>;
 }) {
 	const user = await getCurrentUser();
-	if (!can(user, "prayer.manage")) notFound();
+	if (!can(user, "prayer.read")) notFound();
+	const canArchive = can(user, "prayer.manage");
 	const sp = await searchParams;
 	const view: PrayerView =
 		sp.view === "prayed" || sp.view === "archived" ? sp.view : "new";
@@ -153,23 +155,25 @@ export default async function PrayerInboxPage({
 										</Button>
 									</form>
 								) : null}
-								<form action={archivePrayerFormAction}>
-									<input type="hidden" name="id" value={r.id} />
-									<input type="hidden" name="view" value={view} />
-									<input
-										type="hidden"
-										name="archived"
-										value={r.archivedAt ? "0" : "1"}
-									/>
-									<Button
-										type="submit"
-										size="sm"
-										variant="ghost"
-										className="rounded-xl"
-									>
-										{r.archivedAt ? "Restore" : "Archive"}
-									</Button>
-								</form>
+								{canArchive ? (
+									<form action={archivePrayerFormAction}>
+										<input type="hidden" name="id" value={r.id} />
+										<input type="hidden" name="view" value={view} />
+										<input
+											type="hidden"
+											name="archived"
+											value={r.archivedAt ? "0" : "1"}
+										/>
+										<Button
+											type="submit"
+											size="sm"
+											variant="ghost"
+											className="rounded-xl"
+										>
+											{r.archivedAt ? "Restore" : "Archive"}
+										</Button>
+									</form>
+								) : null}
 							</div>
 						</li>
 					))}

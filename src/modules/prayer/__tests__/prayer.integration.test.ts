@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { _mergePeople } from "@/modules/people-merge/merge";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _setArchived, _setPrayed, _submitPrayerRequest } from "../actions";
-import { sendPrayerAlert } from "../notify";
+import { prayerReaders, sendPrayerAlert } from "../notify";
 import {
 	countNewPrayerRequests,
 	listMyPrayerRequests,
@@ -142,6 +142,66 @@ describe("the staff inbox", () => {
 		expect(
 			await db.auditLog.count({ where: { action: "prayer.viewed" } }),
 		).toBe(1);
+	});
+});
+
+describe("prayer partners (docs/07 § 51)", () => {
+	const partner: AppUser = {
+		...base,
+		id: "u-partner",
+		role: "volunteer",
+		personId: null,
+		grants: { prayer: "view" },
+	};
+	beforeEach(async () => {
+		await db.user.create({
+			data: {
+				id: "u-partner",
+				email: "partner@test.local",
+				firstName: "P",
+				lastName: "P",
+				role: "volunteer",
+				moduleGrants: { create: { module: "prayer", level: "view" } },
+			},
+		});
+		await db.user.create({
+			data: {
+				id: "u-vol",
+				email: "vol@test.local",
+				firstName: "V",
+				lastName: "V",
+				role: "volunteer",
+			},
+		});
+	});
+
+	it("read requests and mark them prayed for, but can't archive", async () => {
+		const { id } = await _submitPrayerRequest(member, {
+			body: "Job interview Friday",
+			wantsContact: false,
+		});
+		expect((await listPrayerRequests(partner, "new")).map((r) => r.id)).toEqual(
+			[id],
+		);
+		await _setPrayed(partner, { id, prayed: true });
+		expect(
+			(await db.prayerRequest.findUniqueOrThrow({ where: { id } })).prayedById,
+		).toBe("u-partner");
+		await expect(
+			_setArchived(partner, { id, archived: true }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		const noGrant: AppUser = { ...partner, id: "u-vol", grants: {} };
+		await expect(listPrayerRequests(noGrant, "new")).rejects.toBeInstanceOf(
+			ForbiddenError,
+		);
+	});
+
+	it("get the new-request alert; volunteers without the grant don't", async () => {
+		const ids = (await prayerReaders()).map((u) => u.id);
+		expect(ids).toContain("u-partner");
+		expect(ids).toContain("seed-user-admin");
+		expect(ids).not.toContain("u-vol");
+		expect(ids).not.toContain("seed-user-member");
 	});
 });
 

@@ -62,6 +62,7 @@ const MODULE_LABEL: Record<(typeof APP_MODULES)[number], string> = {
 	calendar: "Calendar",
 	registrations: "Registrations",
 	groups: "Groups",
+	prayer: "Prayer requests",
 };
 
 const selectClass =

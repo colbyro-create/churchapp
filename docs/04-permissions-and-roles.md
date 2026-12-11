@@ -115,7 +115,8 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `team.manage` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | Add, rename, archive and restore serve teams and positions (docs/07 § 47). Rosters use `serviceplan.assign`. Archiving is audited. |
 | `blockout.edit` | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = their own dates they can't serve (docs/07 § 47). |
 | `prayer.submit` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Send a prayer request from the members app and see your own (docs/07 § 49). Limited to 5 an hour. |
-| `prayer.manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Read prayer requests and mark them prayed for / archive (docs/07 § 49). Opening the list is audited (`prayer.viewed`, at most every 30 min). |
+| `prayer.manage` | ✅ | ✅ | ❌ | grant | grant | ❌ | Archive / restore prayer requests (docs/07 § 49). Leaders/volunteers with **Prayer: Manage** (docs/07 § 51). |
+| `prayer.read` | ✅ | ✅ | ❌ | grant | grant | ❌ | Read prayer requests and mark them prayed for: staff + **prayer partners** (leader/volunteer with any Prayer grant, docs/07 § 51). Opening the list is audited (`prayer.viewed`, at most every 30 min). Partners also get the new-request alert. |
 | `assignment.claim` | own* | own* | own* | own* | own* | own* | *Anyone with a church record: take an open spot on a position they're on the roster for, when the team allows it (sign-up sheets / open to the team), adults only, on a free day (docs/07 § 48). Audited `serviceplan.assignment_claimed`. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |

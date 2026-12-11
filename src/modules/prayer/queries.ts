@@ -1,6 +1,6 @@
 // Prayer request reads (docs/07 § 49).
 //   • your own requests → prayer.submit
-//   • the staff inbox   → prayer.manage (audited `prayer.viewed`, ≤ every 30 min)
+//   • the inbox         → prayer.read: staff + prayer partners (audited `prayer.viewed`, ≤ every 30 min)
 
 import "server-only";
 import { audit } from "@/lib/audit/log";
@@ -50,7 +50,7 @@ export async function listPrayerRequests(
 	view: PrayerView,
 	now = new Date(),
 ): Promise<PrayerInboxRow[]> {
-	requirePermission(user, "prayer.manage");
+	requirePermission(user, "prayer.read");
 	const recentlyLogged =
 		(await db.auditLog.count({
 			where: {
@@ -117,7 +117,7 @@ export async function listPrayerRequests(
 
 /** New (not yet prayed for, not archived) — for the leader Home card. */
 export async function countNewPrayerRequests(user: AppUser): Promise<number> {
-	requirePermission(user, "prayer.manage");
+	requirePermission(user, "prayer.read");
 	return db.prayerRequest.count({
 		where: { archivedAt: null, prayedAt: null },
 	});

@@ -894,3 +894,15 @@ Pastor's requests (Dec 11 2026), built in our own words and artwork:
 - **Bottom bar:** the Home tab shows the **HC mark** instead of a house. The bar and the header buttons use a frosted "liquid glass" look (`.hc-glass` / `.hc-glass-active` in `globals.css`, light and dark versions). The page scrolls underneath, blurred.
 - Menu gained Invite and Check-in.
 - No new tables or permissions.
+
+## 51. Prayer partners (Dec 11, 2026)
+
+The pastor wants people they pick, not only staff, to read the private prayer requests sent with **Ask for prayer**.
+
+- New module grant **Prayer requests** (`AppModule.prayer`, migration `20270106000000_prayer_partner_grant`). It's set in **Admin → Users → Access to areas**, like People or Groups.
+- Grants only apply to **Leader** and **Volunteer** accounts. To make someone a prayer partner: set their role to Volunteer (or Leader), then set Prayer requests to **View**.
+- **View / Edit:** read requests at `/prayer` (leader app; the Home card too) and mark them prayed for (new perm `prayer.read`).
+- **Manage:** also archive / restore (`prayer.manage`).
+- Partners get the same new-request alert as staff (app alert + email, never the request's words).
+- Every opening of the list is audited (`prayer.viewed`, at most every 30 min) as before.
+- Members and the legacy planner role never read others' requests.

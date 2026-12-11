@@ -103,13 +103,14 @@ describe("_setModuleGrants", () => {
 		calendar: "none",
 		registrations: "none",
 		groups: "none",
+		prayer: "none",
 	} as const;
 
 	it("admin grants, changes and removes access, with one audit row per save", async () => {
 		const admin = seededUser("admin");
 		await _setModuleGrants(admin, {
 			userId: "seed-user-member",
-			grants: { ...none, services: "edit", calendar: "view" },
+			grants: { ...none, services: "edit", calendar: "view", prayer: "view" },
 		});
 		let rows = await db.moduleGrant.findMany({
 			where: { userId: "seed-user-member" },
@@ -118,6 +119,7 @@ describe("_setModuleGrants", () => {
 		expect(rows.map((r) => [r.module, r.level])).toEqual([
 			["services", "edit"],
 			["calendar", "view"],
+			["prayer", "view"],
 		]);
 
 		await _setModuleGrants(admin, {

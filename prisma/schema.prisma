@@ -46,6 +46,8 @@ enum AppModule {
   calendar
   registrations
   groups
+  /// Prayer partners: read members' prayer requests (docs/07 § 51)
+  prayer
 }
 
 /// view < edit < manage

@@ -14,6 +14,7 @@ import {
 	type PublicEvent,
 	publicEventWhere,
 } from "@/modules/sharing/public";
+import { myAssignments, type SignupForm, signupForms } from "./extras-queries";
 import { type FamilyMember, familyFor } from "./family";
 import {
 	type MyBalance,
@@ -259,6 +260,10 @@ export type SignupPage = {
 	money: SignupMoney;
 	/** The family's own registrations: total, paid, balance. */
 	balances: MyBalance[];
+	/** Forms to agree to (docs/07 § 58). */
+	forms: SignupForm[];
+	/** personId → places shown to families ("Cabin: Cabin A"). */
+	assignments: Record<string, string[]>;
 };
 
 const FALLBACK = { name: "Events", color: "#0197B2" };
@@ -362,6 +367,11 @@ export async function getSignupPage(
 			r.id,
 			rows.map((x) => x.personId),
 		),
+		forms: await signupForms(r.id),
+		assignments: await myAssignments(
+			r.id,
+			rows.map((x) => x.personId),
+		),
 		mine: rows.map((x) => ({
 			registrantId: x.id,
 			personId: x.personId,
@@ -429,6 +439,7 @@ export type GuestSignupPage = {
 	selections: SelectionOption[];
 	confirmationMessage: string | null;
 	money: SignupMoney;
+	forms: SignupForm[];
 };
 
 export async function getGuestSignupPage(
@@ -468,6 +479,7 @@ export async function getGuestSignupPage(
 		selections: await selectionOptions(r, c.confirmed),
 		confirmationMessage: r.confirmationMessage,
 		money: await signupMoney(r.id, now),
+		forms: await signupForms(r.id),
 	};
 }
 

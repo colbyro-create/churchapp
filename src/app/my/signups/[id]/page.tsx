@@ -75,6 +75,14 @@ export default async function MySignupPage({
 												Waitlist{m.position ? ` · #${m.position} in line` : ""}
 											</span>
 										)}
+										{(s.assignments[m.personId] ?? []).map((a) => (
+											<span
+												key={a}
+												className="rounded-full bg-muted px-2.5 py-0.5 text-xs"
+											>
+												{a}
+											</span>
+										))}
 									</span>
 									<form action={cancelRegistrantFormAction}>
 										<input type="hidden" name="id" value={m.registrantId} />

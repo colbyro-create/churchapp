@@ -7,7 +7,8 @@
 //   2. Attendees — pick who fills each spot from your family (members).
 //   3. Add-ons — extras per person (T-shirt…), if there are any (§ 57).
 //   4. Questions — per person, then once for the registration.
-//   5. Review — who, what, total, discount code, ask for help paying.
+//   5. Forms — waivers to read, tick and sign with a typed name (§ 58).
+//   6. Review — who, what, total, discount code, ask for help paying.
 // One form holds every step (finished steps fold up with an Edit link), so
 // what's typed survives going back. Each step is checked before Next.
 
@@ -22,6 +23,7 @@ import {
 	type SignupFormState,
 	signUpFormAction,
 } from "../actions";
+import type { SignupForm } from "../extras-queries";
 import type { FamilyMember } from "../family";
 import type { SignupMoney } from "../money-queries";
 import type { SelectionOption } from "../queries";
@@ -36,6 +38,8 @@ type Common = {
 	waitlistEnabled: boolean;
 	confirmationMessage: string | null;
 	money: SignupMoney;
+	/** Waivers to agree to (docs/07 § 58). */
+	forms: SignupForm[];
 	/** Back to the event page. */
 	doneHref: string;
 };
@@ -118,6 +122,7 @@ export function RegisterFlow(p: Props) {
 		...(member ? ["attendees"] : []),
 		...(addOns.length ? ["addons"] : []),
 		...(hasQuestions ? ["questions"] : []),
+		...(p.forms.length ? ["forms"] : []),
 		"review",
 	] as const;
 	type Step = (typeof steps)[number];
@@ -647,6 +652,63 @@ export function RegisterFlow(p: Props) {
 										))}
 									</fieldset>
 								) : null}
+							</>,
+						)
+					: null}
+
+				{p.forms.length
+					? stepShell(
+							"forms",
+							p.forms.length === 1 ? p.forms[0].title : "Forms",
+							"Please read and agree.",
+							"Signed",
+							<>
+								{p.forms.map((f) => (
+									<div
+										key={f.id}
+										className="flex flex-col gap-3 rounded-2xl bg-muted/60 p-4 text-sm"
+									>
+										{p.forms.length > 1 ? (
+											<p className="font-bold font-heading">{f.title}</p>
+										) : null}
+										<div
+											className="max-h-56 overflow-y-auto whitespace-pre-wrap rounded-xl border border-border bg-background p-3 leading-relaxed"
+											// biome-ignore lint/a11y/noNoninteractiveTabindex: lets keyboard users scroll the form text.
+											tabIndex={0}
+										>
+											{f.body}
+										</div>
+										<label className="flex items-start gap-3">
+											<input
+												type="checkbox"
+												name={`agree:${f.id}`}
+												required
+												defaultChecked={values[`agree:${f.id}`] === "on"}
+												className="mt-0.5 size-5 shrink-0 accent-[var(--color-hc-teal)]"
+											/>
+											<span>I have read and agree to {f.title}.</span>
+										</label>
+									</div>
+								))}
+								<label className="flex flex-col gap-1.5 text-sm">
+									<span className="font-medium">
+										Type your full name to sign
+									</span>
+									<input
+										name="signedName"
+										required
+										minLength={2}
+										maxLength={120}
+										autoComplete="name"
+										defaultValue={values.signedName ?? ""}
+										aria-invalid={state.field === "agreement" || undefined}
+										className="h-10 rounded-xl border border-input bg-background px-3 font-serif italic sm:w-80"
+									/>
+									<span className="text-muted-foreground text-xs">
+										Typing your name counts as your signature
+										{member ? " for everyone you're registering" : ""}.
+									</span>
+								</label>
 							</>,
 						)
 					: null}

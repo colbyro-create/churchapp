@@ -72,12 +72,25 @@ const submissionAnswers = z
 	.record(z.string(), z.string().max(1000))
 	.default({});
 
+/** personId → add-on ids (docs/07 § 57). */
+const addOns = z
+	.record(z.string(), z.array(z.string().max(64)).max(30))
+	.default({});
+/** Typed discount code, help-paying request (docs/07 § 57). */
+const moneyExtras = {
+	discountCode: z.string().trim().max(40).default(""),
+	scholarshipRequested: z.boolean().default(false),
+	scholarshipNote: optional(z.string().trim().max(1000)),
+};
+
 export const signUpSchema = z.object({
 	registrationId: id,
 	personIds: z.array(id).min(1, "Pick who's coming.").max(30),
 	answers,
 	selections,
 	submissionAnswers,
+	addOns,
+	...moneyExtras,
 });
 
 /** Guest sign-up: the guest's details are checked by guests/schema. */
@@ -88,6 +101,8 @@ export const guestSignUpSchema = z.object({
 	/** The guest's selection type, if the registration has them. */
 	selectionTypeId: z.string().max(64).optional(),
 	submissionAnswers,
+	addOnIds: z.array(z.string().max(64)).max(30).default([]),
+	...moneyExtras,
 });
 
 export const addRegistrantsSchema = signUpSchema.extend({

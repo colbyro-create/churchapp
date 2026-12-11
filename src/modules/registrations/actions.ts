@@ -11,7 +11,6 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
 import {
 	ConflictError,
@@ -34,6 +33,14 @@ import { guestPersonId, parseGuest } from "@/modules/guests/record";
 import { getPublicEvent } from "@/modules/sharing/public";
 import { type EmailEvent, promotedEmail, signupEmail } from "./emails";
 import { familyFor } from "./family";
+import { failure, type RegFormState, str } from "./form-helpers";
+import {
+	addOnLeft,
+	checkCode,
+	type LedgerPerson,
+	ledger,
+	normalizeCode,
+} from "./ledger";
 import {
 	checkAnswers,
 	formatCost,
@@ -47,7 +54,6 @@ import {
 	type SelectionLoad,
 	STANDARD,
 	signupWindow,
-	totalCents,
 	WINDOW_MESSAGES,
 } from "./rules";
 import {
@@ -719,6 +725,9 @@ type SaveResult = {
 	/** Sign-up number (#1042) and total owed in cents (docs/07 § 56). */
 	number?: number;
 	totalCents?: number;
+	/** What waiting people would add (docs/07 § 57). */
+	pendingCents?: number;
+	discountCents?: number;
 };
 
 const questionPick = {
@@ -756,6 +765,13 @@ type SignupExtras = {
 	submissionAnswers?: Record<string, string>;
 	/** Who filled it in (the contact). */
 	contactPersonId?: string | null;
+	/** personId → add-on ids (docs/07 § 57). */
+	addOns?: Record<string, string[] | undefined>;
+	/** A typed discount code (members and guests). */
+	discountCode?: string;
+	/** Asked for help paying. */
+	scholarshipRequested?: boolean;
+	scholarshipNote?: string;
 };
 
 /**
@@ -812,6 +828,23 @@ async function saveSignup(
 		extras.submissionAnswers ?? {},
 		!opts.byLeader,
 	);
+	const addOnList = await db.registrationAddOn.findMany({
+		where: { registrationId, isActive: true },
+		select: { id: true, name: true, priceCents: true, capacity: true },
+	});
+	const addOnById = new Map(addOnList.map((a) => [a.id, a]));
+	const addOnsOf: Record<string, string[]> = {};
+	for (const personId of personIds) {
+		const ids = [...new Set(extras.addOns?.[personId] ?? [])];
+		if (ids.some((x) => !addOnById.has(x))) {
+			throw new ValidationError("That add-on isn't available.", [
+				{ path: ["addOns", personId], message: "That add-on isn't available." },
+			]);
+		}
+		addOnsOf[personId] = ids;
+	}
+	const code = normalizeCode(extras.discountCode ?? "");
+	const askHelp = Boolean(extras.scholarshipRequested && r.scholarshipsEnabled);
 	const { values, errors } = checkAnswers(
 		questions.filter((q) => q.scope === "attendee"),
 		personIds,
@@ -855,14 +888,66 @@ async function saveSignup(
 		}
 		let { confirmed, bySel } = await counts(tx, registrationId);
 		const load = await selectionLoad(tx, registrationId, bySel);
+		// Add-ons with a limit: waiting people's add-ons hold their place too.
+		const wanted = new Map<string, number>();
+		for (const ids of Object.values(addOnsOf))
+			for (const x of ids) wanted.set(x, (wanted.get(x) ?? 0) + 1);
+		const limited = [...wanted.keys()].filter(
+			(x) => addOnById.get(x)?.capacity != null,
+		);
+		if (limited.length) {
+			const taken = await tx.registrantAddOn.groupBy({
+				by: ["addOnId"],
+				where: {
+					addOnId: { in: limited },
+					registrant: { status: { in: ["confirmed", "waitlisted"] } },
+				},
+				_count: { _all: true },
+			});
+			for (const x of limited) {
+				const a = addOnById.get(x);
+				const used = taken.find((t) => t.addOnId === x)?._count._all ?? 0;
+				const left = addOnLeft(a?.capacity ?? null, used);
+				if (left !== null && (wanted.get(x) ?? 0) > left) {
+					throw new ConflictError(
+						left === 0
+							? `Sorry — ${a?.name} is sold out.`
+							: `Only ${left} ${a?.name} left.`,
+					);
+				}
+			}
+		}
+		let discount: {
+			id: string;
+			name: string;
+			kind: "amount" | "percent";
+			amountCents: number | null;
+			percent: number | null;
+		} | null = null;
+		if (code) discount = await usableCode(tx, registrationId, code, new Date());
 		const submission = await tx.registrationSubmission.create({
 			data: {
 				registrationId,
 				contactPersonId: extras.contactPersonId ?? null,
 				signedUpByUserId: actorUserId,
+				scholarshipRequested: askHelp,
+				scholarshipNote: askHelp ? (extras.scholarshipNote ?? null) : null,
 			},
 			select: { id: true, number: true },
 		});
+		if (discount) {
+			await tx.registrationAdjustment.create({
+				data: {
+					submissionId: submission.id,
+					kind: "discount",
+					label: discount.name,
+					discountId: discount.id,
+					amountCents: discount.kind === "amount" ? discount.amountCents : null,
+					percent: discount.kind === "percent" ? discount.percent : null,
+					createdByUserId: opts.byLeader ? actorUserId : null,
+				},
+			});
+		}
 		const submissionRows = Object.entries(submissionValues);
 		if (submissionRows.length) {
 			await tx.registrationSubmissionAnswer.createMany({
@@ -877,8 +962,8 @@ async function saveSignup(
 			confirmed: [],
 			waitlisted: [],
 			number: submission.number,
-			totalCents: totalCents(personIds.map(priceOf)),
 		};
+		const placed: LedgerPerson[] = [];
 		const now = new Date();
 		for (const group of groups) {
 			const need = needOf(group.map((id) => selOf[id] ?? null));
@@ -938,6 +1023,25 @@ async function saveSignup(
 				await tx.registrationAnswer.deleteMany({
 					where: { registrantId: row.id },
 				});
+				await tx.registrantAddOn.deleteMany({
+					where: { registrantId: row.id },
+				});
+				if (addOnsOf[personId]?.length) {
+					await tx.registrantAddOn.createMany({
+						data: addOnsOf[personId].map((addOnId) => ({
+							registrantId: row.id,
+							addOnId,
+							priceCents: addOnById.get(addOnId)?.priceCents ?? null,
+						})),
+					});
+				}
+				placed.push({
+					status: placement,
+					priceCents: priceOf(personId),
+					addOns: addOnsOf[personId].map((x) => ({
+						priceCents: addOnById.get(x)?.priceCents ?? null,
+					})),
+				});
 				const answers = Object.entries(values[personId] ?? {});
 				if (answers.length) {
 					await tx.registrationAnswer.createMany({
@@ -964,6 +1068,22 @@ async function saveSignup(
 				}
 			}
 		}
+		const money = ledger(
+			placed,
+			discount
+				? [
+						{
+							kind: "discount",
+							amountCents:
+								discount.kind === "amount" ? discount.amountCents : null,
+							percent: discount.kind === "percent" ? discount.percent : null,
+						},
+					]
+				: [],
+		);
+		out.totalCents = money.totalCents;
+		out.pendingCents = money.pendingCents;
+		out.discountCents = money.discountCents;
 		if (actorUserId) {
 			await audit(
 				{
@@ -1018,10 +1138,60 @@ export async function _signUp(
 			selections: f.selections,
 			submissionAnswers: f.submissionAnswers,
 			contactPersonId: user.personId,
+			addOns: f.addOns,
+			discountCode: f.discountCode,
+			scholarshipRequested: f.scholarshipRequested,
+			scholarshipNote: f.scholarshipNote,
 		},
 	);
 	await notifySignup(user, f.registrationId, result);
 	return result;
+}
+
+/** A discount code that can still be used, or a friendly error. */
+async function usableCode(
+	client: Tx | typeof db,
+	registrationId: string,
+	code: string,
+	now: Date,
+) {
+	const d = await client.registrationDiscount.findFirst({
+		where: { registrationId, code },
+		include: {
+			_count: { select: { adjustments: { where: { removedAt: null } } } },
+		},
+	});
+	const ok = checkCode(
+		d ? { ...d, uses: d._count.adjustments } : undefined,
+		now,
+	);
+	if (!ok.ok || !d) {
+		const message = ok.ok ? "That discount code isn't valid." : ok.error;
+		throw new ValidationError(message, [{ path: ["discountCode"], message }]);
+	}
+	return d;
+}
+
+/** Check a guest's add-ons and code before a record is made for them. */
+async function precheckGuestMoney(
+	registrationId: string,
+	addOnIds: string[],
+	rawCode: string,
+	now: Date,
+) {
+	if (addOnIds.length) {
+		const n = await db.registrationAddOn.count({
+			where: { registrationId, isActive: true, id: { in: addOnIds } },
+		});
+		if (n !== new Set(addOnIds).size) {
+			throw new ValidationError("That add-on isn't available.", [
+				{ path: ["addOnIds"], message: "That add-on isn't available." },
+			]);
+		}
+	}
+	const code = normalizeCode(rawCode);
+	if (!code) return;
+	await usableCode(db, registrationId, code, now);
 }
 
 /**
@@ -1086,6 +1256,7 @@ export async function _guestSignUp(
 			},
 		]);
 	}
+	await precheckGuestMoney(r.id, f.addOnIds, f.discountCode, now);
 	const personId = await guestPersonId(guest, now);
 	const result = await saveSignup(
 		null,
@@ -1097,6 +1268,10 @@ export async function _guestSignUp(
 			selections: { [personId]: f.selectionTypeId },
 			submissionAnswers: f.submissionAnswers,
 			contactPersonId: personId,
+			addOns: { [personId]: f.addOnIds },
+			discountCode: f.discountCode,
+			scholarshipRequested: f.scholarshipRequested,
+			scholarshipNote: f.scholarshipNote,
 		},
 	);
 	if (emailEnabled()) {
@@ -1143,6 +1318,7 @@ export async function _addRegistrants(
 			selections: f.selections,
 			submissionAnswers: f.submissionAnswers,
 			contactPersonId: f.personIds[0] ?? null,
+			addOns: f.addOns,
 		},
 	);
 }
@@ -1286,6 +1462,7 @@ async function emailEvent(registrationId: string): Promise<EmailEvent | null> {
 		costLabel: null,
 		instructions: r.instructions,
 		confirmationMessage: r.confirmationMessage,
+		paymentInstructions: r.paymentInstructions,
 		link: `${await siteOrigin()}/my/signups/${registrationId}`,
 	};
 }
@@ -1340,24 +1517,6 @@ async function notifyPromoted(registrationId: string, moved: Promoted[]) {
 }
 
 // ─── Form actions ──────────────────────────────────────────────────────────
-
-function str(formData: FormData, name: string): string {
-	const v = formData.get(name);
-	return typeof v === "string" ? v : "";
-}
-
-export type RegFormState = { error?: string; field?: string; attempt: number };
-
-function failure(err: unknown, prev: RegFormState): RegFormState {
-	const e = toActionError(err);
-	if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
-	const issue = e.error.issues?.[0];
-	return {
-		error: issue?.message ?? e.error.message,
-		field: issue?.path?.[0]?.toString(),
-		attempt: (prev?.attempt ?? 0) + 1,
-	};
-}
 
 /** From the event page: turn sign-ups on, then open the settings. */
 export async function createRegistrationFormAction(
@@ -1584,13 +1743,31 @@ export async function changeRegistrantSelectionFormAction(
 function readSelections(formData: FormData) {
 	const out: Record<string, string> = {};
 	const answers: Record<string, string> = {};
+	/** Ticked add-ons come in as `addon:<personId>:<addOnId>` (docs/07 § 57). */
+	const addOns: Record<string, string[]> = {};
 	for (const [k, v] of formData.entries()) {
 		if (typeof v !== "string") continue;
 		if (k.startsWith("sel:")) out[k.slice(4)] = v;
 		else if (k.startsWith("r:")) answers[k.slice(2)] = v;
+		else if (k.startsWith("addon:")) {
+			const [, personId, addOnId] = k.split(":");
+			if (personId && addOnId) {
+				addOns[personId] = [...(addOns[personId] ?? []), addOnId];
+			}
+		}
 	}
-	return { selections: out, submissionAnswers: answers };
+	return {
+		selections: out,
+		submissionAnswers: answers,
+		addOns,
+		discountCode: str(formData, "discountCode"),
+		scholarshipRequested: formData.get("scholarshipRequested") === "on",
+		scholarshipNote: str(formData, "scholarshipNote"),
+	};
 }
+
+const KEPT_FIELD =
+	/^(a|r|sel|addon):|^(discountCode|scholarshipNote|scholarshipRequested)$/;
 
 /** Answers come in as fields named `a:<personId>:<questionId>`. */
 function readAnswers(formData: FormData) {
@@ -1622,7 +1799,7 @@ export async function signUpFormAction(
 		.filter((v): v is string => typeof v === "string");
 	const values: Record<string, string> = {};
 	for (const [k, v] of formData.entries())
-		if (typeof v === "string" && /^(a|r|sel):/.test(k)) values[k] = v;
+		if (typeof v === "string" && KEPT_FIELD.test(k)) values[k] = v;
 	try {
 		const result = await _signUp(user, {
 			registrationId,
@@ -1660,6 +1837,7 @@ export async function guestSignUpFormAction(
 		};
 	}
 	const registrationId = str(formData, "registrationId");
+	const money = readSelections(formData);
 	try {
 		const done = await _guestSignUp({
 			registrationId,
@@ -1672,7 +1850,11 @@ export async function guestSignUpFormAction(
 			},
 			answers: readAnswers(formData),
 			selectionTypeId: str(formData, "sel:guest") || undefined,
-			submissionAnswers: readSelections(formData).submissionAnswers,
+			submissionAnswers: money.submissionAnswers,
+			addOnIds: money.addOns.guest ?? [],
+			discountCode: money.discountCode,
+			scholarshipRequested: money.scholarshipRequested,
+			scholarshipNote: money.scholarshipNote,
 		});
 		revalidatePath(`/registrations/${registrationId}`);
 		return { attempt: (prev?.attempt ?? 0) + 1, done };
@@ -1699,6 +1881,14 @@ export async function addRegistrantsFormAction(
 			selections: sel
 				? Object.fromEntries(personIds.map((id) => [id, sel]))
 				: {},
+			addOns: Object.fromEntries(
+				personIds.map((id) => [
+					id,
+					formData
+						.getAll("addOnIds")
+						.filter((v): v is string => typeof v === "string"),
+				]),
+			),
 			force: formData.get("force") === "on",
 		});
 	} catch (err) {

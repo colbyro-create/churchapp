@@ -12,6 +12,7 @@ import { getChurchPlace } from "@/modules/calendar/queries";
 import { cancelRegistrantFormAction } from "@/modules/registrations/actions";
 import { RegistrationOverview } from "@/modules/registrations/components/registration-overview";
 import { getSignupPage } from "@/modules/registrations/queries";
+import { formatCost } from "@/modules/registrations/rules";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Register" };
@@ -90,6 +91,43 @@ export default async function MySignupPage({
 								</li>
 							))}
 						</ul>
+						{s.balances
+							.filter((b) => b.ledger.totalCents || b.ledger.paidCents)
+							.map((b) => (
+								<dl
+									key={b.number}
+									className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-border border-t pt-3 text-sm"
+								>
+									<dt className="text-muted-foreground">
+										Registration #{b.number} total
+									</dt>
+									<dd className="text-right tabular-nums">
+										{formatCost(b.ledger.totalCents)}
+									</dd>
+									{b.ledger.paidCents ? (
+										<>
+											<dt className="text-muted-foreground">Paid</dt>
+											<dd className="text-right tabular-nums">
+												{formatCost(b.ledger.paidCents)}
+											</dd>
+										</>
+									) : null}
+									<dt className="font-semibold">
+										{b.ledger.balanceCents < 0 ? "Refund due" : "Balance"}
+									</dt>
+									<dd className="text-right font-semibold tabular-nums">
+										{b.ledger.balanceCents === 0
+											? "Paid in full"
+											: formatCost(Math.abs(b.ledger.balanceCents))}
+									</dd>
+								</dl>
+							))}
+						{s.balances.some((b) => b.ledger.balanceCents > 0) ? (
+							<p className="whitespace-pre-wrap text-muted-foreground text-sm">
+								{s.money.paymentInstructions ||
+									"Pay at the event or the church office."}
+							</p>
+						) : null}
 					</section>
 				) : null}
 				{s.family.length === 0 ? (

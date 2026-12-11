@@ -60,7 +60,9 @@ export default async function RegistrationLayout({
 			exact: true,
 			also: [`${base}/submissions`],
 		},
-		{ href: `${base}/payments`, label: "Payments", soon: true },
+		...(can(user, "registration.payments")
+			? [{ href: `${base}/payments`, label: "Payments" }]
+			: []),
 		{ href: `${base}/assignments`, label: "Assignments", soon: true },
 		...(manage
 			? [{ href: `${base}/configuration`, label: "Configuration" }]

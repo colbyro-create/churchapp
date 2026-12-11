@@ -1,6 +1,8 @@
 // One registration (#1042) in the leader app (docs/07 § 56): who filled it
 // in, when, the once-per-registration answers, and each person on it with
-// their selection (changeable), status, price and answers.
+// their selection (changeable), status, price and answers. People who
+// handle payments (docs/07 § 57) also see the money: lines, discounts,
+// scholarships, payments recorded by hand, and the balance.
 
 import { Lock } from "lucide-react";
 import type { Metadata } from "next";
@@ -16,6 +18,19 @@ import {
 	changeRegistrantSelectionFormAction,
 	confirmRegistrantFormAction,
 } from "@/modules/registrations/actions";
+import {
+	ApplyDiscountForm,
+	RecordPaymentForm,
+	ScholarshipForm,
+} from "@/modules/registrations/components/money-forms";
+import { PayPill, usd } from "@/modules/registrations/components/pay-pill";
+import { METHOD_LABEL } from "@/modules/registrations/ledger";
+import {
+	removeAdjustmentFormAction,
+	setRegistrantAddOnsFormAction,
+	voidPaymentFormAction,
+} from "@/modules/registrations/money-actions";
+import { getSubmissionMoney } from "@/modules/registrations/money-queries";
 import { getSubmission } from "@/modules/registrations/queries";
 import { formatCost } from "@/modules/registrations/rules";
 
@@ -46,6 +61,14 @@ export default async function SubmissionPage({
 	const canLink = can(user, "people.read");
 	const here = `/registrations/${id}/submissions/${sid}`;
 	const types = roster.selections.filter((t) => t.id !== "");
+	const canPay = can(user, "registration.payments");
+	const money = canPay ? await getSubmissionMoney(user, id, sid) : null;
+	const lineOf = new Map(money?.lines.map((l) => [l.registrantId, l]) ?? []);
+	const today = formatInCampusTz(
+		new Date(),
+		timezone,
+		"inputDatetimeLocal",
+	).slice(0, 10);
 
 	return (
 		<div className="flex w-full max-w-3xl flex-col gap-4">
@@ -65,7 +88,12 @@ export default async function SubmissionPage({
 						{s.signedUpBy}
 					</p>
 				</div>
-				{s.totalCents ? (
+				{money ? (
+					<p className="flex items-center gap-2 rounded-xl bg-muted px-3 py-1.5 font-semibold text-sm">
+						Balance {usd(money.ledger.balanceCents)}
+						<PayPill status={money.ledger.status} />
+					</p>
+				) : s.totalCents ? (
 					<p className="rounded-xl bg-muted px-3 py-1.5 font-semibold text-sm">
 						Total {formatCost(s.totalCents)}
 					</p>
@@ -149,8 +177,16 @@ export default async function SubmissionPage({
 										{x.position ? ` · #${x.position} in line` : ""}
 									</span>
 								</span>
-								<span className="text-sm tabular-nums">
+								<span className="text-right text-sm tabular-nums">
 									{formatCost(x.priceCents)}
+									{lineOf.get(x.id)?.addOns.map((a) => (
+										<span
+											key={a.id}
+											className="block text-muted-foreground text-xs"
+										>
+											+ {a.name} {formatCost(a.priceCents)}
+										</span>
+									))}
 								</span>
 							</div>
 							<div className="flex flex-wrap items-center gap-2">
@@ -212,6 +248,48 @@ export default async function SubmissionPage({
 									</form>
 								) : null}
 							</div>
+							{money &&
+							canEdit &&
+							money.addOnChoices.length &&
+							x.status !== "cancelled" ? (
+								<details className="text-sm">
+									<summary className="cursor-pointer text-hc-accent">
+										Add-ons
+									</summary>
+									<form
+										action={setRegistrantAddOnsFormAction}
+										className="mt-2 flex flex-col gap-1.5"
+									>
+										<input type="hidden" name="registrantId" value={x.id} />
+										<input type="hidden" name="registrationId" value={id} />
+										{money.addOnChoices.map((a) => (
+											<label key={a.id} className="flex items-center gap-2">
+												<input
+													type="checkbox"
+													name="addOnIds"
+													value={a.id}
+													defaultChecked={lineOf
+														.get(x.id)
+														?.addOns.some((y) => y.id === a.id)}
+													className="size-4 accent-[var(--color-hc-teal)]"
+												/>
+												{a.name}{" "}
+												<span className="text-muted-foreground">
+													{formatCost(a.priceCents)}
+												</span>
+											</label>
+										))}
+										<Button
+											type="submit"
+											variant="outline"
+											size="sm"
+											className="w-fit"
+										>
+											Save add-ons
+										</Button>
+									</form>
+								</details>
+							) : null}
 							{roster.showAnswers && roster.questions.length && !x.hidden ? (
 								<dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
 									{roster.questions.map((q) => (
@@ -228,6 +306,180 @@ export default async function SubmissionPage({
 					))}
 				</ul>
 			</section>
+
+			{money ? (
+				<section
+					id="payments"
+					className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4"
+				>
+					<h3 className="font-bold font-heading">Payments</h3>
+					{money.scholarship.requested ? (
+						<div className="rounded-2xl bg-hc-coral/15 p-3 text-sm">
+							<p className="font-semibold">Asked for help paying</p>
+							{money.scholarship.note ? (
+								<p className="mt-1 whitespace-pre-wrap">
+									{money.scholarship.note}
+								</p>
+							) : null}
+						</div>
+					) : null}
+					<dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
+						<dt className="text-muted-foreground">Attendees and add-ons</dt>
+						<dd className="text-right tabular-nums">
+							{usd(money.ledger.subtotalCents)}
+						</dd>
+						{money.adjustments.map((a) => (
+							<div key={a.id} className="contents">
+								<dt className="flex flex-wrap items-center gap-2 text-muted-foreground">
+									{a.kind === "scholarship" ? "Scholarship" : a.label}
+									<span className="text-xs">
+										{a.byCode ? "by code" : ""}
+										{a.note ? `${a.byCode ? " · " : ""}${a.note}` : ""}
+									</span>
+									<form action={removeAdjustmentFormAction}>
+										<input type="hidden" name="id" value={a.id} />
+										<input type="hidden" name="registrationId" value={id} />
+										<button
+											type="submit"
+											className="text-destructive text-xs hover:underline"
+										>
+											Remove
+										</button>
+									</form>
+								</dt>
+								<dd className="text-right text-muted-foreground text-xs">
+									{a.detail}
+								</dd>
+							</div>
+						))}
+						{money.ledger.discountCents ? (
+							<>
+								<dt className="text-muted-foreground">Discounts</dt>
+								<dd className="text-right tabular-nums">
+									−{usd(money.ledger.discountCents)}
+								</dd>
+							</>
+						) : null}
+						{money.ledger.scholarshipCents ? (
+							<>
+								<dt className="text-muted-foreground">Scholarships</dt>
+								<dd className="text-right tabular-nums">
+									−{usd(money.ledger.scholarshipCents)}
+								</dd>
+							</>
+						) : null}
+						<dt className="font-semibold">Total</dt>
+						<dd className="text-right font-semibold tabular-nums">
+							{usd(money.ledger.totalCents)}
+						</dd>
+						<dt className="text-muted-foreground">Paid</dt>
+						<dd className="text-right tabular-nums">
+							{usd(money.ledger.paidCents)}
+						</dd>
+						<dt className="font-bold">
+							{money.ledger.balanceCents < 0 ? "Refund due" : "Balance"}
+						</dt>
+						<dd className="text-right font-bold tabular-nums">
+							{usd(Math.abs(money.ledger.balanceCents))}
+						</dd>
+						{money.ledger.pendingCents ? (
+							<>
+								<dt className="text-muted-foreground text-xs">
+									Waitlist (owed only if they get in)
+								</dt>
+								<dd className="text-right text-muted-foreground text-xs tabular-nums">
+									{usd(money.ledger.pendingCents)}
+								</dd>
+							</>
+						) : null}
+					</dl>
+
+					{money.payments.length ? (
+						<ul className="flex flex-col divide-y divide-border rounded-2xl bg-muted/50 px-3 text-sm">
+							{money.payments.map((pm) => (
+								<li
+									key={pm.id}
+									className={`flex flex-wrap items-center justify-between gap-2 py-2.5 ${pm.voided ? "text-muted-foreground line-through" : ""}`}
+								>
+									<span className="min-w-0">
+										<span className="font-medium">
+											{pm.kind === "refund" ? "Refund" : "Payment"} ·{" "}
+											{METHOD_LABEL[pm.method]}
+											{pm.reference ? ` #${pm.reference}` : ""}
+										</span>
+										<span className="block text-muted-foreground text-xs">
+											{formatInCampusTz(pm.receivedOn, "UTC", "date")}
+											{pm.recordedBy ? ` · recorded by ${pm.recordedBy}` : ""}
+											{pm.note ? ` · ${pm.note}` : ""}
+											{pm.voided ? " · voided" : ""}
+										</span>
+									</span>
+									<span className="flex items-center gap-2">
+										<span className="tabular-nums">
+											{pm.kind === "refund" ? "−" : ""}
+											{usd(pm.amountCents)}
+										</span>
+										{!pm.voided ? (
+											<form action={voidPaymentFormAction}>
+												<input type="hidden" name="id" value={pm.id} />
+												<input type="hidden" name="registrationId" value={id} />
+												<button
+													type="submit"
+													className="text-destructive text-xs no-underline hover:underline"
+												>
+													Void
+												</button>
+											</form>
+										) : null}
+									</span>
+								</li>
+							))}
+						</ul>
+					) : null}
+
+					<details open={money.ledger.balanceCents > 0}>
+						<summary className="cursor-pointer font-medium text-hc-accent text-sm">
+							Record a payment or refund
+						</summary>
+						<div className="mt-3">
+							<RecordPaymentForm
+								registrationId={id}
+								submissionId={sid}
+								balance={
+									money.ledger.balanceCents > 0
+										? (money.ledger.balanceCents / 100).toFixed(2)
+										: ""
+								}
+								today={today}
+							/>
+						</div>
+					</details>
+					{money.discounts.length ? (
+						<details>
+							<summary className="cursor-pointer font-medium text-hc-accent text-sm">
+								Apply a discount
+							</summary>
+							<div className="mt-3">
+								<ApplyDiscountForm
+									registrationId={id}
+									submissionId={sid}
+									discounts={money.discounts}
+								/>
+							</div>
+						</details>
+					) : null}
+					<details
+						open={money.scholarship.requested && !money.ledger.scholarshipCents}
+					>
+						<summary className="cursor-pointer font-medium text-hc-accent text-sm">
+							Give a scholarship
+						</summary>
+						<div className="mt-3">
+							<ScholarshipForm registrationId={id} submissionId={sid} />
+						</div>
+					</details>
+				</section>
+			) : null}
 		</div>
 	);
 }

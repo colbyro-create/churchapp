@@ -100,6 +100,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `registration.view` | ✅ | ✅ | ❌ | G:registrations view | G:registrations view | ❌ | See every sign-up (incl. closed / pending) and the roster. Children show as "Child (hidden)" without `people.read_minors`. |
 | `registration.edit` | ✅ | ✅ | ❌ | G:registrations edit | ❌ | ❌ | See roster answers; add people (children need `people.read_minors`), cancel anyone, "Let in" past capacity. |
 | `registration.manage` | ✅ | ✅ | ❌ | G:registrations manage | ❌ | ❌ | Turn sign-ups on/off for a calendar event, settings (spots, waitlist, family mode, cost, window), questions. |
+| `registration.payments` | ✅ | ✅ | ❌ | G:registrations edit | ❌ | ❌ | Record payments and refunds by hand, void them, apply discounts, give scholarships, read scholarship requests (docs/07 § 57). |
 | `registration.signup` | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = yourself plus people in a household where you're a grown-up (head, spouse, adult). Needs a linked person record. Also covers cancelling them. |
 | `group.view` | ✅ | ✅ | ❌ | G:groups view | G:groups view | ❌ | See every group in the leader app (`/groups`), hidden ones too. |
 | `group.edit` | ✅ | ✅ | ❌ | G:groups edit | ❌ | ❌ | Change any group's details and picture; add people; make/unmake leaders. Adding a child needs `people.read_minors`. |

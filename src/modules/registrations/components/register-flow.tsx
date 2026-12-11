@@ -5,8 +5,9 @@
 //      contact (signed in: your name and email, nothing to type; guest:
 //      type your details).
 //   2. Attendees — pick who fills each spot from your family (members).
-//   3. Questions — per person, then once for the registration.
-//   4. Review — who, what, total; Register.
+//   3. Add-ons — extras per person (T-shirt…), if there are any (§ 57).
+//   4. Questions — per person, then once for the registration.
+//   5. Review — who, what, total, discount code, ask for help paying.
 // One form holds every step (finished steps fold up with an Edit link), so
 // what's typed survives going back. Each step is checked before Next.
 
@@ -22,6 +23,7 @@ import {
 	signUpFormAction,
 } from "../actions";
 import type { FamilyMember } from "../family";
+import type { SignupMoney } from "../money-queries";
 import type { SelectionOption } from "../queries";
 import { formatCost, type Question } from "../rules";
 import { Answer } from "./answer";
@@ -33,6 +35,7 @@ type Common = {
 	registrationQuestions: Question[];
 	waitlistEnabled: boolean;
 	confirmationMessage: string | null;
+	money: SignupMoney;
 	/** Back to the event page. */
 	doneHref: string;
 };
@@ -107,9 +110,13 @@ export function RegisterFlow(p: Props) {
 	);
 	const [picks, setPicks] = useState<Record<string, string>>({});
 	const hasQuestions = p.questions.length + p.registrationQuestions.length > 0;
+	const addOns = p.money.addOns;
+	/** personId → ticked add-on ids (kept in state, so a failed submit keeps them). */
+	const [addOnPicks, setAddOnPicks] = useState<Record<string, string[]>>({});
 	const steps = [
 		"selections",
 		...(member ? ["attendees"] : []),
+		...(addOns.length ? ["addons"] : []),
 		...(hasQuestions ? ["questions"] : []),
 		"review",
 	] as const;
@@ -123,7 +130,35 @@ export function RegisterFlow(p: Props) {
 	const chosen = slots.map((s) => ({ slot: s, personId: picks[s.key] ?? "" }));
 	const priceOf = (selId: string) =>
 		p.selections.find((s) => s.id === selId)?.priceCents ?? null;
-	const totalCents = slots.reduce((a, s) => a + (priceOf(s.selId) ?? 0), 0);
+	const addOnPrice = (id: string) =>
+		addOns.find((a) => a.id === id)?.priceCents ?? 0;
+	/** Who's on the form: family members, or the guest. */
+	const attendees = member
+		? chosen.filter((c) => c.personId)
+		: slots.slice(0, 1).map((slot) => ({ slot, personId: "guest" }));
+	const extrasOf = (personId: string) =>
+		(addOnPicks[personId] ?? []).filter((id) =>
+			addOns.some((a) => a.id === id),
+		);
+	const totalCents = attendees.reduce(
+		(a, c) =>
+			a +
+			(priceOf(c.slot.selId) ?? 0) +
+			extrasOf(c.personId).reduce((x, id) => x + addOnPrice(id), 0),
+		0,
+	);
+	const payNote =
+		p.money.paymentInstructions || "Pay at the event or the church office.";
+	const toggleAddOn = (personId: string, id: string, on: boolean) =>
+		setAddOnPicks((x) => {
+			const list = new Set(x[personId] ?? []);
+			if (on) list.add(id);
+			else list.delete(id);
+			return { ...x, [personId]: [...list] };
+		});
+	/** How many of an add-on are ticked on this form. */
+	const tickedCount = (id: string) =>
+		attendees.filter((c) => extrasOf(c.personId).includes(id)).length;
 	const waitFor = p.selections.filter(
 		(s) => s.spotsLeft !== null && (counts[s.id] ?? 0) > s.spotsLeft,
 	);
@@ -194,10 +229,15 @@ export function RegisterFlow(p: Props) {
 							email you if a spot opens.
 						</p>
 					) : null}
+					{result.discountCents ? (
+						<p className="text-sm">
+							Discount: −{formatCost(result.discountCents)}
+						</p>
+					) : null}
 					{result.totalCents ? (
 						<p className="text-sm">
-							<strong>Total: {formatCost(result.totalCents)}</strong> — pay at
-							the event or the church office.
+							<strong>Total: {formatCost(result.totalCents)}</strong> —{" "}
+							{payNote}
 						</p>
 					) : null}
 					{!member && gState.done?.email ? (
@@ -218,7 +258,7 @@ export function RegisterFlow(p: Props) {
 		);
 	}
 
-	const values = (!member && gState.values) || {};
+	const values = (member ? mState.values : gState.values) || {};
 	const stepShell = (
 		key: Step,
 		title: string,
@@ -495,6 +535,72 @@ export function RegisterFlow(p: Props) {
 					<input type="hidden" name="sel:guest" value={slots[0].selId} />
 				) : null}
 
+				{addOns.length
+					? stepShell(
+							"addons",
+							"Add-ons",
+							"Anything extra? Pick for each person.",
+							attendees
+								.flatMap((c) =>
+									extrasOf(c.personId).map(
+										(id) => addOns.find((a) => a.id === id)?.name,
+									),
+								)
+								.filter(Boolean)
+								.join(", ") || "None",
+							attendees.map(({ slot, personId }) => (
+								<fieldset
+									key={`${slot.key}-${personId}`}
+									className="flex flex-col gap-2 rounded-2xl bg-muted/60 p-4"
+								>
+									<legend className="font-bold font-heading text-sm">
+										{member ? byId.get(personId)?.name : "You"}
+									</legend>
+									{addOns.map((a) => {
+										const checked = extrasOf(personId).includes(a.id);
+										const soldOut =
+											a.left !== null &&
+											!checked &&
+											tickedCount(a.id) >= a.left;
+										return (
+											<label
+												key={a.id}
+												className={`flex items-start gap-3 rounded-xl bg-background px-3 py-2.5 text-sm ${soldOut ? "opacity-50" : ""}`}
+											>
+												<input
+													type="checkbox"
+													name={`addon:${personId}:${a.id}`}
+													checked={checked}
+													disabled={soldOut}
+													onChange={(e) =>
+														toggleAddOn(personId, a.id, e.target.checked)
+													}
+													className="mt-0.5 size-5 accent-[var(--color-hc-teal)]"
+												/>
+												<span className="min-w-0 flex-1">
+													<span className="block font-medium">{a.name}</span>
+													{a.description ? (
+														<span className="block text-muted-foreground text-xs">
+															{a.description}
+														</span>
+													) : null}
+													{a.left !== null && a.left <= 10 ? (
+														<span className="block text-muted-foreground text-xs">
+															{a.left === 0 ? "Sold out" : `${a.left} left`}
+														</span>
+													) : null}
+												</span>
+												<span className="tabular-nums">
+													{formatCost(a.priceCents)}
+												</span>
+											</label>
+										);
+									})}
+								</fieldset>
+							)),
+						)
+					: null}
+
 				{hasQuestions
 					? stepShell(
 							"questions",
@@ -570,8 +676,17 @@ export function RegisterFlow(p: Props) {
 											</span>
 										) : null}
 									</span>
-									<span className="tabular-nums">
+									<span className="text-right tabular-nums">
 										{formatCost(priceOf(slot.selId))}
+										{extrasOf(personId).map((id) => (
+											<span
+												key={id}
+												className="block text-muted-foreground text-xs"
+											>
+												+ {addOns.find((a) => a.id === id)?.name}{" "}
+												{formatCost(addOnPrice(id))}
+											</span>
+										))}
 									</span>
 								</li>
 							))}
@@ -582,9 +697,73 @@ export function RegisterFlow(p: Props) {
 								</li>
 							) : null}
 						</ul>
+						{p.money.hasCodes && totalCents ? (
+							<div className="flex flex-col gap-1.5">
+								<label htmlFor="discountCode" className="font-medium text-sm">
+									Discount code{" "}
+									<span className="font-normal text-muted-foreground">
+										(optional)
+									</span>
+								</label>
+								<input
+									id="discountCode"
+									name="discountCode"
+									defaultValue={values.discountCode ?? ""}
+									autoCapitalize="characters"
+									autoComplete="off"
+									maxLength={40}
+									aria-invalid={state.field === "discountCode" || undefined}
+									className="h-10 rounded-xl border border-input bg-background px-3 text-sm uppercase sm:w-64"
+								/>
+								<span className="text-muted-foreground text-xs">
+									It comes off when you register.
+								</span>
+							</div>
+						) : null}
+						{p.money.scholarshipsEnabled && totalCents ? (
+							<details
+								className="rounded-2xl bg-muted/60 p-4 text-sm"
+								open={values.scholarshipRequested === "on"}
+							>
+								<summary className="cursor-pointer font-medium">
+									Need help paying?
+								</summary>
+								<div className="mt-3 flex flex-col gap-3">
+									{p.money.scholarshipInfo ? (
+										<p className="whitespace-pre-wrap text-muted-foreground">
+											{p.money.scholarshipInfo}
+										</p>
+									) : null}
+									<label className="flex items-center gap-3">
+										<input
+											type="checkbox"
+											name="scholarshipRequested"
+											defaultChecked={values.scholarshipRequested === "on"}
+											className="size-5 accent-[var(--color-hc-teal)]"
+										/>
+										Ask for a scholarship
+									</label>
+									<label className="flex flex-col gap-1.5">
+										<span className="font-medium">
+											Anything you'd like us to know?{" "}
+											<span className="font-normal text-muted-foreground">
+												(optional, only seen by staff)
+											</span>
+										</span>
+										<textarea
+											name="scholarshipNote"
+											rows={3}
+											maxLength={1000}
+											defaultValue={values.scholarshipNote ?? ""}
+											className="rounded-xl border border-input bg-background p-3"
+										/>
+									</label>
+								</div>
+							</details>
+						) : null}
 						{totalCents ? (
-							<p className="text-muted-foreground text-sm">
-								Pay at the event or the church office.
+							<p className="whitespace-pre-wrap text-muted-foreground text-sm">
+								{payNote}
 							</p>
 						) : null}
 						<Button

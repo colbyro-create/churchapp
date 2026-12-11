@@ -81,6 +81,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.view": true,
 		"registration.edit": true,
 		"registration.manage": true,
+		"registration.payments": true,
 		"registration.signup": "scoped",
 		"group.view": true,
 		"group.edit": true,
@@ -149,6 +150,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.view": true,
 		"registration.edit": true,
 		"registration.manage": true,
+		"registration.payments": true,
 		"registration.signup": "scoped",
 		"group.view": true,
 		"group.edit": true,
@@ -217,6 +219,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.view": false,
 		"registration.edit": false,
 		"registration.manage": false,
+		"registration.payments": false,
 		"registration.signup": "scoped",
 		"group.view": false,
 		"group.edit": false,
@@ -285,6 +288,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.view": "scoped",
 		"registration.edit": "scoped",
 		"registration.manage": "scoped",
+		"registration.payments": "scoped",
 		"registration.signup": "scoped",
 		"group.view": "scoped",
 		"group.edit": "scoped",
@@ -353,6 +357,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.view": "scoped",
 		"registration.edit": false,
 		"registration.manage": false,
+		"registration.payments": false,
 		"registration.signup": "scoped",
 		"group.view": "scoped",
 		"group.edit": false,
@@ -421,6 +426,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"registration.view": false,
 		"registration.edit": false,
 		"registration.manage": false,
+		"registration.payments": false,
 		"registration.signup": "scoped",
 		"group.view": false,
 		"group.edit": false,
@@ -945,8 +951,10 @@ describe("registrations", () => {
 		const v = fixtureUser("leader", { grants: { registrations: "view" } });
 		expect(can(v, "registration.view")).toBe(true);
 		expect(can(v, "registration.edit")).toBe(false);
+		expect(can(v, "registration.payments")).toBe(false);
 		const e = fixtureUser("leader", { grants: { registrations: "edit" } });
 		expect(can(e, "registration.edit")).toBe(true);
+		expect(can(e, "registration.payments")).toBe(true);
 		expect(can(e, "registration.manage")).toBe(false);
 		const m = fixtureUser("leader", { grants: { registrations: "manage" } });
 		expect(can(m, "registration.manage")).toBe(true);

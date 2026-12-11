@@ -143,11 +143,12 @@ describe("selection types", () => {
 				"seed-person-sarah": student,
 			},
 		});
-		// One Student spot: Mike gets it, Sarah waits.
+		// One Student spot: Mike gets it, Sarah waits (and is not charged until she gets in).
 		expect(res).toMatchObject({
 			confirmed: ["Mike Thompson"],
 			waitlisted: ["Sarah Thompson"],
-			totalCents: 30000,
+			totalCents: 15000,
+			pendingCents: 15000,
 		});
 		expect(res.number).toBeGreaterThanOrEqual(1001);
 		expect(await statusOf("seed-person-mike")).toMatchObject({

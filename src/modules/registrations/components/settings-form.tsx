@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
 	addQuestionFormAction,
-	type RegFormState,
 	saveRegistrationSettingsFormAction,
 	updateQuestionFormAction,
 } from "../actions";
+import type { RegFormState } from "../form-helpers";
 
 const selectClass =
 	"h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";

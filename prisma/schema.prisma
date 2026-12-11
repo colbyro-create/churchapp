@@ -182,6 +182,9 @@ model User {
   approvedEvents          Event[]                    @relation("EventApprover")
   registrationsMade       Registration[]             @relation("RegistrationCreator")
   signupsMade             Registrant[]               @relation("RegistrantSigner")
+  adjustmentsMade         RegistrationAdjustment[]   @relation("AdjustmentCreator")
+  paymentsRecorded        RegistrationPayment[]      @relation("PaymentRecorder")
+  paymentsVoided          RegistrationPayment[]      @relation("PaymentVoider")
   submissionsMade         RegistrationSubmission[]   @relation("SubmissionSigner")
   createdServicePlans     ServicePlan[]              @relation("ServicePlanCreator")
   uploadedAttachments     SongAttachment[]
@@ -956,6 +959,13 @@ model Registration {
   isClosed            Boolean          @default(false) @map("is_closed")
   /// Shown after signing up and in the confirmation email (docs/07 § 56).
   confirmationMessage String?          @map("confirmation_message")
+  /// How to pay (cash at the door, the office, a link…). Shown at review,
+  /// after registering and in the email (docs/07 § 57).
+  paymentInstructions String?          @map("payment_instructions")
+  /// People can ask for help paying when they register.
+  scholarshipsEnabled Boolean          @default(false) @map("scholarships_enabled")
+  /// Shown next to the "ask for help" box.
+  scholarshipInfo     String?          @map("scholarship_info")
   createdByUserId     String           @map("created_by_user_id")
   createdAt           DateTime         @default(now()) @map("created_at")
   updatedAt           DateTime         @updatedAt @map("updated_at")
@@ -967,6 +977,8 @@ model Registration {
   registrants    Registrant[]
   selectionTypes RegistrationSelectionType[]
   submissions    RegistrationSubmission[]
+  addOns         RegistrationAddOn[]
+  discounts      RegistrationDiscount[]
 
   @@index([deletedAt])
   @@map("registrations")
@@ -1023,6 +1035,7 @@ model Registrant {
   selectionType RegistrationSelectionType? @relation(fields: [selectionTypeId], references: [id], onDelete: SetNull)
   submission    RegistrationSubmission?    @relation(fields: [submissionId], references: [id], onDelete: SetNull)
   answers       RegistrationAnswer[]
+  addOns        RegistrantAddOn[]
 
   @@unique([registrationId, personId])
   @@index([registrationId, status, queuedAt])
@@ -1060,20 +1073,25 @@ model RegistrationSelectionType {
 /// One sign-up form sent in (docs/07 § 56): who registered, a short number
 /// (#1001…), the once-per-sign-up answers, and the people on it.
 model RegistrationSubmission {
-  id               String   @id @default(cuid())
-  number           Int      @unique @default(autoincrement())
-  registrationId   String   @map("registration_id")
+  id                   String   @id @default(cuid())
+  number               Int      @unique @default(autoincrement())
+  registrationId       String   @map("registration_id")
   /// The person who filled it in (the contact). Null if their record is gone.
-  contactPersonId  String?  @map("contact_person_id")
+  contactPersonId      String?  @map("contact_person_id")
   /// Null for a guest (no account).
-  signedUpByUserId String?  @map("signed_up_by_user_id")
-  createdAt        DateTime @default(now()) @map("created_at")
+  signedUpByUserId     String?  @map("signed_up_by_user_id")
+  /// They asked for help paying (docs/07 § 57). Seen by payment handlers only.
+  scholarshipRequested Boolean  @default(false) @map("scholarship_requested")
+  scholarshipNote      String?  @map("scholarship_note")
+  createdAt            DateTime @default(now()) @map("created_at")
 
   registration  Registration                   @relation(fields: [registrationId], references: [id])
   contactPerson Person?                        @relation(fields: [contactPersonId], references: [id], onDelete: SetNull)
   signedUpBy    User?                          @relation("SubmissionSigner", fields: [signedUpByUserId], references: [id], onDelete: SetNull)
   registrants   Registrant[]
   answers       RegistrationSubmissionAnswer[]
+  adjustments   RegistrationAdjustment[]
+  payments      RegistrationPayment[]
 
   @@index([registrationId, createdAt])
   @@index([contactPersonId])
@@ -1092,6 +1110,144 @@ model RegistrationSubmissionAnswer {
 
   @@id([submissionId, questionId])
   @@map("registration_submission_answers")
+}
+
+// ─── Registration money, tracked by hand (docs/07 § 57) ──────────────────────
+
+enum DiscountKind {
+  amount
+  percent
+}
+
+enum AdjustmentKind {
+  discount
+  scholarship
+}
+
+enum PaymentKind {
+  payment
+  refund
+}
+
+enum PaymentMethod {
+  cash
+  check
+  card
+  online
+  other
+}
+
+/// An extra people can add for each attendee (T-shirt, bus seat…).
+model RegistrationAddOn {
+  id             String   @id @default(cuid())
+  registrationId String   @map("registration_id")
+  name           String
+  description    String?
+  /// Cents; null = free.
+  priceCents     Int?     @map("price_cents")
+  /// How many can be taken in all; null = no limit.
+  capacity       Int?
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  registration Registration      @relation(fields: [registrationId], references: [id])
+  registrants  RegistrantAddOn[]
+
+  @@index([registrationId, sortOrder])
+  @@map("registration_add_ons")
+}
+
+/// An add-on one attendee took, with its price at the time.
+model RegistrantAddOn {
+  registrantId String   @map("registrant_id")
+  addOnId      String   @map("add_on_id")
+  priceCents   Int?     @map("price_cents")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  registrant Registrant        @relation(fields: [registrantId], references: [id], onDelete: Cascade)
+  addOn      RegistrationAddOn @relation(fields: [addOnId], references: [id])
+
+  @@id([registrantId, addOnId])
+  @@index([addOnId])
+  @@map("registrant_add_ons")
+}
+
+/// A discount: typed as a code at sign-up, or applied by a leader (no code).
+model RegistrationDiscount {
+  id             String       @id @default(cuid())
+  registrationId String       @map("registration_id")
+  name           String
+  /// Upper-case; null = leaders apply it by hand.
+  code           String?
+  kind           DiscountKind
+  /// Cents off (kind = amount).
+  amountCents    Int?         @map("amount_cents")
+  /// Percent off, 1–100 (kind = percent).
+  percent        Int?
+  /// How many registrations can use it; null = no limit.
+  maxUses        Int?         @map("max_uses")
+  /// Code stops working after this moment.
+  expiresAt      DateTime?    @map("expires_at")
+  isActive       Boolean      @default(true) @map("is_active")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  registration Registration             @relation(fields: [registrationId], references: [id])
+  adjustments  RegistrationAdjustment[]
+
+  @@index([registrationId])
+  @@map("registration_discounts")
+}
+
+/// Money taken off one registration: a discount or a scholarship.
+model RegistrationAdjustment {
+  id              String         @id @default(cuid())
+  submissionId    String         @map("submission_id")
+  kind            AdjustmentKind
+  label           String
+  discountId      String?        @map("discount_id")
+  amountCents     Int?           @map("amount_cents")
+  percent         Int?
+  note            String?
+  /// Null when the person typed a code themselves.
+  createdByUserId String?        @map("created_by_user_id")
+  createdAt       DateTime       @default(now()) @map("created_at")
+  /// Taken back (kept for the record).
+  removedAt       DateTime?      @map("removed_at")
+
+  submission RegistrationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  discount   RegistrationDiscount?  @relation(fields: [discountId], references: [id], onDelete: SetNull)
+  createdBy  User?                  @relation("AdjustmentCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([submissionId])
+  @@index([discountId])
+  @@map("registration_adjustments")
+}
+
+/// A payment or refund a leader recorded by hand. Voided, never deleted.
+model RegistrationPayment {
+  id               String        @id @default(cuid())
+  submissionId     String        @map("submission_id")
+  kind             PaymentKind   @default(payment)
+  method           PaymentMethod
+  amountCents      Int           @map("amount_cents")
+  receivedOn       DateTime      @map("received_on") @db.Date
+  /// Check number, receipt number…
+  reference        String?
+  note             String?
+  recordedByUserId String?       @map("recorded_by_user_id")
+  createdAt        DateTime      @default(now()) @map("created_at")
+  voidedAt         DateTime?     @map("voided_at")
+  voidedByUserId   String?       @map("voided_by_user_id")
+
+  submission RegistrationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  recordedBy User?                  @relation("PaymentRecorder", fields: [recordedByUserId], references: [id], onDelete: SetNull)
+  voidedBy   User?                  @relation("PaymentVoider", fields: [voidedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([submissionId])
+  @@map("registration_payments")
 }
 
 model RegistrationAnswer {

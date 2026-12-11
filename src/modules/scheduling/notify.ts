@@ -25,6 +25,12 @@ import {
 import { churchTodayKey } from "@/modules/groups/queries";
 import { type PushSender, sendPushToUsers } from "@/modules/notifications/send";
 import {
+	decisionEmail,
+	decisionPayload,
+	requestAlertEmail,
+	requestAlertPayload,
+} from "./request-rules";
+import {
 	claimedLine,
 	type DeclineOutcome,
 	type DeclineText,
@@ -223,7 +229,7 @@ export async function declineSnapshot(
 }
 
 /** Email + push to everyone who schedules, except these people. */
-async function tellSchedulers(
+export async function tellSchedulers(
 	m: { subject: string; text: string },
 	payload: Parameters<typeof sendPushToUsers>[1],
 	exceptPersonIds: ReadonlyArray<string>,
@@ -357,6 +363,88 @@ export async function sendClaimedAlert(
 		[d.personId],
 		sender,
 	);
+}
+
+// ─── Requests to join a team (docs/07 § 61) ────────────────────────────────
+
+const requestSelect = {
+	id: true,
+	note: true,
+	status: true,
+	personId: true,
+	ministry: { select: { name: true } },
+	teamPosition: { select: { name: true } },
+	person: { select: { ...nameSelect, deletedAt: true } },
+} as const;
+
+export function serveRequestLater(requestId: string): void {
+	later((origin) => sendServeRequestAlert(requestId, origin));
+}
+
+/** Schedulers hear that someone wants to serve (adults only ask). */
+export async function sendServeRequestAlert(
+	requestId: string,
+	origin: string,
+	sender?: PushSender | null,
+): Promise<Sent> {
+	const r = await db.serveRequest.findUnique({
+		where: { id: requestId },
+		select: requestSelect,
+	});
+	if (!r || r.status !== "pending" || r.person.deletedAt)
+		return { emails: [], pushedUserIds: [] };
+	const text = {
+		personName:
+			`${r.person.nickname || r.person.firstName} ${r.person.lastName}`.trim(),
+		teamName: r.ministry.name,
+		positionName: r.teamPosition.name,
+		note: r.note,
+		origin,
+	};
+	return tellSchedulers(
+		requestAlertEmail(text),
+		requestAlertPayload(text),
+		[r.personId],
+		sender,
+	);
+}
+
+export function serveDecisionLater(requestId: string): void {
+	later((origin) => sendServeDecision(requestId, origin));
+}
+
+/** The person who asked hears yes or no. */
+export async function sendServeDecision(
+	requestId: string,
+	origin: string,
+	sender?: PushSender | null,
+): Promise<Sent> {
+	const r = await db.serveRequest.findUnique({
+		where: { id: requestId },
+		select: requestSelect,
+	});
+	if (
+		!r ||
+		(r.status !== "approved" && r.status !== "declined") ||
+		r.person.deletedAt
+	)
+		return { emails: [], pushedUserIds: [] };
+	const text = {
+		firstName: r.person.nickname || r.person.firstName,
+		teamName: r.ministry.name,
+		positionName: r.teamPosition.name,
+		approved: r.status === "approved",
+		origin,
+	};
+	const userIds = await liveUserIds([r.person]);
+	if (sender === undefined)
+		await sendPushToUsers(userIds, decisionPayload(text));
+	else await sendPushToUsers(userIds, decisionPayload(text), sender);
+	const emails = r.person.email ? [r.person.email] : [];
+	if (emailEnabled()) {
+		for (const to of emails) await sendEmail({ to, ...decisionEmail(text) });
+	}
+	return { emails, pushedUserIds: userIds };
 }
 
 // ─── Reminders (daily cron) ────────────────────────────────────────────────

@@ -6,6 +6,7 @@ import {
 	CalendarDays,
 	ChevronLeft,
 	ChevronRight,
+	Inbox,
 	LayoutGrid,
 	Plus,
 	Settings,
@@ -151,6 +152,12 @@ export default async function PlansHomePage({
 								<Link href="/services/teams" className={menuItem}>
 									<Users className="size-4" aria-hidden="true" />
 									Serve teams
+								</Link>
+							) : null}
+							{canAssign ? (
+								<Link href="/services/teams/requests" className={menuItem}>
+									<Inbox className="size-4" aria-hidden="true" />
+									Requests to join
 								</Link>
 							) : null}
 							{canTypes ? (

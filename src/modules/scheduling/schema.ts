@@ -38,6 +38,8 @@ export const teamSettingsSchema = z.object({
 	id,
 	declineMode: z.enum(["leader", "replacement", "open_to_team", "auto"]),
 	signupsOn: z.boolean(),
+	/** Show this team in the members app for sign-ups (docs/07 § 61). */
+	acceptsRequests: z.boolean().optional(),
 });
 export const replacementSchema = z.object({
 	assignmentId: id,

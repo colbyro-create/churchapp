@@ -126,6 +126,24 @@ export default async function TeamPage({
 								</span>
 							</span>
 						</label>
+						<input type="hidden" name="acceptsRequestsShown" value="1" />
+						<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3">
+							<input
+								type="checkbox"
+								name="acceptsRequests"
+								defaultChecked={team.acceptsRequests}
+								className="mt-1"
+							/>
+							<span>
+								<span className="block font-medium text-sm">
+									Let people ask to join
+								</span>
+								<span className="block text-muted-foreground text-xs">
+									Adults can ask to serve on this team in the members app
+									(Serving → Join a serve team). A leader approves each ask.
+								</span>
+							</span>
+						</label>
 						<p className="text-muted-foreground text-xs">
 							Picking a replacement, taking open spots and automatic asks are
 							for adults only. Leaders schedule anyone 18 or under.
@@ -139,6 +157,7 @@ export default async function TeamPage({
 				<p className="text-muted-foreground text-sm">
 					When someone can't serve: {declineModeLabel(team.declineMode)}.
 					{team.signupsOn ? " Sign-up sheets are on." : ""}
+					{team.acceptsRequests ? " People can ask to join." : ""}
 				</p>
 			) : null}
 

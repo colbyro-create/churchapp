@@ -97,6 +97,7 @@ export type Permission =
 	| "blockout.edit"
 	/** Take an open serving spot yourself (sign-up sheets / open to team, docs/07 § 48). */
 	| "assignment.claim"
+	| "serve.self"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -312,6 +313,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": true,
 		"prayer.read": true,
@@ -384,6 +386,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": true,
 		"prayer.read": true,
@@ -455,6 +458,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": false,
 		"prayer.read": false,
@@ -531,6 +535,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": grant("prayer", "manage"),
 		"prayer.read": grant("prayer", "view"),
@@ -602,6 +607,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": grant("prayer", "manage"),
 		"prayer.read": grant("prayer", "view"),
@@ -673,6 +679,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": false,
 		"prayer.read": false,

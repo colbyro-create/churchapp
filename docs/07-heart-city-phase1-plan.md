@@ -906,3 +906,24 @@ The pastor wants people they pick, not only staff, to read the private prayer re
 - Partners get the same new-request alert as staff (app alert + email, never the request's words).
 - Every opening of the list is audited (`prayer.viewed`, at most every 30 min) as before.
 - Members and the legacy planner role never read others' requests.
+
+## 52. Facility requests (Dec 11, 2026)
+
+The church used a Planning Center form: people ask to use the building, and a staff member approves it, which puts it on the calendar. This replaces that form.
+
+- **Public form** `/rent`: no sign-in, in the public pages next to `/events`. The Home bubble "Rent our building" opens it (`FACILITY_RENTAL_URL` overrides the link if ever needed). Staff can copy the link from the requests page to put on heartcitychurch.net.
+- **The form asks for:** name, email, phone, organization (optional), event name, what it's for, about how many people, date, start/end time, last day (multi-day), rooms (active rooms only, optional) and notes. It says the space isn't reserved until confirmed.
+- **Spam guards** (the form has no sign-in, like the sign-in page):
+  - a hidden trap field;
+  - 3 requests per email a day, 30 an hour overall;
+  - every field validated, and no past dates or dates more than two years out.
+- **Table** `facility_requests` (RLS on), migration `20270107000000_facility_requests`. Dates and times are kept as typed, in church time. Module `src/modules/facility/`: pure `rules.ts` (timing checks, wording, email text, `toEventForm`), `actions.ts`, `queries.ts`, `notify.ts`.
+- **Who reviews:** new perm `facility.review`, the same people as `event.approve` (admin, staff, leaders with Calendar: Manage). They work in the leader app at **Calendar → Requests** (`/calendar/requests`, with a count badge) and open each request at `/calendar/requests/[id]`.
+- **Approve:**
+  - Pick the calendar (it pre-picks one named like "Facility rentals", else a non-public calendar), the name and the rooms, and a **Show on the public calendar** switch (off = private: `events.hide_from_public`).
+  - Makes the event through `_createEvent`, so rooms are checked the normal way. Clashes are shown first, with "Book anyway".
+  - Emails the requester, with an optional note. Audit `facility.approved`.
+- **Decline:** optional reason in the email. Audit `facility.declined`.
+- **Alerts:** a new request emails the requester ("we got it") and alerts the reviewers (app alert + email). Email is off until `RESEND_API_KEY` is set.
+- **No person link:** requests store the requester's own name and contact details, not a church record, so nothing changes in `merge.ts`.
+- **Merch:** the Home merch bubble defaults to https://heartcitychurch.printify.me (`MERCH_URL` overrides it).

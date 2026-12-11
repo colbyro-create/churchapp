@@ -87,7 +87,8 @@ export default async function CongregationHome() {
 			chip: "bg-hc-deep text-hc-teal dark:bg-hc-teal dark:text-hc-deep",
 		},
 		{
-			href: churchLink("FACILITY_RENTAL_URL"),
+			// Our own request form (docs/07 § 52) unless Vercel points elsewhere.
+			href: churchLink("FACILITY_RENTAL_URL") ?? "/rent",
 			title: "Rent our building",
 			text: "Ask about using our space.",
 			icon: Building2,
@@ -219,8 +220,9 @@ export default async function CongregationHome() {
 					<li key={title} className="w-[82%] max-w-sm shrink-0">
 						<a
 							href={href}
-							target="_blank"
-							rel="noopener noreferrer"
+							{...(href.startsWith("/")
+								? {}
+								: { target: "_blank", rel: "noopener noreferrer" })}
 							className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
 						>
 							<span

@@ -36,6 +36,7 @@ import {
 } from "@/modules/calendar/queries";
 import { isAllDayRow, layoutTimed, weekOf } from "@/modules/calendar/timegrid";
 import { describeTiming } from "@/modules/calendar/timing";
+import { countPendingFacilityRequests } from "@/modules/facility/queries";
 
 export const metadata: Metadata = { title: "Calendar" };
 export const dynamic = "force-dynamic";
@@ -105,6 +106,11 @@ export default async function CalendarPage({
 				canCreate={canCreate}
 				canManage={can(user, "calendar.manage")}
 				pendingCount={await countPendingApprovals(user)}
+				requestCount={
+					can(user, "facility.review")
+						? await countPendingFacilityRequests(user)
+						: null
+				}
 			/>
 			<CalendarChips
 				calendars={calendars}

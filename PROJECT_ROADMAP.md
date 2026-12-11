@@ -139,6 +139,7 @@ Comes from the pastor, based on a comparison of Planning Center, Subsplash, Push
    - **Members app Home redesign + prayer requests ✅** (Dec 11 2026, docs/07 § 49): follows the phone's light/dark setting, new Home (Watch / Invite / Prayer, latest message, events, past sermons), bottom bar Home · Groups · Serving · Giving, prayer requests to staff.
    - **Members Home round 3 ✅** (Dec 11 2026, docs/07 § 50): Invite page + QR invite card, Check-in placeholder, Connect card / merch / facility rental bubbles, Join button for the prayer group, HC mark + glass tab bar.
    - **Prayer partners ✅** (Dec 11 2026, docs/07 § 51): Prayer requests access for chosen leaders/volunteers.
+   - **Facility requests ✅** (Dec 11 2026, docs/07 § 52): public building-use form; approval puts it on the calendar (private or public).
 6. **Calendar and events:** rooms and resources with conflict checks; registration with capacity, waitlist, add-ons, codes and questions; Overflow or Stripe checkout with Apple/Google Pay; social share image; public feed.
 7. **Groups:** ✅ types, finder, join per group (open / ask / closed), leaders, roster, pictures (Dec 10 2026, docs/07 § 37). Settings + tabs (§ 38) and events with RSVP, reminders and attendance report (§ 39) ✅. Resources (§ 41) and group chat (§ 42) ✅, with app notifications (§ 43) ✅, automations (§ 44) ✅, QR code join (§ 45) ✅. Groups complete.
 8. **Congregation app:** Give, Events, Groups, My Schedule, Sermons, Profile (no Directory); phone login; push notifications.

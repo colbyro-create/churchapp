@@ -98,6 +98,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"prayer.submit": true,
 		"prayer.manage": true,
 		"prayer.read": true,
+		"facility.review": true,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -165,6 +166,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"prayer.submit": true,
 		"prayer.manage": true,
 		"prayer.read": true,
+		"facility.review": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
@@ -232,6 +234,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"prayer.submit": true,
 		"prayer.manage": false,
 		"prayer.read": false,
+		"facility.review": false,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -299,6 +302,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"prayer.submit": true,
 		"prayer.manage": "scoped",
 		"prayer.read": "scoped",
+		"facility.review": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
@@ -366,6 +370,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"prayer.submit": true,
 		"prayer.manage": "scoped",
 		"prayer.read": "scoped",
+		"facility.review": false,
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -433,6 +438,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"prayer.submit": true,
 		"prayer.manage": false,
 		"prayer.read": false,
+		"facility.review": false,
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -1118,5 +1124,17 @@ describe("prayer partners (docs/07 § 51)", () => {
 		const m = fixtureUser("member", { grants: { prayer: "manage" } });
 		expect(can(m, "prayer.read")).toBe(false);
 		expect(can(fixtureUser("planner"), "prayer.read")).toBe(false);
+	});
+});
+
+describe("facility requests (docs/07 § 52)", () => {
+	it("only calendar approvers review them", () => {
+		const lead = fixtureUser("leader", { grants: { calendar: "manage" } });
+		expect(can(lead, "facility.review")).toBe(true);
+		const edit = fixtureUser("leader", { grants: { calendar: "edit" } });
+		expect(can(edit, "facility.review")).toBe(false);
+		const vol = fixtureUser("volunteer", { grants: { calendar: "manage" } });
+		expect(can(vol, "facility.review")).toBe(false);
+		expect(can(fixtureUser("member"), "facility.review")).toBe(false);
 	});
 });

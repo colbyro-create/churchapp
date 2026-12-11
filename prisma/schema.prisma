@@ -169,34 +169,36 @@ model User {
   updatedAt  DateTime  @updatedAt @map("updated_at")
   deletedAt  DateTime? @map("deleted_at")
 
-  campus               Campus?                    @relation(fields: [campusId], references: [id])
-  person               Person?
-  createdEvents        Event[]                    @relation("EventCreator")
-  approvedEvents       Event[]                    @relation("EventApprover")
-  registrationsMade    Registration[]             @relation("RegistrationCreator")
-  signupsMade          Registrant[]               @relation("RegistrantSigner")
-  createdServicePlans  ServicePlan[]              @relation("ServicePlanCreator")
-  uploadedAttachments  SongAttachment[]
-  auditEntries         AuditLog[]
-  moduleGrants         ModuleGrant[]
-  invitesSent          Invite[]                   @relation("InviteSender")
-  invitesAccepted      Invite[]                   @relation("InviteAcceptor")
-  prayerRequests       PrayerRequest[]
-  notesWritten         PersonNote[]               @relation("NoteAuthor")
-  tagsApplied          PersonTag[]
-  savedLists           SavedList[]
-  customValuesSet      CustomFieldValue[]
-  notesDeleted         PersonNote[]               @relation("NoteDeleter")
-  groupsCreated        Group[]                    @relation("GroupCreator")
-  groupEventsCreated   GroupEvent[]               @relation("GroupEventCreator")
-  groupResourcesAdded  GroupResource[]            @relation("GroupResourceCreator")
-  groupMessages        GroupMessage[]             @relation("GroupMessageAuthor")
-  groupMessagesRemoved GroupMessage[]             @relation("GroupMessageRemover")
-  groupMessageReports  GroupMessageReport[]
-  groupMembersAdded    GroupMember[]              @relation("GroupMemberAdder")
-  pushSubscriptions    PushSubscription[]
-  groupChatMutes       GroupChatMute[]
-  duplicateDismissals  PersonDuplicateDismissal[]
+  campus                  Campus?                    @relation(fields: [campusId], references: [id])
+  person                  Person?
+  createdEvents           Event[]                    @relation("EventCreator")
+  approvedEvents          Event[]                    @relation("EventApprover")
+  registrationsMade       Registration[]             @relation("RegistrationCreator")
+  signupsMade             Registrant[]               @relation("RegistrantSigner")
+  createdServicePlans     ServicePlan[]              @relation("ServicePlanCreator")
+  uploadedAttachments     SongAttachment[]
+  auditEntries            AuditLog[]
+  moduleGrants            ModuleGrant[]
+  facilityRequestsSent    FacilityRequest[]          @relation("FacilityRequestSubmitter")
+  facilityRequestsDecided FacilityRequest[]          @relation("FacilityRequestDecider")
+  invitesSent             Invite[]                   @relation("InviteSender")
+  invitesAccepted         Invite[]                   @relation("InviteAcceptor")
+  prayerRequests          PrayerRequest[]
+  notesWritten            PersonNote[]               @relation("NoteAuthor")
+  tagsApplied             PersonTag[]
+  savedLists              SavedList[]
+  customValuesSet         CustomFieldValue[]
+  notesDeleted            PersonNote[]               @relation("NoteDeleter")
+  groupsCreated           Group[]                    @relation("GroupCreator")
+  groupEventsCreated      GroupEvent[]               @relation("GroupEventCreator")
+  groupResourcesAdded     GroupResource[]            @relation("GroupResourceCreator")
+  groupMessages           GroupMessage[]             @relation("GroupMessageAuthor")
+  groupMessagesRemoved    GroupMessage[]             @relation("GroupMessageRemover")
+  groupMessageReports     GroupMessageReport[]
+  groupMembersAdded       GroupMember[]              @relation("GroupMemberAdder")
+  pushSubscriptions       PushSubscription[]
+  groupChatMutes          GroupChatMute[]
+  duplicateDismissals     PersonDuplicateDismissal[]
 
   @@index([role])
   @@index([deletedAt])
@@ -499,13 +501,14 @@ model Event {
   /// Repeating events share one picture (every row holds the same key).
   imageKey           String?       @map("image_key")
 
-  campus           Campus          @relation(fields: [campusId], references: [id])
-  createdBy        User            @relation("EventCreator", fields: [createdByUserId], references: [id])
-  calendar         Calendar?       @relation(fields: [calendarId], references: [id])
+  campus           Campus            @relation(fields: [campusId], references: [id])
+  createdBy        User              @relation("EventCreator", fields: [createdByUserId], references: [id])
+  calendar         Calendar?         @relation(fields: [calendarId], references: [id])
   servicePlan      ServicePlan?
-  recurrenceParent Event?          @relation("EventRecurrence", fields: [recurrenceParentId], references: [id], onDelete: SetNull)
-  occurrences      Event[]         @relation("EventRecurrence")
-  approvedBy       User?           @relation("EventApprover", fields: [approvedByUserId], references: [id])
+  recurrenceParent Event?            @relation("EventRecurrence", fields: [recurrenceParentId], references: [id], onDelete: SetNull)
+  occurrences      Event[]           @relation("EventRecurrence")
+  approvedBy       User?             @relation("EventApprover", fields: [approvedByUserId], references: [id])
+  facilityRequests FacilityRequest[]
   resources        EventResource[]
   registration     Registration?
 
@@ -1365,4 +1368,53 @@ model GroupMember {
   @@unique([groupId, personId])
   @@index([personId])
   @@map("group_members")
+}
+
+enum FacilityRequestStatus {
+  pending
+  approved
+  declined
+}
+
+/// Requests to use the church building (docs/07 § 52). Anyone can send one
+/// from the public form; a calendar approver approves it, which puts it on
+/// the church calendar (private unless they choose public), or declines it.
+/// Dates/times are church-local, as typed.
+model FacilityRequest {
+  id                String                @id @default(cuid())
+  status            FacilityRequestStatus @default(pending)
+  name              String
+  email             String
+  phone             String
+  organization      String?
+  eventName         String                @map("event_name")
+  description       String?
+  expectedCount     Int?                  @map("expected_count")
+  /// YYYY-MM-DD (church-local)
+  startDate         String                @map("start_date")
+  /// YYYY-MM-DD, only when it runs past the first day.
+  endDate           String?               @map("end_date")
+  /// HH:MM (church-local)
+  startTime         String                @map("start_time")
+  endTime           String                @map("end_time")
+  /// Rooms they asked for (resources.id); may be empty ("not sure").
+  resourceIds       String[]              @map("resource_ids")
+  notes             String?
+  /// Set when someone signed in sent it.
+  submittedByUserId String?               @map("submitted_by_user_id")
+  /// The calendar event made when it was approved.
+  eventId           String?               @map("event_id")
+  decidedByUserId   String?               @map("decided_by_user_id")
+  decidedAt         DateTime?             @map("decided_at")
+  /// Message to the requester (why it was declined, or details).
+  decisionNote      String?               @map("decision_note")
+  createdAt         DateTime              @default(now()) @map("created_at")
+
+  submittedBy User?  @relation("FacilityRequestSubmitter", fields: [submittedByUserId], references: [id], onDelete: SetNull)
+  decidedBy   User?  @relation("FacilityRequestDecider", fields: [decidedByUserId], references: [id], onDelete: SetNull)
+  event       Event? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+
+  @@index([status, startDate])
+  @@index([email, createdAt])
+  @@map("facility_requests")
 }

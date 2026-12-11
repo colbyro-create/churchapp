@@ -2,7 +2,7 @@
 //
 //   • **Supabase Auth configured** (NEXT_PUBLIC_SUPABASE_URL + anon key):
 //     refreshes the session cookie on every request. Public routes
-//     (/sign-in, /auth/*, /api/*, /events*, /feeds/*) pass through; everything else needs a
+//     (/sign-in, /auth/*, /api/*, /events*, /feeds/*, /rent) pass through; everything else needs a
 //     verified Supabase user or is redirected to /sign-in?next=…
 //     Outside production the `dev-auth-as` cookie short-circuits (Playwright).
 //
@@ -17,9 +17,17 @@ import { isCongregationHost, MY_HOME, PATH_HEADER } from "@/lib/congregation";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { refreshSupabaseSession } from "@/lib/supabase/proxy-session";
 
+// /rent is the public facility request form (docs/07 § 52).
 // /events and /feeds are the public event pages and calendar feeds
 // (docs/07 § 32); they show only events on public calendars.
-const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/api/", "/events", "/feeds/"];
+const PUBLIC_PREFIXES = [
+	"/sign-in",
+	"/auth/",
+	"/api/",
+	"/events",
+	"/feeds/",
+	"/rent",
+];
 
 function isPublicPath(pathname: string): boolean {
 	return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));

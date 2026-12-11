@@ -7,8 +7,10 @@ describe("church links (docs/07 § 50)", () => {
 			"https://heartcitytx.churchcenter.com/people/forms/1166315",
 		);
 	});
-	it("hides merch and facility rental until a link is set", () => {
-		expect(churchLink("MERCH_URL", {})).toBeNull();
+	it("links the Printify store; no outside facility link by default", () => {
+		expect(churchLink("MERCH_URL", {})).toBe(
+			"https://heartcitychurch.printify.me/",
+		);
 		expect(churchLink("FACILITY_RENTAL_URL", {})).toBeNull();
 		expect(
 			churchLink("MERCH_URL", { MERCH_URL: " https://shop.example.com " }),
@@ -18,6 +20,8 @@ describe("church links (docs/07 § 50)", () => {
 		expect(httpsUrl("http://x.test")).toBeNull();
 		expect(httpsUrl("javascript:alert(1)")).toBeNull();
 		expect(httpsUrl("not a url")).toBeNull();
-		expect(churchLink("MERCH_URL", { MERCH_URL: "ftp://x" })).toBeNull();
+		expect(
+			churchLink("FACILITY_RENTAL_URL", { FACILITY_RENTAL_URL: "ftp://x" }),
+		).toBeNull();
 	});
 });

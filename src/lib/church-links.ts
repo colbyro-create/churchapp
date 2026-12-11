@@ -3,13 +3,14 @@
 // is ignored, and its bubble is hidden until one is set.
 // - Connect card + Plan a visit: the church's Planning Center forms (the
 //   same ones heartcitychurch.net/connect uses).
-// - Merch: the church's Printify store (MERCH_URL).
-// - Facility rental: the rental request form (FACILITY_RENTAL_URL).
+// - Merch: the church's Printify store (MERCH_URL; default heartcitychurch.printify.me).
+// - Facility rental: our own request form at /rent (docs/07 § 52); set
+//   FACILITY_RENTAL_URL only to send people somewhere else instead.
 
 const DEFAULTS = {
 	CONNECT_CARD_URL: "https://heartcitytx.churchcenter.com/people/forms/1166315",
 	PLAN_VISIT_URL: "https://heartcitytx.churchcenter.com/people/forms/1381987",
-	MERCH_URL: "",
+	MERCH_URL: "https://heartcitychurch.printify.me",
 	FACILITY_RENTAL_URL: "",
 } as const;
 

@@ -1,17 +1,35 @@
-// Several services at once (docs/07 § 48): every position down the side,
-// the next services across, who's serving and whether they've accepted.
-// Tap a service to schedule it.
+// The matrix (docs/07 § 48, § 60): every position down the side, a month of
+// services (or the ones you choose) across. Tap a box to schedule someone
+// or take them off. "Fill open spots" suggests people for every open box.
+import { ChevronLeft, ChevronRight, Wand2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
+import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
-import { getScheduleMatrix } from "@/modules/scheduling/queries";
+import { churchTodayKey } from "@/modules/groups/queries";
+import {
+	matrixAssignFormAction,
+	matrixUnassignFormAction,
+} from "@/modules/scheduling/actions";
+import {
+	getScheduleMatrix,
+	type MatrixCell,
+} from "@/modules/scheduling/matrix";
+import {
+	matrixQuery,
+	monthTitle,
+	parseMatrixParams,
+	type RawMatrixParams,
+	shiftMonth,
+} from "@/modules/scheduling/matrix-params";
+import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Schedule" };
+export const metadata: Metadata = { title: "Matrix" };
 
 const CELL = {
 	unconfirmed: "bg-muted text-foreground",
@@ -26,18 +44,141 @@ const STATUS_WORD = {
 	declined: "declined",
 } as const;
 
+const pill = (on: boolean) =>
+	`rounded-full px-3 py-1 text-sm ${on ? "bg-primary text-primary-foreground" : "border text-muted-foreground hover:text-foreground"}`;
+
+function Cell({
+	cell,
+	planId,
+	positionId,
+	label,
+	back,
+}: {
+	cell: MatrixCell;
+	planId: string;
+	positionId: string;
+	label: string;
+	back: string;
+}) {
+	const empty = cell.needed === 0 && cell.people.length === 0;
+	return (
+		<details className="group relative">
+			<summary
+				className="flex min-h-11 cursor-pointer list-none flex-col gap-0.5 rounded-md p-1 hover:bg-muted/60 group-open:bg-muted/60 [&::-webkit-details-marker]:hidden"
+				aria-label={`${label}: change who's serving`}
+			>
+				{cell.people.map((x) => (
+					<span
+						key={x.assignmentId}
+						className={`block truncate rounded-md px-2 py-1 text-xs ${CELL[x.status]}`}
+						title={`${x.name} (${STATUS_WORD[x.status]})`}
+					>
+						{x.name}
+						<span className="sr-only"> ({STATUS_WORD[x.status]})</span>
+					</span>
+				))}
+				{cell.open > 0 ? (
+					<span className="block rounded-md border border-dashed px-2 py-1 text-muted-foreground text-xs">
+						{cell.open > 1 ? `${cell.open} open` : "Open"}
+					</span>
+				) : null}
+				{empty ? (
+					<span className="block px-2 py-1 text-muted-foreground/60 text-xs">
+						—
+					</span>
+				) : null}
+			</summary>
+			<div className="absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-3 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg">
+				<p className="font-semibold text-sm">{label}</p>
+				{cell.people.length ? (
+					<ul className="flex flex-col gap-1">
+						{cell.people.map((x) => (
+							<li
+								key={x.assignmentId}
+								className="flex items-center gap-2 text-sm"
+							>
+								<span className="min-w-0 flex-1 truncate">
+									{x.name}{" "}
+									<span className="text-muted-foreground text-xs">
+										({STATUS_WORD[x.status]})
+									</span>
+								</span>
+								{x.visible ? (
+									<form action={matrixUnassignFormAction}>
+										<input type="hidden" name="id" value={x.assignmentId} />
+										<input type="hidden" name="back" value={back} />
+										<Button
+											type="submit"
+											size="sm"
+											variant="ghost"
+											className="h-8 px-2"
+											aria-label={`Take ${x.name} off`}
+										>
+											×
+										</Button>
+									</form>
+								) : null}
+							</li>
+						))}
+					</ul>
+				) : null}
+				{cell.options.length ? (
+					<form action={matrixAssignFormAction} className="flex flex-col gap-2">
+						<input type="hidden" name="planId" value={planId} />
+						<input type="hidden" name="positionId" value={positionId} />
+						<input type="hidden" name="back" value={back} />
+						<select
+							name="personId"
+							required
+							defaultValue=""
+							aria-label={`Who serves: ${label}`}
+							className="h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm"
+						>
+							<option value="" disabled>
+								Pick someone…
+							</option>
+							{cell.options.map((o) => (
+								<option key={o.id} value={o.id}>
+									{o.warned ? "⚠ " : ""}
+									{o.label}
+								</option>
+							))}
+						</select>
+						<Button type="submit" size="sm">
+							Schedule
+						</Button>
+					</form>
+				) : (
+					<p className="text-muted-foreground text-xs">
+						No one else on this position's team.{" "}
+						<Link href={`/services/${planId}?tab=teams`} className="underline">
+							Open the plan
+						</Link>{" "}
+						to pick anyone.
+					</p>
+				)}
+			</div>
+		</details>
+	);
+}
+
 export default async function SchedulePage({
 	searchParams,
 }: {
-	searchParams: Promise<{ weeks?: string }>;
+	searchParams: Promise<RawMatrixParams & { msg?: string; done?: string }>;
 }) {
 	const user = await getCurrentUser();
 	if (!can(user, "serviceplan.assign")) notFound();
-	const { weeks } = await searchParams;
-	const count = weeks === "12" ? 12 : 6;
-	const m = await getScheduleMatrix(user, count);
+	const sp = await searchParams;
+	const params = parseMatrixParams(sp, await churchTodayKey());
+	const m = await getScheduleMatrix(user, params);
+	const query = matrixQuery({ ...params, typeId: m.typeId });
+	const back = `/services/schedule${query ? `?${query}` : ""}`;
+	const monthLink = (month: string) =>
+		`/services/schedule?${matrixQuery({ typeId: m.typeId, month })}`;
+
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
 			<Link
 				href="/services"
 				className="text-muted-foreground text-sm hover:underline"
@@ -47,47 +188,151 @@ export default async function SchedulePage({
 			<div className="flex flex-wrap items-end gap-3">
 				<div className="flex-1">
 					<h1 className="font-extrabold font-heading text-2xl tracking-tight">
-						Schedule
+						Matrix
 					</h1>
 					<p className="text-muted-foreground text-sm">
-						{m.plans.length === 1
-							? "The next service."
-							: `The next ${m.plans.length} services.`}{" "}
-						Green = accepted, gray = waiting for a reply, red = declined, empty
-						= open.
+						Tap a box to schedule someone. Green = accepted, gray = waiting, red
+						= declined, dashed = open.
 					</p>
 				</div>
-				<div className="flex gap-1 rounded-full border p-1 text-sm">
-					{[6, 12].map((n) => (
+				{m.plans.length ? (
+					<Button asChild>
+						<Link href={`/services/schedule/fill?${query}`}>
+							<Wand2 className="size-4" aria-hidden="true" />
+							Fill open spots
+							{m.openCount ? ` (${m.openCount} open)` : ""}
+						</Link>
+					</Button>
+				) : null}
+			</div>
+
+			<Msg msg={sp.msg} />
+			<Done msg={sp.done} />
+
+			<div className="flex flex-wrap items-center gap-2">
+				<nav className="flex flex-wrap gap-1" aria-label="Service type">
+					<Link
+						href={`/services/schedule?${matrixQuery({ month: params.month })}`}
+						aria-current={m.typeId === null ? "page" : undefined}
+						className={pill(m.typeId === null)}
+					>
+						All services
+					</Link>
+					{m.types.map((t) => (
 						<Link
-							key={n}
-							href={
-								n === 6 ? "/services/schedule" : "/services/schedule?weeks=12"
-							}
-							aria-current={count === n ? "page" : undefined}
-							className={`rounded-full px-3 py-1 ${count === n ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+							key={t.id}
+							href={`/services/schedule?${matrixQuery({ typeId: t.id, month: params.month })}`}
+							aria-current={m.typeId === t.id ? "page" : undefined}
+							className={pill(m.typeId === t.id)}
 						>
-							{n} services
+							{t.name}
 						</Link>
 					))}
+				</nav>
+				<div className="ml-auto flex items-center gap-1">
+					<Button asChild size="icon" variant="outline" className="size-9">
+						<Link
+							href={monthLink(shiftMonth(params.month, -1))}
+							aria-label="Previous month"
+						>
+							<ChevronLeft className="size-4" />
+						</Link>
+					</Button>
+					<span className="min-w-36 text-center font-medium text-sm">
+						{m.picked ? "Chosen services" : monthTitle(params.month)}
+					</span>
+					<Button asChild size="icon" variant="outline" className="size-9">
+						<Link
+							href={monthLink(shiftMonth(params.month, 1))}
+							aria-label="Next month"
+						>
+							<ChevronRight className="size-4" />
+						</Link>
+					</Button>
 				</div>
 			</div>
+
+			<details className="rounded-2xl border bg-card" open={m.picked}>
+				<summary className="cursor-pointer px-4 py-3 font-medium text-sm">
+					Choose services{m.picked ? ` (${m.plans.length} picked)` : ""}
+				</summary>
+				<form
+					action="/services/schedule"
+					method="get"
+					className="flex flex-col gap-3 border-t p-4"
+				>
+					{m.typeId ? (
+						<input type="hidden" name="type" value={m.typeId} />
+					) : null}
+					<input type="hidden" name="month" value={params.month} />
+					{m.choices.length === 0 ? (
+						<p className="text-muted-foreground text-sm">
+							No services in the next three months.
+						</p>
+					) : (
+						<ul className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
+							{m.choices.map((c) => (
+								<li key={c.id}>
+									<label className="flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted/60">
+										<input
+											type="checkbox"
+											name="plan"
+											value={c.id}
+											defaultChecked={m.plans.some((p) => p.id === c.id)}
+											className="size-5 accent-primary"
+										/>
+										<span className="tabular-nums">
+											{new Date(`${c.day}T12:00:00Z`).toLocaleDateString(
+												"en-US",
+												{
+													timeZone: "UTC",
+													weekday: "short",
+													month: "short",
+													day: "numeric",
+												},
+											)}
+										</span>
+										<span className="truncate text-muted-foreground">
+											{c.title}
+										</span>
+									</label>
+								</li>
+							))}
+						</ul>
+					)}
+					<div className="flex gap-2">
+						<Button type="submit" size="sm">
+							Show these
+						</Button>
+						{m.picked ? (
+							<Button asChild size="sm" variant="outline">
+								<Link href={monthLink(params.month)}>Whole month</Link>
+							</Button>
+						) : null}
+					</div>
+					<p className="text-muted-foreground text-xs">Up to 16 at once.</p>
+				</form>
+			</details>
+
 			{m.plans.length === 0 ? (
 				<p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">
-					No upcoming services.
+					No services in {monthTitle(params.month)}.{" "}
+					<Link href="/services" className="underline">
+						Add a plan
+					</Link>
 				</p>
 			) : (
-				<div className="overflow-x-auto rounded-2xl border bg-card">
+				<div className="overflow-x-auto rounded-2xl border bg-card pb-72">
 					<table className="w-full border-collapse text-sm">
 						<thead>
 							<tr>
-								<th className="sticky left-0 z-10 bg-card p-2 text-left font-medium text-muted-foreground">
+								<th className="sticky left-0 z-20 bg-card p-2 text-left font-medium text-muted-foreground">
 									Position
 								</th>
 								{m.plans.map((p) => (
-									<th key={p.id} className="min-w-28 p-2 text-left font-medium">
+									<th key={p.id} className="min-w-32 p-2 text-left font-medium">
 										<Link
-											href={`/services/${p.id}`}
+											href={`/services/${p.id}?tab=teams`}
 											className="hover:underline"
 										>
 											<span className="block">
@@ -113,40 +358,25 @@ export default async function SchedulePage({
 										</th>
 									</tr>
 									{team.positions.map((pos) => (
-										<tr key={pos.id} className="border-t">
-											<th className="sticky left-0 z-10 bg-card p-2 text-left font-medium">
+										<tr key={pos.id} className="border-t align-top">
+											<th className="sticky left-0 z-20 bg-card p-2 text-left font-medium">
 												{pos.name}
 											</th>
-											{pos.cells.map((c, i) => (
-												<td key={m.plans[i]?.id ?? i} className="p-1">
-													<span className="flex flex-col gap-0.5">
-														{c.people.map((x, k) => (
-															<span
-																// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat ("Someone (hidden)").
-																key={k}
-																className={`block truncate rounded-md px-2 py-1 text-xs ${CELL[x.status]}`}
-																title={`${x.name} (${STATUS_WORD[x.status]})`}
-															>
-																{x.name}
-																<span className="sr-only">
-																	{" "}
-																	({STATUS_WORD[x.status]})
-																</span>
-															</span>
-														))}
-														{c.open > 0 ? (
-															<span className="block rounded-md border border-dashed px-2 py-1 text-muted-foreground text-xs">
-																{c.open > 1 ? `${c.open} open` : "Open"}
-															</span>
-														) : null}
-														{c.needed === 0 && c.people.length === 0 ? (
-															<span className="block px-2 py-1 text-muted-foreground/60 text-xs">
-																—
-															</span>
-														) : null}
-													</span>
-												</td>
-											))}
+											{pos.cells.map((c, i) => {
+												const plan = m.plans[i];
+												if (!plan) return null;
+												return (
+													<td key={plan.id} className="p-1">
+														<Cell
+															cell={c}
+															planId={plan.id}
+															positionId={pos.id}
+															label={`${pos.name}, ${formatInCampusTz(plan.startsAt, plan.timezone, "date")}`}
+															back={back}
+														/>
+													</td>
+												);
+											})}
 										</tr>
 									))}
 								</Fragment>

@@ -8,10 +8,10 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { notMinorWhere } from "@/lib/date/minors";
 import { db } from "@/lib/db";
-import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { addDays } from "@/modules/groups/events-rules";
 import { churchTodayKey } from "@/modules/groups/queries";
 import { neededFor, openCount } from "@/modules/service-planning/plan-rules";
+import { positionInType, teamIdsForType } from "./matrix";
 import {
 	blockedOn,
 	type CandidateFacts,
@@ -19,7 +19,6 @@ import {
 	optionLabel,
 	RECENT_DAYS,
 	scheduleWarnings,
-	shortName,
 } from "./rules";
 
 type Viewer = AppUser;
@@ -100,6 +99,8 @@ export type TeamDetail = {
 	}[];
 	/** Everyone the viewer may add (for the "Add someone" pickers). */
 	people: { id: string; name: string }[];
+	/** Everyone on the team once, with how often they want to serve. */
+	members: { id: string; name: string; maxPerMonth: number | null }[];
 };
 
 export async function getTeam(
@@ -132,6 +133,7 @@ export async function getTeam(
 										firstName: true,
 										nickname: true,
 										lastName: true,
+										servingPreference: { select: { maxPerMonth: true } },
 									},
 								},
 							},
@@ -165,6 +167,21 @@ export async function getTeam(
 				.sort((a, b) => a.name.localeCompare(b.name)),
 		})),
 		people: people.map((p) => ({ id: p.id, name: nameOf(p) })),
+		members: [
+			...new Map(
+				team.teamPositions
+					.filter((p) => p.isActive)
+					.flatMap((p) => p.volunteers)
+					.map((v) => [
+						v.person.id,
+						{
+							id: v.person.id,
+							name: nameOf(v.person),
+							maxPerMonth: v.person.servingPreference?.maxPerMonth ?? null,
+						},
+					]),
+			).values(),
+		].sort((a, b) => a.name.localeCompare(b.name)),
 	};
 }
 
@@ -214,109 +231,154 @@ export async function getSchedulingBoard(
 		where: { id: planId, deletedAt: null },
 		select: {
 			id: true,
+			serviceTypeId: true,
 			event: {
 				select: { startsAt: true, campus: { select: { timezone: true } } },
 			},
 		},
 	});
 	if (!plan) return null;
+	const typeTeams = await teamIdsForType(plan.serviceTypeId);
 	const tz = plan.event.campus.timezone;
 	const keyOf = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: tz });
 	const day = keyOf(plan.event.startsAt);
 	const startsAt = plan.event.startsAt;
 	const visible = pickableWhere(user);
 
-	const [positions, people, blockouts, sameDay, recent, here, needRows] =
-		await Promise.all([
-			db.teamPosition.findMany({
-				where: { isActive: true },
-				orderBy: { name: "asc" },
-				select: {
-					id: true,
-					name: true,
-					defaultMinistry: { select: { name: true, isActive: true } },
-					volunteers: { select: { personId: true } },
-				},
-			}),
-			db.person.findMany({
-				where: visible,
-				orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-				take: 2000,
-				select: { id: true, firstName: true, nickname: true, lastName: true },
-			}),
-			db.blockout.findMany({
-				where: {
-					startsOn: { lte: new Date(`${day}T00:00:00Z`) },
-					endsOn: { gte: new Date(`${day}T00:00:00Z`) },
-				},
-				select: { personId: true, startsOn: true, endsOn: true },
-			}),
-			// Other spots within a day either side; filtered to this church day below.
-			db.servicePlanAssignment.findMany({
-				where: {
-					status: { not: "declined" },
-					plan: {
+	const month = day.slice(0, 7);
+	const monthStart = new Date(`${month}-01T00:00:00Z`);
+	const [
+		positions,
+		people,
+		blockouts,
+		sameDay,
+		recent,
+		here,
+		needRows,
+		monthRows,
+		prefs,
+	] = await Promise.all([
+		db.teamPosition.findMany({
+			where: { isActive: true },
+			orderBy: { name: "asc" },
+			select: {
+				id: true,
+				name: true,
+				defaultMinistryId: true,
+				defaultMinistry: { select: { name: true, isActive: true } },
+				volunteers: { select: { personId: true } },
+			},
+		}),
+		db.person.findMany({
+			where: visible,
+			orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+			take: 2000,
+			select: { id: true, firstName: true, nickname: true, lastName: true },
+		}),
+		db.blockout.findMany({
+			where: {
+				startsOn: { lte: new Date(`${day}T00:00:00Z`) },
+				endsOn: { gte: new Date(`${day}T00:00:00Z`) },
+			},
+			select: { personId: true, startsOn: true, endsOn: true },
+		}),
+		// Other spots within a day either side; filtered to this church day below.
+		db.servicePlanAssignment.findMany({
+			where: {
+				status: { not: "declined" },
+				plan: {
+					deletedAt: null,
+					event: {
 						deletedAt: null,
-						event: {
-							deletedAt: null,
-							startsAt: {
-								gte: new Date(startsAt.getTime() - 86400000),
-								lte: new Date(startsAt.getTime() + 86400000),
-							},
+						startsAt: {
+							gte: new Date(startsAt.getTime() - 86400000),
+							lte: new Date(startsAt.getTime() + 86400000),
 						},
 					},
 				},
-				select: {
-					personId: true,
-					planId: true,
-					teamPositionId: true,
-					teamPosition: { select: { name: true } },
-					plan: { select: { event: { select: { startsAt: true } } } },
-				},
-			}),
-			db.servicePlanAssignment.groupBy({
-				by: ["personId"],
-				where: {
-					status: { not: "declined" },
-					plan: {
+			},
+			select: {
+				personId: true,
+				planId: true,
+				teamPositionId: true,
+				teamPosition: { select: { name: true } },
+				plan: { select: { event: { select: { startsAt: true } } } },
+			},
+		}),
+		db.servicePlanAssignment.groupBy({
+			by: ["personId"],
+			where: {
+				status: { not: "declined" },
+				plan: {
+					deletedAt: null,
+					event: {
 						deletedAt: null,
-						event: {
-							deletedAt: null,
-							startsAt: {
-								gte: new Date(startsAt.getTime() - RECENT_DAYS * 86400000),
-								lt: new Date(`${day}T00:00:00Z`),
-							},
+						startsAt: {
+							gte: new Date(startsAt.getTime() - RECENT_DAYS * 86400000),
+							lt: new Date(`${day}T00:00:00Z`),
 						},
 					},
 				},
-				_count: { _all: true },
-			}),
-			db.servicePlanAssignment.findMany({
-				where: { planId },
-				select: {
-					id: true,
-					status: true,
-					personId: true,
-					teamPositionId: true,
-					teamPosition: { select: { name: true, isActive: true } },
-					person: {
-						select: {
-							id: true,
-							firstName: true,
-							nickname: true,
-							lastName: true,
-							birthdate: true,
-							deletedAt: true,
+			},
+			_count: { _all: true },
+		}),
+		db.servicePlanAssignment.findMany({
+			where: { planId },
+			select: {
+				id: true,
+				status: true,
+				personId: true,
+				teamPositionId: true,
+				teamPosition: { select: { name: true, isActive: true } },
+				person: {
+					select: {
+						id: true,
+						firstName: true,
+						nickname: true,
+						lastName: true,
+						birthdate: true,
+						deletedAt: true,
+					},
+				},
+			},
+			orderBy: { createdAt: "asc" },
+		}),
+		db.servicePlanNeed.findMany({
+			where: { planId },
+			select: { teamPositionId: true, needed: true },
+		}),
+		// Spots that church month on other plans, for "up to N a month".
+		db.servicePlanAssignment.findMany({
+			where: {
+				status: { not: "declined" },
+				planId: { not: planId },
+				plan: {
+					deletedAt: null,
+					event: {
+						deletedAt: null,
+						startsAt: {
+							gte: new Date(monthStart.getTime() - 86400000),
+							lt: new Date(monthStart.getTime() + 33 * 86400000),
 						},
 					},
 				},
-				orderBy: { createdAt: "asc" },
-			}),
-			db.servicePlanNeed.findMany({
-				where: { planId },
-				select: { teamPositionId: true, needed: true },
-			}),
-		]);
+			},
+			select: {
+				personId: true,
+				plan: { select: { event: { select: { startsAt: true } } } },
+			},
+		}),
+		db.servingPreference.findMany({
+			where: { maxPerMonth: { not: null } },
+			select: { personId: true, maxPerMonth: true },
+		}),
+	]);
+	const maxOf = new Map(prefs.map((p) => [p.personId, p.maxPerMonth]));
+	const monthCount = new Map<string, number>();
+	for (const r of monthRows) {
+		if (keyOf(r.plan.event.startsAt).slice(0, 7) !== month) continue;
+		monthCount.set(r.personId, (monthCount.get(r.personId) ?? 0) + 1);
+	}
 	const needs = new Map(needRows.map((n) => [n.teamPositionId, n.needed]));
 
 	const visibleIds = new Set(people.map((p) => p.id));
@@ -349,14 +411,24 @@ export async function getSchedulingBoard(
 		declinedHere: hereAt(positionId).some(
 			(a) => a.personId === personId && a.status === "declined",
 		),
+		maxPerMonth: maxOf.get(personId) ?? null,
+		monthCount: monthCount.get(personId) ?? 0,
 	});
 
 	const teams = new Map<string, BoardPosition[]>();
 	for (const pos of positions) {
 		if (pos.defaultMinistry && !pos.defaultMinistry.isActive) continue;
+		const rows = hereAt(pos.id);
+		// Only the teams this service type uses (docs/07 § 60), plus any
+		// position someone is already on.
+		if (
+			!positionInType(typeTeams, pos.defaultMinistryId) &&
+			!needs.has(pos.id) &&
+			rows.length === 0
+		)
+			continue;
 		const teamName = pos.defaultMinistry?.name ?? "Other positions";
 		const roster = new Set(pos.volunteers.map((v) => v.personId));
-		const rows = hereAt(pos.id);
 		const taken = new Set(
 			rows.filter((a) => a.status !== "declined").map((a) => a.personId),
 		);
@@ -462,124 +534,4 @@ export async function listMyBlockouts(user: Viewer): Promise<BlockoutRow[]> {
 export async function blockoutDefaults() {
 	const today = await churchTodayKey();
 	return { today, maxDay: addDays(today, 2 * 366) };
-}
-
-// ─── Several weeks at once (docs/07 § 48) ──────────────────────────────────
-
-export type MatrixCell = {
-	people: { status: "unconfirmed" | "confirmed" | "declined"; name: string }[];
-	needed: number;
-	open: number;
-};
-
-export type ScheduleMatrix = {
-	plans: { id: string; title: string; startsAt: Date; timezone: string }[];
-	teams: {
-		name: string;
-		positions: { id: string; name: string; cells: MatrixCell[] }[];
-	}[];
-};
-
-/** The next `count` services × every active position, for schedulers. */
-export async function getScheduleMatrix(
-	user: Viewer,
-	count = 6,
-	now = new Date(),
-): Promise<ScheduleMatrix> {
-	requirePermission(user, "serviceplan.assign");
-	const seeMinors = can(user, "people.read_minors");
-	const since = new Date(now.getTime() - 12 * 3600 * 1000);
-	const [plans, positions] = await Promise.all([
-		db.servicePlan.findMany({
-			where: {
-				deletedAt: null,
-				event: { deletedAt: null, startsAt: { gte: since } },
-			},
-			orderBy: { event: { startsAt: "asc" } },
-			take: Math.min(Math.max(count, 1), 12),
-			select: {
-				id: true,
-				title: true,
-				event: {
-					select: { startsAt: true, campus: { select: { timezone: true } } },
-				},
-				needs: { select: { teamPositionId: true, needed: true } },
-				assignments: {
-					orderBy: { createdAt: "asc" },
-					select: {
-						teamPositionId: true,
-						status: true,
-						person: {
-							select: {
-								firstName: true,
-								nickname: true,
-								lastName: true,
-								birthdate: true,
-								deletedAt: true,
-							},
-						},
-					},
-				},
-			},
-		}),
-		db.teamPosition.findMany({
-			where: { isActive: true },
-			orderBy: { name: "asc" },
-			select: {
-				id: true,
-				name: true,
-				defaultMinistry: { select: { name: true, isActive: true } },
-			},
-		}),
-	]);
-	const teams = new Map<string, ScheduleMatrix["teams"][number]["positions"]>();
-	for (const pos of positions) {
-		if (pos.defaultMinistry && !pos.defaultMinistry.isActive) continue;
-		const teamName = pos.defaultMinistry?.name ?? "Other positions";
-		const cells: MatrixCell[] = plans.map((plan) => {
-			const rows = plan.assignments.filter((x) => x.teamPositionId === pos.id);
-			const needed = neededFor(
-				new Map(plan.needs.map((n) => [n.teamPositionId, n.needed])),
-				pos.id,
-			);
-			return {
-				needed,
-				open: openCount(
-					needed,
-					rows.map((r) => r.status),
-				),
-				people: rows.map((a) => ({
-					status: a.status,
-					name:
-						!seeMinors && isProtectedMinor(a.person.birthdate, now)
-							? "Someone (hidden)"
-							: shortName(
-									a.person.firstName,
-									a.person.nickname,
-									a.person.lastName,
-								),
-				})),
-			};
-		});
-		const list = teams.get(teamName) ?? [];
-		list.push({ id: pos.id, name: pos.name, cells });
-		teams.set(teamName, list);
-	}
-	return {
-		plans: plans.map((p) => ({
-			id: p.id,
-			title: p.title,
-			startsAt: p.event.startsAt,
-			timezone: p.event.campus.timezone,
-		})),
-		teams: [...teams.entries()]
-			.sort(([a], [b]) =>
-				a === "Other positions"
-					? 1
-					: b === "Other positions"
-						? -1
-						: a.localeCompare(b),
-			)
-			.map(([name, positions]) => ({ name, positions })),
-	};
 }

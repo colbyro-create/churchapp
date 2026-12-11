@@ -15,8 +15,10 @@ import {
 	renameTeamFormAction,
 	saveTeamSettingsFormAction,
 	setPositionActiveFormAction,
+	setServingFrequencyFormAction,
 	setTeamActiveFormAction,
 } from "@/modules/scheduling/actions";
+import { FREQUENCY_CHOICES, frequencyLabel } from "@/modules/scheduling/fill";
 import { getTeam } from "@/modules/scheduling/queries";
 import { DECLINE_MODES, declineModeLabel } from "@/modules/scheduling/rules";
 
@@ -259,6 +261,48 @@ export default async function TeamPage({
 					</section>
 				);
 			})}
+
+			{canRoster && team.members.length ? (
+				<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
+					<div>
+						<h2 className="font-semibold">How often each person serves</h2>
+						<p className="text-muted-foreground text-sm">
+							Fill open spots never goes past this, and you'll see a warning if
+							you schedule someone more. Volunteers can change their own in the
+							app.
+						</p>
+					</div>
+					<ul className="flex flex-col divide-y divide-border">
+						{team.members.map((m) => (
+							<li key={m.id}>
+								<form
+									action={setServingFrequencyFormAction}
+									className="flex flex-wrap items-center gap-2 py-2"
+								>
+									<input type="hidden" name="personId" value={m.id} />
+									<input type="hidden" name="back" value={here} />
+									<span className="min-w-32 flex-1 text-sm">{m.name}</span>
+									<select
+										name="maxPerMonth"
+										defaultValue={m.maxPerMonth ?? ""}
+										aria-label={`How often ${m.name} serves`}
+										className={`${selectCls} max-w-56`}
+									>
+										{FREQUENCY_CHOICES.map((n) => (
+											<option key={n ?? "none"} value={n ?? ""}>
+												{frequencyLabel(n)}
+											</option>
+										))}
+									</select>
+									<Button type="submit" size="sm" variant="outline">
+										Save
+									</Button>
+								</form>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
 
 			{canManage && team.isActive ? (
 				<section className="rounded-3xl border border-border bg-card p-4">

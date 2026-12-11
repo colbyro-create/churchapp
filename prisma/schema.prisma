@@ -282,6 +282,7 @@ model Person {
   groupAttendance        GroupEventAttendance[]
   servePositions         PositionVolunteer[]
   blockouts              Blockout[]
+  servingPreference      ServingPreference?
   prayerRequests         PrayerRequest[]
 
   @@index([campusId])
@@ -398,6 +399,7 @@ model Ministry {
   parentMinistry Ministry?      @relation("MinistryHierarchy", fields: [parentMinistryId], references: [id])
   subMinistries  Ministry[]     @relation("MinistryHierarchy")
   teamPositions  TeamPosition[]
+  serviceTypes   ServiceTypeTeam[]
 
   @@index([campusId])
   @@index([parentMinistryId])
@@ -641,9 +643,36 @@ model ServiceType {
 
   plans     ServicePlan[]
   templates PlanTemplate[]
+  teams     ServiceTypeTeam[]
 
   @@index([isActive, sortOrder])
   @@map("service_types")
+}
+
+/// Teams that serve at a service type (docs/07 § 60). No rows = every team.
+model ServiceTypeTeam {
+  serviceTypeId String   @map("service_type_id")
+  ministryId    String   @map("ministry_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  serviceType ServiceType @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+  ministry    Ministry    @relation(fields: [ministryId], references: [id], onDelete: Cascade)
+
+  @@id([serviceTypeId, ministryId])
+  @@index([ministryId])
+  @@map("service_type_teams")
+}
+
+/// How often someone wants to serve (docs/07 § 60). No row = no limit.
+/// Scheduling warns past it and "Fill open spots" never goes past it.
+model ServingPreference {
+  personId    String   @id @map("person_id")
+  maxPerMonth Int?     @map("max_per_month")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@map("serving_preferences")
 }
 
 /// A starting order + team needs for a service type (docs/07 § 59).

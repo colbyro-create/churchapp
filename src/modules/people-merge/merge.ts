@@ -1,6 +1,6 @@
 // Merging two records into one (docs/07 § 46). Everything attached to the
 // other record moves to the kept one: household, notes, tags, custom
-// fields, serving (spots, team positions, blockouts), prayer requests, sign-ups, groups, group RSVPs and attendance, and the
+// fields, serving (spots, team positions, blockouts, how often), prayer requests, sign-ups, groups, group RSVPs and attendance, and the
 // sign-in account. Where both have the same thing (both in one group, both
 // signed up for one event), the kept record's stays — unless the other's is
 // clearly better (active over asking, leader over member, signed up over
@@ -105,6 +105,18 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// How often they want to serve (docs/07 § 60): the kept record's wins.
+	const pref = await tx.servingPreference.findUnique({
+		where: { personId: to },
+		select: { personId: true },
+	});
+	if (pref)
+		await tx.servingPreference.deleteMany({ where: { personId: from } });
+	else
+		await tx.servingPreference.updateMany({
+			where: { personId: from },
+			data: { personId: to },
+		});
 	await tx.prayerRequest.updateMany({
 		where: { personId: from },
 		data: { personId: to },

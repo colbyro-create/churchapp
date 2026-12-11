@@ -14,9 +14,13 @@ import { fieldCls, Msg } from "@/modules/service-planning/components/plan-ui";
 import {
 	createTemplateFormAction,
 	setServiceTypeActiveFormAction,
+	setServiceTypeTeamsFormAction,
 	updateServiceTypeFormAction,
 } from "@/modules/service-planning/plans-actions";
-import { getServiceType } from "@/modules/service-planning/plans-queries";
+import {
+	getServiceType,
+	listTypeTeams,
+} from "@/modules/service-planning/plans-queries";
 import { TypeFields } from "../type-form";
 
 export const metadata: Metadata = { title: "Service type" };
@@ -25,6 +29,7 @@ export const dynamic = "force-dynamic";
 const TABS = [
 	{ key: "templates", label: "Templates" },
 	{ key: "plans", label: "Upcoming plans" },
+	{ key: "teams", label: "Teams" },
 	{ key: "settings", label: "Settings" },
 ] as const;
 
@@ -44,6 +49,7 @@ export default async function ServiceTypePage({
 	const canTemplates = can(user, "serviceplan.update");
 	const canManage = can(user, "servicetype.manage");
 	const here = `/services/types/${t.id}`;
+	const typeTeams = tab === "teams" ? await listTypeTeams(user, t.id) : null;
 
 	return (
 		<main className="mx-auto flex w-full max-w-4xl flex-col gap-5">
@@ -179,6 +185,66 @@ export default async function ServiceTypePage({
 						No upcoming plans.
 					</p>
 				)
+			) : null}
+
+			{typeTeams ? (
+				<form
+					action={setServiceTypeTeamsFormAction}
+					className="flex max-w-lg flex-col gap-3 rounded-2xl border bg-card p-4"
+				>
+					<input type="hidden" name="id" value={t.id} />
+					<input type="hidden" name="back" value={`${here}?tab=teams`} />
+					<div>
+						<h2 className="font-semibold">Teams at {t.name}</h2>
+						<p className="text-muted-foreground text-sm">
+							Tick the teams that serve at this service. Plans, templates and
+							the matrix only show these teams.
+							{typeTeams.allTeams
+								? " Nothing ticked yet, so every team shows."
+								: ""}
+						</p>
+					</div>
+					{typeTeams.teams.length === 0 ? (
+						<p className="text-muted-foreground text-sm">
+							No teams yet.{" "}
+							<Link href="/services/teams" className="underline">
+								Add a team
+							</Link>
+						</p>
+					) : (
+						<ul className="flex flex-col divide-y rounded-xl border">
+							{typeTeams.teams.map((team) => (
+								<li key={team.id}>
+									<label className="flex min-h-11 items-center gap-3 px-3 py-2 text-sm">
+										<input
+											type="checkbox"
+											name="team"
+											value={team.id}
+											defaultChecked={team.chosen}
+											disabled={!canManage}
+											className="size-5 accent-primary"
+										/>
+										<span className="flex-1 font-medium">{team.name}</span>
+										<span className="text-muted-foreground text-xs">
+											{team.positionCount === 1
+												? "1 position"
+												: `${team.positionCount} positions`}
+										</span>
+									</label>
+								</li>
+							))}
+						</ul>
+					)}
+					{canManage ? (
+						<Button type="submit" className="self-start">
+							Save teams
+						</Button>
+					) : (
+						<p className="text-muted-foreground text-xs">
+							Only people who manage Services can change this.
+						</p>
+					)}
+				</form>
 			) : null}
 
 			{tab === "settings" ? (

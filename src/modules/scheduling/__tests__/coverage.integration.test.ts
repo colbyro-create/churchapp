@@ -21,12 +21,12 @@ import {
 	_saveTeamSettings,
 } from "../actions";
 import { handleDecline, openSpotsFor, replacementChoices } from "../coverage";
+import { getScheduleMatrix } from "../matrix";
 import {
 	declineSnapshot,
 	sendDeclineSnapshotAlert,
 	sendOpenSpot,
 } from "../notify";
-import { getScheduleMatrix } from "../queries";
 
 process.env.NEXT_PUBLIC_SITE_URL = "https://my.heartcitychurch.net";
 
@@ -421,27 +421,32 @@ describe("several weeks at once", () => {
 			teamPositionId: VOCALS,
 			personId: "seed-person-ellie",
 		});
-		const m = await getScheduleMatrix(leader, 6);
+		const pick = {
+			typeId: null,
+			month: "2026-01",
+			planIds: [planId, "plan-y"],
+		};
+		const m = await getScheduleMatrix(leader, pick);
 		const ids = m.plans.map((p) => p.id);
 		const row = m.teams
 			.flatMap((t) => t.positions)
 			.find((p) => p.id === VOCALS);
-		expect(row?.cells[ids.indexOf(planId)]).toEqual({
+		expect(row?.cells[ids.indexOf(planId)]).toMatchObject({
 			needed: 1,
 			open: 0,
-			people: [{ status: "unconfirmed", name: "Mike T." }],
+			people: [{ status: "unconfirmed", name: "Mike T.", visible: true }],
 		});
 		expect(row?.cells[ids.indexOf("plan-y")]?.people[0]?.name).toBe(
 			"Someone (hidden)",
 		);
-		const forAdmin = await getScheduleMatrix(admin, 6);
+		const forAdmin = await getScheduleMatrix(admin, pick);
 		const adminRow = forAdmin.teams
 			.flatMap((t) => t.positions)
 			.find((p) => p.id === VOCALS);
 		expect(adminRow?.cells[ids.indexOf("plan-y")]?.people[0]?.name).toBe(
 			"Ellie T.",
 		);
-		await expect(getScheduleMatrix(mike)).rejects.toBeInstanceOf(
+		await expect(getScheduleMatrix(mike, pick)).rejects.toBeInstanceOf(
 			ForbiddenError,
 		);
 	});

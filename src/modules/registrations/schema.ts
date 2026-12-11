@@ -69,6 +69,13 @@ export const signUpSchema = z.object({
 	answers,
 });
 
+/** Guest sign-up: the guest's details are checked by guests/schema. */
+export const guestSignUpSchema = z.object({
+	registrationId: id,
+	guest: z.unknown(),
+	answers,
+});
+
 export const addRegistrantsSchema = signUpSchema.extend({
 	/** Leaders can confirm people even when it's full. */
 	force: z.boolean().default(false),

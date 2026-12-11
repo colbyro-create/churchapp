@@ -2,7 +2,9 @@
 //
 //   • **Supabase Auth configured** (NEXT_PUBLIC_SUPABASE_URL + anon key):
 //     refreshes the session cookie on every request. Public routes
-//     (/sign-in, /auth/*, /api/*, /events*, /feeds/*, /rent) pass through; everything else needs a
+//     (/sign-in, /auth/*, /api/*, /events*, /feeds/*, /rent, /signup/*, /join/*) pass through;
+//     /my/groups/<id> and /my/signups/<id> send signed-out visitors to their
+//     public guest pages (docs/07 § 55); everything else needs a
 //     verified Supabase user or is redirected to /sign-in?next=…
 //     Outside production the `dev-auth-as` cookie short-circuits (Playwright).
 //
@@ -14,6 +16,7 @@
 
 import { type NextRequest, NextResponse } from "next/server";
 import { isCongregationHost, MY_HOME, PATH_HEADER } from "@/lib/congregation";
+import { guestPathFor } from "@/lib/guest-paths";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { refreshSupabaseSession } from "@/lib/supabase/proxy-session";
 
@@ -27,6 +30,8 @@ const PUBLIC_PREFIXES = [
 	"/events",
 	"/feeds/",
 	"/rent",
+	"/signup/",
+	"/join/",
 ];
 
 function isPublicPath(pathname: string): boolean {
@@ -70,9 +75,10 @@ export default async function proxy(req: NextRequest) {
 		return response;
 	}
 
-	const signIn = new URL("/sign-in", req.url);
+	const guestPath = guestPathFor(req.nextUrl.pathname);
+	const signIn = new URL(guestPath ?? "/sign-in", req.url);
 	const next = req.nextUrl.pathname + req.nextUrl.search;
-	if (next !== "/") signIn.searchParams.set("next", next);
+	if (!guestPath && next !== "/") signIn.searchParams.set("next", next);
 	const redirect = NextResponse.redirect(signIn);
 	// Keep any refreshed/cleared auth cookies on the redirect.
 	for (const cookie of response.cookies.getAll()) {

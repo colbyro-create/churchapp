@@ -11,6 +11,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
+import { z } from "zod";
 import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
 import {
@@ -26,6 +27,7 @@ import { emailEnabled, sendEmail } from "@/lib/email/send";
 import { siteOrigin } from "@/lib/site-origin";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { guestPersonId, parseGuest } from "@/modules/guests/record";
 import { _createMyRecord } from "@/modules/people/self-record";
 import { familyFor } from "@/modules/registrations/family";
 import {
@@ -1003,6 +1005,92 @@ export async function _joinAsNewPerson(
 		{ groupId, personIds: [personId] },
 		today,
 	);
+}
+
+/**
+ * Guest asks to join (docs/07 § 55): no account, public or link-only
+ * groups that are taking people. Always a request a leader approves, even
+ * for "anyone can join" groups — members see each other's contact details
+ * and the meeting address once they're in. Not the church-wide prayer
+ * group (that needs an account). Not audited (no account to name).
+ */
+export async function _guestJoinGroup(
+	input: { groupId: string; guest: unknown },
+	now = new Date(),
+): Promise<{ status: "pending" | "already" }> {
+	const guest = parseGuest(input.guest);
+	const groupId = z.string().min(1).max(64).parse(input.groupId);
+	const { group } = await requireGroup(groupId);
+	if (group.visibility === "private" || group.everyone) {
+		throw new NotFoundError("Group", groupId);
+	}
+	const state = enrollment(
+		{
+			joinMode: group.joinMode,
+			autoCloseOn: group.autoCloseOn?.toISOString().slice(0, 10) ?? null,
+			closeAtCount: group.closeAtCount,
+		},
+		await activeCount(groupId),
+		await churchToday(now),
+	);
+	if (!state.open || joinOutcome(state.mode) === "refused") {
+		throw new ConflictError(
+			group.closedMessage || "This group isn't taking new people right now.",
+		);
+	}
+	const personId = await guestPersonId(guest, now);
+	const existing = await db.groupMember.findUnique({
+		where: { groupId_personId: { groupId, personId } },
+		select: { id: true },
+	});
+	if (existing) return { status: "already" };
+	await db.groupMember.create({
+		data: { groupId, personId, role: "member", status: "pending" },
+	});
+	requestAlertLater(groupId, personId, [personId]);
+	return { status: "pending" };
+}
+
+export type GuestJoinState = {
+	attempt: number;
+	error?: string;
+	values?: Record<string, string>;
+	done?: "pending" | "already";
+};
+
+/** Public guest form on /join/[id]. */
+export async function guestJoinGroupFormAction(
+	prev: GuestJoinState,
+	formData: FormData,
+): Promise<GuestJoinState> {
+	const attempt = (prev?.attempt ?? 0) + 1;
+	const values: Record<string, string> = {};
+	for (const [k, v] of formData.entries())
+		if (typeof v === "string" && k !== "website") values[k] = v;
+	// A filled-in hidden field means a bot: pretend it worked, save nothing.
+	if (str(formData, "website")) return { attempt, done: "pending" };
+	try {
+		const r = await _guestJoinGroup({
+			groupId: str(formData, "groupId"),
+			guest: {
+				firstName: str(formData, "firstName"),
+				lastName: str(formData, "lastName"),
+				email: str(formData, "email"),
+				phone: str(formData, "phone"),
+				adult: formData.get("adult") === "on",
+			},
+		});
+		refresh();
+		return { attempt, done: r.status };
+	} catch (err) {
+		const e = toActionError(err);
+		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+		return {
+			attempt,
+			error: e.error.issues?.[0]?.message ?? e.error.message,
+			values,
+		};
+	}
 }
 
 export async function joinAsNewPersonFormAction(

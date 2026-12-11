@@ -72,6 +72,7 @@ export async function loadGroupResource(groupId: string) {
 			closeAtCount: true,
 			membersConfidential: true,
 			imageKey: true,
+			everyone: true,
 			members: {
 				where: { status: "active", person: { deletedAt: null } },
 				select: { personId: true, role: true },
@@ -409,6 +410,51 @@ function forOutsider(card: GroupCard): GroupCard {
 		leaders: card.showLeaders ? card.leaders : [],
 		scheduleText: card.showSchedule ? card.scheduleText : null,
 		schedule: card.showSchedule ? card.schedule : null,
+	};
+}
+
+/** What anyone (no account) sees of a group on /join/[id] (§ 55). */
+export type PublicGroup = {
+	id: string;
+	name: string;
+	typeName: string | null;
+	description: string | null;
+	imageKey: string | null;
+	scheduleText: string | null;
+	locationType: "physical" | "virtual";
+	/** Place name only — never the street address or meeting link. */
+	location: string | null;
+	enrollment: Enrollment;
+	closedMessage: string | null;
+};
+
+/** Public and link-only groups (not the church-wide prayer group). */
+export async function getPublicGroup(
+	groupId: string,
+	today = new Date(),
+): Promise<PublicGroup | null> {
+	const row = await db.group.findFirst({
+		where: {
+			id: groupId,
+			deletedAt: null,
+			everyone: false,
+			visibility: { in: ["public", "link"] },
+		},
+		select: finderSelect,
+	});
+	if (!row) return null;
+	const c = forOutsider(toCard(row, await churchTodayKey(today)));
+	return {
+		id: c.id,
+		name: c.name,
+		typeName: c.typeName,
+		description: c.description,
+		imageKey: c.imageKey,
+		scheduleText: c.scheduleText,
+		locationType: c.locationType,
+		location: c.location,
+		enrollment: c.enrollment,
+		closedMessage: c.closedMessage,
 	};
 }
 

@@ -1,0 +1,18 @@
+import { describe, expect, it } from "vitest";
+import { guestPathFor } from "../guest-paths";
+
+describe("guestPathFor", () => {
+	it("maps a group or sign-up page to its public version", () => {
+		expect(guestPathFor("/my/groups/abc123")).toBe("/join/abc123");
+		expect(guestPathFor("/my/groups/abc123/")).toBe("/join/abc123");
+		expect(guestPathFor("/my/signups/r_1")).toBe("/signup/r_1");
+	});
+
+	it("leaves everything else to the sign-in page", () => {
+		expect(guestPathFor("/my/groups")).toBeNull();
+		expect(guestPathFor("/my/groups/abc/chat")).toBeNull();
+		expect(guestPathFor("/my")).toBeNull();
+		expect(guestPathFor("/groups/abc")).toBeNull();
+		expect(guestPathFor("/my/groups/../admin")).toBeNull();
+	});
+});

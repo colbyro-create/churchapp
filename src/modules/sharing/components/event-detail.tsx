@@ -153,12 +153,12 @@ export function EventDetail(p: {
 function signupBlurb(spotsLeft: number | null, signedIn: boolean): string {
 	const how = signedIn
 		? "Sign up yourself and your family."
-		: "Sign in with your Heart City account to sign up yourself and your family.";
+		: "Log in to sign up your family, or continue as a guest.";
 	if (spotsLeft === null) return how;
 	if (spotsLeft > 0) return `${spotsLeft} spots left. ${how}`;
 	return signedIn
 		? "It's full — you can join the waitlist."
-		: "It's full — sign in to join the waitlist.";
+		: "It's full — you can join the waitlist.";
 }
 
 /** A street address in the location → map it; otherwise (a room name) the church. */

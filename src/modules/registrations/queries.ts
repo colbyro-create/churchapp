@@ -9,6 +9,7 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { getPublicEvent, type PublicEvent } from "@/modules/sharing/public";
 import { type FamilyMember, familyFor } from "./family";
 import {
 	type Question,
@@ -275,6 +276,58 @@ export async function getEventSignups(
 	};
 }
 
+/** A sign-up as a guest sees it (/signup/[id]): only on public events. */
+export type GuestSignupPage = {
+	id: string;
+	event: PublicEvent;
+	spotsLeft: number | null;
+	waitlistEnabled: boolean;
+	costCents: number | null;
+	instructions: string | null;
+	window: WindowState;
+	questions: Question[];
+};
+
+export async function getGuestSignupPage(
+	id: string,
+	now = new Date(),
+): Promise<GuestSignupPage | null> {
+	const r = await db.registration.findFirst({
+		where: { id, deletedAt: null },
+		include: {
+			event: { select: { id: true, startsAt: true, approvalStatus: true } },
+			questions: {
+				where: { isActive: true },
+				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+				select: {
+					id: true,
+					label: true,
+					kind: true,
+					options: true,
+					required: true,
+				},
+			},
+		},
+	});
+	if (!r) return null;
+	const event = await getPublicEvent(r.event.id);
+	if (!event) return null;
+	const c = (await countsFor([r.id])).get(r.id) ?? {
+		confirmed: 0,
+		waitlisted: 0,
+	};
+	return {
+		id: r.id,
+		event,
+		spotsLeft: spotsLeft(r.capacity, c.confirmed),
+		waitlistEnabled: r.waitlistEnabled,
+		costCents: r.costCents,
+		instructions: r.instructions,
+		window: windowOf(r, r.event, now),
+		questions: r.questions,
+	};
+}
+
 // ─── Lists ─────────────────────────────────────────────────────────────────
 
 export type RegistrationRow = {
@@ -477,9 +530,11 @@ export async function getRoster(
 			position:
 				x.status === "waitlisted" ? (line.get(x.groupId) ?? null) : null,
 			groupId: x.groupId,
-			signedUpBy: x.signedUpBy.person
-				? personName(x.signedUpBy.person)
-				: x.signedUpBy.email,
+			signedUpBy: !x.signedUpBy
+				? "a guest (no account)"
+				: x.signedUpBy.person
+					? personName(x.signedUpBy.person)
+					: x.signedUpBy.email,
 			signedUpAt: x.createdAt,
 			answers:
 				showAnswers && !hidden && "answers" in x && Array.isArray(x.answers)

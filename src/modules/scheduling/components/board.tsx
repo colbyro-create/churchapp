@@ -91,12 +91,20 @@ export function SchedulingBoardView({
 				<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
 					Team · {filled} of {all.length} filled
 				</h2>
-				<Link
-					href="/services/teams"
-					className="ml-auto text-muted-foreground text-sm hover:underline"
-				>
-					Serve teams →
-				</Link>
+				<span className="ml-auto flex gap-3 text-sm">
+					<Link
+						href="/services/schedule"
+						className="text-muted-foreground hover:underline"
+					>
+						Next weeks →
+					</Link>
+					<Link
+						href="/services/teams"
+						className="text-muted-foreground hover:underline"
+					>
+						Serve teams →
+					</Link>
+				</span>
 			</div>
 
 			{board.blockedOut.length ? (

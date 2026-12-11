@@ -8,14 +8,17 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { notMinorWhere } from "@/lib/date/minors";
 import { db } from "@/lib/db";
+import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { addDays } from "@/modules/groups/events-rules";
 import { churchTodayKey } from "@/modules/groups/queries";
 import {
 	blockedOn,
 	type CandidateFacts,
+	type DeclineMode,
 	optionLabel,
 	RECENT_DAYS,
 	scheduleWarnings,
+	shortName,
 } from "./rules";
 
 type Viewer = AppUser;
@@ -86,6 +89,8 @@ export type TeamDetail = {
 	id: string;
 	name: string;
 	isActive: boolean;
+	declineMode: DeclineMode;
+	signupsOn: boolean;
 	positions: {
 		id: string;
 		name: string;
@@ -109,6 +114,8 @@ export async function getTeam(
 				id: true,
 				name: true,
 				isActive: true,
+				declineMode: true,
+				signupsOn: true,
 				teamPositions: {
 					orderBy: [{ isActive: "desc" }, { name: "asc" }],
 					select: {
@@ -146,6 +153,8 @@ export async function getTeam(
 		id: team.id,
 		name: team.name,
 		isActive: team.isActive,
+		declineMode: team.declineMode,
+		signupsOn: team.signupsOn,
 		positions: team.teamPositions.map((p) => ({
 			id: p.id,
 			name: p.name,
@@ -432,4 +441,107 @@ export async function listMyBlockouts(user: Viewer): Promise<BlockoutRow[]> {
 export async function blockoutDefaults() {
 	const today = await churchTodayKey();
 	return { today, maxDay: addDays(today, 2 * 366) };
+}
+
+// ─── Several weeks at once (docs/07 § 48) ──────────────────────────────────
+
+export type MatrixCell = {
+	status: "unconfirmed" | "confirmed" | "declined";
+	name: string;
+} | null;
+
+export type ScheduleMatrix = {
+	plans: { id: string; title: string; startsAt: Date; timezone: string }[];
+	teams: {
+		name: string;
+		positions: { id: string; name: string; cells: MatrixCell[] }[];
+	}[];
+};
+
+/** The next `count` services × every active position, for schedulers. */
+export async function getScheduleMatrix(
+	user: Viewer,
+	count = 6,
+	now = new Date(),
+): Promise<ScheduleMatrix> {
+	requirePermission(user, "serviceplan.assign");
+	const seeMinors = can(user, "people.read_minors");
+	const since = new Date(now.getTime() - 12 * 3600 * 1000);
+	const [plans, positions] = await Promise.all([
+		db.servicePlan.findMany({
+			where: {
+				deletedAt: null,
+				event: { deletedAt: null, startsAt: { gte: since } },
+			},
+			orderBy: { event: { startsAt: "asc" } },
+			take: Math.min(Math.max(count, 1), 12),
+			select: {
+				id: true,
+				title: true,
+				event: {
+					select: { startsAt: true, campus: { select: { timezone: true } } },
+				},
+				assignments: {
+					select: {
+						teamPositionId: true,
+						status: true,
+						person: {
+							select: {
+								firstName: true,
+								nickname: true,
+								lastName: true,
+								birthdate: true,
+								deletedAt: true,
+							},
+						},
+					},
+				},
+			},
+		}),
+		db.teamPosition.findMany({
+			where: { isActive: true },
+			orderBy: { name: "asc" },
+			select: {
+				id: true,
+				name: true,
+				defaultMinistry: { select: { name: true, isActive: true } },
+			},
+		}),
+	]);
+	const teams = new Map<string, ScheduleMatrix["teams"][number]["positions"]>();
+	for (const pos of positions) {
+		if (pos.defaultMinistry && !pos.defaultMinistry.isActive) continue;
+		const teamName = pos.defaultMinistry?.name ?? "Other positions";
+		const cells: MatrixCell[] = plans.map((plan) => {
+			const a = plan.assignments.find((x) => x.teamPositionId === pos.id);
+			if (!a) return null;
+			const hidden = !seeMinors && isProtectedMinor(a.person.birthdate, now);
+			return {
+				status: a.status,
+				name: hidden
+					? "Someone (hidden)"
+					: shortName(a.person.firstName, a.person.nickname, a.person.lastName),
+			};
+		});
+		const list = teams.get(teamName) ?? [];
+		list.push({ id: pos.id, name: pos.name, cells });
+		teams.set(teamName, list);
+	}
+	return {
+		plans: plans.map((p) => ({
+			id: p.id,
+			title: p.title,
+			startsAt: p.event.startsAt,
+			timezone: p.event.campus.timezone,
+		})),
+		teams: [...teams.entries()]
+			.sort(([a], [b]) =>
+				a === "Other positions"
+					? 1
+					: b === "Other positions"
+						? -1
+						: a.localeCompare(b),
+			)
+			.map(([name, positions]) => ({ name, positions })),
+	};
 }

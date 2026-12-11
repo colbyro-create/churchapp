@@ -114,6 +114,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `people.merge` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Find duplicate records and merge two into one; mark pairs "not the same person". Audited `person.merged`. |
 | `team.manage` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | Add, rename, archive and restore serve teams and positions (docs/07 § 47). Rosters use `serviceplan.assign`. Archiving is audited. |
 | `blockout.edit` | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = their own dates they can't serve (docs/07 § 47). |
+| `assignment.claim` | own* | own* | own* | own* | own* | own* | *Anyone with a church record: take an open spot on a position they're on the roster for, when the team allows it (sign-up sheets / open to the team), adults only, on a free day (docs/07 § 48). Audited `serviceplan.assignment_claimed`. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

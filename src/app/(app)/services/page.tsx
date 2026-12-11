@@ -27,6 +27,11 @@ export default async function ServicesListPage() {
 					← Browse
 				</Link>
 				<div className="ml-auto flex gap-2">
+					{can(user, "serviceplan.assign") ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/services/schedule">Schedule</Link>
+						</Button>
+					) : null}
 					{can(user, "team.manage") || can(user, "serviceplan.assign") ? (
 						<Button asChild size="sm" variant="outline">
 							<Link href="/services/teams">Serve teams</Link>

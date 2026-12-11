@@ -2,15 +2,25 @@ import { describe, expect, it } from "vitest";
 import {
 	blockedOn,
 	blockoutProblem,
+	claimAllowed,
+	claimedLine,
+	DECLINE_MODES,
 	declineEmail,
 	declineLine,
+	eligibleForSpot,
+	isOpenSpot,
+	openSpotEmail,
 	optionLabel,
+	outcomeLine,
+	pickNext,
 	rangeText,
 	reminderEmail,
+	type SpotCandidate,
 	scheduledEmail,
 	scheduledPayload,
 	scheduleWarnings,
 	servingReminderDue,
+	shortName,
 	visibleTeammates,
 } from "../rules";
 
@@ -173,5 +183,110 @@ describe("messages", () => {
 		expect(declineEmail({ ...d, personName: "Mike Thompson" }).text).toContain(
 			"https://leaders.heartcitychurch.net/services/p1",
 		);
+	});
+});
+
+describe("covering a spot (docs/07 § 48)", () => {
+	const c = (
+		personId: string,
+		over: Partial<SpotCandidate> = {},
+	): SpotCandidate => ({
+		personId,
+		name: personId,
+		isMinor: false,
+		blockedOut: false,
+		servingThatDay: false,
+		recentCount: 0,
+		...over,
+	});
+
+	it("only free adults other than the person giving it up", () => {
+		expect(eligibleForSpot(c("a"), "me")).toBe(true);
+		expect(eligibleForSpot(c("me"), "me")).toBe(false);
+		expect(eligibleForSpot(c("a", { isMinor: true }), "me")).toBe(false);
+		expect(eligibleForSpot(c("a", { blockedOut: true }), "me")).toBe(false);
+		expect(eligibleForSpot(c("a", { servingThatDay: true }), "me")).toBe(false);
+	});
+
+	it("auto asks whoever served least, then by name", () => {
+		expect(
+			pickNext(
+				[
+					c("x", { name: "Zoe", recentCount: 1 }),
+					c("y", { name: "Amy", recentCount: 1 }),
+					c("z", { name: "Bob", recentCount: 3 }),
+					c("k", { name: "Kid", isMinor: true }),
+				],
+				[],
+			)?.name,
+		).toBe("Amy");
+		expect(pickNext([c("me")], ["me"])).toBeNull();
+	});
+
+	it("claiming needs an open spot the team lets people take", () => {
+		const on = { signupsOn: true, declineMode: "leader" as const };
+		expect(claimAllowed({ ...on, status: null })).toBe(true);
+		expect(claimAllowed({ ...on, status: "declined" })).toBe(true);
+		expect(claimAllowed({ ...on, status: "unconfirmed" })).toBe(false);
+		expect(claimAllowed({ ...on, status: "confirmed" })).toBe(false);
+		const open = { signupsOn: false, declineMode: "open_to_team" as const };
+		expect(claimAllowed({ ...open, status: "declined" })).toBe(true);
+		expect(claimAllowed({ ...open, status: null })).toBe(false);
+		expect(
+			claimAllowed({
+				signupsOn: false,
+				declineMode: "auto",
+				status: "declined",
+			}),
+		).toBe(false);
+		expect(isOpenSpot(null)).toBe(true);
+	});
+
+	it("short names tell teammates apart", () => {
+		expect(shortName("Michael", "Mike", "Thompson")).toBe("Mike T.");
+		expect(shortName("Ann", null, "")).toBe("Ann");
+	});
+
+	it("leaders hear what happened next", () => {
+		expect(
+			outcomeLine({ kind: "replacement", coverName: "Sarah T." }),
+		).toContain("Sarah T. to cover");
+		expect(outcomeLine({ kind: "open_to_team", asked: 3 })).toContain(
+			"asked 3 people",
+		);
+		expect(outcomeLine({ kind: "open_to_team", asked: 0 })).toContain(
+			"please schedule",
+		);
+		expect(outcomeLine({ kind: "auto", coverName: null })).toContain(
+			"please schedule",
+		);
+		const d = {
+			personName: "Mike Thompson",
+			planId: "p1",
+			planTitle: "Sunday",
+			positionName: "Vocals",
+			when: "Dec 13",
+			origin: "https://x",
+		};
+		expect(declineEmail(d).subject).toBe("Open spot: Vocals — Sunday");
+		expect(
+			declineEmail({ ...d, outcome: { kind: "auto", coverName: "Pat N." } })
+				.subject,
+		).toBe("Covered: Vocals — Sunday");
+		expect(openSpotEmail({ ...d }).text).toContain("https://x/my/serving/open");
+		expect(
+			claimedLine({
+				personName: "Sarah T.",
+				positionName: "Vocals",
+				planTitle: "Sunday",
+				when: "Dec 13",
+			}),
+		).toBe("Sarah T. signed up for Vocals at Sunday (Dec 13).");
+		expect(DECLINE_MODES.map((m) => m.value)).toEqual([
+			"leader",
+			"replacement",
+			"open_to_team",
+			"auto",
+		]);
 	});
 });

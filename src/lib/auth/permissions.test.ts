@@ -94,6 +94,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.merge": true,
 		"team.manage": true,
 		"blockout.edit": true,
+		"assignment.claim": "scoped",
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -157,6 +158,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.merge": true,
 		"team.manage": "scoped",
 		"blockout.edit": true,
+		"assignment.claim": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
@@ -220,6 +222,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.merge": false,
 		"team.manage": false,
 		"blockout.edit": "scoped",
+		"assignment.claim": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -283,6 +286,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.merge": false,
 		"team.manage": "scoped",
 		"blockout.edit": "scoped",
+		"assignment.claim": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
@@ -346,6 +350,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.merge": false,
 		"team.manage": false,
 		"blockout.edit": "scoped",
+		"assignment.claim": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -409,6 +414,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.merge": false,
 		"team.manage": false,
 		"blockout.edit": "scoped",
+		"assignment.claim": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -458,7 +464,9 @@ describe("scoped cells deny with no resource and no grants", () => {
 			Permission,
 			Expected,
 		][]) {
-			if (expected !== "scoped") continue;
+			// assignment.claim depends on the account, not a resource: its own
+			// describe below covers it.
+			if (expected !== "scoped" || permission === "assignment.claim") continue;
 			it(`${role} ${permission}`, () => {
 				expect(can(fixtureUser(role, { grants: {} }), permission)).toBe(false);
 			});
@@ -1057,6 +1065,22 @@ describe("blockout.edit — own dates only (admin + staff: anyone)", () => {
 	it("staff can edit anyone's", () => {
 		expect(can(fixtureUser("staff"), "blockout.edit", { personId: "x" })).toBe(
 			true,
+		);
+	});
+});
+
+describe("assignment.claim — anyone with a church record", () => {
+	it.each([
+		"admin",
+		"staff",
+		"planner",
+		"leader",
+		"volunteer",
+		"member",
+	] as AppRole[])("%s", (role) => {
+		expect(can(fixtureUser(role), "assignment.claim")).toBe(true);
+		expect(can(fixtureUser(role, { personId: null }), "assignment.claim")).toBe(
+			false,
 		);
 	});
 });

@@ -93,6 +93,8 @@ export type Permission =
 	| "team.manage"
 	/** Add or remove dates someone can't serve. Members: their own (docs/07 § 47). */
 	| "blockout.edit"
+	/** Take an open serving spot yourself (sign-up sheets / open to team, docs/07 § 48). */
+	| "assignment.claim"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
 	| "notifications.setup"
 	| "serviceplan.read"
@@ -191,6 +193,9 @@ const anyOf =
 
 /** Only someone whose account isn't linked to a church record yet. */
 const hasNoRecord: ResourcePredicate = (user) => user.personId === null;
+
+/** Anyone whose account is linked to a church record. */
+const hasRecord: ResourcePredicate = (user) => user.personId !== null;
 
 const isOwnPerson: ResourcePredicate = (user, resource) => {
 	const r = resource as PersonResource | undefined;
@@ -293,6 +298,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.merge": true,
 		"team.manage": true,
 		"blockout.edit": true,
+		"assignment.claim": hasRecord,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -358,6 +364,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.merge": true,
 		"team.manage": grant("services", "manage"),
 		"blockout.edit": true,
+		"assignment.claim": hasRecord,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
@@ -422,6 +429,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.merge": false,
 		"team.manage": false,
 		"blockout.edit": isOwnAssignment,
+		"assignment.claim": hasRecord,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -491,6 +499,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.merge": false,
 		"team.manage": grant("services", "manage"),
 		"blockout.edit": isOwnAssignment,
+		"assignment.claim": hasRecord,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
@@ -555,6 +564,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.merge": false,
 		"team.manage": false,
 		"blockout.edit": isOwnAssignment,
+		"assignment.claim": hasRecord,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
@@ -619,6 +629,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.merge": false,
 		"team.manage": false,
 		"blockout.edit": isOwnAssignment,
+		"assignment.claim": hasRecord,
 		"notifications.setup": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,

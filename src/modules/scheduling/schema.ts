@@ -33,3 +33,15 @@ export const addBlockoutSchema = z.object({
 		.transform((v) => v || null),
 });
 export const removeBlockoutSchema = z.object({ id });
+
+export const teamSettingsSchema = z.object({
+	id,
+	declineMode: z.enum(["leader", "replacement", "open_to_team", "auto"]),
+	signupsOn: z.boolean(),
+});
+export const replacementSchema = z.object({
+	assignmentId: id,
+	/** Leave out to decline without picking anyone. */
+	replacementPersonId: id.optional(),
+});
+export const claimSpotSchema = z.object({ planId: id, positionId: id });

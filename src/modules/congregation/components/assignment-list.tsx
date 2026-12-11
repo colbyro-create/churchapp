@@ -2,6 +2,7 @@
 // checked by the action), who's serving with you (adults' first names) and
 // "Can't make it?" after accepting. Used on Home and the Serving tab.
 
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
@@ -56,7 +57,15 @@ export function AssignmentList({ rows }: { rows: MyAssignmentRow[] }) {
 								.join(", ")}
 						</p>
 					) : null}
-					{a.status === "confirmed" ? (
+					{a.status === "confirmed" && a.findReplacement ? (
+						<Link
+							href={`/my/serving/${a.id}/decline`}
+							className="text-muted-foreground text-xs underline-offset-2 hover:underline"
+						>
+							Can't make it? Find a replacement
+						</Link>
+					) : null}
+					{a.status === "confirmed" && !a.findReplacement ? (
 						<form action={respondToAssignmentFormAction}>
 							<input type="hidden" name="assignmentId" value={a.id} />
 							<input type="hidden" name="planId" value={a.plan.id} />
@@ -72,21 +81,33 @@ export function AssignmentList({ rows }: { rows: MyAssignmentRow[] }) {
 					) : null}
 					{a.status === "unconfirmed" ? (
 						<div className="flex gap-2">
-							{(["confirmed", "declined"] as const).map((r) => (
-								<form key={r} action={respondToAssignmentFormAction}>
-									<input type="hidden" name="assignmentId" value={a.id} />
-									<input type="hidden" name="planId" value={a.plan.id} />
-									<input type="hidden" name="response" value={r} />
+							{(["confirmed", "declined"] as const).map((r) =>
+								r === "declined" && a.findReplacement ? (
 									<Button
-										type="submit"
+										key={r}
+										asChild
 										size="sm"
-										variant={r === "confirmed" ? "default" : "outline"}
+										variant="outline"
 										className="rounded-xl"
 									>
-										{r === "confirmed" ? "Accept" : "Decline"}
+										<Link href={`/my/serving/${a.id}/decline`}>Decline</Link>
 									</Button>
-								</form>
-							))}
+								) : (
+									<form key={r} action={respondToAssignmentFormAction}>
+										<input type="hidden" name="assignmentId" value={a.id} />
+										<input type="hidden" name="planId" value={a.plan.id} />
+										<input type="hidden" name="response" value={r} />
+										<Button
+											type="submit"
+											size="sm"
+											variant={r === "confirmed" ? "default" : "outline"}
+											className="rounded-xl"
+										>
+											{r === "confirmed" ? "Accept" : "Decline"}
+										</Button>
+									</form>
+								),
+							)}
 						</div>
 					) : null}
 				</li>

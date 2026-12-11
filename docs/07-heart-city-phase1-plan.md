@@ -939,3 +939,17 @@ The church used a Planning Center form: people ask to use the building, and a st
 - **Sermon pictures:** `src/modules/media/thumbnail.ts` `bestThumbnail` / `bestThumbnails` ask YouTube (one HEAD request, remembered) for the sharpest picture that exists. Home's latest message uses up to `maxresdefault` (1280×720). Past sermons use up to `sddefault` (640×480), down from `mqdefault`. Both fall back to `hqdefault`.
 - **Events tab:** the Groups card is gone; the tab is only events.
 - **Groups tab:** "Your groups" comes first (with an empty note if you're in none, plus the church prayer group card). Then **Find a group** lists every other group, by type. Tag chips filter only the finder. Group cards wrap a long meeting line instead of widening the page on phones.
+
+## 54. Leader Groups screens: table layout (Dec 11, 2026)
+
+The pastor asked for the leader-side Groups screens to follow the layout he knows from Planning Center Groups: where things sit and how they're arranged, not its artwork. We use our own brand colours, icons and wording throughout.
+
+- **Groups list (`/groups`):** one table with picture, name (with type and "N asking" underneath), leader chips with initials, member count, and who can find it (Public / Link only / Private, plus "Not taking people"). Above it: a Type filter, a search box (matches group, leader or type) and "N Groups". Top right: a ⚙ menu (Group types, Tags) and **New group**. On a phone the table becomes rows.
+- **Group header:** **View in members app** plus an **Actions** menu (Settings, Add member, Automations, QR code to join, Delete group → the delete box on Settings). Each item shows only to people allowed to use it.
+- **Members tab:** one card with "Search by name" at the top, then "N Members", **Email all** (a `mailto:` with everyone in Bcc) and **Add member** on the right. The roster is a table: photo or initials, first name, last name, role, email, phone, and a ⋮ menu (Make leader / Remove from group). Below desktop width, email and phone stack in one "Contact" column so the table fits beside the side tabs on an iPad. Phones get compact rows. **Add member** opens the add panel (`?add=1`), which stays open after each add.
+- **Settings:** one column of cards, like the reference.
+- **Plumbing:**
+  - `src/components/menu.tsx`: a `<details>` drop-down that closes on outside tap, Escape or a choice.
+  - `src/components/menu-item.ts`: the item classes. They live in a plain module because a value exported from a client module reaches server components as a reference, not the string.
+  - `RosterRow` gains `firstName`, `lastName` and `photoKey`. `RosterTable` is in `groups/components/roster.tsx`; the members app keeps `RosterList`.
+  - No new permissions or schema.

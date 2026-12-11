@@ -87,7 +87,7 @@ export default async function GroupSettingsPage({
 	return (
 		<div className="flex flex-col gap-4">
 			<Heading title="Set up group" note="Name, type and picture." />
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="flex flex-col gap-4">
 				<BasicsCard v={v} types={types} />
 				<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-5">
 					<h3 className="font-bold font-heading">Picture</h3>
@@ -106,7 +106,7 @@ export default async function GroupSettingsPage({
 				title="Promote"
 				note="Help people find and learn about the group."
 			/>
-			<div className="grid gap-4 lg:grid-cols-2">
+			<div className="flex flex-col gap-4">
 				<PromoteCard v={v} />
 				<TagsCard
 					groupId={g.id}
@@ -135,8 +135,9 @@ export default async function GroupSettingsPage({
 
 			{g.canManage ? (
 				<form
+					id="delete"
 					action={deleteGroupFormAction}
-					className="mt-4 flex items-center justify-between gap-3 rounded-3xl border border-destructive/30 p-4"
+					className="mt-4 scroll-mt-24 flex items-center justify-between gap-3 rounded-3xl border border-destructive/30 p-4"
 				>
 					<input type="hidden" name="groupId" value={g.id} />
 					<p className="text-sm">

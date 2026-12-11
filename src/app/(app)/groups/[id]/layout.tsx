@@ -3,15 +3,21 @@
 
 import {
 	Check,
+	ChevronDown,
 	ExternalLink,
 	Eye,
 	EyeOff,
 	Link2,
+	QrCode,
+	Settings,
 	Users,
 	X,
+	Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Menu } from "@/components/menu";
+import { menuItem } from "@/components/menu-item";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
@@ -108,15 +114,56 @@ export default async function GroupLayout({
 						</span>
 					</div>
 				</div>
-				{g.visibility !== "private" ? (
-					<Link
-						href={`/my/groups/${g.id}`}
-						className="flex items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 text-sm hover:bg-accent"
-					>
-						<ExternalLink className="size-4" aria-hidden />
-						View in members app
-					</Link>
-				) : null}
+				<div className="flex flex-wrap items-center gap-2">
+					{g.visibility !== "private" ? (
+						<Link
+							href={`/my/groups/${g.id}`}
+							className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:bg-accent"
+						>
+							<ExternalLink className="size-4" aria-hidden />
+							View in members app
+						</Link>
+					) : null}
+					{g.canEdit || g.canLead ? (
+						<Menu
+							label={
+								<>
+									Actions <ChevronDown className="size-4" aria-hidden />
+								</>
+							}
+							summaryClassName="h-9 rounded-xl border border-border px-3 text-sm hover:bg-accent"
+						>
+							{g.canEdit ? (
+								<Link href={`${base}/settings`} className={menuItem}>
+									<Settings className="size-4" aria-hidden /> Settings
+								</Link>
+							) : null}
+							{g.canEdit ? (
+								<Link href={`${base}?add=1#add`} className={menuItem}>
+									<Users className="size-4" aria-hidden /> Add member
+								</Link>
+							) : null}
+							{g.canLead ? (
+								<Link href={`${base}/automations`} className={menuItem}>
+									<Zap className="size-4" aria-hidden /> Automations
+								</Link>
+							) : null}
+							{g.canLead && g.visibility !== "private" ? (
+								<Link href={`${base}/qr`} className={menuItem}>
+									<QrCode className="size-4" aria-hidden /> QR code to join
+								</Link>
+							) : null}
+							{g.canManage ? (
+								<Link
+									href={`${base}/settings#delete`}
+									className={`${menuItem} text-destructive`}
+								>
+									<X className="size-4" aria-hidden /> Delete group
+								</Link>
+							) : null}
+						</Menu>
+					) : null}
+				</div>
 			</header>
 			<div className="flex flex-col gap-5 md:flex-row md:items-start">
 				<GroupTabs tabs={tabs} />

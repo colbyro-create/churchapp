@@ -6,9 +6,9 @@
 // - Admins + staff can read any group's chat (group.chat_oversee). Reading
 //   a chat you're not part of is audited, and members are told staff can
 //   read chats.
-// - Church-wide groups (`everyone`, the prayer group, docs/07 § 49): every
-//   adult with a church record reads and posts without joining. Anyone 18
-//   or under is left out (children stay protected), so it is never "youth".
+// - Church-wide groups (`everyone`, the prayer group, docs/07 § 49, § 50):
+//   any adult can tap Join; people who joined read and post. Anyone 18 or
+//   under is left out (children stay protected), so it is never "youth".
 
 export const MAX_MESSAGE_LENGTH = 2000;
 
@@ -34,7 +34,7 @@ export function chatAccess(input: {
 	memberPersonIds: ReadonlyArray<string>;
 	oversee: boolean;
 	youth: boolean;
-	/** Church-wide group: every adult with a record is in it. */
+	/** Church-wide group: adults join it themselves. */
 	everyone?: boolean;
 	/** This person has a church record and isn't 18 or under. */
 	adult?: boolean;
@@ -42,7 +42,7 @@ export function chatAccess(input: {
 	const me = input.personId;
 	const isLeader = !!me && input.leaderPersonIds.includes(me);
 	if (input.everyone) {
-		const inIt = !!me && !!input.adult;
+		const inIt = !!me && !!input.adult && input.memberPersonIds.includes(me);
 		return {
 			read: inIt || input.oversee,
 			post: inIt,

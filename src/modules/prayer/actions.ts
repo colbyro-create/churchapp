@@ -2,7 +2,8 @@
 //
 // Permissions (docs/04):
 //   • send a request          → prayer.submit (everyone signed in; 5 an hour)
-//   • mark prayed / archive   → prayer.manage (admin + staff)
+//   • mark prayed             → prayer.read (admin + staff + prayer partners, § 51)
+//   • archive / restore       → prayer.manage (admin + staff; partners with Manage)
 
 "use server";
 
@@ -71,7 +72,7 @@ export async function _setPrayed(
 	user: AppUser,
 	input: { id: string; prayed: boolean },
 ): Promise<void> {
-	requirePermission(user, "prayer.manage");
+	requirePermission(user, "prayer.read");
 	const { id } = prayerIdSchema.parse({ id: input.id });
 	await findRequest(id);
 	await db.prayerRequest.update({

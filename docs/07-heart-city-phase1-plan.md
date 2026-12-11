@@ -866,3 +866,64 @@ The pastor liked how a large church's app looks (big title, round buttons, a big
 - **Colors:** white background in light mode, true black in dark mode, so photos and brand colors pop. Cards are soft gray / charcoal, flat (no tan, no shadows).
 - **Header:** round Menu button on the left; on the right one pill with the **bell** and your initials (profile). The bell's number = serving requests you haven't answered (`countMyAlerts`). The bell opens `/my/notifications`: Waiting on you (accept/decline), open spots on your teams, and turning on app alerts for this phone.
 - **Church prayer group** (like the church's GroupMe): `groups.everyone` = a church-wide chat. Migration `20270104000000_church_prayer_group` creates **Heart City Prayer** (`id = church-prayer`, private, not in the finder, owned by the first admin). Every adult with a church record reads and posts without joining. Anyone 18 or under, and accounts not linked to a record, are left out (children stay protected). Group leaders + staff remove messages; people remove their own; reports work as in other chats. New messages alert every adult with a record (mute per person). Shown as a big card on Home and the Groups tab with the newest two messages; `/my/groups/church-prayer` opens the chat. Private requests still go through Ask for prayer (staff only). There's no screen to make another church-wide group yet.
+
+## 50. Members Home round 3: Invite page, Check-in, quick links, join the prayer group, glass tab bar (Dec 11, 2026)
+
+Pastor's requests (Dec 11 2026), built in our own words and artwork:
+
+- **Invite page** `/my/invite` (the Invite pill opens it): several ways to invite someone, each a card that opens the phone's share sheet (`ShareButton`; on computers it copies the link):
+  - the next upcoming public event with a picture (else one taking sign-ups), linking to its public page `/events/[id]`;
+  - **Digital invite card** `/my/invite/card`: a big QR code for heartcitychurch.net with the Sunday time and address, to show someone in person (`src/modules/congregation/invite-qr.ts`, drawn as SVG on the server);
+  - **Invite to a Sunday** (text + website);
+  - **Send the Plan a Visit form** (Planning Center form);
+  - **Share a message** (the latest sermon on YouTube).
+- **Check-in** pill → `/my/check-in`: "coming soon" page for kids check-in (roadmap) so people learn where it will be.
+- **Quick-link bubbles** on Home (swipe row): Ask for prayer, Sunday + directions, **Connect card**, **Heart City merch**, **Rent our building**. Links live in `src/lib/church-links.ts` and can be changed in Vercel without code:
+  - `CONNECT_CARD_URL`: defaults to the church's Planning Center connect card (form 1166315, the one heartcitychurch.net/connect uses).
+  - `PLAN_VISIT_URL`: defaults to form 1381987.
+  - `MERCH_URL` (Printify store) and `FACILITY_RENTAL_URL`: **bubble hidden until set**.
+  - Only `https://` links count.
+- **Prayer group is now join-to-take-part** (this changes § 49):
+  - The Heart City Prayer card shows on Home and in Groups for every adult, and for accounts with no church record yet. Children (18 and under) never see it.
+  - Until you join, it shows what the group is, a **Join the prayer group** button and how many have joined. It shows no messages until you join.
+  - Joining needs no approval (`_joinChurchChat`, permission `group.join` for yourself; audit `group.joined`). Someone with no record types their name, and a Visitor record is made for them (`people.create_self`, like the QR join).
+  - Only people who joined read, post and get alerts. Staff can still read along (audited, as before).
+  - "Leave the prayer group" is at the bottom of the chat.
+  - The group doesn't show in "My groups" (it has its own card).
+  - Migration `20270105000000_church_prayer_members` keeps everyone who already posted there as a member.
+- **Bottom bar:** the Home tab shows the **HC mark** instead of a house. The bar and the header buttons use a frosted "liquid glass" look (`.hc-glass` / `.hc-glass-active` in `globals.css`, light and dark versions). The page scrolls underneath, blurred.
+- Menu gained Invite and Check-in.
+- No new tables or permissions.
+
+## 51. Prayer partners (Dec 11, 2026)
+
+The pastor wants people they pick, not only staff, to read the private prayer requests sent with **Ask for prayer**.
+
+- New module grant **Prayer requests** (`AppModule.prayer`, migration `20270106000000_prayer_partner_grant`). It's set in **Admin → Users → Access to areas**, like People or Groups.
+- Grants only apply to **Leader** and **Volunteer** accounts. To make someone a prayer partner: set their role to Volunteer (or Leader), then set Prayer requests to **View**.
+- **View / Edit:** read requests at `/prayer` (leader app; the Home card too) and mark them prayed for (new perm `prayer.read`).
+- **Manage:** also archive / restore (`prayer.manage`).
+- Partners get the same new-request alert as staff (app alert + email, never the request's words).
+- Every opening of the list is audited (`prayer.viewed`, at most every 30 min) as before.
+- Members and the legacy planner role never read others' requests.
+
+## 52. Facility requests (Dec 11, 2026)
+
+The church used a Planning Center form: people ask to use the building, and a staff member approves it, which puts it on the calendar. This replaces that form.
+
+- **Public form** `/rent`: no sign-in, in the public pages next to `/events`. The Home bubble "Rent our building" opens it (`FACILITY_RENTAL_URL` overrides the link if ever needed). Staff can copy the link from the requests page to put on heartcitychurch.net.
+- **The form asks for:** name, email, phone, organization (optional), event name, what it's for, about how many people, date, start/end time, last day (multi-day), rooms (active rooms only, optional) and notes. It says the space isn't reserved until confirmed.
+- **Spam guards** (the form has no sign-in, like the sign-in page):
+  - a hidden trap field;
+  - 3 requests per email a day, 30 an hour overall;
+  - every field validated, and no past dates or dates more than two years out.
+- **Table** `facility_requests` (RLS on), migration `20270107000000_facility_requests`. Dates and times are kept as typed, in church time. Module `src/modules/facility/`: pure `rules.ts` (timing checks, wording, email text, `toEventForm`), `actions.ts`, `queries.ts`, `notify.ts`.
+- **Who reviews:** new perm `facility.review`, the same people as `event.approve` (admin, staff, leaders with Calendar: Manage). They work in the leader app at **Calendar → Requests** (`/calendar/requests`, with a count badge) and open each request at `/calendar/requests/[id]`.
+- **Approve:**
+  - Pick the calendar (it pre-picks one named like "Facility rentals", else a non-public calendar), the name and the rooms, and a **Show on the public calendar** switch (off = private: `events.hide_from_public`).
+  - Makes the event through `_createEvent`, so rooms are checked the normal way. Clashes are shown first, with "Book anyway".
+  - Emails the requester, with an optional note. Audit `facility.approved`.
+- **Decline:** optional reason in the email. Audit `facility.declined`.
+- **Alerts:** a new request emails the requester ("we got it") and alerts the reviewers (app alert + email). Email is off until `RESEND_API_KEY` is set.
+- **No person link:** requests store the requester's own name and contact details, not a church record, so nothing changes in `merge.ts`.
+- **Merch:** the Home merch bubble defaults to https://heartcitychurch.printify.me (`MERCH_URL` overrides it).

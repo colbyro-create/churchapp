@@ -3,6 +3,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	DoorOpen,
+	KeyRound,
 	Plus,
 	Settings2,
 	Share2,
@@ -57,6 +58,8 @@ export function CalendarToolbar(p: {
 	canManage: boolean;
 	/** Events waiting for this person's approval (0 hides the button). */
 	pendingCount?: number;
+	/** Facility requests waiting (docs/07 § 52); null hides the button. */
+	requestCount?: number | null;
 }) {
 	const key = monthKey(p.year, p.month);
 	let title: React.ReactNode;
@@ -185,6 +188,25 @@ export function CalendarToolbar(p: {
 						<span className="rounded-full bg-hc-sun px-1.5 font-bold text-hc-deep text-xs">
 							{p.pendingCount}
 						</span>
+					</Link>
+				) : null}
+				{p.requestCount != null ? (
+					<Link
+						href="/calendar/requests"
+						className={`${pill} max-sm:w-9 max-sm:px-0 ${p.requestCount ? "border-hc-coral" : ""}`}
+						aria-label={
+							p.requestCount
+								? `Facility requests: ${p.requestCount} waiting`
+								: "Facility requests"
+						}
+					>
+						<KeyRound className="size-4" aria-hidden="true" />
+						<span className="max-sm:hidden">Requests</span>
+						{p.requestCount ? (
+							<span className="rounded-full bg-hc-coral px-1.5 font-bold text-hc-deep text-xs">
+								{p.requestCount}
+							</span>
+						) : null}
 					</Link>
 				) : null}
 				{p.canManage ? (

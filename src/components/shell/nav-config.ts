@@ -286,6 +286,8 @@ export const CONGREGATION_NAV: NavItem[] = [
 ];
 
 const HOME_PAGES = [
+	"/my/invite",
+	"/my/check-in",
 	"/my/events",
 	"/my/signups",
 	"/my/media",

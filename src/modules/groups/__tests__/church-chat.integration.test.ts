@@ -1,13 +1,13 @@
-// The church-wide prayer group (docs/07 § 49) against a real database:
-// every adult with a record reads and posts without joining; children and
-// accounts without a record are left out; alerts go to adults only.
+// The church-wide prayer group (docs/07 § 49–50) against a real database:
+// adults tap Join, then read and post; accounts with no record join by
+// typing their name; children are left out; alerts go to people who joined.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { ForbiddenError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
 import { chatRecipientUserIds } from "@/modules/notifications/chat-notify";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
-import { _postMessage, _removeMessage } from "../chat-actions";
+import { _joinChurchChat, _postMessage, _removeMessage } from "../chat-actions";
 import {
 	type GroupChat,
 	getGroupChat,
@@ -86,11 +86,26 @@ beforeEach(async () => {
 });
 afterAll(disconnectTestDb);
 
+const join = (u: AppUser) => _joinChurchChat(u, { groupId }, undefined, today);
+const joinAll = async () => {
+	for (const u of [admin, member, mike]) await join(u);
+};
+
 const chatFor = async (u: AppUser) =>
 	(await getGroupChat(u, groupId, today)) as GroupChat;
 
 describe("the church prayer group", () => {
-	it("every adult with a record reads and posts without joining", async () => {
+	it("adults join, then read and post", async () => {
+		const [before] = await listChurchChats(mike, today);
+		expect(before).toMatchObject({ joined: false, needsRecord: false });
+		const c0 = await getGroupChat(mike, groupId, today);
+		expect(c0 && "messages" in c0).toBe(false);
+		await expect(
+			_postMessage(mike, { groupId, body: "Hi" }, today),
+		).rejects.toBeInstanceOf(ForbiddenError);
+
+		await joinAll();
+		await join(mike); // joining twice is fine
 		await _postMessage(
 			member,
 			{ groupId, body: "Please pray for my dad" },
@@ -106,21 +121,58 @@ describe("the church prayer group", () => {
 			"Praying!",
 		]);
 		expect(await isChurchWideGroup(groupId)).toBe(true);
+		const [after] = await listChurchChats(mike, today);
+		expect(after).toMatchObject({ joined: true, memberCount: 3 });
 	});
 
-	it("leaves out children and accounts without a church record", async () => {
+	it("doesn't show up in My groups (it has its own card)", async () => {
+		await join(mike);
+		const { listMyGroups } = await import("../queries");
+		expect((await listMyGroups(mike)).map((g) => g.id)).not.toContain(groupId);
+	});
+
+	it("children can't see or join it", async () => {
+		await joinAll();
 		await _postMessage(member, { groupId, body: "Hello" }, today);
-		for (const u of [ellie, unlinked]) {
-			const c = await getGroupChat(u, groupId, today);
-			expect(c && "messages" in c).toBe(false);
-			await expect(
-				_postMessage(u, { groupId, body: "Hi" }, today),
-			).rejects.toBeInstanceOf(ForbiddenError);
-			expect(await listChurchChats(u, today)).toEqual([]);
-		}
+		expect(await listChurchChats(ellie, today)).toEqual([]);
+		await expect(join(ellie)).rejects.toThrow(/18 and over/);
+		const c = await getGroupChat(ellie, groupId, today);
+		expect(c && "messages" in c).toBe(false);
 	});
 
-	it("shows on Home with the newest messages", async () => {
+	it("someone with no record types their name and joins", async () => {
+		const [card] = await listChurchChats(unlinked, today);
+		expect(card).toMatchObject({ joined: false, needsRecord: true });
+		await expect(join(unlinked)).rejects.toThrow();
+		const { personId } = await _joinChurchChat(
+			unlinked,
+			{ groupId },
+			{ firstName: "Nina", lastName: "New", phone: "" },
+			today,
+		);
+		const p = await db.person.findUniqueOrThrow({ where: { id: personId } });
+		expect(p).toMatchObject({ firstName: "Nina", userId: "u-new" });
+		const c = await chatFor({ ...unlinked, personId });
+		expect(c.access.post).toBe(true);
+	});
+
+	it("only works on the church-wide group", async () => {
+		await db.group.create({
+			data: {
+				id: "g-other",
+				campusId: "seed-campus-main",
+				name: "Men's group",
+				joinMode: "closed",
+				createdByUserId: "seed-user-admin",
+			},
+		});
+		await expect(
+			_joinChurchChat(mike, { groupId: "g-other" }, undefined, today),
+		).rejects.toThrow();
+	});
+
+	it("shows on Home with the newest messages once joined", async () => {
+		await joinAll();
 		await _postMessage(member, { groupId, body: "First" }, today);
 		await _postMessage(mike, { groupId, body: "Second" }, today);
 		const [card] = await listChurchChats(member, today);
@@ -129,17 +181,17 @@ describe("the church prayer group", () => {
 	});
 
 	it("people remove their own messages; staff remove anyone's", async () => {
+		await joinAll();
 		const { id } = await _postMessage(member, { groupId, body: "Oops" }, today);
 		await expect(_removeMessage(mike, { messageId: id })).rejects.toThrow();
 		await _removeMessage(admin, { messageId: id });
 		expect((await listChurchChats(mike, today))[0]?.recent).toEqual([]);
 	});
 
-	it("alerts adults with a record — not the author or children", async () => {
+	it("alerts people who joined — not the author or anyone else", async () => {
+		await join(member);
+		await join(mike);
 		const ids = await chatRecipientUserIds(groupId, "u-mike", today);
-		expect(ids).toContain("seed-user-member");
-		expect(ids).not.toContain("u-mike");
-		expect(ids).not.toContain("u-ellie");
-		expect(ids).not.toContain("u-new");
+		expect(ids).toEqual(["seed-user-member"]);
 	});
 });

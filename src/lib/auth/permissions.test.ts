@@ -97,6 +97,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": true,
+		"prayer.read": true,
+		"facility.review": true,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -163,6 +165,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": true,
+		"prayer.read": true,
+		"facility.review": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": "scoped",
@@ -229,6 +233,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": false,
+		"prayer.read": false,
+		"facility.review": false,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -294,7 +300,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
 		"prayer.submit": true,
-		"prayer.manage": false,
+		"prayer.manage": "scoped",
+		"prayer.read": "scoped",
+		"facility.review": "scoped",
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
@@ -360,7 +368,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
 		"prayer.submit": true,
-		"prayer.manage": false,
+		"prayer.manage": "scoped",
+		"prayer.read": "scoped",
+		"facility.review": false,
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -427,6 +437,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": false,
+		"prayer.read": false,
+		"facility.review": false,
 		"notifications.setup": false,
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
@@ -1094,5 +1106,35 @@ describe("assignment.claim — anyone with a church record", () => {
 		expect(can(fixtureUser(role, { personId: null }), "assignment.claim")).toBe(
 			false,
 		);
+	});
+});
+
+describe("prayer partners (docs/07 § 51)", () => {
+	it("leaders and volunteers with a Prayer grant read requests", () => {
+		for (const role of ["leader", "volunteer"] as const) {
+			const view = fixtureUser(role, { grants: { prayer: "view" } });
+			expect(can(view, "prayer.read")).toBe(true);
+			expect(can(view, "prayer.manage")).toBe(false);
+			const manage = fixtureUser(role, { grants: { prayer: "manage" } });
+			expect(can(manage, "prayer.manage")).toBe(true);
+			expect(can(fixtureUser(role), "prayer.read")).toBe(false);
+		}
+	});
+	it("members and planners never read others' requests", () => {
+		const m = fixtureUser("member", { grants: { prayer: "manage" } });
+		expect(can(m, "prayer.read")).toBe(false);
+		expect(can(fixtureUser("planner"), "prayer.read")).toBe(false);
+	});
+});
+
+describe("facility requests (docs/07 § 52)", () => {
+	it("only calendar approvers review them", () => {
+		const lead = fixtureUser("leader", { grants: { calendar: "manage" } });
+		expect(can(lead, "facility.review")).toBe(true);
+		const edit = fixtureUser("leader", { grants: { calendar: "edit" } });
+		expect(can(edit, "facility.review")).toBe(false);
+		const vol = fixtureUser("volunteer", { grants: { calendar: "manage" } });
+		expect(can(vol, "facility.review")).toBe(false);
+		expect(can(fixtureUser("member"), "facility.review")).toBe(false);
 	});
 });

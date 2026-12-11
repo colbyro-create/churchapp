@@ -75,7 +75,7 @@ export default async function HomePage() {
 	const seesPlans = leader && can(user, "serviceplan.read");
 	const seesStats = leader && can(user, "people.stats");
 	const approves = leader && can(user, "event.approve");
-	const readsPrayer = can(user, "prayer.manage");
+	const readsPrayer = can(user, "prayer.read");
 
 	const [
 		myAssignments,

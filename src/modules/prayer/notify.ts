@@ -1,4 +1,4 @@
-// Tell admins + staff about a new prayer request (docs/07 § 49): an app
+// Tell admins, staff and prayer partners about a new prayer request (docs/07 § 49): an app
 // alert and an email, without the request's words. Runs after the response.
 
 import "server-only";
@@ -8,10 +8,22 @@ import { later } from "@/modules/groups/automations";
 import { type PushSender, sendPushToUsers } from "@/modules/notifications/send";
 import { prayerAlertEmail, prayerAlertPayload, senderLabel } from "./rules";
 
-/** Everyone who reads prayer requests (`prayer.manage` = admin + staff). */
-async function prayerReaders() {
+/**
+ * Everyone who reads prayer requests (`prayer.read`): admin + staff, and
+ * prayer partners — leaders/volunteers with a Prayer grant (docs/07 § 51).
+ */
+export async function prayerReaders() {
 	return db.user.findMany({
-		where: { deletedAt: null, role: { in: ["admin", "staff"] } },
+		where: {
+			deletedAt: null,
+			OR: [
+				{ role: { in: ["admin", "staff"] } },
+				{
+					role: { in: ["leader", "volunteer"] },
+					moduleGrants: { some: { module: "prayer" } },
+				},
+			],
+		},
 		select: { id: true, email: true },
 	});
 }

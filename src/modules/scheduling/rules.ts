@@ -302,26 +302,19 @@ export function pickNext(
 	return ok[0] ?? null;
 }
 
-/** A spot is open when no one holds it or the person holding it declined. */
-export function isOpenSpot(
-	status: "unconfirmed" | "confirmed" | "declined" | null,
-) {
-	return status === null || status === "declined";
-}
-
 /**
- * Can a team member take this open spot themselves? With sign-up sheets on,
- * any open spot; with "open to the team", a spot someone gave up.
+ * Can a team member take an open spot themselves? Only while the position
+ * still needs people. With sign-up sheets on, any open spot; with "open to
+ * the team", only after someone gave theirs up (docs/07 § 48, § 59).
  */
 export function claimAllowed(t: {
 	signupsOn: boolean;
 	declineMode: DeclineMode;
-	status: "unconfirmed" | "confirmed" | "declined" | null;
+	open: number;
+	anyDeclined: boolean;
 }): boolean {
-	if (!isOpenSpot(t.status)) return false;
-	return (
-		t.signupsOn || (t.declineMode === "open_to_team" && t.status === "declined")
-	);
+	if (t.open <= 0) return false;
+	return t.signupsOn || (t.declineMode === "open_to_team" && t.anyDeclined);
 }
 
 /** "Mike T." — enough to tell teammates apart without full names. */

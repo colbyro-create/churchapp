@@ -393,3 +393,21 @@
 .hc-scroll-row > * {
 	scroll-snap-align: start;
 }
+
+/* Printing (docs/07 § 59): plain black on white, no app header or tab bar. */
+@media print {
+	html body .hc-app-bg > header,
+	html body .hc-app-bg > nav {
+		display: none;
+	}
+	html body .hc-app-bg,
+	html body .hc-app-bg > div {
+		background: #fff;
+		color: #000;
+		padding: 0;
+		max-width: none;
+	}
+	@page {
+		margin: 0.5in;
+	}
+}

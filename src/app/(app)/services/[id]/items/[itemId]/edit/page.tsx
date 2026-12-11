@@ -6,14 +6,17 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { updatePlanItemFormAction } from "@/modules/service-planning/items/actions";
+import { formatLength } from "@/modules/service-planning/plan-rules";
 import { getServicePlan } from "@/modules/service-planning/queries";
 
 export const dynamic = "force-dynamic";
 
 const ITEM_TYPES = [
+	{ value: "segment", label: "Item" },
 	{ value: "song", label: "Song" },
+	{ value: "header", label: "Header" },
+	{ value: "media", label: "Media" },
 	{ value: "scripture", label: "Scripture" },
-	{ value: "segment", label: "Segment" },
 	{ value: "note", label: "Note" },
 	{ value: "announcement", label: "Announcement" },
 ] as const;
@@ -113,15 +116,13 @@ export default async function EditPlanItemPage({
 
 				<div className="flex flex-col gap-1">
 					<label htmlFor="item-duration" className="font-medium text-sm">
-						Duration (seconds)
+						Length (minutes:seconds)
 					</label>
 					<Input
 						id="item-duration"
-						name="durationSeconds"
-						type="number"
-						min={0}
-						step={10}
-						defaultValue={item.durationSeconds ?? ""}
+						name="length"
+						placeholder="5:00"
+						defaultValue={formatLength(item.durationSeconds)}
 					/>
 				</div>
 

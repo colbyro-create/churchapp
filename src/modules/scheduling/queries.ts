@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { addDays } from "@/modules/groups/events-rules";
 import { churchTodayKey } from "@/modules/groups/queries";
+import { neededFor, openCount } from "@/modules/service-planning/plan-rules";
 import {
 	blockedOn,
 	type CandidateFacts,
@@ -171,16 +172,22 @@ export async function getTeam(
 
 export type BoardOption = { id: string; label: string; warned: boolean };
 
+export type BoardAssignment = {
+	id: string;
+	status: "unconfirmed" | "confirmed" | "declined";
+	personId: string;
+	name: string;
+	warnings: string[];
+};
+
 export type BoardPosition = {
 	id: string;
 	name: string;
-	assignment: {
-		id: string;
-		status: "unconfirmed" | "confirmed" | "declined";
-		personId: string;
-		name: string;
-		warnings: string[];
-	} | null;
+	/** How many this plan needs (docs/07 § 59). 0 = not needed this time. */
+	needed: number;
+	/** Spots still open (needed minus those who haven't declined). */
+	open: number;
+	assignments: BoardAssignment[];
 	onTeam: BoardOption[];
 	everyoneElse: BoardOption[];
 };
@@ -219,7 +226,7 @@ export async function getSchedulingBoard(
 	const startsAt = plan.event.startsAt;
 	const visible = pickableWhere(user);
 
-	const [positions, people, blockouts, sameDay, recent, here] =
+	const [positions, people, blockouts, sameDay, recent, here, needRows] =
 		await Promise.all([
 			db.teamPosition.findMany({
 				where: { isActive: true },
@@ -303,8 +310,14 @@ export async function getSchedulingBoard(
 						},
 					},
 				},
+				orderBy: { createdAt: "asc" },
+			}),
+			db.servicePlanNeed.findMany({
+				where: { planId },
+				select: { teamPositionId: true, needed: true },
 			}),
 		]);
+	const needs = new Map(needRows.map((n) => [n.teamPositionId, n.needed]));
 
 	const visibleIds = new Set(people.map((p) => p.id));
 	const blocked = new Map<string, { startsOn: string; endsOn: string }[]>();
@@ -317,7 +330,8 @@ export async function getSchedulingBoard(
 	const sameDayRows = sameDay.filter(
 		(s) => keyOf(s.plan.event.startsAt) === day,
 	);
-	const hereByPosition = new Map(here.map((a) => [a.teamPositionId, a]));
+	const hereAt = (positionId: string) =>
+		here.filter((a) => a.teamPositionId === positionId);
 
 	const facts = (personId: string, positionId: string): CandidateFacts => ({
 		blockedOut: blockedOn(blocked.get(personId) ?? [], day),
@@ -332,10 +346,9 @@ export async function getSchedulingBoard(
 				samePlan: s.planId === planId,
 			})),
 		recentCount: recentCount.get(personId) ?? 0,
-		declinedHere: (() => {
-			const a = hereByPosition.get(positionId);
-			return a?.personId === personId && a.status === "declined";
-		})(),
+		declinedHere: hereAt(positionId).some(
+			(a) => a.personId === personId && a.status === "declined",
+		),
 	});
 
 	const teams = new Map<string, BoardPosition[]>();
@@ -343,9 +356,14 @@ export async function getSchedulingBoard(
 		if (pos.defaultMinistry && !pos.defaultMinistry.isActive) continue;
 		const teamName = pos.defaultMinistry?.name ?? "Other positions";
 		const roster = new Set(pos.volunteers.map((v) => v.personId));
+		const rows = hereAt(pos.id);
+		const taken = new Set(
+			rows.filter((a) => a.status !== "declined").map((a) => a.personId),
+		);
 		const onTeam: BoardOption[] = [];
 		const everyoneElse: BoardOption[] = [];
 		for (const p of people) {
+			if (taken.has(p.id)) continue;
 			const w = scheduleWarnings(facts(p.id, pos.id));
 			const opt = {
 				id: p.id,
@@ -354,27 +372,30 @@ export async function getSchedulingBoard(
 			};
 			(roster.has(p.id) ? onTeam : everyoneElse).push(opt);
 		}
-		const a = hereByPosition.get(pos.id);
+		const needed = neededFor(needs, pos.id);
 		const list = teams.get(teamName) ?? [];
 		list.push({
 			id: pos.id,
 			name: pos.name,
-			assignment: a
-				? {
-						id: a.id,
-						status: a.status,
-						personId: a.personId,
-						name: visibleIds.has(a.personId)
-							? nameOf(a.person)
-							: "Someone (hidden)",
-						warnings: visibleIds.has(a.personId)
-							? scheduleWarnings({
-									...facts(a.personId, pos.id),
-									declinedHere: false,
-								})
-							: [],
-					}
-				: null,
+			needed,
+			open: openCount(
+				needed,
+				rows.map((a) => a.status),
+			),
+			assignments: rows.map((a) => ({
+				id: a.id,
+				status: a.status,
+				personId: a.personId,
+				name: visibleIds.has(a.personId)
+					? nameOf(a.person)
+					: "Someone (hidden)",
+				warnings: visibleIds.has(a.personId)
+					? scheduleWarnings({
+							...facts(a.personId, pos.id),
+							declinedHere: false,
+						})
+					: [],
+			})),
 			onTeam,
 			everyoneElse,
 		});
@@ -446,9 +467,10 @@ export async function blockoutDefaults() {
 // ─── Several weeks at once (docs/07 § 48) ──────────────────────────────────
 
 export type MatrixCell = {
-	status: "unconfirmed" | "confirmed" | "declined";
-	name: string;
-} | null;
+	people: { status: "unconfirmed" | "confirmed" | "declined"; name: string }[];
+	needed: number;
+	open: number;
+};
 
 export type ScheduleMatrix = {
 	plans: { id: string; title: string; startsAt: Date; timezone: string }[];
@@ -481,7 +503,9 @@ export async function getScheduleMatrix(
 				event: {
 					select: { startsAt: true, campus: { select: { timezone: true } } },
 				},
+				needs: { select: { teamPositionId: true, needed: true } },
 				assignments: {
+					orderBy: { createdAt: "asc" },
 					select: {
 						teamPositionId: true,
 						status: true,
@@ -513,14 +537,28 @@ export async function getScheduleMatrix(
 		if (pos.defaultMinistry && !pos.defaultMinistry.isActive) continue;
 		const teamName = pos.defaultMinistry?.name ?? "Other positions";
 		const cells: MatrixCell[] = plans.map((plan) => {
-			const a = plan.assignments.find((x) => x.teamPositionId === pos.id);
-			if (!a) return null;
-			const hidden = !seeMinors && isProtectedMinor(a.person.birthdate, now);
+			const rows = plan.assignments.filter((x) => x.teamPositionId === pos.id);
+			const needed = neededFor(
+				new Map(plan.needs.map((n) => [n.teamPositionId, n.needed])),
+				pos.id,
+			);
 			return {
-				status: a.status,
-				name: hidden
-					? "Someone (hidden)"
-					: shortName(a.person.firstName, a.person.nickname, a.person.lastName),
+				needed,
+				open: openCount(
+					needed,
+					rows.map((r) => r.status),
+				),
+				people: rows.map((a) => ({
+					status: a.status,
+					name:
+						!seeMinors && isProtectedMinor(a.person.birthdate, now)
+							? "Someone (hidden)"
+							: shortName(
+									a.person.firstName,
+									a.person.nickname,
+									a.person.lastName,
+								),
+				})),
 			};
 		});
 		const list = teams.get(teamName) ?? [];

@@ -90,8 +90,9 @@ async function makePlan(startsAt: Date, id = "plan-x") {
 }
 
 const spot = (planId: string, positionId: string) =>
-	db.servicePlanAssignment.findUnique({
-		where: { planId_teamPositionId: { planId, teamPositionId: positionId } },
+	db.servicePlanAssignment.findFirst({
+		where: { planId, teamPositionId: positionId },
+		orderBy: { createdAt: "desc" },
 		select: { id: true, personId: true, status: true },
 	});
 
@@ -268,7 +269,7 @@ describe("when someone can't serve", () => {
 		});
 		await expect(
 			_claimOpenSpot(pat, { planId, positionId: VOCALS }),
-		).rejects.toBeInstanceOf(ValidationError);
+		).rejects.toBeInstanceOf(ConflictError);
 		expect(await openSpotsFor("seed-person-pat")).toEqual([]);
 	});
 });
@@ -373,7 +374,7 @@ describe("sign-up sheets", () => {
 		});
 		await expect(
 			_claimOpenSpot(sarah, { planId, positionId: VOCALS }),
-		).rejects.toBeInstanceOf(ValidationError);
+		).rejects.toBeInstanceOf(ConflictError);
 		expect(
 			await db.auditLog.count({
 				where: { action: "serviceplan.assignment_claimed" },
@@ -426,15 +427,20 @@ describe("several weeks at once", () => {
 			.flatMap((t) => t.positions)
 			.find((p) => p.id === VOCALS);
 		expect(row?.cells[ids.indexOf(planId)]).toEqual({
-			status: "unconfirmed",
-			name: "Mike T.",
+			needed: 1,
+			open: 0,
+			people: [{ status: "unconfirmed", name: "Mike T." }],
 		});
-		expect(row?.cells[ids.indexOf("plan-y")]?.name).toBe("Someone (hidden)");
+		expect(row?.cells[ids.indexOf("plan-y")]?.people[0]?.name).toBe(
+			"Someone (hidden)",
+		);
 		const forAdmin = await getScheduleMatrix(admin, 6);
 		const adminRow = forAdmin.teams
 			.flatMap((t) => t.positions)
 			.find((p) => p.id === VOCALS);
-		expect(adminRow?.cells[ids.indexOf("plan-y")]?.name).toBe("Ellie T.");
+		expect(adminRow?.cells[ids.indexOf("plan-y")]?.people[0]?.name).toBe(
+			"Ellie T.",
+		);
 		await expect(getScheduleMatrix(mike)).rejects.toBeInstanceOf(
 			ForbiddenError,
 		);

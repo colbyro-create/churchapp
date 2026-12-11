@@ -10,7 +10,7 @@
 
 import { expect, test } from "@playwright/test";
 
-const PLAN_URL = "/services/seed-plan-sunday";
+const PLAN_URL = "/services/seed-plan-sunday?tab=teams";
 
 async function setDevAuthAs(
 	context: import("@playwright/test").BrowserContext,

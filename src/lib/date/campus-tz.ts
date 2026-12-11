@@ -26,6 +26,8 @@ export type CampusTzStyle =
 	| "date"
 	| "time"
 	| "long"
+	| "longDate"
+	| "weekdayDate"
 	| "inputDatetimeLocal";
 
 /**
@@ -36,6 +38,8 @@ export type CampusTzStyle =
  *  • `"date"`     → "Apr 26, 2026"
  *  • `"time"`     → "10:00 AM"
  *  • `"long"`     → "Sunday, April 26, 2026 at 10:00 AM CDT"
+ *  • `"longDate"` → "April 26, 2026"
+ *  • `"weekdayDate"` → "Sunday 4/26/2026"
  *  • `"inputDatetimeLocal"` → "2026-04-26T10:00"
  *     (for pre-filling `<input type="datetime-local">`)
  */
@@ -49,6 +53,8 @@ export function formatInCampusTz(
 		date: "MMM d, yyyy",
 		time: "h:mm a",
 		long: "EEEE, MMMM d, yyyy 'at' h:mm a zzz",
+		longDate: "MMMM d, yyyy",
+		weekdayDate: "EEEE M/d/yyyy",
 		inputDatetimeLocal: "yyyy-MM-dd'T'HH:mm",
 	};
 	return formatInTimeZone(utcDate, timezone, patterns[style]);

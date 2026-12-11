@@ -1,25 +1,61 @@
+// Add a plan (docs/07 § 59): pick the service type, day, time, sermon
+// series and a template. The template's order and team needs are copied.
+
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
-import { listCampuses } from "@/modules/campuses/queries";
-import { createServiceFormAction } from "@/modules/service-planning/actions";
+import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { addDays, weekday } from "@/modules/calendar/grid";
+import { getChurchPlace } from "@/modules/calendar/queries";
+import {
+	Field,
+	fieldCls,
+	Msg,
+} from "@/modules/service-planning/components/plan-ui";
+import { newPlanFormAction } from "@/modules/service-planning/plans-actions";
+import {
+	listServiceTypes,
+	listTemplatesFor,
+} from "@/modules/service-planning/plans-queries";
 
+export const metadata: Metadata = { title: "Add plan" };
 export const dynamic = "force-dynamic";
 
-export default async function NewServicePage() {
+export default async function NewPlanPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ type?: string; day?: string; msg?: string }>;
+}) {
+	const sp = await searchParams;
 	const user = await getCurrentUser();
-	if (!can(user, "serviceplan.create")) {
-		redirect("/services");
+	if (!can(user, "serviceplan.create")) redirect("/services");
+	const types = await listServiceTypes(user);
+	if (types.length === 0) {
+		redirect(
+			can(user, "servicetype.manage") ? "/services/types/new" : "/services",
+		);
 	}
-
-	const campuses = (await listCampuses(user)).filter((c) => c.isActive);
-	const defaultCampus = campuses.find((c) => c.isDefault) ?? campuses[0];
+	const type = types.find((t) => t.id === sp.type) ?? types[0];
+	if (!type) redirect("/services");
+	const [templates, { timezone }] = await Promise.all([
+		listTemplatesFor(user, type.id),
+		getChurchPlace(),
+	]);
+	const today = formatInCampusTz(
+		new Date(),
+		timezone,
+		"inputDatetimeLocal",
+	).slice(0, 10);
+	// Default to the next Sunday.
+	const nextSunday = addDays(today, (7 - weekday(today)) % 7 || 7);
+	const day =
+		sp.day && /^\d{4}-\d{2}-\d{2}$/.test(sp.day) ? sp.day : nextSunday;
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+		<main className="mx-auto flex w-full max-w-lg flex-col gap-6">
 			<div>
 				<Link
 					href="/services"
@@ -27,104 +63,105 @@ export default async function NewServicePage() {
 				>
 					← Services
 				</Link>
-				<h1 className="mt-2 font-semibold text-2xl tracking-tight">
-					New service
+				<h1 className="font-heading font-extrabold text-2xl tracking-tight">
+					Add plan
 				</h1>
-				<p className="text-muted-foreground text-xs">
-					Creates an event + an attached service plan.
-				</p>
 			</div>
 
-			<form
-				action={createServiceFormAction}
-				className="flex max-w-md flex-col gap-4"
-			>
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-name" className="font-medium text-sm">
-						Service name
-					</label>
-					<Input
-						id="svc-name"
-						name="name"
-						required
-						autoFocus
-						placeholder="Sunday AM"
-					/>
-				</div>
-
-				{/* One location: the campus picker only appears if a second
-				    campus is ever added (docs/07 — keep campus_id, hide pickers). */}
-				{campuses.length <= 1 ? (
-					<input
-						type="hidden"
-						name="campusId"
-						value={defaultCampus?.id ?? ""}
-					/>
-				) : (
-					<div className="flex flex-col gap-1">
-						<label htmlFor="svc-campus" className="font-medium text-sm">
-							Campus
-						</label>
-						<select
-							id="svc-campus"
-							name="campusId"
-							required
-							defaultValue={defaultCampus?.id ?? ""}
-							className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+			{types.length > 1 ? (
+				<nav aria-label="Service type" className="flex flex-wrap gap-2">
+					{types.map((t) => (
+						<Link
+							key={t.id}
+							href={`/services/new?type=${t.id}&day=${day}`}
+							aria-current={t.id === type.id ? "page" : undefined}
+							className={`rounded-full border px-3 py-1 text-sm ${t.id === type.id ? "border-hc-teal bg-hc-teal/10 font-medium" : "hover:bg-muted"}`}
 						>
-							{campuses.map((c) => (
-								<option key={c.id} value={c.id}>
-									{c.name} ({c.timezone})
-								</option>
-							))}
-						</select>
-					</div>
-				)}
+							{t.name}
+						</Link>
+					))}
+				</nav>
+			) : null}
 
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-startsAt" className="font-medium text-sm">
-						Start
-					</label>
-					<Input
-						id="svc-startsAt"
-						name="startsAt"
-						type="datetime-local"
-						required
+			<Msg msg={sp.msg} />
+
+			<form
+				action={newPlanFormAction}
+				className="flex flex-col gap-4 rounded-2xl border bg-card p-4"
+			>
+				<input type="hidden" name="serviceTypeId" value={type.id} />
+				<input
+					type="hidden"
+					name="back"
+					value={`/services/new?type=${type.id}`}
+				/>
+				<p className="font-semibold">{type.name}</p>
+				<div className="grid gap-4 sm:grid-cols-2">
+					<Field label="Date" htmlFor="np-day">
+						<input
+							id="np-day"
+							name="day"
+							type="date"
+							required
+							defaultValue={day}
+							className={fieldCls}
+						/>
+					</Field>
+					<Field label="Time" htmlFor="np-time">
+						<input
+							id="np-time"
+							name="time"
+							type="time"
+							required
+							defaultValue={type.defaultTime ?? "10:00"}
+							className={fieldCls}
+						/>
+					</Field>
+				</div>
+				<Field
+					label="Template"
+					htmlFor="np-tpl"
+					hint="Copies the order of service and how many people each position needs."
+				>
+					<select
+						id="np-tpl"
+						name="templateId"
+						defaultValue={templates[0]?.id ?? ""}
+						className={fieldCls}
+					>
+						<option value="">Blank plan</option>
+						{templates.map((t) => (
+							<option key={t.id} value={t.id}>
+								{t.name}
+							</option>
+						))}
+					</select>
+				</Field>
+				<Field label="Series (optional)" htmlFor="np-series">
+					<input
+						id="np-series"
+						name="seriesTitle"
+						maxLength={120}
+						placeholder="The Table"
+						className={fieldCls}
 					/>
-				</div>
-
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-endsAt" className="font-medium text-sm">
-						End (optional)
-					</label>
-					<Input id="svc-endsAt" name="endsAt" type="datetime-local" />
-				</div>
-
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-location" className="font-medium text-sm">
-						Location (optional)
-					</label>
-					<Input id="svc-location" name="location" placeholder="Sanctuary" />
-				</div>
-
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-notes" className="font-medium text-sm">
-						Notes (optional)
-					</label>
-					<textarea
-						id="svc-notes"
-						name="notes"
-						rows={4}
-						className="rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+				</Field>
+				<Field
+					label="Title (optional)"
+					htmlFor="np-title"
+					hint={`Leave blank to call it “${type.name}”.`}
+				>
+					<input
+						id="np-title"
+						name="title"
+						maxLength={200}
+						placeholder="Christmas Play"
+						className={fieldCls}
 					/>
-				</div>
-
-				<div className="flex gap-2">
-					<Button type="submit">Create service</Button>
-					<Button type="button" variant="outline" asChild>
-						<Link href="/services">Cancel</Link>
-					</Button>
-				</div>
+				</Field>
+				<Button type="submit" className="self-start">
+					Create plan
+				</Button>
 			</form>
 		</main>
 	);

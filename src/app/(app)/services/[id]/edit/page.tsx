@@ -7,6 +7,10 @@ import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { listCampuses } from "@/modules/campuses/queries";
 import { updateServiceFormAction } from "@/modules/service-planning/actions";
+import {
+	getPlanHeader,
+	listServiceTypes,
+} from "@/modules/service-planning/plans-queries";
 import { getServicePlan } from "@/modules/service-planning/queries";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +29,12 @@ export default async function EditServicePage({
 	const plan = await getServicePlan(user, id);
 	if (!plan) notFound();
 
-	const campuses = (await listCampuses(user)).filter(
+	const [allCampuses, types, header] = await Promise.all([
+		listCampuses(user),
+		listServiceTypes(user, { includeArchived: true }),
+		getPlanHeader(plan.id),
+	]);
+	const campuses = allCampuses.filter(
 		(c) => c.isActive || c.id === plan.event.campus.id,
 	);
 	const tz = plan.event.campus.timezone;
@@ -58,6 +67,40 @@ export default async function EditServicePage({
 						Service name
 					</label>
 					<Input id="svc-name" name="name" defaultValue={plan.title} required />
+				</div>
+
+				<div className="flex flex-col gap-1">
+					<label htmlFor="svc-type" className="font-medium text-sm">
+						Service type
+					</label>
+					<select
+						id="svc-type"
+						name="serviceTypeId"
+						defaultValue={header?.serviceType?.id ?? ""}
+						className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+					>
+						<option value="">None</option>
+						{types
+							.filter((t) => t.isActive || t.id === header?.serviceType?.id)
+							.map((t) => (
+								<option key={t.id} value={t.id}>
+									{t.name}
+								</option>
+							))}
+					</select>
+				</div>
+
+				<div className="flex flex-col gap-1">
+					<label htmlFor="svc-series" className="font-medium text-sm">
+						Series (optional)
+					</label>
+					<Input
+						id="svc-series"
+						name="seriesTitle"
+						maxLength={120}
+						defaultValue={header?.seriesTitle ?? ""}
+						placeholder="The Table"
+					/>
 				</div>
 
 				{/* One location: the campus picker only appears if a second

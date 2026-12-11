@@ -13,6 +13,8 @@ export const planItemTypeSchema = z.enum([
 	"segment",
 	"note",
 	"announcement",
+	"header",
+	"media",
 ]);
 export type PlanItemTypeInput = z.infer<typeof planItemTypeSchema>;
 

@@ -1103,3 +1103,38 @@ Payments are **tracked by hand**: there is no card processor. People see what th
   - component `extras-forms.tsx`;
   - tests in `__tests__/extras-rules.test.ts` and `extras.integration.test.ts`.
 - **Registrations are complete** (parts 1–3).
+
+## 59. Services, part 1: service types, templates, plans and printing (Dec 11, 2026)
+
+The pastor asked for Services to work the way Planning Center's Services does (screenshots of Plans, a plan's Order and Teams tabs, a service type's Teams list and the Matrix), using our own name, logo and colors. Three PRs: **part 1** (this one) plans, templates and printing; **part 2** teams per service type and a multi-plan matrix with "Fill open spots"; **part 3** volunteers in the members app (sign up to serve with leader approval, how often I want to serve, blockouts, accept/decline).
+
+**Pastor's decisions:**
+- **Several people per position** (e.g. "Pray Partners: 8 needed"). This removed the one-person-per-position rule from the database (the pastor approved the change).
+- **Teams are shared**; each service type will pick which teams it uses (part 2).
+- **Sign-ups to serve need a leader's approval** (part 3).
+- **"How often I want to serve"** warns schedulers and is respected by auto-fill (parts 2–3).
+
+**Service types** (`service_types`): Sunday Service, VBS, Youth… each with a usual start time, length and location. The migration creates **Sunday Service** (`service-type-sunday`) and makes every existing plan a Sunday Service. New perm `servicetype.manage` (admin; staff and leaders with Services: manage) adds, edits, archives and restores types (audited `servicetype.created/archived/restored`).
+
+**Templates** (`plan_templates`, `plan_template_items`, `plan_template_needs`): a starting order of service and how many people each position needs. Built at `/services/types/[id]` (Templates tab) and edited at `/services/templates/[id]`, or made from any plan with **Actions → Save as template** (audited `plantemplate.created_from_plan`). Deleting is audited `plantemplate.deleted`. Templates use `serviceplan.update`.
+
+**Plans home** (`/services`): a month calendar (service days dotted; tap one to open it) and the next six services on the left; each service type with its upcoming plans (series, date, "Updated 3 days ago") and **Add plan** on the right. **Matrix** opens `/services/schedule`; ⚙ has Serve teams and service types.
+
+**Add plan** (`/services/new?type=`): service type, date (next Sunday by default), time (the type's usual time), template (copies the order and team needs), series and an optional title. The end time comes from the type's usual length. `ServicePlan` gains `service_type_id` and `series_title`; both can be changed on Edit.
+
+**A plan** (`/services/[id]`): the type, title and series; arrows to the previous / next plan of the same type; Times and Notes on the side; **Print** and **Actions** (Edit details, Save as template, Delete) top right.
+- **Order** tab: start time, length and title for every item. **Headers** ("Praise & Worship") are gray bands with no length; **media** is in italics. Add a row by picking Item / Song / Header / Media, a title and a length typed like `5:00`. Reorder with the arrows; edit or remove each item; the total shows at the bottom.
+- **Teams** tab (`serviceplan.assign`): the scheduling board, now grouped in team cards. Each position shows "8 needed", "2 of 3" or "Full", with **Change number** (`service_plan_needs`, no row = 1, 0 = not needed this time; positions at 0 fold into "Not needed this time"). Pick people until it's full ("+ Add someone extra" after that). A declined person can be swapped for someone else. Accepted / declined / waiting counts sit on top.
+
+**Print** (`/services/[id]/print`): a plain black-on-white sheet with our logo, the type, title, series, date, time and location, then every item with its start time and length, headers as bands, and the total. Ticks turn start times, item notes and **Who's serving** on or off. Who's serving is only for schedulers; declined people are left off; "(?)" means they haven't replied; children show as "Youth volunteer" unless the viewer may see children. The app header and tab bar are hidden when printing.
+
+**Several people per position, everywhere:**
+- `service_plan_assignments` is now unique on (plan, position, person). Scheduling adds a person; passing `replaceId` swaps someone in for a declined spot. Scheduling someone already there does nothing.
+- **Open spots** and **sign-up sheets** count the number needed: a spot is open while fewer people than needed haven't declined. Taking one locks the plan row, so two people can't take the last spot ("Someone just took this spot.").
+- "Ask the next person automatically" still moves the declined spot to the next person; if that person once declined the same position, nothing moves and leaders are told.
+- The **Matrix** shows everyone in each cell, then "Open" or "2 open".
+- **Duplicate merge**: when both records hold the same spot, the kept record's row stays.
+
+**Schema:** migration `20270112000000_service_types_templates`. Item kinds gain `header` and `media`. New tables `service_types`, `plan_templates`, `plan_template_items`, `plan_template_needs` and `service_plan_needs`, all with RLS on. `service_plans.service_type_id/series_title`. The only non-additive change is replacing the (plan, position) unique index with (plan, position, person), approved by the pastor. No new `person_id` columns.
+
+**Code:** `src/modules/service-planning/` — pure `plan-rules.ts` (lengths, start times, needs), `plans-schema.ts`, `plans-actions.ts`, `plans-queries.ts`, `components/plan-ui.tsx` and `print-button.tsx`. Tests: `__tests__/plan-rules.test.ts`, `plans.integration.test.ts`; the scheduling tests were updated for several people per position.

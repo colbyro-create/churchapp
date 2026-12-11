@@ -254,7 +254,39 @@ describe("_assignPerson", () => {
 		expect(row?.status).toBe("unconfirmed");
 	});
 
-	it("replacing at an already-filled position resets status + audit logs differently", async () => {
+	it("adding a second person keeps the first (several per position)", async () => {
+		const admin = seededUser("admin");
+		const { replaced } = await _assignPerson(admin, {
+			planId: "seed-plan-sunday",
+			teamPositionId: "seed-position-worship-leader",
+			personId: "seed-person-pat",
+		});
+		expect(replaced).toBe(false);
+		const rows = await db.servicePlanAssignment.findMany({
+			where: {
+				planId: "seed-plan-sunday",
+				teamPositionId: "seed-position-worship-leader",
+			},
+		});
+		expect(rows.map((r) => r.personId).sort()).toEqual([
+			"seed-person-pat",
+			"seed-person-planner",
+		]);
+		// Scheduling the same person again does nothing.
+		const again = await _assignPerson(admin, {
+			planId: "seed-plan-sunday",
+			teamPositionId: "seed-position-worship-leader",
+			personId: "seed-person-pat",
+		});
+		expect(again.replaced).toBe(false);
+		expect(
+			await db.servicePlanAssignment.count({
+				where: { planId: "seed-plan-sunday", personId: "seed-person-pat" },
+			}),
+		).toBe(1);
+	});
+
+	it("replacing a spot resets status + audit logs differently", async () => {
 		const admin = seededUser("admin");
 		// First, confirm the seeded planner's Worship Leader assignment.
 		await _respondToAssignment(seededUser("planner"), {
@@ -272,6 +304,7 @@ describe("_assignPerson", () => {
 			planId: "seed-plan-sunday",
 			teamPositionId: "seed-position-worship-leader",
 			personId: "seed-person-pat",
+			replaceId: "seed-assignment-leader",
 		});
 		expect(replaced).toBe(true);
 

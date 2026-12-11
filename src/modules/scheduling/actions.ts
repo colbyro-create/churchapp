@@ -25,6 +25,7 @@ import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { churchTodayKey } from "@/modules/groups/queries";
 import { _respondToAssignment } from "@/modules/service-planning/assignments/actions";
+import { openCount } from "@/modules/service-planning/plan-rules";
 import { slugify } from "@/modules/sharing/ics";
 import { candidateFacts, replacementChoices, teamMode } from "./coverage";
 import {
@@ -328,7 +329,7 @@ export async function _claimOpenSpot(user: AppUser, input: unknown) {
 	const personId = user.personId;
 	if (!personId) throw new ValidationError("Your account isn't linked yet.");
 	const now = new Date();
-	const [plan, position, me, onRoster, current] = await Promise.all([
+	const [plan, position, me, onRoster] = await Promise.all([
 		db.servicePlan.findFirst({
 			where: {
 				id: planId,
@@ -368,23 +369,10 @@ export async function _claimOpenSpot(user: AppUser, input: unknown) {
 			},
 			select: { id: true },
 		}),
-		db.servicePlanAssignment.findUnique({
-			where: { planId_teamPositionId: { planId, teamPositionId: positionId } },
-			select: { id: true, status: true },
-		}),
 	]);
 	if (!plan || !position || !me) throw new NotFoundError("Spot", positionId);
 	const team = position.defaultMinistry;
-	if (
-		!onRoster ||
-		!team?.isActive ||
-		isProtectedMinor(me.birthdate, now) ||
-		!claimAllowed({
-			signupsOn: team.signupsOn,
-			declineMode: teamMode(position),
-			status: current?.status ?? null,
-		})
-	) {
+	if (!onRoster || !team?.isActive || isProtectedMinor(me.birthdate, now)) {
 		throw new ValidationError("This spot isn't open to you.");
 	}
 	const [facts] = await candidateFacts(
@@ -403,32 +391,55 @@ export async function _claimOpenSpot(user: AppUser, input: unknown) {
 		throw new ValidationError("You're already serving that day.");
 	}
 	const data = {
-		personId,
 		status: "confirmed" as const,
 		respondedAt: now,
 		notes: null,
 		reminderSentAt: null,
 	};
-	let id: string;
-	if (current) {
-		const r = await db.servicePlanAssignment.updateMany({
-			where: { id: current.id, status: "declined" },
-			data,
-		});
-		if (r.count === 0) throw new ConflictError("Someone just took this spot.");
-		id = current.id;
-	} else {
-		try {
-			id = (
-				await db.servicePlanAssignment.create({
-					data: { ...data, planId, teamPositionId: positionId },
-					select: { id: true },
-				})
-			).id;
-		} catch {
-			throw new ConflictError("Someone just took this spot.");
+	// Lock the plan so two people can't both take the last spot.
+	const id = await db.$transaction(async (tx) => {
+		await tx.$queryRaw`SELECT id FROM service_plans WHERE id = ${planId} FOR UPDATE`;
+		const [rows, need] = await Promise.all([
+			tx.servicePlanAssignment.findMany({
+				where: { planId, teamPositionId: positionId },
+				select: { id: true, personId: true, status: true },
+			}),
+			tx.servicePlanNeed.findUnique({
+				where: {
+					planId_teamPositionId: { planId, teamPositionId: positionId },
+				},
+				select: { needed: true },
+			}),
+		]);
+		const mine = rows.find((r) => r.personId === personId);
+		if (mine && mine.status !== "declined") {
+			throw new ValidationError("You're already serving in this spot.");
 		}
-	}
+		const open = openCount(
+			need?.needed ?? 1,
+			rows.map((r) => r.status),
+		);
+		const allowed = claimAllowed({
+			signupsOn: team.signupsOn,
+			declineMode: teamMode(position),
+			open,
+			anyDeclined: rows.some((r) => r.status === "declined"),
+		});
+		if (!allowed) {
+			if (open === 0) throw new ConflictError("Someone just took this spot.");
+			throw new ValidationError("This spot isn't open to you.");
+		}
+		if (mine) {
+			await tx.servicePlanAssignment.update({ where: { id: mine.id }, data });
+			return mine.id;
+		}
+		return (
+			await tx.servicePlanAssignment.create({
+				data: { ...data, planId, teamPositionId: positionId, personId },
+				select: { id: true },
+			})
+		).id;
+	});
 	await audit({
 		actorUserId: user.id,
 		action: "serviceplan.assignment_claimed",

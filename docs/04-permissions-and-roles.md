@@ -114,6 +114,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `people.create_self` | own* | own* | own* | own* | own* | own* | *Only while your account has no church record: make your own Visitor record (QR join, docs/07 § 45). Audited `person.self_created`. |
 | `people.merge` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Find duplicate records and merge two into one; mark pairs "not the same person". Audited `person.merged`. |
 | `team.manage` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | Add, rename, archive and restore serve teams and positions (docs/07 § 47). Rosters use `serviceplan.assign`. Archiving is audited. |
+| `servicetype.manage` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | Add, rename, archive service types (Sunday Service, VBS…) (docs/07 § 59). Templates use `serviceplan.update`. |
 | `blockout.edit` | ✅ | ✅ | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = their own dates they can't serve (docs/07 § 47). |
 | `prayer.submit` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Send a prayer request from the members app and see your own (docs/07 § 49). Limited to 5 an hour. |
 | `prayer.manage` | ✅ | ✅ | ❌ | grant | grant | ❌ | Archive / restore prayer requests (docs/07 § 49). Leaders/volunteers with **Prayer: Manage** (docs/07 § 51). |

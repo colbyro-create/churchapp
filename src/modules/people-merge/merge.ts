@@ -77,6 +77,22 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Both on the same spot: keep the kept record's row (docs/07 § 59).
+	const keptSpots = await tx.servicePlanAssignment.findMany({
+		where: { personId: to },
+		select: { planId: true, teamPositionId: true },
+	});
+	if (keptSpots.length) {
+		await tx.servicePlanAssignment.deleteMany({
+			where: {
+				personId: from,
+				OR: keptSpots.map((k) => ({
+					planId: k.planId,
+					teamPositionId: k.teamPositionId,
+				})),
+			},
+		});
+	}
 	const serving = await tx.servicePlanAssignment.updateMany({
 		where: { personId: from },
 		data: { personId: to },

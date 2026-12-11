@@ -119,22 +119,32 @@ export default async function SchedulePage({
 											</th>
 											{pos.cells.map((c, i) => (
 												<td key={m.plans[i]?.id ?? i} className="p-1">
-													{c ? (
-														<span
-															className={`block truncate rounded-md px-2 py-1 text-xs ${CELL[c.status]}`}
-															title={`${c.name} (${STATUS_WORD[c.status]})`}
-														>
-															{c.name}
-															<span className="sr-only">
-																{" "}
-																({STATUS_WORD[c.status]})
+													<span className="flex flex-col gap-0.5">
+														{c.people.map((x, k) => (
+															<span
+																// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat ("Someone (hidden)").
+																key={k}
+																className={`block truncate rounded-md px-2 py-1 text-xs ${CELL[x.status]}`}
+																title={`${x.name} (${STATUS_WORD[x.status]})`}
+															>
+																{x.name}
+																<span className="sr-only">
+																	{" "}
+																	({STATUS_WORD[x.status]})
+																</span>
 															</span>
-														</span>
-													) : (
-														<span className="block rounded-md border border-dashed px-2 py-1 text-muted-foreground text-xs">
-															Open
-														</span>
-													)}
+														))}
+														{c.open > 0 ? (
+															<span className="block rounded-md border border-dashed px-2 py-1 text-muted-foreground text-xs">
+																{c.open > 1 ? `${c.open} open` : "Open"}
+															</span>
+														) : null}
+														{c.needed === 0 && c.people.length === 0 ? (
+															<span className="block px-2 py-1 text-muted-foreground/60 text-xs">
+																—
+															</span>
+														) : null}
+													</span>
 												</td>
 											))}
 										</tr>

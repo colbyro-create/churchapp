@@ -21,6 +21,7 @@ import { requirePermission } from "@/lib/auth/permissions";
 import { fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { SERVICES_CALENDAR_ID } from "@/modules/calendar/constants";
+import { copyItems } from "./plan-rules";
 import {
 	type CreateServiceInput,
 	createServiceSchema,
@@ -61,6 +62,50 @@ export async function _createService(
 			]);
 		}
 
+		const type = parsed.serviceTypeId
+			? await tx.serviceType.findFirst({
+					where: { id: parsed.serviceTypeId, isActive: true },
+					select: { id: true },
+				})
+			: null;
+		if (parsed.serviceTypeId && !type) {
+			throw new ValidationError("Pick a service type.", [
+				{ path: ["serviceTypeId"], message: "Pick a service type." },
+			]);
+		}
+		const template = parsed.templateId
+			? await tx.planTemplate.findFirst({
+					where: {
+						id: parsed.templateId,
+						serviceTypeId: parsed.serviceTypeId ?? "__none__",
+					},
+					select: {
+						id: true,
+						items: {
+							select: {
+								orderIndex: true,
+								itemType: true,
+								title: true,
+								notes: true,
+								durationSeconds: true,
+							},
+						},
+						needs: {
+							where: { teamPosition: { isActive: true } },
+							select: { teamPositionId: true, needed: true },
+						},
+					},
+				})
+			: null;
+		if (parsed.templateId && !template) {
+			throw new ValidationError("That template isn't for this service type.", [
+				{
+					path: ["templateId"],
+					message: "Pick a template for this service type.",
+				},
+			]);
+		}
+
 		// New services land on the Services calendar (docs/07 § 27).
 		const servicesCal = await tx.calendar.findFirst({
 			where: { OR: [{ id: SERVICES_CALENDAR_ID }, { name: "Services" }] },
@@ -88,9 +133,25 @@ export async function _createService(
 				notes: parsed.notes ?? null,
 				status: "draft",
 				createdByUserId: user.id,
+				serviceTypeId: type?.id ?? null,
+				seriesTitle: parsed.seriesTitle || null,
 			},
 			select: { id: true },
 		});
+
+		if (template) {
+			const items = copyItems(template.items);
+			if (items.length) {
+				await tx.servicePlanItem.createMany({
+					data: items.map((i) => ({ ...i, planId: plan.id })),
+				});
+			}
+			if (template.needs.length) {
+				await tx.servicePlanNeed.createMany({
+					data: template.needs.map((n) => ({ ...n, planId: plan.id })),
+				});
+			}
+		}
 
 		await audit(
 			{
@@ -108,7 +169,11 @@ export async function _createService(
 				action: "serviceplan.created",
 				entityType: "ServicePlan",
 				entityId: plan.id,
-				metadata: { eventId: event.id, campusId: parsed.campusId },
+				metadata: {
+					eventId: event.id,
+					campusId: parsed.campusId,
+					templateId: template?.id ?? null,
+				},
 			},
 			tx,
 		);
@@ -140,6 +205,14 @@ export async function _updateService(
 		});
 		if (!existing || existing.event.deletedAt !== null) {
 			throw new NotFoundError("ServicePlan", parsed.id);
+		}
+
+		if (parsed.serviceTypeId) {
+			const t = await tx.serviceType.findUnique({
+				where: { id: parsed.serviceTypeId },
+				select: { id: true },
+			});
+			if (!t) throw new NotFoundError("ServiceType", parsed.serviceTypeId);
 		}
 
 		// Campus may have changed on the form. Validate the new campus exists
@@ -181,6 +254,12 @@ export async function _updateService(
 				title: parsed.name,
 				notes: parsed.notes ?? null,
 				status: parsed.status,
+				...(parsed.serviceTypeId !== undefined
+					? { serviceTypeId: parsed.serviceTypeId }
+					: {}),
+				...(parsed.seriesTitle !== undefined
+					? { seriesTitle: parsed.seriesTitle || null }
+					: {}),
 			},
 		});
 
@@ -265,6 +344,9 @@ export async function createServiceFormAction(
 		startsAt: stringField(formData, "startsAt"),
 		endsAt: optionalStringField(formData, "endsAt"),
 		notes: optionalStringField(formData, "notes"),
+		serviceTypeId: optionalStringField(formData, "serviceTypeId"),
+		seriesTitle: optionalStringField(formData, "seriesTitle"),
+		templateId: optionalStringField(formData, "templateId"),
 	});
 	revalidatePath("/services");
 	redirect(`/services/${planId}`);
@@ -283,6 +365,12 @@ export async function updateServiceFormAction(
 		startsAt: stringField(formData, "startsAt"),
 		endsAt: optionalStringField(formData, "endsAt"),
 		notes: optionalStringField(formData, "notes"),
+		...(formData.has("serviceTypeId")
+			? { serviceTypeId: optionalStringField(formData, "serviceTypeId") }
+			: {}),
+		...(formData.has("seriesTitle")
+			? { seriesTitle: optionalStringField(formData, "seriesTitle") }
+			: {}),
 		status: stringField(formData, "status") as
 			| "draft"
 			| "scheduled"

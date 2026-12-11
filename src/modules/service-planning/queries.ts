@@ -32,7 +32,14 @@ export type ServicePlanRow = {
 export type PlanItemRow = {
 	id: string;
 	orderIndex: number;
-	itemType: "song" | "scripture" | "segment" | "note" | "announcement";
+	itemType:
+		| "song"
+		| "scripture"
+		| "segment"
+		| "note"
+		| "announcement"
+		| "header"
+		| "media";
 	title: string;
 	notes: string | null;
 	durationSeconds: number | null;

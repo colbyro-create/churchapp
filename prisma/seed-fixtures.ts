@@ -193,6 +193,18 @@ export async function seedDatabase(
 		});
 	}
 
+	// Service types (docs/07 § 59). The migration makes the same row.
+	await db.serviceType.upsert({
+		where: { id: "service-type-sunday" },
+		update: {},
+		create: {
+			id: "service-type-sunday",
+			name: "Sunday Service",
+			defaultTime: "10:00",
+			defaultLengthMinutes: 75,
+		},
+	});
+
 	// Config-only early exit. Everything below is dev + test sample data.
 	if (!includeDevFixtures) {
 		return { startsAt: null, includeDevFixtures: false };
@@ -399,6 +411,7 @@ export async function seedDatabase(
 			id: "seed-plan-sunday",
 			eventId: event.id,
 			title: "Sunday AM",
+			serviceTypeId: "service-type-sunday",
 			status: PlanStatus.draft,
 			createdByUserId: plannerUser.id,
 		},

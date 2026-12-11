@@ -24,6 +24,7 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
+import { parseLength } from "../plan-rules";
 import {
 	type AddPlanItemInput,
 	addPlanItemSchema,
@@ -269,6 +270,20 @@ export async function _reorderPlanItem(
 	});
 }
 
+/** "length" typed as 5:00 (docs/07 § 59), else the older seconds field. */
+function lengthField(formData: FormData): number | null {
+	if (formData.has("length")) {
+		const v = parseLength(String(formData.get("length") ?? ""));
+		if (v === undefined) {
+			throw new ValidationError("Use a length like 5:00.", [
+				{ path: ["durationSeconds"], message: "Use a length like 5:00." },
+			]);
+		}
+		return v;
+	}
+	return optionalIntField(formData, "durationSeconds");
+}
+
 // ─── Server action wrappers ─────────────────────────────────────────────────
 
 function stringField(formData: FormData, name: string): string {
@@ -296,7 +311,7 @@ export async function addPlanItemFormAction(formData: FormData): Promise<void> {
 		itemType: stringField(formData, "itemType"),
 		title: stringField(formData, "title"),
 		notes: optionalStringField(formData, "notes"),
-		durationSeconds: optionalIntField(formData, "durationSeconds"),
+		durationSeconds: lengthField(formData),
 		refScripture: optionalStringField(formData, "refScripture"),
 		refSongId: optionalStringField(formData, "refSongId"),
 	});
@@ -314,7 +329,7 @@ export async function updatePlanItemFormAction(
 		itemType: stringField(formData, "itemType"),
 		title: stringField(formData, "title"),
 		notes: optionalStringField(formData, "notes"),
-		durationSeconds: optionalIntField(formData, "durationSeconds"),
+		durationSeconds: lengthField(formData),
 		refScripture: optionalStringField(formData, "refScripture"),
 		refSongId: optionalStringField(formData, "refSongId"),
 	});

@@ -92,6 +92,7 @@ export type Permission =
 	| "people.merge"
 	/** Add, rename and archive serve teams and their positions (docs/07 § 47). */
 	| "team.manage"
+	| "servicetype.manage"
 	/** Add or remove dates someone can't serve. Members: their own (docs/07 § 47). */
 	| "blockout.edit"
 	/** Take an open serving spot yourself (sign-up sheets / open to team, docs/07 § 48). */
@@ -308,6 +309,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
 		"team.manage": true,
+		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
 		"prayer.submit": true,
@@ -379,6 +381,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
 		"team.manage": grant("services", "manage"),
+		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
 		"prayer.submit": true,
@@ -449,6 +452,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
+		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
 		"prayer.submit": true,
@@ -524,6 +528,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": grant("services", "manage"),
+		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
 		"prayer.submit": true,
@@ -594,6 +599,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
+		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
 		"prayer.submit": true,
@@ -664,6 +670,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
+		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
 		"prayer.submit": true,

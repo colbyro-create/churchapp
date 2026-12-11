@@ -128,6 +128,10 @@ enum PlanItemType {
   segment
   note
   announcement
+  /// A section title in the order ("Praise & Worship") — docs/07 § 59.
+  header
+  /// A video or slide ("5 Min Countdown").
+  media
 }
 
 /// When someone can't serve (docs/07 § 48).
@@ -413,6 +417,8 @@ model TeamPosition {
   defaultMinistry Ministry?               @relation(fields: [defaultMinistryId], references: [id])
   assignments     ServicePlanAssignment[]
   volunteers      PositionVolunteer[]
+  planNeeds       ServicePlanNeed[]
+  templateNeeds   PlanTemplateNeed[]
 
   @@index([defaultMinistryId])
   @@index([isActive])
@@ -551,11 +557,19 @@ model ServicePlan {
   updatedAt       DateTime   @updatedAt @map("updated_at")
   deletedAt       DateTime?  @map("deleted_at")
 
+  /// Kind of service (docs/07 § 59). Older plans have none.
+  serviceTypeId String? @map("service_type_id")
+  /// Sermon series ("The Table"), shown in lists and on the printout.
+  seriesTitle   String? @map("series_title")
+
   event       Event                   @relation(fields: [eventId], references: [id])
   createdBy   User                    @relation("ServicePlanCreator", fields: [createdByUserId], references: [id])
+  serviceType ServiceType?            @relation(fields: [serviceTypeId], references: [id])
   items       ServicePlanItem[]
   assignments ServicePlanAssignment[]
+  needs       ServicePlanNeed[]
 
+  @@index([serviceTypeId])
   @@index([status])
   @@index([deletedAt])
   @@map("service_plans")
@@ -603,12 +617,93 @@ model ServicePlanAssignment {
   teamPosition TeamPosition @relation(fields: [teamPositionId], references: [id])
   person       Person       @relation(fields: [personId], references: [id])
 
-  // Two people cannot hold the same position on the same plan. Relax later with
-  // a `is_backup` flag if we support backups.
-  @@unique([planId, teamPositionId])
+  // Several people may hold a position (docs/07 § 59); each person once.
+  @@unique([planId, teamPositionId, personId])
+  @@index([planId, teamPositionId])
   @@index([personId])
   @@index([status])
   @@map("service_plan_assignments")
+}
+
+/// Kinds of services (docs/07 § 59): Sunday Service, VBS, Youth…
+model ServiceType {
+  id                   String   @id @default(cuid())
+  name                 String
+  /// Usual start, "HH:MM" church time, for new plans.
+  defaultTime          String?  @map("default_time")
+  /// Usual length in minutes, for new plans.
+  defaultLengthMinutes Int?     @map("default_length_minutes")
+  location             String?
+  sortOrder            Int      @default(0) @map("sort_order")
+  isActive             Boolean  @default(true) @map("is_active")
+  createdAt            DateTime @default(now()) @map("created_at")
+  updatedAt            DateTime @updatedAt @map("updated_at")
+
+  plans     ServicePlan[]
+  templates PlanTemplate[]
+
+  @@index([isActive, sortOrder])
+  @@map("service_types")
+}
+
+/// A starting order + team needs for a service type (docs/07 § 59).
+model PlanTemplate {
+  id            String   @id @default(cuid())
+  serviceTypeId String   @map("service_type_id")
+  name          String
+  notes         String?
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  serviceType ServiceType        @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+  items       PlanTemplateItem[]
+  needs       PlanTemplateNeed[]
+
+  @@index([serviceTypeId])
+  @@map("plan_templates")
+}
+
+model PlanTemplateItem {
+  id              String       @id @default(cuid())
+  templateId      String       @map("template_id")
+  orderIndex      Int          @map("order_index")
+  itemType        PlanItemType @map("item_type")
+  title           String
+  notes           String?
+  durationSeconds Int?         @map("duration_seconds")
+
+  template PlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+
+  @@index([templateId, orderIndex])
+  @@map("plan_template_items")
+}
+
+/// How many people a template asks for in a position.
+model PlanTemplateNeed {
+  templateId     String @map("template_id")
+  teamPositionId String @map("team_position_id")
+  needed         Int
+
+  template     PlanTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  teamPosition TeamPosition @relation(fields: [teamPositionId], references: [id], onDelete: Cascade)
+
+  @@id([templateId, teamPositionId])
+  @@index([teamPositionId])
+  @@map("plan_template_needs")
+}
+
+/// How many people a plan needs in a position (no row = 1; 0 = not needed).
+model ServicePlanNeed {
+  planId         String @map("plan_id")
+  teamPositionId String @map("team_position_id")
+  needed         Int
+
+  plan         ServicePlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  teamPosition TeamPosition @relation(fields: [teamPositionId], references: [id], onDelete: Cascade)
+
+  @@id([planId, teamPositionId])
+  @@index([teamPositionId])
+  @@map("service_plan_needs")
 }
 
 // ═══ SONGS (NEAR — schema included so ServicePlanItem.refSongId is valid) ════

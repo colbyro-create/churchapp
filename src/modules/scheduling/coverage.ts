@@ -6,6 +6,7 @@ import "server-only";
 import { audit } from "@/lib/audit/log";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { neededFor, openCount } from "@/modules/service-planning/plan-rules";
 import {
 	declineAlertLater,
 	declineSnapshot,
@@ -219,17 +220,20 @@ export async function handleDecline(
 			a.personId,
 		]);
 		if (next) {
-			// Only if it's still the same declined spot.
-			const moved = await db.servicePlanAssignment.updateMany({
-				where: { id: a.id, status: "declined", personId: a.personId },
-				data: {
-					personId: next.personId,
-					status: "unconfirmed",
-					respondedAt: null,
-					notes: null,
-					reminderSentAt: null,
-				},
-			});
+			// Only if it's still the same declined spot. (If the next person
+			// once declined this position too, their old row blocks the move.)
+			const moved = await db.servicePlanAssignment
+				.updateMany({
+					where: { id: a.id, status: "declined", personId: a.personId },
+					data: {
+						personId: next.personId,
+						status: "unconfirmed",
+						respondedAt: null,
+						notes: null,
+						reminderSentAt: null,
+					},
+				})
+				.catch(() => ({ count: 0 }));
 			if (moved.count) {
 				await audit({
 					actorUserId,
@@ -309,20 +313,30 @@ export async function openSpotsFor(
 			},
 			assignments: {
 				where: { teamPositionId: { in: positions.map((p) => p.id) } },
-				select: { teamPositionId: true, status: true },
+				select: { teamPositionId: true, status: true, personId: true },
+			},
+			needs: {
+				where: { teamPositionId: { in: positions.map((p) => p.id) } },
+				select: { teamPositionId: true, needed: true },
 			},
 		},
 	});
 	const out: OpenSpot[] = [];
 	for (const plan of plans) {
+		const needs = new Map(plan.needs.map((n) => [n.teamPositionId, n.needed]));
 		const spots = positions.filter((pos) => {
 			const t = pos.defaultMinistry;
 			if (!t) return false;
-			const a = plan.assignments.find((x) => x.teamPositionId === pos.id);
+			const here = plan.assignments.filter((x) => x.teamPositionId === pos.id);
+			if (here.some((x) => x.personId === personId)) return false;
 			return claimAllowed({
 				signupsOn: t.signupsOn,
 				declineMode: t.declineMode,
-				status: a?.status ?? null,
+				open: openCount(
+					neededFor(needs, pos.id),
+					here.map((x) => x.status),
+				),
+				anyDeclined: here.some((x) => x.status === "declined"),
 			});
 		});
 		if (!spots.length) continue;

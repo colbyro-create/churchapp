@@ -6,9 +6,9 @@
 //       · admin, planner   → always (role-unconditional in matrix)
 //       · member           → resource-scoped on own assignment (isOwnAssignment)
 //
-// Upsert semantics: @@unique([planId, teamPositionId]) lets us model the
-// "assigning twice at the same position replaces the previous person"
-// behavior spelled out in docs/05 § 1.Service Planning.
+// Several people may hold a position (docs/07 § 59). Scheduling adds a
+// person; passing `replaceId` swaps them in for that spot instead (used to
+// replace someone who declined).
 
 "use server";
 
@@ -39,9 +39,10 @@ export async function _assignPerson(
 ): Promise<{ id: string; replaced: boolean }> {
 	requirePermission(user, "serviceplan.assign");
 	const parsed: AssignPersonInput = assignPersonSchema.parse(input);
+	const spot = { planId: parsed.planId, teamPositionId: parsed.teamPositionId };
 
 	const result = await db.$transaction(async (tx) => {
-		const [plan, position, person, priorAssignment] = await Promise.all([
+		const [plan, position, person, existing, replacing] = await Promise.all([
 			tx.servicePlan.findFirst({
 				where: { id: parsed.planId, deletedAt: null },
 				select: { id: true },
@@ -56,13 +57,19 @@ export async function _assignPerson(
 			}),
 			tx.servicePlanAssignment.findUnique({
 				where: {
-					planId_teamPositionId: {
-						planId: parsed.planId,
-						teamPositionId: parsed.teamPositionId,
+					planId_teamPositionId_personId: {
+						...spot,
+						personId: parsed.personId,
 					},
 				},
-				select: { id: true, personId: true, status: true },
+				select: { id: true, status: true },
 			}),
+			parsed.replaceId
+				? tx.servicePlanAssignment.findFirst({
+						where: { id: parsed.replaceId, ...spot },
+						select: { id: true, personId: true, status: true },
+					})
+				: Promise.resolve(null),
 		]);
 
 		if (!plan) throw new NotFoundError("ServicePlan", parsed.planId);
@@ -84,57 +91,67 @@ export async function _assignPerson(
 				{ path: ["personId"], message: "Person not found" },
 			]);
 		}
+		if (parsed.replaceId && !replacing) {
+			throw new NotFoundError("ServicePlanAssignment", parsed.replaceId);
+		}
+		// Already scheduled here and hasn't declined: nothing to do.
+		if (existing && existing.status !== "declined") {
+			return { id: existing.id, replaced: false, notify: false };
+		}
 
-		const row = await tx.servicePlanAssignment.upsert({
-			where: {
-				planId_teamPositionId: {
-					planId: parsed.planId,
-					teamPositionId: parsed.teamPositionId,
-				},
-			},
-			update: {
-				personId: parsed.personId,
-				// Replacing the person resets the response state.
-				status: "unconfirmed",
-				respondedAt: null,
-				notes: null,
-				reminderSentAt: null,
-			},
-			create: {
-				planId: parsed.planId,
-				teamPositionId: parsed.teamPositionId,
-				personId: parsed.personId,
-				status: "unconfirmed",
-			},
-			select: { id: true },
-		});
+		const fresh = {
+			status: "unconfirmed" as const,
+			respondedAt: null,
+			notes: null,
+			reminderSentAt: null,
+		};
+		let id: string;
+		let replacedPersonId: string | null = null;
+		if (replacing && replacing.personId !== parsed.personId) {
+			// Swap someone in for this spot; drop their old declined row.
+			if (existing) {
+				await tx.servicePlanAssignment.delete({ where: { id: existing.id } });
+			}
+			await tx.servicePlanAssignment.update({
+				where: { id: replacing.id },
+				data: { personId: parsed.personId, ...fresh },
+			});
+			id = replacing.id;
+			replacedPersonId = replacing.personId;
+		} else if (existing) {
+			// They declined before; ask again.
+			await tx.servicePlanAssignment.update({
+				where: { id: existing.id },
+				data: fresh,
+			});
+			id = existing.id;
+		} else {
+			id = (
+				await tx.servicePlanAssignment.create({
+					data: { ...spot, personId: parsed.personId, ...fresh },
+					select: { id: true },
+				})
+			).id;
+		}
 
 		await audit(
 			{
 				actorUserId: user.id,
-				action: priorAssignment
+				action: replacedPersonId
 					? "serviceplan.assignment_replaced"
 					: "serviceplan.assignment_created",
 				entityType: "ServicePlanAssignment",
-				entityId: row.id,
+				entityId: id,
 				metadata: {
-					planId: parsed.planId,
-					teamPositionId: parsed.teamPositionId,
+					...spot,
 					personId: parsed.personId,
-					replacedPersonId: priorAssignment?.personId ?? null,
+					replacedPersonId,
 				},
 			},
 			tx,
 		);
 
-		return {
-			id: row.id,
-			replaced: priorAssignment !== null,
-			// Ask them (again) unless they were already waiting to reply.
-			notify:
-				priorAssignment?.personId !== parsed.personId ||
-				priorAssignment.status !== "unconfirmed",
-		};
+		return { id, replaced: replacedPersonId !== null, notify: true };
 	});
 	if (result.notify) scheduledLater(result.id);
 	return { id: result.id, replaced: result.replaced };
@@ -260,6 +277,7 @@ export async function assignPersonFormAction(
 		planId,
 		teamPositionId: stringField(formData, "teamPositionId"),
 		personId: stringField(formData, "personId"),
+		replaceId: optionalStringField(formData, "replaceId"),
 	});
 	revalidatePath(`/services/${planId}`);
 }

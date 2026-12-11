@@ -24,10 +24,17 @@ const serviceFields = {
 	startsAt: datetimeLocalSchema,
 	endsAt: datetimeLocalSchema.nullable().optional(),
 	notes: z.string().max(5000).nullable().optional(),
+	/** Kind of service and sermon series (docs/07 § 59). */
+	serviceTypeId: z.string().min(1).nullable().optional(),
+	seriesTitle: z.string().trim().max(120).nullable().optional(),
 } as const;
 
 /** Create a service: makes an Event (type=service) + attached ServicePlan. */
-export const createServiceSchema = z.object(serviceFields);
+export const createServiceSchema = z.object({
+	...serviceFields,
+	/** Copy this template's order and team needs (must be the same type). */
+	templateId: z.string().min(1).nullable().optional(),
+});
 export type CreateServiceInput = z.infer<typeof createServiceSchema>;
 
 /** Update an existing service's event + plan metadata (id is the plan id). */

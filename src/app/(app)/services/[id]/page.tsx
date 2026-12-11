@@ -1,40 +1,56 @@
+// One service plan (docs/07 § 59): the service type, title and date with
+// arrows to the previous / next plan of the same type; Order and Teams
+// tabs; Times and Notes on the side; Print and Actions top right.
+
+import {
+	ChevronLeft,
+	ChevronRight,
+	Clock,
+	FileText,
+	MoreHorizontal,
+	Pencil,
+	Printer,
+	StickyNote,
+} from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Menu } from "@/components/menu";
+import { menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
-import { formatDuration, sumDurations } from "@/lib/date/format-duration";
 import { SchedulingBoardView } from "@/modules/scheduling/components/board";
 import { getSchedulingBoard } from "@/modules/scheduling/queries";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { DeleteServiceButton } from "@/modules/service-planning/components/delete-service-button";
-import {
-	addPlanItemFormAction,
-	reorderPlanItemFormAction,
-} from "@/modules/service-planning/items/actions";
+import { fieldCls, Msg } from "@/modules/service-planning/components/plan-ui";
+import { reorderPlanItemFormAction } from "@/modules/service-planning/items/actions";
 import { RemovePlanItemButton } from "@/modules/service-planning/items/components/remove-plan-item-button";
-import type {
-	PlanAssignmentRow,
-	PlanItemRow,
-} from "@/modules/service-planning/queries";
+import {
+	ADD_KINDS,
+	formatLength,
+	type ItemKind,
+	itemStarts,
+	KIND_LABEL,
+	totalLength,
+} from "@/modules/service-planning/plan-rules";
+import {
+	quickAddItemFormAction,
+	saveTemplateFromPlanFormAction,
+} from "@/modules/service-planning/plans-actions";
+import { getPlanHeader } from "@/modules/service-planning/plans-queries";
+import type { PlanAssignmentRow } from "@/modules/service-planning/queries";
 import { getServicePlan } from "@/modules/service-planning/queries";
 
+export const metadata: Metadata = { title: "Plan" };
 export const dynamic = "force-dynamic";
 
 const STATUS_LABEL: Record<"draft" | "scheduled" | "completed", string> = {
 	draft: "Draft",
 	scheduled: "Scheduled",
 	completed: "Completed",
-};
-
-const ITEM_TYPE_LABEL: Record<PlanItemRow["itemType"], string> = {
-	song: "Song",
-	scripture: "Scripture",
-	segment: "Segment",
-	note: "Note",
-	announcement: "Announcement",
 };
 
 const ASSIGNMENT_STATUS_LABEL: Record<PlanAssignmentRow["status"], string> = {
@@ -52,10 +68,12 @@ const ASSIGNMENT_STATUS_CLASS: Record<PlanAssignmentRow["status"], string> = {
 
 export default async function ServicePlanDetailPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ id: string }>;
+	searchParams: Promise<{ tab?: string; msg?: string }>;
 }) {
-	const { id } = await params;
+	const [{ id }, sp] = await Promise.all([params, searchParams]);
 	const user = await getCurrentUser();
 	const plan = await getServicePlan(user, id);
 	if (!plan) notFound();
@@ -64,300 +82,486 @@ export default async function ServicePlanDetailPage({
 	const canDelete = can(user, "serviceplan.delete");
 	const canAssign = can(user, "serviceplan.assign");
 	const tz = plan.event.campus.timezone;
-	const totalRuntime = sumDurations(plan.items);
-
-	// Schedulers get the scheduling board (docs/07 § 47); others see the list.
-	const board = canAssign ? await getSchedulingBoard(user, plan.id) : null;
+	const tab = sp.tab === "teams" ? "teams" : "order";
+	const [header, board] = await Promise.all([
+		getPlanHeader(plan.id),
+		canAssign && tab === "teams" ? getSchedulingBoard(user, plan.id) : null,
+	]);
+	const total = totalLength(plan.items);
+	const starts = itemStarts(plan.items, plan.event.startsAt);
+	const here = `/services/${plan.id}`;
 
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-			<div className="flex flex-col gap-2">
-				<Link
-					href="/services"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← Services
-				</Link>
-				<div className="flex flex-wrap items-center gap-3">
+		<main className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+			<div className="flex flex-wrap items-start gap-3">
+				<div className="min-w-0 flex-1">
+					<Link
+						href={
+							header?.serviceType
+								? `/services/types/${header.serviceType.id}?tab=plans`
+								: "/services"
+						}
+						className="text-muted-foreground text-sm hover:underline"
+					>
+						← {header?.serviceType?.name ?? "Services"}
+					</Link>
 					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
 						{plan.title}
 					</h1>
-					<div className="ml-auto flex gap-2">
-						{canEdit && (
-							<Button asChild size="sm" variant="outline">
-								<Link href={`/services/${plan.id}/edit`}>Edit</Link>
-							</Button>
-						)}
-						{canDelete && (
-							<DeleteServiceButton id={plan.id} label={plan.title} />
-						)}
+					{header?.seriesTitle ? (
+						<p className="text-muted-foreground text-sm">
+							Series: {header.seriesTitle}
+						</p>
+					) : null}
+					<div className="mt-2 flex flex-wrap items-center gap-2">
+						<div className="flex overflow-hidden rounded-md border">
+							{header?.prevId ? (
+								<Link
+									href={`/services/${header.prevId}${tab === "teams" ? "?tab=teams" : ""}`}
+									className="p-2 hover:bg-muted"
+									aria-label="Previous plan"
+								>
+									<ChevronLeft className="size-4" />
+								</Link>
+							) : (
+								<span
+									className="p-2 text-muted-foreground/40"
+									aria-hidden="true"
+								>
+									<ChevronLeft className="size-4" />
+								</span>
+							)}
+							{header?.nextId ? (
+								<Link
+									href={`/services/${header.nextId}${tab === "teams" ? "?tab=teams" : ""}`}
+									className="border-l p-2 hover:bg-muted"
+									aria-label="Next plan"
+								>
+									<ChevronRight className="size-4" />
+								</Link>
+							) : (
+								<span
+									className="border-l p-2 text-muted-foreground/40"
+									aria-hidden="true"
+								>
+									<ChevronRight className="size-4" />
+								</span>
+							)}
+						</div>
+						<span className="rounded-full border px-3 py-1 font-medium text-sm">
+							{formatInCampusTz(plan.event.startsAt, tz, "longDate")}
+						</span>
+						<span className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
+							{STATUS_LABEL[plan.status]}
+						</span>
 					</div>
+				</div>
+				<div className="flex items-center gap-2">
+					<Button asChild size="sm" variant="outline">
+						<Link href={`${here}/print`}>
+							<Printer className="size-4" aria-hidden="true" />
+							Print
+						</Link>
+					</Button>
+					{canEdit || canDelete ? (
+						<Menu
+							label={
+								<>
+									Actions
+									<MoreHorizontal className="size-4" aria-hidden="true" />
+								</>
+							}
+							summaryClassName="h-8 rounded-md border border-input bg-background px-3 text-sm shadow-xs hover:bg-accent"
+						>
+							{canEdit ? (
+								<Link href={`${here}/edit`} className={menuItem}>
+									<Pencil className="size-4" aria-hidden="true" />
+									Edit details
+								</Link>
+							) : null}
+							{canEdit && header?.serviceType ? (
+								<form
+									action={saveTemplateFromPlanFormAction}
+									className="flex flex-col gap-1.5 border-t p-2"
+								>
+									<input type="hidden" name="planId" value={plan.id} />
+									<input type="hidden" name="back" value={here} />
+									<label
+										htmlFor="tpl-name"
+										className="flex items-center gap-2 px-1 font-medium"
+									>
+										<FileText className="size-4" aria-hidden="true" />
+										Save as template
+									</label>
+									<input
+										id="tpl-name"
+										name="name"
+										required
+										maxLength={80}
+										placeholder="Template name"
+										defaultValue={plan.title}
+										className={fieldCls}
+									/>
+									<Button type="submit" size="sm">
+										Save template
+									</Button>
+								</form>
+							) : null}
+							{canDelete ? (
+								<div className="border-t p-1">
+									<DeleteServiceButton id={plan.id} label={plan.title} />
+								</div>
+							) : null}
+						</Menu>
+					) : null}
 				</div>
 			</div>
 
-			<dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 rounded-2xl border bg-card p-4 text-sm">
-				<dt className="text-muted-foreground">When</dt>
-				<dd>{formatInCampusTz(plan.event.startsAt, tz, "long")}</dd>
+			<Msg msg={sp.msg} />
 
-				<dt className="text-muted-foreground">Ends</dt>
-				<dd>
-					{plan.event.endsAt ? (
-						formatInCampusTz(plan.event.endsAt, tz, "time")
-					) : (
-						<span className="text-muted-foreground">—</span>
-					)}
-				</dd>
+			<div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+				<aside className="flex flex-col gap-4 text-sm">
+					<section className="rounded-2xl border bg-card p-3">
+						<h2 className="mb-1 flex items-center gap-2 font-semibold">
+							<Clock className="size-4" aria-hidden="true" />
+							Times
+						</h2>
+						<p>
+							{formatInCampusTz(plan.event.startsAt, tz, "time")}
+							{plan.event.endsAt
+								? ` – ${formatInCampusTz(plan.event.endsAt, tz, "time")}`
+								: ""}
+						</p>
+						<p className="text-muted-foreground">
+							{formatInCampusTz(plan.event.startsAt, tz, "weekdayDate")}
+						</p>
+						{plan.event.location ? (
+							<p className="text-muted-foreground">{plan.event.location}</p>
+						) : null}
+					</section>
+					<section className="rounded-2xl border bg-card p-3">
+						<h2 className="mb-1 flex items-center gap-2 font-semibold">
+							<StickyNote className="size-4" aria-hidden="true" />
+							Notes
+						</h2>
+						{plan.notes ? (
+							<p className="whitespace-pre-wrap">{plan.notes}</p>
+						) : (
+							<p className="text-muted-foreground">
+								No notes.{" "}
+								{canEdit ? (
+									<Link href={`${here}/edit`} className="underline">
+										Add
+									</Link>
+								) : null}
+							</p>
+						)}
+					</section>
+				</aside>
 
-				<dt className="text-muted-foreground">Location</dt>
-				<dd>
-					{plan.event.location ?? (
-						<span className="text-muted-foreground">—</span>
-					)}
-				</dd>
-
-				<dt className="text-muted-foreground">Status</dt>
-				<dd>
-					<span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">
-						{STATUS_LABEL[plan.status]}
-					</span>
-				</dd>
-
-				{plan.notes ? (
-					<>
-						<dt className="text-muted-foreground">Notes</dt>
-						<dd className="whitespace-pre-wrap">{plan.notes}</dd>
-					</>
-				) : null}
-			</dl>
-
-			<section className="flex flex-col gap-3">
-				<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-					<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
-						Order of service · {plan.items.length}{" "}
-						{plan.items.length === 1 ? "item" : "items"}
-					</h2>
-					<span className="text-muted-foreground text-xs">
-						Total runtime: {formatDuration(totalRuntime)}
-					</span>
-				</div>
-
-				{plan.items.length === 0 ? (
-					<p className="rounded-md border border-dashed p-6 text-center text-muted-foreground text-sm">
-						No items yet. Add one below.
-					</p>
-				) : (
-					<ol className="flex flex-col gap-1 rounded-2xl border bg-card p-2 text-sm">
-						{plan.items.map((item, idx) => (
-							<li
-								key={item.id}
-								className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/50"
+				<div className="flex min-w-0 flex-col gap-4">
+					<nav className="flex gap-1 border-b" aria-label="Plan">
+						{(
+							[
+								["order", "Order", here],
+								["teams", "Teams", `${here}?tab=teams`],
+							] as const
+						).map(([key, label, href]) => (
+							<Link
+								key={key}
+								href={href}
+								aria-current={tab === key ? "page" : undefined}
+								className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === key ? "border-hc-teal font-semibold" : "border-transparent text-muted-foreground hover:text-foreground"}`}
 							>
-								<span className="w-6 text-center font-mono text-muted-foreground text-xs">
-									{idx + 1}
-								</span>
-								<span className="hidden w-24 shrink-0 rounded bg-muted px-1.5 py-0.5 text-center font-mono text-xs sm:inline-block">
-									{ITEM_TYPE_LABEL[item.itemType]}
-								</span>
-								<div className="flex min-w-0 flex-1 flex-col">
-									<span className="truncate font-medium">{item.title}</span>
-									<span className="text-muted-foreground text-xs sm:hidden">
-										{ITEM_TYPE_LABEL[item.itemType]}
-									</span>
-									{item.refScripture ? (
-										<span className="truncate text-muted-foreground text-xs">
-											{item.refScripture}
-										</span>
-									) : null}
-									{item.notes ? (
-										<span className="truncate text-muted-foreground text-xs">
-											{item.notes}
-										</span>
-									) : null}
-								</div>
-								<span className="shrink-0 text-muted-foreground text-xs tabular-nums">
-									{item.durationSeconds !== null
-										? formatDuration(item.durationSeconds)
-										: "—"}
-								</span>
-								{canEdit && (
-									<div className="flex shrink-0 items-center gap-0.5">
-										<form action={reorderPlanItemFormAction}>
-											<input type="hidden" name="id" value={item.id} />
-											<input type="hidden" name="planId" value={plan.id} />
-											<input type="hidden" name="direction" value="up" />
-											<Button
-												type="submit"
-												variant="ghost"
-												size="sm"
-												disabled={idx === 0}
-												aria-label="Move up"
-											>
-												↑
-											</Button>
-										</form>
-										<form action={reorderPlanItemFormAction}>
-											<input type="hidden" name="id" value={item.id} />
-											<input type="hidden" name="planId" value={plan.id} />
-											<input type="hidden" name="direction" value="down" />
-											<Button
-												type="submit"
-												variant="ghost"
-												size="sm"
-												disabled={idx === plan.items.length - 1}
-												aria-label="Move down"
-											>
-												↓
-											</Button>
-										</form>
-										<Button
-											asChild
-											variant="ghost"
-											size="sm"
-											aria-label="Edit item"
-										>
-											<Link href={`/services/${plan.id}/items/${item.id}/edit`}>
-												Edit
-											</Link>
-										</Button>
-										<RemovePlanItemButton
-											id={item.id}
-											planId={plan.id}
-											label={item.title}
-										/>
-									</div>
-								)}
-							</li>
+								{label}
+							</Link>
 						))}
-					</ol>
-				)}
+					</nav>
 
-				{canEdit && (
-					<form
-						action={addPlanItemFormAction}
-						className="flex flex-col gap-3 rounded-lg border border-dashed bg-card/30 p-4 text-sm"
-					>
-						<p className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-							Add item
-						</p>
-						<input type="hidden" name="planId" value={plan.id} />
-						<div className="grid grid-cols-1 gap-3 sm:grid-cols-[9rem_1fr_6rem]">
-							<select
-								name="itemType"
-								required
-								defaultValue="song"
-								className="h-9 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
-								aria-label="Item type"
-							>
-								<option value="song">Song</option>
-								<option value="scripture">Scripture</option>
-								<option value="segment">Segment</option>
-								<option value="note">Note</option>
-								<option value="announcement">Announcement</option>
-							</select>
-							<Input name="title" required placeholder="Title" />
-							<Input
-								name="durationSeconds"
-								type="number"
-								min={0}
-								step={10}
-								placeholder="Secs"
-								aria-label="Duration in seconds"
-							/>
-						</div>
-						<Input
-							name="refScripture"
-							placeholder="Scripture reference (optional, e.g. John 1:1-14)"
-						/>
-						<Input name="notes" placeholder="Notes (optional)" />
-						<div>
-							<Button type="submit" size="sm">
-								Add item
-							</Button>
-						</div>
-					</form>
-				)}
-			</section>
-
-			{board ? (
-				<SchedulingBoardView planId={plan.id} board={board} />
-			) : (
-				<section className="flex flex-col gap-3">
-					<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
-						Team · {plan.assignments.length}{" "}
-						{plan.assignments.length === 1 ? "assignment" : "assignments"}
-					</h2>
-
-					{plan.assignments.length === 0 ? (
-						<p className="rounded-md border border-dashed p-6 text-center text-muted-foreground text-sm">
-							No one is assigned yet.
-						</p>
-					) : (
-						<ul className="flex flex-col gap-1 rounded-lg border bg-card p-2 text-sm shadow-sm">
-							{plan.assignments.map((a) => {
-								const isOwn =
-									user.personId !== null && a.person.id === user.personId;
-								return (
-									<li
-										key={a.id}
-										className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/50"
-									>
-										<span className="w-40 shrink-0 font-medium">
-											{a.teamPosition.name}
-										</span>
-										<span className="min-w-0 flex-1 truncate">
-											{a.person.firstName} {a.person.lastName}
-											{isOwn ? (
-												<span className="ml-2 text-muted-foreground text-xs">
-													(you)
+					{tab === "order" ? (
+						<section
+							aria-label="Order of service"
+							className="overflow-hidden rounded-2xl border bg-card"
+						>
+							<div className="grid grid-cols-[4.5rem_1fr_auto] gap-3 border-b px-3 py-2 font-semibold text-muted-foreground text-xs uppercase tracking-wider sm:grid-cols-[4rem_4.5rem_1fr_auto]">
+								<span className="hidden sm:block">Time</span>
+								<span>Length</span>
+								<span>Title</span>
+								<span className="sr-only">Actions</span>
+							</div>
+							{plan.items.length === 0 ? (
+								<p className="p-4 text-muted-foreground text-sm">
+									No items yet. Add the first one below, or start from a
+									template.
+								</p>
+							) : (
+								<ol className="divide-y">
+									{plan.items.map((item, idx) => {
+										const kind = item.itemType as ItemKind;
+										const isHeader = kind === "header";
+										return (
+											<li
+												key={item.id}
+												className={`grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 px-3 py-2 sm:grid-cols-[4rem_4.5rem_1fr_auto] ${isHeader ? "bg-muted/60" : ""}`}
+											>
+												<span className="hidden font-mono text-muted-foreground text-xs sm:block">
+													{isHeader
+														? ""
+														: formatInCampusTz(
+																starts[idx] ?? plan.event.startsAt,
+																tz,
+																"time",
+															).replace(" ", "")}
 												</span>
-											) : null}
-										</span>
-										<span
-											className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-xs ${ASSIGNMENT_STATUS_CLASS[a.status]}`}
-										>
-											{ASSIGNMENT_STATUS_LABEL[a.status]}
-										</span>
-										{isOwn && a.status !== "confirmed" ? (
-											<form action={respondToAssignmentFormAction}>
-												<input type="hidden" name="assignmentId" value={a.id} />
-												<input type="hidden" name="planId" value={plan.id} />
-												<input
-													type="hidden"
-													name="response"
-													value="confirmed"
-												/>
-												<Button
-													type="submit"
-													variant="outline"
-													size="sm"
-													className="shrink-0"
+												<span className="font-mono text-sm tabular-nums">
+													{isHeader
+														? ""
+														: formatLength(item.durationSeconds) || "0:00"}
+												</span>
+												<span className="min-w-0">
+													<span
+														className={`block break-words ${isHeader ? "font-semibold text-sm uppercase tracking-wide" : kind === "media" ? "italic" : "font-medium"}`}
+													>
+														{item.title}
+													</span>
+													{item.refScripture || item.notes ? (
+														<span className="block truncate text-muted-foreground text-xs">
+															{[item.refScripture, item.notes]
+																.filter(Boolean)
+																.join(" · ")}
+														</span>
+													) : null}
+												</span>
+												<span className="flex items-center gap-0.5">
+													{!isHeader && kind !== "segment" ? (
+														<span className="mr-1 hidden rounded bg-muted px-1.5 py-0.5 text-xs sm:inline">
+															{KIND_LABEL[kind]}
+														</span>
+													) : null}
+													{canEdit ? (
+														<>
+															<form action={reorderPlanItemFormAction}>
+																<input
+																	type="hidden"
+																	name="id"
+																	value={item.id}
+																/>
+																<input
+																	type="hidden"
+																	name="planId"
+																	value={plan.id}
+																/>
+																<input
+																	type="hidden"
+																	name="direction"
+																	value="up"
+																/>
+																<Button
+																	type="submit"
+																	variant="ghost"
+																	size="sm"
+																	disabled={idx === 0}
+																	aria-label={`Move ${item.title} up`}
+																>
+																	↑
+																</Button>
+															</form>
+															<form action={reorderPlanItemFormAction}>
+																<input
+																	type="hidden"
+																	name="id"
+																	value={item.id}
+																/>
+																<input
+																	type="hidden"
+																	name="planId"
+																	value={plan.id}
+																/>
+																<input
+																	type="hidden"
+																	name="direction"
+																	value="down"
+																/>
+																<Button
+																	type="submit"
+																	variant="ghost"
+																	size="sm"
+																	disabled={idx === plan.items.length - 1}
+																	aria-label={`Move ${item.title} down`}
+																>
+																	↓
+																</Button>
+															</form>
+															<Button asChild variant="ghost" size="sm">
+																<Link
+																	href={`${here}/items/${item.id}/edit`}
+																	aria-label={`Edit ${item.title}`}
+																>
+																	<Pencil className="size-3.5" />
+																</Link>
+															</Button>
+															<RemovePlanItemButton
+																id={item.id}
+																planId={plan.id}
+																label={item.title}
+															/>
+														</>
+													) : null}
+												</span>
+											</li>
+										);
+									})}
+								</ol>
+							)}
+							{canEdit ? (
+								<form
+									action={quickAddItemFormAction}
+									className="flex flex-col gap-2 border-t bg-muted/30 p-3 sm:flex-row"
+								>
+									<input type="hidden" name="planId" value={plan.id} />
+									<input type="hidden" name="back" value={here} />
+									<select
+										name="itemType"
+										defaultValue="segment"
+										aria-label="Kind"
+										className={`${fieldCls} sm:w-28`}
+									>
+										{ADD_KINDS.map((k) => (
+											<option key={k.value} value={k.value}>
+												{k.label}
+											</option>
+										))}
+									</select>
+									<input
+										name="title"
+										required
+										maxLength={200}
+										placeholder="Add item…"
+										aria-label="New item title"
+										className={fieldCls}
+									/>
+									<input
+										name="length"
+										placeholder="5:00"
+										aria-label="Length (minutes:seconds)"
+										className={`${fieldCls} sm:w-24`}
+									/>
+									<Button type="submit" size="sm" className="h-9">
+										Add
+									</Button>
+								</form>
+							) : null}
+							<div className="flex items-center justify-between border-t px-3 py-2 text-sm">
+								<span className="text-muted-foreground">
+									{plan.items.filter((i) => i.itemType !== "header").length}{" "}
+									items
+								</span>
+								<span className="font-medium">
+									Total: {formatLength(total) || "0:00"}
+								</span>
+							</div>
+						</section>
+					) : board ? (
+						<SchedulingBoardView planId={plan.id} board={board} />
+					) : (
+						<section className="flex flex-col gap-3">
+							<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
+								Team · {plan.assignments.length}{" "}
+								{plan.assignments.length === 1 ? "assignment" : "assignments"}
+							</h2>
+							{plan.assignments.length === 0 ? (
+								<p className="rounded-md border border-dashed p-6 text-center text-muted-foreground text-sm">
+									No one is assigned yet.
+								</p>
+							) : (
+								<ul className="flex flex-col gap-1 rounded-lg border bg-card p-2 text-sm shadow-sm">
+									{plan.assignments.map((a) => {
+										const isOwn =
+											user.personId !== null && a.person.id === user.personId;
+										return (
+											<li
+												key={a.id}
+												className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/50"
+											>
+												<span className="w-40 shrink-0 font-medium">
+													{a.teamPosition.name}
+												</span>
+												<span className="min-w-0 flex-1 truncate">
+													{a.person.firstName} {a.person.lastName}
+													{isOwn ? (
+														<span className="ml-2 text-muted-foreground text-xs">
+															(you)
+														</span>
+													) : null}
+												</span>
+												<span
+													className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-xs ${ASSIGNMENT_STATUS_CLASS[a.status]}`}
 												>
-													Confirm
-												</Button>
-											</form>
-										) : null}
-										{isOwn && a.status !== "declined" ? (
-											<form action={respondToAssignmentFormAction}>
-												<input type="hidden" name="assignmentId" value={a.id} />
-												<input type="hidden" name="planId" value={plan.id} />
-												<input type="hidden" name="response" value="declined" />
-												<Button
-													type="submit"
-													variant="outline"
-													size="sm"
-													className="shrink-0"
-												>
-													Decline
-												</Button>
-											</form>
-										) : null}
-									</li>
-								);
-							})}
-						</ul>
+													{ASSIGNMENT_STATUS_LABEL[a.status]}
+												</span>
+												{isOwn && a.status !== "confirmed" ? (
+													<form action={respondToAssignmentFormAction}>
+														<input
+															type="hidden"
+															name="assignmentId"
+															value={a.id}
+														/>
+														<input
+															type="hidden"
+															name="planId"
+															value={plan.id}
+														/>
+														<input
+															type="hidden"
+															name="response"
+															value="confirmed"
+														/>
+														<Button
+															type="submit"
+															variant="outline"
+															size="sm"
+															className="shrink-0"
+														>
+															Confirm
+														</Button>
+													</form>
+												) : null}
+												{isOwn && a.status !== "declined" ? (
+													<form action={respondToAssignmentFormAction}>
+														<input
+															type="hidden"
+															name="assignmentId"
+															value={a.id}
+														/>
+														<input
+															type="hidden"
+															name="planId"
+															value={plan.id}
+														/>
+														<input
+															type="hidden"
+															name="response"
+															value="declined"
+														/>
+														<Button
+															type="submit"
+															variant="outline"
+															size="sm"
+															className="shrink-0"
+														>
+															Decline
+														</Button>
+													</form>
+												) : null}
+											</li>
+										);
+									})}
+								</ul>
+							)}
+						</section>
 					)}
-				</section>
-			)}
+				</div>
+			</div>
 		</main>
 	);
 }

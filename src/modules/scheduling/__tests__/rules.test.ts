@@ -8,7 +8,6 @@ import {
 	declineEmail,
 	declineLine,
 	eligibleForSpot,
-	isOpenSpot,
 	openSpotEmail,
 	optionLabel,
 	outcomeLine,
@@ -225,21 +224,21 @@ describe("covering a spot (docs/07 § 48)", () => {
 
 	it("claiming needs an open spot the team lets people take", () => {
 		const on = { signupsOn: true, declineMode: "leader" as const };
-		expect(claimAllowed({ ...on, status: null })).toBe(true);
-		expect(claimAllowed({ ...on, status: "declined" })).toBe(true);
-		expect(claimAllowed({ ...on, status: "unconfirmed" })).toBe(false);
-		expect(claimAllowed({ ...on, status: "confirmed" })).toBe(false);
+		expect(claimAllowed({ ...on, open: 1, anyDeclined: false })).toBe(true);
+		expect(claimAllowed({ ...on, open: 2, anyDeclined: true })).toBe(true);
+		expect(claimAllowed({ ...on, open: 0, anyDeclined: false })).toBe(false);
 		const open = { signupsOn: false, declineMode: "open_to_team" as const };
-		expect(claimAllowed({ ...open, status: "declined" })).toBe(true);
-		expect(claimAllowed({ ...open, status: null })).toBe(false);
+		expect(claimAllowed({ ...open, open: 1, anyDeclined: true })).toBe(true);
+		expect(claimAllowed({ ...open, open: 1, anyDeclined: false })).toBe(false);
+		expect(claimAllowed({ ...open, open: 0, anyDeclined: true })).toBe(false);
 		expect(
 			claimAllowed({
 				signupsOn: false,
 				declineMode: "auto",
-				status: "declined",
+				open: 1,
+				anyDeclined: true,
 			}),
 		).toBe(false);
-		expect(isOpenSpot(null)).toBe(true);
 	});
 
 	it("short names tell teammates apart", () => {

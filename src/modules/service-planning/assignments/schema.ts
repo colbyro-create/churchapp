@@ -13,14 +13,14 @@ export const assignmentStatusSchema = z.enum([
 ]);
 
 /**
- * Create or replace an assignment. Unique constraint (planId, teamPositionId)
- * means "assigning" twice at the same position replaces the prior assignment —
- * see `_assignPerson` in actions.ts.
+ * Add someone to a position on a plan, or (with `replaceId`) swap them in
+ * for that spot — see `_assignPerson` in actions.ts.
  */
 export const assignPersonSchema = z.object({
 	planId: z.string().min(1),
 	teamPositionId: z.string().min(1),
 	personId: z.string().min(1),
+	replaceId: z.string().min(1).nullable().optional(),
 });
 export type AssignPersonInput = z.infer<typeof assignPersonSchema>;
 

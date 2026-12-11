@@ -16,6 +16,12 @@ import {
 } from "@/modules/sharing/public";
 import { type FamilyMember, familyFor } from "./family";
 import {
+	type MyBalance,
+	myBalances,
+	type SignupMoney,
+	signupMoney,
+} from "./money-queries";
+import {
 	type Question,
 	STANDARD,
 	selectionSpotsLeft,
@@ -249,6 +255,10 @@ export type SignupPage = {
 	family: FamilyMember[];
 	/** Of those, who's already in. */
 	mine: MySignup[];
+	/** Add-ons, codes, scholarships, how to pay (docs/07 § 57). */
+	money: SignupMoney;
+	/** The family's own registrations: total, paid, balance. */
+	balances: MyBalance[];
 };
 
 const FALLBACK = { name: "Events", color: "#0197B2" };
@@ -347,6 +357,11 @@ export async function getSignupPage(
 			? { name: personName(me), email: me.email ?? user.email ?? null }
 			: null,
 		family,
+		money: await signupMoney(r.id, now),
+		balances: await myBalances(
+			r.id,
+			rows.map((x) => x.personId),
+		),
 		mine: rows.map((x) => ({
 			registrantId: x.id,
 			personId: x.personId,
@@ -413,6 +428,7 @@ export type GuestSignupPage = {
 	registrationQuestions: Question[];
 	selections: SelectionOption[];
 	confirmationMessage: string | null;
+	money: SignupMoney;
 };
 
 export async function getGuestSignupPage(
@@ -451,6 +467,7 @@ export async function getGuestSignupPage(
 		),
 		selections: await selectionOptions(r, c.confirmed),
 		confirmationMessage: r.confirmationMessage,
+		money: await signupMoney(r.id, now),
 	};
 }
 

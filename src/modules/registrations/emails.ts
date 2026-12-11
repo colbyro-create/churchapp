@@ -9,6 +9,8 @@ export type EmailEvent = {
 	instructions: string | null;
 	/** The leader's note shown after signing up (docs/07 § 56). */
 	confirmationMessage?: string | null;
+	/** How to pay (docs/07 § 57). */
+	paymentInstructions?: string | null;
 	/** Full link to the sign-up page. */
 	link: string;
 };
@@ -50,7 +52,7 @@ export function signupEmail(
 	}
 	if (extra.totalLabel) {
 		lines.push(
-			`Total: ${extra.totalLabel}. Pay at the event or the church office.`,
+			`Total: ${extra.totalLabel}. ${e.paymentInstructions || "Pay at the event or the church office."}`,
 		);
 	}
 	if (e.confirmationMessage) lines.push(e.confirmationMessage);

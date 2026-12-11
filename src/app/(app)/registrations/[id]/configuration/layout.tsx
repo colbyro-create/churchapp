@@ -1,7 +1,7 @@
 // Configuration tab (docs/07 § 56): left menu like Planning Center's —
-// About, Settings, Selection types, questions, confirmation message. Money
-// and extras (add-ons, discounts, scholarships, forms, reminders,
-// check-ins) are marked "Soon" until they're built.
+// About, Settings, Selection types, add-ons, questions, discounts,
+// scholarships, confirmation message (docs/07 § 57). Forms, reminders and
+// check-ins are marked "Soon" until they're built.
 
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -26,11 +26,11 @@ export default async function ConfigurationLayout({
 		{ href: b, label: "About" },
 		{ href: `${b}/settings`, label: "Settings" },
 		{ href: `${b}/selections`, label: "Selection types" },
-		{ href: `${b}/add-ons`, label: "Add-on options", soon: true },
+		{ href: `${b}/add-ons`, label: "Add-on options" },
 		{ href: `${b}/attendee-questions`, label: "Attendee questions" },
 		{ href: `${b}/registration-questions`, label: "Registration questions" },
-		{ href: `${b}/discounts`, label: "Discounts", soon: true },
-		{ href: `${b}/scholarships`, label: "Scholarships", soon: true },
+		{ href: `${b}/discounts`, label: "Discounts" },
+		{ href: `${b}/scholarships`, label: "Scholarships" },
 		{ href: `${b}/confirmation`, label: "Confirmation message" },
 		{ href: `${b}/forms`, label: "Forms", soon: true },
 		{ href: `${b}/reminders`, label: "Reminders", soon: true },

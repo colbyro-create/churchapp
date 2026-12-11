@@ -66,6 +66,7 @@ export type Permission =
 	| "registration.edit"
 	| "registration.manage"
 	| "registration.signup"
+	| "registration.payments"
 	/** Leader app: see every group (hidden ones too) and its roster. */
 	| "group.view"
 	/** Edit any group: details, picture, members, requests. */
@@ -294,6 +295,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.view": true,
 		"registration.edit": true,
 		"registration.manage": true,
+		"registration.payments": true,
 		"registration.signup": isOwnFamilySignup,
 		"group.view": true,
 		"group.edit": true,
@@ -364,6 +366,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.view": true,
 		"registration.edit": true,
 		"registration.manage": true,
+		"registration.payments": true,
 		"registration.signup": isOwnFamilySignup,
 		"group.view": true,
 		"group.edit": true,
@@ -433,6 +436,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.view": false,
 		"registration.edit": false,
 		"registration.manage": false,
+		"registration.payments": false,
 		"registration.signup": isOwnFamilySignup,
 		"group.view": false,
 		"group.edit": false,
@@ -507,6 +511,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.view": grant("registrations", "view"),
 		"registration.edit": grant("registrations", "edit"),
 		"registration.manage": grant("registrations", "manage"),
+		"registration.payments": grant("registrations", "edit"),
 		"registration.signup": isOwnFamilySignup,
 		"group.view": grant("groups", "view"),
 		"group.edit": grant("groups", "edit"),
@@ -576,6 +581,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.view": grant("registrations", "view"),
 		"registration.edit": false,
 		"registration.manage": false,
+		"registration.payments": false,
 		"registration.signup": isOwnFamilySignup,
 		"group.view": grant("groups", "view"),
 		"group.edit": false,
@@ -645,6 +651,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"registration.view": false,
 		"registration.edit": false,
 		"registration.manage": false,
+		"registration.payments": false,
 		"registration.signup": isOwnFamilySignup,
 		"group.view": false,
 		"group.edit": false,

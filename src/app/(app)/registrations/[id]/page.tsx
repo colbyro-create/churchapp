@@ -18,6 +18,7 @@ import {
 	confirmRegistrantFormAction,
 } from "@/modules/registrations/actions";
 import { AddPeopleForm } from "@/modules/registrations/components/add-people-form";
+import { signupMoney } from "@/modules/registrations/money-queries";
 import {
 	getRoster,
 	type RosterRow,
@@ -160,6 +161,7 @@ export default async function RegistrationRosterPage({
 										r.selections.some((s) => s.capacity !== null)
 									}
 									selections={r.selections.filter((s) => s.id !== "")}
+									addOns={(await signupMoney(r.id)).addOns}
 								/>
 							) : (
 								<p className="text-muted-foreground text-sm">

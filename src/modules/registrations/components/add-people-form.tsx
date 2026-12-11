@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
-import { addRegistrantsFormAction, type RegFormState } from "../actions";
+import { addRegistrantsFormAction } from "../actions";
+import type { RegFormState } from "../form-helpers";
 
 /** Leaders: tick people from a search and add them (skips the sign-up window). */
 export function AddPeopleForm(p: {
@@ -11,6 +12,8 @@ export function AddPeopleForm(p: {
 	hasCapacity: boolean;
 	/** Selection types to pick from (empty = none). */
 	selections?: { id: string; name: string; leadersOnly: boolean }[];
+	/** Add-ons everyone ticked gets (docs/07 § 57). */
+	addOns?: { id: string; name: string }[];
 }) {
 	const [state, action, pending] = useActionState<RegFormState, FormData>(
 		addRegistrantsFormAction,
@@ -62,6 +65,22 @@ export function AddPeopleForm(p: {
 						))}
 					</select>
 				</label>
+			) : null}
+			{p.addOns?.length ? (
+				<fieldset className="flex flex-col gap-1 text-sm">
+					<legend className="font-medium">Add-ons</legend>
+					{p.addOns.map((a) => (
+						<label key={a.id} className="flex items-center gap-2">
+							<input
+								type="checkbox"
+								name="addOnIds"
+								value={a.id}
+								className="size-4 accent-[var(--color-hc-teal)]"
+							/>
+							{a.name}
+						</label>
+					))}
+				</fieldset>
 			) : null}
 			{p.hasCapacity ? (
 				<label className="flex items-center gap-2 text-sm">

@@ -1016,3 +1016,43 @@ Tabs and menu items for parts 2–3 show as "Soon".
   - pure `rules.ts` (`resolveSelections`, `priceFor`, per-type capacity) and `status.ts`;
   - components `registration-overview.tsx`, `register-flow.tsx`, `reg-tabs.tsx`, `config-forms.tsx`, `question-list.tsx`, `answer.tsx`;
   - tests in `__tests__/selections.test.ts` and `selections.integration.test.ts`.
+
+## 57. Registrations, part 2: add-ons, discounts, scholarships and payments (Dec 11, 2026)
+
+Payments are **tracked by hand**: there is no card processor. People see what they owe and how to pay; leaders record what comes in.
+
+- **Add-on options** (`registration_add_ons`): extras picked for each person, such as a T-shirt or a bus seat. Each has a price, an optional limit and a description.
+  - Picking happens in a new **Add-ons** step of the sign-up form, after Attendees.
+  - The price is copied onto the person's pick (`registrant_add_ons.price_cents`), so a later price change doesn't change what they owe.
+  - Limits count confirmed and waitlisted people; cancelling frees the spot.
+  - Leaders with `registration.edit` can change someone's add-ons from the registration page.
+- **Discounts** (`registration_discounts`): an amount ($10 off) or a percent (10% off). Each can have:
+  - an optional **code** that people type at Review (any case; stored upper-case; one code per registration);
+  - an optional use limit and last day.
+  - Discounts without a code are applied by staff only.
+  - Editing a discount updates the registrations already using it.
+- **Scholarships:** when turned on (`registrations.scholarships_enabled`, plus optional info text), the Review step shows "Need help paying?". People can tick "Ask for a scholarship" and leave a note that only staff see (`registration_submissions.scholarship_requested/_note`). Staff give a scholarship as a dollar amount.
+- **Payment instructions** (`registrations.payment_instructions`) appear on Review, the done screen, the confirmation email and the member's "You're registered" card. The card also shows the total, what's been paid and the balance.
+- **How a total is worked out** (pure `ledger.ts`):
+  1. Add up the confirmed people's prices and add-ons. Waitlisted people aren't charged until they get in; their amount shows as "pending".
+  2. Take off the percent discounts (together, at most 100%).
+  3. Take off the amount discounts, then the scholarships. The total never goes below $0.
+  4. Paid = payments − refunds (voided entries don't count). Balance = total − paid.
+  - Status: Free / Unpaid / Partly paid / Paid / Refund due.
+- **Leader app:**
+  - New **Payments** tab: Expected, Collected, Still owed, and Discounts & scholarships. It has filters (Unpaid, Partly paid, Paid, Refund due, Asked for help), search, and a table of registrations with total, paid, balance and status.
+  - **Registration page:** the balance and status pill in the header, then a Payments section with:
+    - the help request, if any;
+    - the breakdown, where each discount or scholarship has Remove;
+    - the list of payments, each with Void;
+    - **Record a payment or refund** (amount filled in with the balance; cash, check, card, online or other; date; check or receipt #; note);
+    - **Apply a discount**;
+    - **Give a scholarship**.
+  - **Configuration:** Add-on options, Discounts, and "Payments & scholarships" are no longer "Soon".
+- **Schema:** migration `20270110000000_registration_payments`, additive, with RLS on every new table. New tables: `registration_add_ons`, `registrant_add_ons`, `registration_discounts`, `registration_adjustments` (discounts + scholarships on one registration; removal sets `removed_at`) and `registration_payments` (voiding sets `voided_at`/`voided_by`; nothing is deleted). It also adds new columns on `registrations` and `registration_submissions`. There are no new `person_id` columns.
+- **Permissions:** new `registration.payments` covers recording payments, discounts and scholarships, and seeing the Payments tab and balances. It is held by admin, staff, and leaders with Registrations **edit**; volunteers and members don't have it. Setting up add-ons, discounts and payment settings needs `registration.manage`. All money changes are audited (`registration.payment_recorded`, `refund_recorded`, `payment_voided`, `discount_applied`, `scholarship_given`, `adjustment_removed`, plus add-on and discount set-up).
+- **Code:** in `src/modules/registrations/`:
+  - `ledger.ts`, `money-schema.ts`, `money-actions.ts`, `money-queries.ts` and `form-helpers.ts`;
+  - components `money-forms.tsx` and `pay-pill.tsx`;
+  - tests in `__tests__/ledger.test.ts` and `money.integration.test.ts`.
+- **Part 3 (next):** assignments, reminders, automations, forms, check-ins, CSV export and email everyone.

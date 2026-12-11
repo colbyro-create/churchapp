@@ -44,6 +44,7 @@ export default async function MyRegisterPage({
 				registrationQuestions={s.registrationQuestions}
 				waitlistEnabled={s.waitlistEnabled}
 				confirmationMessage={s.confirmationMessage}
+				money={s.money}
 				doneHref={back}
 				people={people}
 				contact={s.contact}

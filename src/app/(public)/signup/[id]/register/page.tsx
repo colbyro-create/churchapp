@@ -55,6 +55,7 @@ export default async function PublicRegisterPage({
 						registrationQuestions={s.registrationQuestions}
 						waitlistEnabled={s.waitlistEnabled}
 						confirmationMessage={s.confirmationMessage}
+						money={s.money}
 						doneHref={back}
 					/>
 				</>

@@ -1,7 +1,7 @@
 // Configuration tab (docs/07 § 56): left menu like Planning Center's —
 // About, Settings, Selection types, add-ons, questions, discounts,
-// scholarships, confirmation message (docs/07 § 57). Forms, reminders and
-// check-ins are marked "Soon" until they're built.
+// scholarships, confirmation message (docs/07 § 57), assignments (places),
+// forms (waivers) and reminders (docs/07 § 58).
 
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -32,9 +32,9 @@ export default async function ConfigurationLayout({
 		{ href: `${b}/discounts`, label: "Discounts" },
 		{ href: `${b}/scholarships`, label: "Scholarships" },
 		{ href: `${b}/confirmation`, label: "Confirmation message" },
-		{ href: `${b}/forms`, label: "Forms", soon: true },
-		{ href: `${b}/reminders`, label: "Reminders", soon: true },
-		{ href: `${b}/check-ins`, label: "Check-ins", soon: true },
+		{ href: `${b}/assignments`, label: "Assignments" },
+		{ href: `${b}/forms`, label: "Forms" },
+		{ href: `${b}/reminders`, label: "Reminders" },
 	];
 	return (
 		<div className="flex flex-col gap-5 md:flex-row md:items-start">

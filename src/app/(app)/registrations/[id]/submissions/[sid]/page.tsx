@@ -24,6 +24,7 @@ import {
 	ScholarshipForm,
 } from "@/modules/registrations/components/money-forms";
 import { PayPill, usd } from "@/modules/registrations/components/pay-pill";
+import { getSubmissionForms } from "@/modules/registrations/extras-queries";
 import { METHOD_LABEL } from "@/modules/registrations/ledger";
 import {
 	removeAdjustmentFormAction,
@@ -63,6 +64,7 @@ export default async function SubmissionPage({
 	const types = roster.selections.filter((t) => t.id !== "");
 	const canPay = can(user, "registration.payments");
 	const money = canPay ? await getSubmissionMoney(user, id, sid) : null;
+	const forms = canEdit ? await getSubmissionForms(user, sid) : [];
 	const lineOf = new Map(money?.lines.map((l) => [l.registrantId, l]) ?? []);
 	const today = formatInCampusTz(
 		new Date(),
@@ -306,6 +308,31 @@ export default async function SubmissionPage({
 					))}
 				</ul>
 			</section>
+
+			{forms.length ? (
+				<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
+					<h3 className="font-bold font-heading">Forms signed</h3>
+					<ul className="flex flex-col gap-2">
+						{forms.map((f) => (
+							<li key={f.id} className="rounded-2xl bg-muted/60 p-3 text-sm">
+								<details>
+									<summary className="flex cursor-pointer flex-wrap items-baseline justify-between gap-2">
+										<span className="font-medium">{f.title}</span>
+										<span className="text-muted-foreground text-xs">
+											Signed by{" "}
+											<span className="font-serif italic">{f.signedName}</span>{" "}
+											· {formatInCampusTz(f.signedAt, timezone, "datetime")}
+										</span>
+									</summary>
+									<p className="mt-2 whitespace-pre-wrap text-muted-foreground">
+										{f.body}
+									</p>
+								</details>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
 
 			{money ? (
 				<section

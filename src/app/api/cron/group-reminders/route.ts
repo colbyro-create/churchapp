@@ -1,9 +1,10 @@
-// Vercel Cron → daily group reminders (docs/07 § 39) and serving
-// reminders two days ahead (docs/07 § 47). Vercel sends
+// Vercel Cron → daily group reminders (docs/07 § 39), serving reminders
+// two days ahead (docs/07 § 47) and registration reminders (docs/07 § 58). Vercel sends
 // "Authorization: Bearer $CRON_SECRET"; anything else is refused, and the
 // job is off entirely until CRON_SECRET is set.
 import { timingSafeEqual } from "node:crypto";
 import { runGroupReminders } from "@/modules/groups/reminders";
+import { runRegistrationReminders } from "@/modules/registrations/automations";
 import { runServingReminders } from "@/modules/scheduling/notify";
 
 export const dynamic = "force-dynamic";
@@ -23,5 +24,10 @@ export async function GET(request: Request) {
 	// One daily job (Vercel's free plan allows few crons): groups + serving.
 	const groups = await runGroupReminders();
 	const serving = await runServingReminders();
-	return Response.json({ ...groups, serving: serving.reminders });
+	const registrations = await runRegistrationReminders();
+	return Response.json({
+		...groups,
+		serving: serving.reminders,
+		registrations: registrations.reminders,
+	});
 }

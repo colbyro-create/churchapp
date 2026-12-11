@@ -100,7 +100,7 @@ export async function signupMoney(
 	};
 }
 
-const ledgerSelect = {
+export const ledgerSelect = {
 	id: true,
 	registrants: {
 		select: {
@@ -136,7 +136,7 @@ type LedgerRow = {
 	}[];
 };
 
-function ledgerOf(s: LedgerRow): Ledger {
+export function ledgerOf(s: LedgerRow): Ledger {
 	return ledger(
 		s.registrants,
 		s.adjustments,

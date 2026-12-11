@@ -1,14 +1,17 @@
 // One registration in the leader app (docs/07 § 56): header (picture, name,
 // date, who can see it, open/closed) with an Actions menu, then tabs across
-// the top — Registrations, Payments, Assignments, Configuration, Automations.
+// the top — Registrations, Payments, Assignments, Check-in, Configuration,
+// Automations (docs/07 § 58).
 
 import {
 	CalendarDays,
 	Check,
 	ChevronDown,
+	Download,
 	ExternalLink,
 	Eye,
 	Lock,
+	Mail,
 	Settings,
 	Share2,
 	Ticket,
@@ -52,6 +55,7 @@ export default async function RegistrationLayout({
 	]);
 	const base = `/registrations/${h.id}`;
 	const manage = can(user, "registration.manage");
+	const edit = can(user, "registration.edit");
 	const st = registrationStatus({ window: h.window });
 	const tabs: RegTab[] = [
 		{
@@ -63,11 +67,12 @@ export default async function RegistrationLayout({
 		...(can(user, "registration.payments")
 			? [{ href: `${base}/payments`, label: "Payments" }]
 			: []),
-		{ href: `${base}/assignments`, label: "Assignments", soon: true },
+		{ href: `${base}/assignments`, label: "Assignments" },
+		...(edit ? [{ href: `${base}/check-in`, label: "Check-in" }] : []),
 		...(manage
 			? [{ href: `${base}/configuration`, label: "Configuration" }]
 			: []),
-		{ href: `${base}/automations`, label: "Automations", soon: true },
+		...(manage ? [{ href: `${base}/automations`, label: "Automations" }] : []),
 	];
 
 	return (
@@ -163,6 +168,16 @@ export default async function RegistrationLayout({
 									)}
 								</button>
 							</form>
+						) : null}
+						{edit ? (
+							<Link href={`${base}/email`} className={menuItem}>
+								<Mail className="size-4" aria-hidden /> Email everyone
+							</Link>
+						) : null}
+						{edit ? (
+							<Link href={`${base}/download`} className={menuItem}>
+								<Download className="size-4" aria-hidden /> Download spreadsheet
+							</Link>
 						) : null}
 						{manage ? (
 							<Link

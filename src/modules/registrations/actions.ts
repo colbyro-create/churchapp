@@ -31,7 +31,9 @@ import { describeTiming } from "@/modules/calendar/timing";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { guestPersonId, parseGuest } from "@/modules/guests/record";
 import { getPublicEvent } from "@/modules/sharing/public";
+import { alertStaff, applyConfirmTag, releaseConfirmTag } from "./automations";
 import { type EmailEvent, promotedEmail, signupEmail } from "./emails";
+import { type AgreementInput, checkAgreements } from "./extras-rules";
 import { familyFor } from "./family";
 import { failure, type RegFormState, str } from "./form-helpers";
 import {
@@ -644,6 +646,7 @@ async function selectionLoad(
 }
 
 type Promoted = {
+	personId: string;
 	personName: string;
 	/** Null for a guest sign-up: we email the guest's own address instead. */
 	signerUserId: string | null;
@@ -663,6 +666,7 @@ async function promoteWaitlist(
 			groupId: true,
 			queuedAt: true,
 			createdAt: true,
+			personId: true,
 			selectionTypeId: true,
 			signedUpByUserId: true,
 			person: {
@@ -710,16 +714,24 @@ async function promoteWaitlist(
 		where: { registrationId, status: "waitlisted", groupId: { in: ids } },
 		data: { status: "confirmed", queuedAt: null },
 	});
-	return waiting
-		.filter((w) => ids.includes(w.groupId))
-		.map((w) => ({
-			personName: `${w.person.nickname || w.person.firstName} ${w.person.lastName}`,
-			signerUserId: w.signedUpByUserId,
-			guestEmail: w.signedUpByUserId ? null : w.person.email,
-		}));
+	const moved = waiting.filter((w) => ids.includes(w.groupId));
+	await applyConfirmTag(
+		tx,
+		registrationId,
+		moved.map((w) => w.personId),
+		null,
+	);
+	return moved.map((w) => ({
+		personId: w.personId,
+		personName: `${w.person.nickname || w.person.firstName} ${w.person.lastName}`,
+		signerUserId: w.signedUpByUserId,
+		guestEmail: w.signedUpByUserId ? null : w.person.email,
+	}));
 }
 
 type SaveResult = {
+	/** The registration (#1042) row, for the staff alert. */
+	submissionId?: string;
 	confirmed: string[];
 	waitlisted: string[];
 	/** Sign-up number (#1042) and total owed in cents (docs/07 § 56). */
@@ -772,7 +784,28 @@ type SignupExtras = {
 	/** Asked for help paying. */
 	scholarshipRequested?: boolean;
 	scholarshipNote?: string;
+	/** Forms agreed to + typed name (docs/07 § 58). */
+	agreement?: AgreementInput;
 };
+
+/** Active forms; members and guests must agree to every one. */
+async function formsToSign(
+	registrationId: string,
+	agreement: AgreementInput | undefined,
+) {
+	const forms = await db.registrationAgreement.findMany({
+		where: { registrationId, isActive: true },
+		orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+		select: { id: true, title: true, body: true },
+	});
+	const ok = checkAgreements(forms, agreement);
+	if (!ok.ok) {
+		throw new ValidationError(ok.error, [
+			{ path: ["agreement", ok.path], message: ok.error },
+		]);
+	}
+	return forms;
+}
 
 /**
  * Shared by self sign-up and leaders adding people. Groups: one per person
@@ -843,6 +876,9 @@ async function saveSignup(
 		}
 		addOnsOf[personId] = ids;
 	}
+	const forms = opts.byLeader
+		? []
+		: await formsToSign(registrationId, extras.agreement);
 	const code = normalizeCode(extras.discountCode ?? "");
 	const askHelp = Boolean(extras.scholarshipRequested && r.scholarshipsEnabled);
 	const { values, errors } = checkAnswers(
@@ -948,6 +984,18 @@ async function saveSignup(
 				},
 			});
 		}
+		if (forms.length) {
+			const signedName = (extras.agreement?.signedName ?? "").trim();
+			await tx.registrationAgreementSignature.createMany({
+				data: forms.map((f) => ({
+					submissionId: submission.id,
+					agreementId: f.id,
+					title: f.title,
+					body: f.body,
+					signedName,
+				})),
+			});
+		}
 		const submissionRows = Object.entries(submissionValues);
 		if (submissionRows.length) {
 			await tx.registrationSubmissionAnswer.createMany({
@@ -959,10 +1007,12 @@ async function saveSignup(
 			});
 		}
 		const out: SaveResult = {
+			submissionId: submission.id,
 			confirmed: [],
 			waitlisted: [],
 			number: submission.number,
 		};
+		const confirmedIds: string[] = [];
 		const placed: LedgerPerson[] = [];
 		const now = new Date();
 		for (const group of groups) {
@@ -1053,6 +1103,7 @@ async function saveSignup(
 					});
 				}
 				out[placement].push(name(p));
+				if (placement === "confirmed") confirmedIds.push(personId);
 			}
 			if (placement === "confirmed") {
 				confirmed += group.length;
@@ -1081,6 +1132,7 @@ async function saveSignup(
 					]
 				: [],
 		);
+		await applyConfirmTag(tx, registrationId, confirmedIds, actorUserId);
 		out.totalCents = money.totalCents;
 		out.pendingCents = money.pendingCents;
 		out.discountCents = money.discountCents;
@@ -1142,9 +1194,13 @@ export async function _signUp(
 			discountCode: f.discountCode,
 			scholarshipRequested: f.scholarshipRequested,
 			scholarshipNote: f.scholarshipNote,
+			agreement: f.agreement,
 		},
 	);
 	await notifySignup(user, f.registrationId, result);
+	if (result.submissionId) {
+		await alertStaff(f.registrationId, result.submissionId);
+	}
 	return result;
 }
 
@@ -1257,6 +1313,7 @@ export async function _guestSignUp(
 		]);
 	}
 	await precheckGuestMoney(r.id, f.addOnIds, f.discountCode, now);
+	await formsToSign(r.id, f.agreement);
 	const personId = await guestPersonId(guest, now);
 	const result = await saveSignup(
 		null,
@@ -1272,8 +1329,10 @@ export async function _guestSignUp(
 			discountCode: f.discountCode,
 			scholarshipRequested: f.scholarshipRequested,
 			scholarshipNote: f.scholarshipNote,
+			agreement: f.agreement,
 		},
 	);
+	if (result.submissionId) await alertStaff(r.id, result.submissionId, now);
 	if (emailEnabled()) {
 		const e = await emailEvent(r.id);
 		if (e) {
@@ -1360,6 +1419,7 @@ export async function _cancelRegistrant(
 			where: { id },
 			data: { status: "cancelled", cancelledAt: new Date(), queuedAt: null },
 		});
+		await releaseConfirmTag(tx, x.registrationId, [x.personId]);
 		const moved =
 			x.status === "confirmed"
 				? await promoteWaitlist(tx, x.registrationId, x.registration.capacity)
@@ -1393,10 +1453,20 @@ export async function _confirmRegistrant(
 	const x = await loadRegistrant(id);
 	if (x.status !== "waitlisted") return;
 	await db.$transaction(async (tx) => {
+		const moving = await tx.registrant.findMany({
+			where: { groupId: x.groupId, status: "waitlisted" },
+			select: { personId: true },
+		});
 		const { count } = await tx.registrant.updateMany({
 			where: { groupId: x.groupId, status: "waitlisted" },
 			data: { status: "confirmed", queuedAt: null },
 		});
+		await applyConfirmTag(
+			tx,
+			x.registrationId,
+			moving.map((m) => m.personId),
+			user.id,
+		);
 		await audit(
 			{
 				actorUserId: user.id,
@@ -1413,6 +1483,7 @@ export async function _confirmRegistrant(
 			await db.registrant.findMany({
 				where: { groupId: x.groupId },
 				select: {
+					personId: true,
 					signedUpByUserId: true,
 					person: {
 						select: {
@@ -1425,6 +1496,7 @@ export async function _confirmRegistrant(
 				},
 			})
 		).map((r) => ({
+			personId: r.personId,
 			personName: `${r.person.nickname || r.person.firstName} ${r.person.lastName}`,
 			signerUserId: r.signedUpByUserId,
 			guestEmail: r.signedUpByUserId ? null : r.person.email,
@@ -1745,10 +1817,13 @@ function readSelections(formData: FormData) {
 	const answers: Record<string, string> = {};
 	/** Ticked add-ons come in as `addon:<personId>:<addOnId>` (docs/07 § 57). */
 	const addOns: Record<string, string[]> = {};
+	/** Ticked forms come in as `agree:<agreementId>` (docs/07 § 58). */
+	const agreed: string[] = [];
 	for (const [k, v] of formData.entries()) {
 		if (typeof v !== "string") continue;
 		if (k.startsWith("sel:")) out[k.slice(4)] = v;
 		else if (k.startsWith("r:")) answers[k.slice(2)] = v;
+		else if (k.startsWith("agree:") && v === "on") agreed.push(k.slice(6));
 		else if (k.startsWith("addon:")) {
 			const [, personId, addOnId] = k.split(":");
 			if (personId && addOnId) {
@@ -1763,11 +1838,12 @@ function readSelections(formData: FormData) {
 		discountCode: str(formData, "discountCode"),
 		scholarshipRequested: formData.get("scholarshipRequested") === "on",
 		scholarshipNote: str(formData, "scholarshipNote"),
+		agreement: { signedName: str(formData, "signedName"), agreed },
 	};
 }
 
 const KEPT_FIELD =
-	/^(a|r|sel|addon):|^(discountCode|scholarshipNote|scholarshipRequested)$/;
+	/^(a|r|sel|addon|agree):|^(discountCode|scholarshipNote|scholarshipRequested|signedName)$/;
 
 /** Answers come in as fields named `a:<personId>:<questionId>`. */
 function readAnswers(formData: FormData) {
@@ -1855,6 +1931,7 @@ export async function guestSignUpFormAction(
 			discountCode: money.discountCode,
 			scholarshipRequested: money.scholarshipRequested,
 			scholarshipNote: money.scholarshipNote,
+			agreement: money.agreement,
 		});
 		revalidatePath(`/registrations/${registrationId}`);
 		return { attempt: (prev?.attempt ?? 0) + 1, done };

@@ -19,12 +19,18 @@ import {
 	updateDiscountFormAction,
 } from "../money-actions";
 
-const areaClass =
+export const areaClass =
 	"rounded-xl border border-input bg-transparent px-3 py-2 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
-const selectClass =
+export const selectClass =
 	"h-9 rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
-function Status({ state, saved }: { state: RegFormState; saved?: string }) {
+export function Status({
+	state,
+	saved,
+}: {
+	state: RegFormState;
+	saved?: string;
+}) {
 	if (state.error) {
 		return (
 			<p
@@ -45,7 +51,7 @@ function Status({ state, saved }: { state: RegFormState; saved?: string }) {
 	return null;
 }
 
-function Field(p: {
+export function Field(p: {
 	id: string;
 	label: string;
 	hint?: string;

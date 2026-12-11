@@ -185,6 +185,8 @@ model User {
   adjustmentsMade         RegistrationAdjustment[]   @relation("AdjustmentCreator")
   paymentsRecorded        RegistrationPayment[]      @relation("PaymentRecorder")
   paymentsVoided          RegistrationPayment[]      @relation("PaymentVoider")
+  registrantsCheckedIn    Registrant[]               @relation("RegistrantCheckIn")
+  registrationMessages    RegistrationMessage[]      @relation("RegistrationMessageSender")
   submissionsMade         RegistrationSubmission[]   @relation("SubmissionSigner")
   createdServicePlans     ServicePlan[]              @relation("ServicePlanCreator")
   uploadedAttachments     SongAttachment[]
@@ -796,29 +798,35 @@ model Tag {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
 
-  people     PersonTag[]
-  joinGroups Group[]
+  people        PersonTag[]
+  joinGroups    Group[]
+  registrations Registration[] @relation("RegistrationTag")
 
   @@map("tags")
 }
 
 model PersonTag {
-  personId        String   @map("person_id")
-  tagId           String   @map("tag_id")
-  createdAt       DateTime @default(now()) @map("created_at")
-  createdByUserId String?  @map("created_by_user_id")
+  personId             String   @map("person_id")
+  tagId                String   @map("tag_id")
+  createdAt            DateTime @default(now()) @map("created_at")
+  createdByUserId      String?  @map("created_by_user_id")
   /// Set when a group's join automation gave this tag (docs/07 § 44); it
   /// comes off when they leave. Null = given by hand, never removed for them.
-  sourceGroupId   String?  @map("source_group_id")
+  sourceGroupId        String?  @map("source_group_id")
+  /// Set when a registration's automation gave this tag (docs/07 § 58); it
+  /// comes off when they cancel.
+  sourceRegistrationId String?  @map("source_registration_id")
 
-  person      Person @relation(fields: [personId], references: [id])
-  tag         Tag    @relation(fields: [tagId], references: [id])
-  createdBy   User?  @relation(fields: [createdByUserId], references: [id])
-  sourceGroup Group? @relation(fields: [sourceGroupId], references: [id], onDelete: SetNull)
+  person             Person        @relation(fields: [personId], references: [id])
+  tag                Tag           @relation(fields: [tagId], references: [id])
+  createdBy          User?         @relation(fields: [createdByUserId], references: [id])
+  sourceGroup        Group?        @relation(fields: [sourceGroupId], references: [id], onDelete: SetNull)
+  sourceRegistration Registration? @relation("RegistrationTagSource", fields: [sourceRegistrationId], references: [id], onDelete: SetNull)
 
   @@id([personId, tagId])
   @@index([tagId])
   @@index([sourceGroupId])
+  @@index([sourceRegistrationId])
   @@map("person_tags")
 }
 
@@ -966,19 +974,31 @@ model Registration {
   scholarshipsEnabled Boolean          @default(false) @map("scholarships_enabled")
   /// Shown next to the "ask for help" box.
   scholarshipInfo     String?          @map("scholarship_info")
+  /// Automation (docs/07 § 58): tag given to everyone confirmed; it comes
+  /// off when they cancel.
+  confirmTagId        String?          @map("confirm_tag_id")
+  /// Automation: staff emails told about each new registration (comma-
+  /// separated). Children are counted, never named.
+  alertEmails         String?          @map("alert_emails")
   createdByUserId     String           @map("created_by_user_id")
   createdAt           DateTime         @default(now()) @map("created_at")
   updatedAt           DateTime         @updatedAt @map("updated_at")
   deletedAt           DateTime?        @map("deleted_at")
 
-  event          Event                       @relation(fields: [eventId], references: [id])
-  createdBy      User                        @relation("RegistrationCreator", fields: [createdByUserId], references: [id])
-  questions      RegistrationQuestion[]
-  registrants    Registrant[]
-  selectionTypes RegistrationSelectionType[]
-  submissions    RegistrationSubmission[]
-  addOns         RegistrationAddOn[]
-  discounts      RegistrationDiscount[]
+  event           Event                        @relation(fields: [eventId], references: [id])
+  createdBy       User                         @relation("RegistrationCreator", fields: [createdByUserId], references: [id])
+  questions       RegistrationQuestion[]
+  registrants     Registrant[]
+  selectionTypes  RegistrationSelectionType[]
+  submissions     RegistrationSubmission[]
+  addOns          RegistrationAddOn[]
+  discounts       RegistrationDiscount[]
+  confirmTag      Tag?                         @relation("RegistrationTag", fields: [confirmTagId], references: [id], onDelete: SetNull)
+  taggedPeople    PersonTag[]                  @relation("RegistrationTagSource")
+  assignmentTypes RegistrationAssignmentType[]
+  agreements      RegistrationAgreement[]
+  reminders       RegistrationReminder[]
+  messages        RegistrationMessage[]
 
   @@index([deletedAt])
   @@map("registrations")
@@ -1008,26 +1028,29 @@ model RegistrationQuestion {
 /// One person signed up. People signed up together share a groupId (a
 /// family stays together on the waitlist).
 model Registrant {
-  id               String           @id @default(cuid())
-  registrationId   String           @map("registration_id")
-  personId         String           @map("person_id")
-  householdId      String?          @map("household_id")
-  groupId          String           @map("group_id")
-  status           RegistrantStatus
+  id                String           @id @default(cuid())
+  registrationId    String           @map("registration_id")
+  personId          String           @map("person_id")
+  householdId       String?          @map("household_id")
+  groupId           String           @map("group_id")
+  status            RegistrantStatus
   /// When they joined the waitlist (their place in line).
-  queuedAt         DateTime?        @map("queued_at")
+  queuedAt          DateTime?        @map("queued_at")
   /// Null for a guest sign-up (no account; docs/07 § 55).
-  signedUpByUserId String?          @map("signed_up_by_user_id")
+  signedUpByUserId  String?          @map("signed_up_by_user_id")
   /// Which kind of spot (Student, Leader…). Null = the registration has no
   /// selection types ("Standard"; docs/07 § 56).
-  selectionTypeId  String?          @map("selection_type_id")
+  selectionTypeId   String?          @map("selection_type_id")
   /// The sign-up they came in on (people signed up together share one).
-  submissionId     String?          @map("submission_id")
+  submissionId      String?          @map("submission_id")
   /// Price when they signed up, in cents (null = free).
-  priceCents       Int?             @map("price_cents")
-  createdAt        DateTime         @default(now()) @map("created_at")
-  updatedAt        DateTime         @updatedAt @map("updated_at")
-  cancelledAt      DateTime?        @map("cancelled_at")
+  priceCents        Int?             @map("price_cents")
+  /// Event-day check-in (docs/07 § 58).
+  checkedInAt       DateTime?        @map("checked_in_at")
+  checkedInByUserId String?          @map("checked_in_by_user_id")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  cancelledAt       DateTime?        @map("cancelled_at")
 
   registration  Registration               @relation(fields: [registrationId], references: [id])
   person        Person                     @relation(fields: [personId], references: [id])
@@ -1036,6 +1059,8 @@ model Registrant {
   submission    RegistrationSubmission?    @relation(fields: [submissionId], references: [id], onDelete: SetNull)
   answers       RegistrationAnswer[]
   addOns        RegistrantAddOn[]
+  checkedInBy   User?                      @relation("RegistrantCheckIn", fields: [checkedInByUserId], references: [id], onDelete: SetNull)
+  assignments   RegistrantAssignment[]
 
   @@unique([registrationId, personId])
   @@index([registrationId, status, queuedAt])
@@ -1085,13 +1110,14 @@ model RegistrationSubmission {
   scholarshipNote      String?  @map("scholarship_note")
   createdAt            DateTime @default(now()) @map("created_at")
 
-  registration  Registration                   @relation(fields: [registrationId], references: [id])
-  contactPerson Person?                        @relation(fields: [contactPersonId], references: [id], onDelete: SetNull)
-  signedUpBy    User?                          @relation("SubmissionSigner", fields: [signedUpByUserId], references: [id], onDelete: SetNull)
+  registration  Registration                     @relation(fields: [registrationId], references: [id])
+  contactPerson Person?                          @relation(fields: [contactPersonId], references: [id], onDelete: SetNull)
+  signedUpBy    User?                            @relation("SubmissionSigner", fields: [signedUpByUserId], references: [id], onDelete: SetNull)
   registrants   Registrant[]
   answers       RegistrationSubmissionAnswer[]
   adjustments   RegistrationAdjustment[]
   payments      RegistrationPayment[]
+  signatures    RegistrationAgreementSignature[]
 
   @@index([registrationId, createdAt])
   @@index([contactPersonId])
@@ -1664,4 +1690,133 @@ model FacilityRequest {
   @@index([status, startDate])
   @@index([email, createdAt])
   @@map("facility_requests")
+}
+
+// ─── Registrations part 3 (docs/07 § 58) ───────────────────────────────────
+
+enum MessageAudience {
+  confirmed
+  waitlisted
+  everyone
+}
+
+/// A kind of assignment, e.g. "Cabin" or "Bus".
+model RegistrationAssignmentType {
+  id                 String   @id @default(cuid())
+  registrationId     String   @map("registration_id")
+  name               String
+  /// Families see their assignment on the event page.
+  visibleToAttendees Boolean  @default(false) @map("visible_to_attendees")
+  sortOrder          Int      @default(0) @map("sort_order")
+  createdAt          DateTime @default(now()) @map("created_at")
+
+  registration Registration                   @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  options      RegistrationAssignmentOption[]
+  picks        RegistrantAssignment[]
+
+  @@index([registrationId])
+  @@map("registration_assignment_types")
+}
+
+/// One place to put people, e.g. "Cabin A". Capacity null = no limit.
+model RegistrationAssignmentOption {
+  id        String   @id @default(cuid())
+  typeId    String   @map("type_id")
+  name      String
+  capacity  Int?
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  type  RegistrationAssignmentType @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  picks RegistrantAssignment[]
+
+  @@index([typeId])
+  @@map("registration_assignment_options")
+}
+
+/// Where one registrant is put, at most one place per type.
+model RegistrantAssignment {
+  registrantId String   @map("registrant_id")
+  typeId       String   @map("type_id")
+  optionId     String   @map("option_id")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  registrant Registrant                   @relation(fields: [registrantId], references: [id], onDelete: Cascade)
+  type       RegistrationAssignmentType   @relation(fields: [typeId], references: [id], onDelete: Cascade)
+  option     RegistrationAssignmentOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@id([registrantId, typeId])
+  @@index([optionId])
+  @@map("registrant_assignments")
+}
+
+/// A form people must agree to when registering (waiver, photo release).
+model RegistrationAgreement {
+  id             String   @id @default(cuid())
+  registrationId String   @map("registration_id")
+  title          String
+  body           String
+  isActive       Boolean  @default(true) @map("is_active")
+  sortOrder      Int      @default(0) @map("sort_order")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  registration Registration                     @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  signatures   RegistrationAgreementSignature[]
+
+  @@index([registrationId])
+  @@map("registration_agreements")
+}
+
+/// Who agreed, typed name and the exact text they agreed to.
+model RegistrationAgreementSignature {
+  id           String   @id @default(cuid())
+  submissionId String   @map("submission_id")
+  agreementId  String?  @map("agreement_id")
+  title        String
+  body         String
+  signedName   String   @map("signed_name")
+  signedAt     DateTime @default(now()) @map("signed_at")
+
+  submission RegistrationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  agreement  RegistrationAgreement? @relation(fields: [agreementId], references: [id], onDelete: SetNull)
+
+  @@index([submissionId])
+  @@index([agreementId])
+  @@map("registration_agreement_signatures")
+}
+
+/// An email sent N days before the event to everyone confirmed.
+model RegistrationReminder {
+  id             String    @id @default(cuid())
+  registrationId String    @map("registration_id")
+  daysBefore     Int       @map("days_before")
+  message        String?
+  sentAt         DateTime? @map("sent_at")
+  sentCount      Int?      @map("sent_count")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+
+  @@index([registrationId])
+  @@index([sentAt])
+  @@map("registration_reminders")
+}
+
+/// "Email everyone" log.
+model RegistrationMessage {
+  id             String          @id @default(cuid())
+  registrationId String          @map("registration_id")
+  audience       MessageAudience
+  subject        String
+  body           String
+  recipientCount Int             @map("recipient_count")
+  sentByUserId   String?         @map("sent_by_user_id")
+  createdAt      DateTime        @default(now()) @map("created_at")
+
+  registration Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  sentBy       User?        @relation("RegistrationMessageSender", fields: [sentByUserId], references: [id], onDelete: SetNull)
+
+  @@index([registrationId, createdAt])
+  @@map("registration_messages")
 }

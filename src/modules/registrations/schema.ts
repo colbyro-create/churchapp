@@ -80,7 +80,15 @@ const addOns = z
 const moneyExtras = {
 	discountCode: z.string().trim().max(40).default(""),
 	scholarshipRequested: z.boolean().default(false),
-	scholarshipNote: optional(z.string().trim().max(1000)),
+	scholarshipNote: optional(
+		z.string().trim().max(1000),
+	) /** Forms agreed to and the typed signature (docs/07 § 58). */,
+	agreement: z
+		.object({
+			signedName: z.string().trim().max(120).default(""),
+			agreed: z.array(z.string().max(64)).max(20).default([]),
+		})
+		.optional(),
 };
 
 export const signUpSchema = z.object({

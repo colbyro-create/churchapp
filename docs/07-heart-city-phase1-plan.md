@@ -1056,3 +1056,50 @@ Payments are **tracked by hand**: there is no card processor. People see what th
   - components `money-forms.tsx` and `pay-pill.tsx`;
   - tests in `__tests__/ledger.test.ts` and `money.integration.test.ts`.
 - **Part 3 (next):** assignments, reminders, automations, forms, check-ins, CSV export and email everyone.
+
+## 58. Registrations, part 3: assignments, forms, reminders, automations, check-in, email and download (Dec 11, 2026)
+
+- **Assignments** (places such as cabins, buses, rooms and small groups):
+  - Set-up is under Configuration → Assignments (`registration.manage`). There are **kinds**, such as Cabin (`registration_assignment_types`, up to 10), and **places**, such as Cabin A with optional spots (`registration_assignment_options`).
+  - Each kind can be **shown to families**: their event page then shows "Cabin: Cabin A".
+  - **Assignments tab:** everyone with `registration.view` sees it. It has places on the left with counts (and "Not placed"), and a table with one dropdown per kind for each person. Leaders with `registration.edit` can change places and can move ticked people with "Put ticked people in …".
+  - Limits are checked under a row lock. Confirmed and waitlisted people count; cancelled people don't. A person has at most one place per kind (`registrant_assignments`).
+- **Forms (waivers)** (Configuration → Forms, `registration_agreements`):
+  - Members and guests get a **Forms** step before Review. They read each form, tick "I have read and agree", and type their full name once to sign.
+  - Each signature keeps the title, the exact words and the typed name (`registration_agreement_signatures`), so later edits don't change what people agreed to.
+  - Guests are checked before any record is made. Leaders adding people by hand skip forms.
+  - The registration page shows "Forms signed" to `registration.edit`.
+- **Reminders** (Configuration → Reminders, `registration_reminders`, up to 5):
+  - Each is sent once, "N days before" (0–30). It goes to each confirmed family's contact with the time, place, the leader's note and the instructions.
+  - Sent by the daily cron (`runRegistrationReminders`, in `/api/cron/group-reminders`). The reminder is claimed before sending so it never goes twice.
+  - Needs `RESEND_API_KEY` + `CRON_SECRET`.
+- **Automations tab** (`registration.manage`):
+  - **Tag people who register** (`registrations.confirm_tag_id`): everyone confirmed gets the tag, including people moved off the waitlist or let in by a leader. It comes off when they cancel. Only tags this registration gave come off (`person_tags.source_registration_id`); tags given by hand or by a group are never touched. Changing the tag re-tags everyone confirmed. Changing it also needs `tags.apply`.
+  - **Tell staff about new registrations** (`registrations.alert_emails`, up to 5 addresses): one email per member or guest sign-up. Children are counted, never named; a contact who is a child is "A family".
+  - It also shows the reminders and the emails sent.
+- **Check-in tab** (`registration.edit`):
+  - Shows "N of M here", search by name or #, filters (Everyone / Not here yet / Checked in), and one big **Check in** button per confirmed person. Tapping the time undoes it (`registrants.checked_in_at/_by`).
+  - Waitlisted people can't be checked in.
+- **Email everyone** (Actions menu, `registration.edit`):
+  - Send to confirmed, waitlist, or both. There is one email per family, sent to whoever filled in the registration (else the account that signed them up).
+  - At most 3 sends per registration per hour. Each send is logged (`registration_messages`) and audited (`registration.emailed`).
+- **Download spreadsheet** (Actions menu, `registration.edit`): a CSV with one row per person. Columns:
+  - #, submitted, name, status, selection, price, add-ons;
+  - one column per kind of assignment, then check-in time;
+  - attendee and registration answers, contact and email, and who signed the forms;
+  - total / paid / balance, only with `registration.payments`.
+  - Children are "Child (hidden)" with their details left out without `people.read_minors`.
+  - Cells are made safe for spreadsheets (formula-safe). Audited `registration.exported`.
+- **Schema:** migration `20270111000000_registration_part3`, additive, with RLS on all 7 new tables:
+  - new enum `MessageAudience`;
+  - new columns `registrations.confirm_tag_id/alert_emails`, `registrants.checked_in_at/checked_in_by_user_id` and `person_tags.source_registration_id`.
+  - There are no new `person_id` columns. Merging moves `person_tags` rows with their source.
+- **Permissions:** no new ones.
+  - Set-up (assignments, forms, reminders, automations) needs `registration.manage`.
+  - Placing, check-in, email and download need `registration.edit`.
+  - The board needs `registration.view`.
+- **Code:** in `src/modules/registrations/`:
+  - pure `extras-rules.ts`, plus `extras-schema.ts`, `extras-actions.ts`, `extras-queries.ts` and `automations.ts`;
+  - component `extras-forms.tsx`;
+  - tests in `__tests__/extras-rules.test.ts` and `extras.integration.test.ts`.
+- **Registrations are complete** (parts 1–3).

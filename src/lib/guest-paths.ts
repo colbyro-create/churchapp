@@ -1,0 +1,11 @@
+// Members-app links people share (QR codes, texts, the website) that have a
+// public version: someone not signed in gets "Log in / Continue as guest"
+// there instead of the sign-in page (docs/07 § 55). Used by the proxy.
+
+export function guestPathFor(pathname: string): string | null {
+	const group = /^\/my\/groups\/([\w-]{1,64})\/?$/.exec(pathname);
+	if (group) return `/join/${group[1]}`;
+	const signup = /^\/my\/signups\/([\w-]{1,64})\/?$/.exec(pathname);
+	if (signup) return `/signup/${signup[1]}`;
+	return null;
+}

@@ -167,7 +167,7 @@ function Fields(p: {
 	);
 }
 
-function Answer(p: { q: Question; personId: string; value: string }) {
+export function Answer(p: { q: Question; personId: string; value: string }) {
 	const { q } = p;
 	const name = `a:${p.personId}:${q.id}`;
 	const id = `${p.personId}-${q.id}`;

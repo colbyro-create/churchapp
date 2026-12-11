@@ -30,6 +30,8 @@ import { siteOrigin } from "@/lib/site-origin";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { guestPersonId, parseGuest } from "@/modules/guests/record";
+import { getPublicEvent } from "@/modules/sharing/public";
 import { type EmailEvent, promotedEmail, signupEmail } from "./emails";
 import { familyFor } from "./family";
 import {
@@ -45,6 +47,7 @@ import {
 	addRegistrantsSchema,
 	createRegistrationSchema,
 	deleteRegistrationSchema,
+	guestSignUpSchema,
 	moveQuestionSchema,
 	questionIdSchema,
 	questionSchema,
@@ -360,7 +363,12 @@ async function counts(tx: Tx, registrationId: string) {
 	return { confirmed: n("confirmed"), waitlisted: n("waitlisted") };
 }
 
-type Promoted = { personName: string; signerUserId: string };
+type Promoted = {
+	personName: string;
+	/** Null for a guest sign-up: we email the guest's own address instead. */
+	signerUserId: string | null;
+	guestEmail: string | null;
+};
 
 /** Move waiting groups into open spots; returns who moved. */
 async function promoteWaitlist(
@@ -376,7 +384,14 @@ async function promoteWaitlist(
 			queuedAt: true,
 			createdAt: true,
 			signedUpByUserId: true,
-			person: { select: { firstName: true, nickname: true, lastName: true } },
+			person: {
+				select: {
+					firstName: true,
+					nickname: true,
+					lastName: true,
+					email: true,
+				},
+			},
 		},
 	});
 	if (!waiting.length) return [];
@@ -403,6 +418,7 @@ async function promoteWaitlist(
 		.map((w) => ({
 			personName: `${w.person.nickname || w.person.firstName} ${w.person.lastName}`,
 			signerUserId: w.signedUpByUserId,
+			guestEmail: w.signedUpByUserId ? null : w.person.email,
 		}));
 }
 
@@ -416,7 +432,8 @@ type SaveResult = {
  * (person mode) or everyone together (family mode / leaders adding).
  */
 async function saveSignup(
-	user: AppUser,
+	/** Who signed them up; null for a guest (no account, not audited). */
+	actorUserId: string | null,
 	registrationId: string,
 	personIds: string[],
 	rawAnswers: Record<string, Record<string, string>>,
@@ -516,7 +533,7 @@ async function saveSignup(
 					groupId,
 					householdId: p.householdId,
 					queuedAt: placement === "waitlisted" ? now : null,
-					signedUpByUserId: user.id,
+					signedUpByUserId: actorUserId,
 					cancelledAt: null,
 				};
 				const row = await tx.registrant.upsert({
@@ -543,21 +560,23 @@ async function saveSignup(
 			if (placement === "confirmed") confirmed += group.length;
 			else waitlisted += group.length;
 		}
-		await audit(
-			{
-				actorUserId: user.id,
-				action: opts.byLeader ? "registrant.added" : "registrant.signed_up",
-				entityType: "Registration",
-				entityId: registrationId,
-				metadata: {
-					personIds,
-					confirmed: out.confirmed.length,
-					waitlisted: out.waitlisted.length,
-					forced: opts.force,
+		if (actorUserId) {
+			await audit(
+				{
+					actorUserId,
+					action: opts.byLeader ? "registrant.added" : "registrant.signed_up",
+					entityType: "Registration",
+					entityId: registrationId,
+					metadata: {
+						personIds,
+						confirmed: out.confirmed.length,
+						waitlisted: out.waitlisted.length,
+						forced: opts.force,
+					},
 				},
-			},
-			tx,
-		);
+				tx,
+			);
+		}
 		return out;
 	});
 }
@@ -585,7 +604,7 @@ export async function _signUp(
 	);
 	if (!w.open) throw new ConflictError(WINDOW_MESSAGES[w.reason]);
 	const result = await saveSignup(
-		user,
+		user.id,
 		f.registrationId,
 		f.personIds,
 		f.answers,
@@ -596,6 +615,76 @@ export async function _signUp(
 	);
 	await notifySignup(user, f.registrationId, result);
 	return result;
+}
+
+/**
+ * Guest sign-up (docs/07 § 55): no account. Only for sign-ups on events the
+ * public can see, only the guest themselves (an adult), answers checked
+ * before any record is made. Their Visitor record is reused when they come
+ * back with the same name and email. Not audited (no account to name).
+ */
+export async function _guestSignUp(
+	input: unknown,
+	now = new Date(),
+): Promise<SaveResult & { email: string }> {
+	const f = guestSignUpSchema.parse(input);
+	const guest = parseGuest(f.guest);
+	const r = await loadRegistration(f.registrationId);
+	if (!(await getPublicEvent(r.event.id))) {
+		throw new NotFoundError("Registration", f.registrationId);
+	}
+	const w = signupWindow(
+		{
+			isClosed: r.isClosed,
+			opensAt: r.opensAt,
+			closesAt: r.closesAt,
+			eventStartsAt: r.event.startsAt,
+			eventApproved: r.event.approvalStatus === "approved",
+		},
+		now,
+	);
+	if (!w.open) throw new ConflictError(WINDOW_MESSAGES[w.reason]);
+	// Check the answers first so a typo doesn't leave a stray record behind.
+	const questions = await db.registrationQuestion.findMany({
+		where: { registrationId: r.id, isActive: true },
+		orderBy: { sortOrder: "asc" },
+		select: {
+			id: true,
+			label: true,
+			kind: true,
+			options: true,
+			required: true,
+		},
+	});
+	const { errors } = checkAnswers(questions, ["guest"], f.answers);
+	if (errors.length) {
+		throw new ValidationError(errors[0].message, [
+			{
+				path: ["answers", "guest", errors[0].questionId],
+				message: errors[0].message,
+			},
+		]);
+	}
+	const personId = await guestPersonId(guest, now);
+	const result = await saveSignup(
+		null,
+		r.id,
+		[personId],
+		{ [personId]: f.answers.guest ?? {} },
+		{ byLeader: false, force: false },
+	);
+	if (emailEnabled()) {
+		const e = await emailEvent(r.id);
+		if (e) {
+			const m = signupEmail(
+				{ ...e, link: `${await siteOrigin()}/signup/${r.id}` },
+				result.confirmed,
+				result.waitlisted,
+			);
+			after(() => sendEmail({ to: guest.email, ...m }));
+		}
+	}
+	return { ...result, email: guest.email };
 }
 
 /** Leaders add anyone (window ignored). Children need people.read_minors. */
@@ -614,7 +703,7 @@ export async function _addRegistrants(
 			throw new ForbiddenError("people.read_minors", "Person");
 		}
 	}
-	return saveSignup(user, f.registrationId, f.personIds, f.answers, {
+	return saveSignup(user.id, f.registrationId, f.personIds, f.answers, {
 		byLeader: true,
 		force: f.force,
 	});
@@ -712,13 +801,19 @@ export async function _confirmRegistrant(
 				select: {
 					signedUpByUserId: true,
 					person: {
-						select: { firstName: true, nickname: true, lastName: true },
+						select: {
+							firstName: true,
+							nickname: true,
+							lastName: true,
+							email: true,
+						},
 					},
 				},
 			})
 		).map((r) => ({
 			personName: `${r.person.nickname || r.person.firstName} ${r.person.lastName}`,
 			signerUserId: r.signedUpByUserId,
+			guestEmail: r.signedUpByUserId ? null : r.person.email,
 		})),
 	]);
 }
@@ -773,11 +868,23 @@ async function notifyPromoted(registrationId: string, moved: Promoted[]) {
 	const e = await emailEvent(registrationId);
 	if (!e) return;
 	const bySigner = new Map<string, string[]>();
+	const byGuest = new Map<string, string[]>();
 	for (const m of moved) {
-		bySigner.set(m.signerUserId, [
-			...(bySigner.get(m.signerUserId) ?? []),
-			m.personName,
-		]);
+		if (m.signerUserId) {
+			bySigner.set(m.signerUserId, [
+				...(bySigner.get(m.signerUserId) ?? []),
+				m.personName,
+			]);
+		} else if (m.guestEmail) {
+			byGuest.set(m.guestEmail, [
+				...(byGuest.get(m.guestEmail) ?? []),
+				m.personName,
+			]);
+		}
+	}
+	for (const [to, names] of byGuest) {
+		const m = promotedEmail(e, names);
+		after(() => sendEmail({ to, ...m }));
 	}
 	const signers = await db.user.findMany({
 		where: { id: { in: [...bySigner.keys()] }, deletedAt: null },
@@ -975,6 +1082,46 @@ export async function signUpFormAction(
 		return { attempt: (prev?.attempt ?? 0) + 1, result };
 	} catch (err) {
 		return { ...failure(err, prev), values, personIds };
+	}
+}
+
+export type GuestSignupState = RegFormState & {
+	values?: Record<string, string>;
+	done?: SaveResult & { email: string };
+};
+
+/** Public guest sign-up form (/signup/[id]). */
+export async function guestSignUpFormAction(
+	prev: GuestSignupState,
+	formData: FormData,
+): Promise<GuestSignupState> {
+	const values: Record<string, string> = {};
+	for (const [k, v] of formData.entries())
+		if (typeof v === "string" && k !== "website") values[k] = v;
+	// A filled-in hidden field means a bot: pretend it worked, save nothing.
+	if (str(formData, "website")) {
+		return {
+			attempt: (prev?.attempt ?? 0) + 1,
+			done: { confirmed: [], waitlisted: [], email: "" },
+		};
+	}
+	const registrationId = str(formData, "registrationId");
+	try {
+		const done = await _guestSignUp({
+			registrationId,
+			guest: {
+				firstName: str(formData, "firstName"),
+				lastName: str(formData, "lastName"),
+				email: str(formData, "email"),
+				phone: str(formData, "phone"),
+				adult: formData.get("adult") === "on",
+			},
+			answers: readAnswers(formData),
+		});
+		revalidatePath(`/registrations/${registrationId}`);
+		return { attempt: (prev?.attempt ?? 0) + 1, done };
+	} catch (err) {
+		return { ...failure(err, prev), values };
 	}
 }
 

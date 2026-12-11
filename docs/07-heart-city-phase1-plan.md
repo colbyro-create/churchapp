@@ -953,3 +953,20 @@ The pastor asked for the leader-side Groups screens to follow the layout he know
   - `src/components/menu-item.ts`: the item classes. They live in a plain module because a value exported from a client module reaches server components as a reference, not the string.
   - `RosterRow` gains `firstName`, `lastName` and `photoKey`. `RosterTable` is in `groups/components/roster.tsx`; the members app keeps `RosterList`.
   - No new permissions or schema.
+
+## 55. Guest sign-ups and a simpler members group page (Dec 11, 2026)
+
+The pastor asked that signed-in people never retype their details, that signed-out people choose **Log in** or **Continue as guest**, and that someone looking at a group they're not in sees only the essentials.
+
+- **Signed in:** unchanged. Event sign-ups (`/my/signups/[id]`) let you tick yourself and family; joining a group (`/my/groups/[id]`) is one tap. Your details come from your record.
+- **Signed out:** the members-app sign-up and group links now go to public pages instead of the sign-in screen. The proxy sends `/my/signups/<id>` → `/signup/<id>` and `/my/groups/<id>` → `/join/<id>` (`src/lib/guest-paths.ts`). Each page shows the event or group card and two choices:
+  - **Log in** → `/sign-in?next=<members-app page>`, so you land back on the picker.
+  - **Continue as guest** → first name, last name, email, optional phone, and an "I'm 18 or older" box. Guests sign up only themselves; a parent signs in to add children.
+  - A signed-in visitor to `/signup/<id>` or `/join/<id>` is sent to the members-app page.
+- **What a guest creates:** a **Visitor** person record marked `people.created_via = 'guest'`. A guest who comes back with the same email and name reuses that record; nothing else is ever reused, so a guest can't attach themselves to a church member's record. If they later make an account with the same email, sign-in links it as usual (§ 21). Staff can merge any duplicates (§ 46).
+  - Event sign-ups: only for events the public can see (§ 32), inside the sign-up window, with the questions answered. `registrants.signed_up_by_user_id` is now optional (empty = guest; the roster says "a guest (no account)"). Confirmation and waitlist emails go to the guest's email.
+  - Groups: only public / link-only groups that are taking people; a guest join is always a **request** a leader approves (leaders get the usual alert). Not for private groups or the church prayer group.
+- **Spam limits** (`src/modules/guests/rules.ts`): a hidden trap field, 3 new guest records per email per day, 30 church-wide per hour. Guest actions aren't in the audit log (there's no account to name).
+- **Members-app group page for non-members:** picture, type, title, meeting time, place name, description, and the Join / Ask to join button. Nothing else: no members, leaders, contact email, address, online link, events, chat, resources, tags or settings. Members and leaders see the full page as before; manage tools appear only for the group's own leaders. Staff who aren't in the group get a "manage this group in the leader app" link instead.
+- **Schema:** migration `20270108000000_guest_signups` (additive: `people.created_via`; `registrants.signed_up_by_user_id` made optional, FK now `ON DELETE SET NULL`). No new permissions; guest actions check the event/group is public instead.
+- **Code:** `src/modules/guests/` (schema, rules, `record.ts` `guestPersonId`, `GuestFields`, `GuestChoice`); `_guestSignUp` in `registrations/actions.ts`; `_guestJoinGroup` + `getPublicGroup` in `groups/`; pages `src/app/(public)/signup/[id]` and `join/[id]`; `src/lib/auth/signed-in.ts` (routing only, never authorization).

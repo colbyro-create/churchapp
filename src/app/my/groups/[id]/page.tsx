@@ -1,6 +1,8 @@
-// Congregation app — one group (docs/07 § 37): details, join / ask to join
-// for you and your family, the roster (names + contact) once you're in, and
-// for the group's own leaders: requests, remove people, edit details.
+// Congregation app — one group (docs/07 § 37, § 55). Someone not in the
+// group (staff included) sees only the picture, title, description, when &
+// where, and Join. People in it (or whose family is) also get events, chat,
+// resources and the roster; the group's own leaders get requests, remove
+// people and edit details. Staff manage everything else in the leader app.
 // Pictures are changed only in the leader app.
 
 import { CalendarClock, Mail, MapPin, UserRound, Video } from "lucide-react";
@@ -10,6 +12,7 @@ import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import {
@@ -56,9 +59,16 @@ export default async function MyGroupPage({
 			getChurchPlace(),
 			listGroupResources(user, g.id),
 			loadChatAccess(user, g.id),
-			g.canLead ? getGroupAutomations(user, g.id) : null,
+			g.myStatus === "leader" ? getGroupAutomations(user, g.id) : null,
 		]);
 	const back = `/my/groups/${g.id}`;
+	// The members app shows management only to this group's real leaders
+	// (not to staff browsing it), and the inside view only to people in it.
+	const manage = g.myStatus === "leader";
+	const insider =
+		manage ||
+		g.family.some((f) => f.status === "leader" || f.status === "member");
+	const staffLink = !manage && can(user, "group.view");
 	const canJoin = g.family.filter((f) => f.status === null);
 	const joined = g.family.filter((f) => f.status !== null);
 	const askFirst = g.enrollment.open && g.enrollment.mode === "request";
@@ -76,6 +86,15 @@ export default async function MyGroupPage({
 			>
 				← Groups
 			</Link>
+
+			{staffLink ? (
+				<Link
+					href={`/groups/${g.id}`}
+					className="self-start rounded-xl border border-border px-3 py-1.5 text-muted-foreground text-xs hover:bg-muted"
+				>
+					Staff: manage this group in the leader app →
+				</Link>
+			) : null}
 
 			{msg ? (
 				<p
@@ -128,7 +147,7 @@ export default async function MyGroupPage({
 									aria-label="Where"
 								/>
 								<dd>
-									{g.virtualUrl ? (
+									{insider && g.virtualUrl ? (
 										<a
 											href={g.virtualUrl}
 											target="_blank"
@@ -142,7 +161,7 @@ export default async function MyGroupPage({
 									)}
 								</dd>
 							</div>
-						) : g.location || g.address ? (
+						) : g.location || (insider && g.address) ? (
 							<div className="flex items-start gap-2">
 								<MapPin
 									className="mt-0.5 size-4 shrink-0 text-hc-accent"
@@ -150,7 +169,7 @@ export default async function MyGroupPage({
 								/>
 								<dd>
 									{g.location}
-									{g.address ? (
+									{insider && g.address ? (
 										<a
 											href={`https://maps.apple.com/?q=${encodeURIComponent(g.address)}`}
 											target="_blank"
@@ -163,7 +182,7 @@ export default async function MyGroupPage({
 								</dd>
 							</div>
 						) : null}
-						{g.leaders.length > 0 ? (
+						{insider && g.leaders.length > 0 ? (
 							<div className="flex items-center gap-2">
 								<UserRound
 									className="size-4 shrink-0 text-hc-accent"
@@ -172,7 +191,7 @@ export default async function MyGroupPage({
 								<dd>Led by {g.leaders.join(", ")}</dd>
 							</div>
 						) : null}
-						{g.contactEmail ? (
+						{insider && g.contactEmail ? (
 							<div className="flex items-center gap-2">
 								<Mail
 									className="size-4 shrink-0 text-hc-accent"
@@ -189,7 +208,7 @@ export default async function MyGroupPage({
 							</div>
 						) : null}
 					</dl>
-					{g.tags.length ? (
+					{insider && g.tags.length ? (
 						<ul className="flex flex-wrap gap-1.5">
 							{g.tags.map((t) => (
 								<li
@@ -369,7 +388,7 @@ export default async function MyGroupPage({
 				</section>
 			)}
 
-			{events ? (
+			{insider && events ? (
 				<section className="hc-card flex flex-col gap-2 p-5">
 					<div className="flex items-end justify-between gap-3">
 						<h2 className="font-extrabold font-heading text-lg">Coming up</h2>
@@ -388,7 +407,7 @@ export default async function MyGroupPage({
 				</section>
 			) : null}
 
-			{chat?.access.read ? (
+			{insider && chat?.access.read ? (
 				<Link
 					href={`${back}/chat`}
 					className="hc-card flex items-center justify-between gap-3 p-5"
@@ -409,7 +428,9 @@ export default async function MyGroupPage({
 				</Link>
 			) : null}
 
-			{resources && (resources.canLead || resources.items.length > 0) ? (
+			{insider &&
+			resources &&
+			(resources.canLead || resources.items.length > 0) ? (
 				<Link
 					href={`${back}/resources`}
 					className="hc-card flex items-center justify-between gap-3 p-5"
@@ -432,7 +453,7 @@ export default async function MyGroupPage({
 				</Link>
 			) : null}
 
-			{g.canLead && (g.requests.length > 0 || g.hiddenRequests > 0) ? (
+			{manage && (g.requests.length > 0 || g.hiddenRequests > 0) ? (
 				<section className="hc-card flex flex-col gap-2 p-5">
 					<h2 className="font-extrabold font-heading text-lg">
 						Asking to join
@@ -445,13 +466,13 @@ export default async function MyGroupPage({
 				</section>
 			) : null}
 
-			{g.rosterConfidential ? (
+			{insider && g.rosterConfidential ? (
 				<p className="hc-card p-4 text-muted-foreground text-sm">
 					The member list for this group is private.
 				</p>
 			) : null}
 
-			{g.roster ? (
+			{insider && g.roster ? (
 				<section className="hc-card flex flex-col gap-2 p-5">
 					<h2 className="font-extrabold font-heading text-lg">
 						Who&apos;s in this group
@@ -460,13 +481,13 @@ export default async function MyGroupPage({
 						members={g.roster}
 						hidden={g.hiddenChildren}
 						back={back}
-						canRemove={g.canLead}
+						canRemove={manage}
 						canSetRole={false}
 					/>
 				</section>
 			) : null}
 
-			{g.canLead ? (
+			{manage ? (
 				<section className="hc-card flex flex-col gap-3 p-5">
 					<div>
 						<h2 className="font-extrabold font-heading text-lg">

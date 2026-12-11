@@ -51,7 +51,7 @@ export default async function PublicEventPage({ params }: Props) {
 			origin={origin}
 			signups={signups}
 			backHref="/events"
-			signupHref={(rid) => `/registrations/${rid}`}
+			signupHref={(rid) => `/signup/${rid}`}
 			signedIn={false}
 		/>
 	);

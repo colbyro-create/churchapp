@@ -233,6 +233,9 @@ model Person {
   pcoId              String?        @unique @map("pco_id")
   // Object key in the private bucket. Never a URL.
   photoR2Key         String?        @map("photo_r2_key")
+  /// Set when someone made this record themselves without an account
+  /// ("guest" — signed up for an event or asked to join a group; § 55).
+  createdVia         String?        @map("created_via")
   householdId        String?        @map("household_id")
   createdAt          DateTime       @default(now()) @map("created_at")
   updatedAt          DateTime       @updatedAt @map("updated_at")
@@ -986,14 +989,15 @@ model Registrant {
   status           RegistrantStatus
   /// When they joined the waitlist (their place in line).
   queuedAt         DateTime?        @map("queued_at")
-  signedUpByUserId String           @map("signed_up_by_user_id")
+  /// Null for a guest sign-up (no account; docs/07 § 55).
+  signedUpByUserId String?          @map("signed_up_by_user_id")
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
   cancelledAt      DateTime?        @map("cancelled_at")
 
   registration Registration         @relation(fields: [registrationId], references: [id])
   person       Person               @relation(fields: [personId], references: [id])
-  signedUpBy   User                 @relation("RegistrantSigner", fields: [signedUpByUserId], references: [id])
+  signedUpBy   User?                @relation("RegistrantSigner", fields: [signedUpByUserId], references: [id])
   answers      RegistrationAnswer[]
 
   @@unique([registrationId, personId])

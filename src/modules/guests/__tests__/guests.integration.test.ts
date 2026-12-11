@@ -9,6 +9,7 @@ import { _createGroup, _guestJoinGroup } from "@/modules/groups/actions";
 import { getPublicGroup } from "@/modules/groups/queries";
 import {
 	_addQuestion,
+	_addSelectionType,
 	_createRegistration,
 	_guestSignUp,
 	_setRegistrationClosed,
@@ -68,6 +69,50 @@ afterAll(async () => {
 });
 
 describe("guest event sign-up", () => {
+	it("picks a selection type (never a leaders-only one) and gets a number", async () => {
+		const regId = await regOn("seed-calendar-church");
+		const adult = await _addSelectionType(admin, {
+			registrationId: regId,
+			name: "Adult",
+			price: "$10",
+		});
+		const staff = await _addSelectionType(admin, {
+			registrationId: regId,
+			name: "Staff",
+			leadersOnly: true,
+		});
+		await expect(
+			_guestSignUp({ registrationId: regId, guest: ann, answers: {} }, now),
+		).rejects.toThrow();
+		await expect(
+			_guestSignUp(
+				{
+					registrationId: regId,
+					guest: ann,
+					answers: {},
+					selectionTypeId: staff.id,
+				},
+				now,
+			),
+		).rejects.toThrow();
+		expect(await db.person.count({ where: { createdVia: "guest" } })).toBe(0);
+		const r = await _guestSignUp(
+			{
+				registrationId: regId,
+				guest: ann,
+				answers: {},
+				selectionTypeId: adult.id,
+			},
+			now,
+		);
+		expect(r).toMatchObject({ confirmed: ["Ann Guest"], totalCents: 1000 });
+		expect(r.number).toBeGreaterThanOrEqual(1001);
+		const row = await db.registrant.findFirstOrThrow({
+			where: { registrationId: regId },
+		});
+		expect(row).toMatchObject({ selectionTypeId: adult.id, priceCents: 1000 });
+	});
+
 	it("makes a Visitor record with no account and signs them up", async () => {
 		const regId = await regOn("seed-calendar-church");
 		const r = await _guestSignUp(

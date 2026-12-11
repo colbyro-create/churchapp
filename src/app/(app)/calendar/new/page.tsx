@@ -12,7 +12,12 @@ export const dynamic = "force-dynamic";
 export default async function NewEventPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ date?: string; month?: string; time?: string }>;
+	searchParams: Promise<{
+		date?: string;
+		month?: string;
+		time?: string;
+		signups?: string;
+	}>;
 }) {
 	const user = await getCurrentUser();
 	if (!can(user, "event.create")) notFound();
@@ -48,9 +53,12 @@ export default async function NewEventPage({
 	const resources = (await listResources(user)).map(
 		({ id, name, kind, capacity }) => ({ id, name, kind, capacity }),
 	);
-	const back = time
-		? `/calendar?view=day&date=${date}`
-		: `/calendar?month=${date.slice(0, 7)}`;
+	const back =
+		sp.signups === "1"
+			? "/registrations"
+			: time
+				? `/calendar?view=day&date=${date}`
+				: `/calendar?month=${date.slice(0, 7)}`;
 
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
@@ -58,7 +66,7 @@ export default async function NewEventPage({
 				href={back}
 				className="text-muted-foreground text-sm hover:underline"
 			>
-				← Calendar
+				← {sp.signups === "1" ? "Registrations" : "Calendar"}
 			</Link>
 			<h1 className="sr-only">New event</h1>
 			{calendars.length === 0 ? (
@@ -69,6 +77,7 @@ export default async function NewEventPage({
 					resources={resources}
 					canApprove={can(user, "event.approve")}
 					canTakeSignups={can(user, "registration.manage")}
+					takeSignups={sp.signups === "1"}
 					cancelHref={back}
 					initial={{
 						name: "",

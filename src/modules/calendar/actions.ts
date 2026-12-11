@@ -787,7 +787,7 @@ export async function saveEventFormAction(
 	// "Take sign-ups" ticked on a new event → straight to its sign-up settings.
 	if (!id && values.takeSignups === "on" && can(user, "registration.manage")) {
 		const reg = await _createRegistration(user, { eventId: savedId });
-		redirect(`/registrations/${reg.id}/settings?new=1`);
+		redirect(`/registrations/${reg.id}/configuration/settings?new=1`);
 	}
 	redirect(`/calendar/events/${savedId}`);
 }

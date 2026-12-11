@@ -37,26 +37,39 @@ import { familyFor } from "./family";
 import {
 	checkAnswers,
 	formatCost,
+	needOf,
 	parseCost,
 	placeGroup,
+	priceFor,
 	promotable,
+	type Question,
+	resolveSelections,
+	type SelectionLoad,
+	STANDARD,
 	signupWindow,
+	totalCents,
 	WINDOW_MESSAGES,
 } from "./rules";
 import {
 	addRegistrantsSchema,
+	changeSelectionSchema,
+	confirmationMessageSchema,
 	createRegistrationSchema,
 	deleteRegistrationSchema,
 	guestSignUpSchema,
 	moveQuestionSchema,
+	moveSelectionTypeSchema,
 	questionIdSchema,
 	questionSchema,
 	registrantIdSchema,
 	registrationSettingsSchema,
+	selectionTypeIdSchema,
+	selectionTypeSchema,
 	setRegistrationClosedSchema,
 	signUpSchema,
 	splitOptions,
 	updateQuestionSchema,
+	updateSelectionTypeSchema,
 } from "./schema";
 
 type Tx = Parameters<Parameters<typeof db.$transaction>[0]>[0];
@@ -274,6 +287,7 @@ export async function _addQuestion(
 			kind: f.kind,
 			options,
 			required: f.required,
+			scope: f.scope,
 			sortOrder: (last._max.sortOrder ?? 0) + 1,
 		},
 		select: { id: true },
@@ -346,6 +360,234 @@ export async function _moveQuestion(
 	);
 }
 
+// ─── Selection types (docs/07 § 56) ────────────────────────────────────────
+
+function priceCents(text: string): number | null {
+	const c = parseCost(text);
+	if (c === "invalid") {
+		throw new ValidationError("Write the price like 150 or 75.50.", [
+			{ path: ["price"], message: "Write the price like 150 or 75.50." },
+		]);
+	}
+	return c;
+}
+
+export async function _addSelectionType(
+	user: AppUser,
+	input: unknown,
+): Promise<{ id: string }> {
+	const f = selectionTypeSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	await loadRegistration(f.registrationId);
+	const price = priceCents(f.price);
+	const last = await db.registrationSelectionType.aggregate({
+		where: { registrationId: f.registrationId },
+		_max: { sortOrder: true },
+	});
+	return db.$transaction(async (tx) => {
+		const row = await tx.registrationSelectionType.create({
+			data: {
+				registrationId: f.registrationId,
+				name: f.name,
+				description: f.description ?? null,
+				priceCents: price,
+				capacity: f.capacity ?? null,
+				leadersOnly: f.leadersOnly,
+				sortOrder: (last._max.sortOrder ?? 0) + 1,
+			},
+			select: { id: true },
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.selection_added",
+				entityType: "Registration",
+				entityId: f.registrationId,
+				metadata: { name: f.name, priceCents: price },
+			},
+			tx,
+		);
+		return row;
+	});
+}
+
+async function loadSelectionType(id: string) {
+	const t = await db.registrationSelectionType.findFirst({
+		where: { id, isActive: true, registration: { deletedAt: null } },
+		include: { registration: { select: { capacity: true } } },
+	});
+	if (!t) throw new NotFoundError("Selection type", id);
+	return t;
+}
+
+/** Edit a selection type. More room moves people up from the waitlist. */
+export async function _updateSelectionType(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, ...f } = updateSelectionTypeSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const t = await loadSelectionType(id);
+	const price = priceCents(f.price);
+	const promoted = await db.$transaction(async (tx) => {
+		await lock(tx, t.registrationId);
+		await tx.registrationSelectionType.update({
+			where: { id },
+			data: {
+				name: f.name,
+				description: f.description ?? null,
+				priceCents: price,
+				capacity: f.capacity ?? null,
+				leadersOnly: f.leadersOnly,
+			},
+		});
+		const moved = await promoteWaitlist(
+			tx,
+			t.registrationId,
+			t.registration.capacity,
+		);
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.selection_updated",
+				entityType: "Registration",
+				entityId: t.registrationId,
+				metadata: { id, name: f.name, priceCents: price },
+			},
+			tx,
+		);
+		return moved;
+	});
+	await notifyPromoted(t.registrationId, promoted);
+}
+
+/** Hide a selection type. People already in it keep it. */
+export async function _removeSelectionType(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id } = selectionTypeIdSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const t = await loadSelectionType(id);
+	await db.$transaction(async (tx) => {
+		await tx.registrationSelectionType.update({
+			where: { id },
+			data: { isActive: false },
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.selection_removed",
+				entityType: "Registration",
+				entityId: t.registrationId,
+				metadata: { id, name: t.name },
+			},
+			tx,
+		);
+	});
+}
+
+export async function _moveSelectionType(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, direction } = moveSelectionTypeSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const t = await loadSelectionType(id);
+	const list = await db.registrationSelectionType.findMany({
+		where: { registrationId: t.registrationId, isActive: true },
+		orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+		select: { id: true },
+	});
+	const i = list.findIndex((x) => x.id === id);
+	const j = direction === "up" ? i - 1 : i + 1;
+	if (j < 0 || j >= list.length) return;
+	[list[i], list[j]] = [list[j], list[i]];
+	await db.$transaction(
+		list.map((x, n) =>
+			db.registrationSelectionType.update({
+				where: { id: x.id },
+				data: { sortOrder: n + 1 },
+			}),
+		),
+	);
+}
+
+export async function _setConfirmationMessage(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, message } = confirmationMessageSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	await loadRegistration(id);
+	await db.registration.update({
+		where: { id },
+		data: { confirmationMessage: message ?? null },
+	});
+}
+
+/**
+ * Move one person to another selection type (a leader's call, so the type's
+ * limit isn't checked). Their price follows the new type.
+ */
+export async function _changeRegistrantSelection(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const f = changeSelectionSchema.parse(input);
+	requirePermission(user, "registration.edit");
+	const x = await db.registrant.findFirst({
+		where: { id: f.id, registration: { deletedAt: null } },
+		select: {
+			id: true,
+			personId: true,
+			registrationId: true,
+			selectionTypeId: true,
+			registration: { select: { costCents: true, capacity: true } },
+		},
+	});
+	if (!x) throw new NotFoundError("Registrant", f.id);
+	const types = await db.registrationSelectionType.findMany({
+		where: { registrationId: x.registrationId, isActive: true },
+		select: { id: true, name: true, priceCents: true, leadersOnly: true },
+	});
+	const to = f.selectionTypeId || null;
+	if (types.length ? !types.some((t) => t.id === to) : to !== null) {
+		throw new ValidationError("That selection isn't available.", [
+			{ path: ["selectionTypeId"], message: "That selection isn't available." },
+		]);
+	}
+	if (to === x.selectionTypeId) return;
+	const promoted = await db.$transaction(async (tx) => {
+		await lock(tx, x.registrationId);
+		await tx.registrant.update({
+			where: { id: x.id },
+			data: {
+				selectionTypeId: to,
+				priceCents: priceFor(types, to, x.registration.costCents),
+			},
+		});
+		// Their old type may now have room for someone waiting.
+		const moved = await promoteWaitlist(
+			tx,
+			x.registrationId,
+			x.registration.capacity,
+		);
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registrant.selection_changed",
+				entityType: "Registration",
+				entityId: x.registrationId,
+				metadata: { personId: x.personId, from: x.selectionTypeId, to },
+			},
+			tx,
+		);
+		return moved;
+	});
+	await notifyPromoted(x.registrationId, promoted);
+}
+
 // ─── Signing up ────────────────────────────────────────────────────────────
 
 /** Serialize sign-ups for one registration (row lock until commit). */
@@ -355,12 +597,44 @@ async function lock(tx: Tx, registrationId: string) {
 
 async function counts(tx: Tx, registrationId: string) {
 	const rows = await tx.registrant.groupBy({
-		by: ["status"],
+		by: ["status", "selectionTypeId"],
 		where: { registrationId, status: { in: ["confirmed", "waitlisted"] } },
 		_count: { _all: true },
 	});
-	const n = (s: string) => rows.find((r) => r.status === s)?._count._all ?? 0;
-	return { confirmed: n("confirmed"), waitlisted: n("waitlisted") };
+	let confirmed = 0;
+	let waitlisted = 0;
+	/** Per selection type ("" = Standard): confirmed and waiting. */
+	const bySel: Record<string, { confirmed: number; waiting: number }> = {};
+	for (const r of rows) {
+		const k = r.selectionTypeId ?? STANDARD;
+		bySel[k] ??= { confirmed: 0, waiting: 0 };
+		if (r.status === "confirmed") {
+			confirmed += r._count._all;
+			bySel[k].confirmed += r._count._all;
+		} else {
+			waitlisted += r._count._all;
+			bySel[k].waiting += r._count._all;
+		}
+	}
+	return { confirmed, waitlisted, bySel };
+}
+
+/** Each selection type's own limit, with how many are confirmed in it. */
+async function selectionLoad(
+	tx: Tx,
+	registrationId: string,
+	bySel: Record<string, { confirmed: number }>,
+): Promise<SelectionLoad> {
+	const types = await tx.registrationSelectionType.findMany({
+		where: { registrationId },
+		select: { id: true, capacity: true },
+	});
+	return Object.fromEntries(
+		types.map((t) => [
+			t.id,
+			{ capacity: t.capacity, confirmed: bySel[t.id]?.confirmed ?? 0 },
+		]),
+	);
 }
 
 type Promoted = {
@@ -383,6 +657,7 @@ async function promoteWaitlist(
 			groupId: true,
 			queuedAt: true,
 			createdAt: true,
+			selectionTypeId: true,
 			signedUpByUserId: true,
 			person: {
 				select: {
@@ -395,18 +670,34 @@ async function promoteWaitlist(
 		},
 	});
 	if (!waiting.length) return [];
-	const groups = new Map<string, { size: number; queuedAt: Date }>();
+	const groups = new Map<
+		string,
+		{ size: number; queuedAt: Date; sel: (string | null)[] }
+	>();
 	for (const w of waiting) {
 		const g = groups.get(w.groupId);
 		const at = w.queuedAt ?? w.createdAt;
-		if (g) g.size++;
-		else groups.set(w.groupId, { size: 1, queuedAt: at });
+		if (g) {
+			g.size++;
+			g.sel.push(w.selectionTypeId);
+		} else
+			groups.set(w.groupId, {
+				size: 1,
+				queuedAt: at,
+				sel: [w.selectionTypeId],
+			});
 	}
-	const { confirmed } = await counts(tx, registrationId);
+	const { confirmed, bySel } = await counts(tx, registrationId);
 	const ids = promotable(
 		capacity,
 		confirmed,
-		[...groups].map(([groupId, g]) => ({ groupId, ...g })),
+		[...groups].map(([groupId, g]) => ({
+			groupId,
+			size: g.size,
+			queuedAt: g.queuedAt,
+			need: needOf(g.sel),
+		})),
+		await selectionLoad(tx, registrationId, bySel),
 	);
 	if (!ids.length) return [];
 	await tx.registrant.updateMany({
@@ -425,6 +716,46 @@ async function promoteWaitlist(
 type SaveResult = {
 	confirmed: string[];
 	waitlisted: string[];
+	/** Sign-up number (#1042) and total owed in cents (docs/07 § 56). */
+	number?: number;
+	totalCents?: number;
+};
+
+const questionPick = {
+	id: true,
+	label: true,
+	kind: true,
+	options: true,
+	required: true,
+	scope: true,
+} as const;
+
+/** Check the once-per-sign-up answers. */
+function checkRegistrationAnswers(
+	questions: (Question & { scope: string })[],
+	raw: Record<string, string>,
+	strict: boolean,
+): Record<string, string> {
+	const qs = questions.filter((q) => q.scope === "registration");
+	const { values, errors } = checkAnswers(qs, ["_"], { _: raw });
+	if (errors.length && strict) {
+		throw new ValidationError(errors[0].message, [
+			{
+				path: ["submissionAnswers", errors[0].questionId],
+				message: errors[0].message,
+			},
+		]);
+	}
+	return values._ ?? {};
+}
+
+type SignupExtras = {
+	/** personId → selection type id. */
+	selections?: Record<string, string | undefined>;
+	/** questionId → answer, for once-per-sign-up questions. */
+	submissionAnswers?: Record<string, string>;
+	/** Who filled it in (the contact). */
+	contactPersonId?: string | null;
 };
 
 /**
@@ -438,6 +769,7 @@ async function saveSignup(
 	personIds: string[],
 	rawAnswers: Record<string, Record<string, string>>,
 	opts: { byLeader: boolean; force: boolean },
+	extras: SignupExtras = {},
 ): Promise<SaveResult> {
 	const r = await loadRegistration(registrationId);
 	const people = await db.person.findMany({
@@ -457,15 +789,34 @@ async function saveSignup(
 	const questions = await db.registrationQuestion.findMany({
 		where: { registrationId, isActive: true },
 		orderBy: { sortOrder: "asc" },
-		select: {
-			id: true,
-			label: true,
-			kind: true,
-			options: true,
-			required: true,
-		},
+		select: questionPick,
 	});
-	const { values, errors } = checkAnswers(questions, personIds, rawAnswers);
+	const types = await db.registrationSelectionType.findMany({
+		where: { registrationId, isActive: true },
+		orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+		select: { id: true, name: true, priceCents: true, leadersOnly: true },
+	});
+	const picked = resolveSelections(types, personIds, extras.selections ?? {}, {
+		byLeader: opts.byLeader,
+	});
+	if (!picked.ok) {
+		throw new ValidationError(picked.error, [
+			{ path: ["selections"], message: picked.error },
+		]);
+	}
+	const selOf = picked.byPerson;
+	const priceOf = (personId: string) =>
+		priceFor(types, selOf[personId] ?? null, r.costCents);
+	const submissionValues = checkRegistrationAnswers(
+		questions,
+		extras.submissionAnswers ?? {},
+		!opts.byLeader,
+	);
+	const { values, errors } = checkAnswers(
+		questions.filter((q) => q.scope === "attendee"),
+		personIds,
+		rawAnswers,
+	);
 	if (errors.length && !opts.byLeader) {
 		throw new ValidationError(errors[0].message, [
 			{
@@ -502,10 +853,38 @@ async function saveSignup(
 				`${who} ${active.length === 1 ? "is" : "are"} already signed up.`,
 			);
 		}
-		let { confirmed, waitlisted } = await counts(tx, registrationId);
-		const out: SaveResult = { confirmed: [], waitlisted: [] };
+		let { confirmed, bySel } = await counts(tx, registrationId);
+		const load = await selectionLoad(tx, registrationId, bySel);
+		const submission = await tx.registrationSubmission.create({
+			data: {
+				registrationId,
+				contactPersonId: extras.contactPersonId ?? null,
+				signedUpByUserId: actorUserId,
+			},
+			select: { id: true, number: true },
+		});
+		const submissionRows = Object.entries(submissionValues);
+		if (submissionRows.length) {
+			await tx.registrationSubmissionAnswer.createMany({
+				data: submissionRows.map(([questionId, value]) => ({
+					submissionId: submission.id,
+					questionId,
+					value,
+				})),
+			});
+		}
+		const out: SaveResult = {
+			confirmed: [],
+			waitlisted: [],
+			number: submission.number,
+			totalCents: totalCents(personIds.map(priceOf)),
+		};
 		const now = new Date();
 		for (const group of groups) {
+			const need = needOf(group.map((id) => selOf[id] ?? null));
+			const waiting = Object.keys(need).some(
+				(k) => (bySel[k]?.waiting ?? 0) > 0,
+			);
 			const placement = opts.force
 				? "confirmed"
 				: placeGroup(
@@ -513,15 +892,26 @@ async function saveSignup(
 							capacity: r.capacity,
 							confirmed,
 							waitlistEnabled: r.waitlistEnabled,
-							waiting: waitlisted > 0,
+							waiting,
+							selections: load,
 						},
 						group.length,
+						need,
 					);
 			if (placement === "full") {
+				const fullType = types.find(
+					(t) =>
+						need[t.id] &&
+						load[t.id]?.capacity !== null &&
+						(load[t.id]?.confirmed ?? 0) + need[t.id] >
+							(load[t.id]?.capacity ?? 0),
+				);
 				throw new ConflictError(
-					group.length > 1 && r.capacity && r.capacity - confirmed > 0
-						? `Only ${r.capacity - confirmed} spot${r.capacity - confirmed === 1 ? "" : "s"} left — not enough for everyone picked.`
-						: "Sorry — it's full.",
+					fullType
+						? `Sorry — ${fullType.name} is full.`
+						: group.length > 1 && r.capacity && r.capacity - confirmed > 0
+							? `Only ${r.capacity - confirmed} spot${r.capacity - confirmed === 1 ? "" : "s"} left — not enough for everyone picked.`
+							: "Sorry — it's full.",
 				);
 			}
 			const groupId = randomUUID();
@@ -534,6 +924,9 @@ async function saveSignup(
 					householdId: p.householdId,
 					queuedAt: placement === "waitlisted" ? now : null,
 					signedUpByUserId: actorUserId,
+					selectionTypeId: selOf[personId] ?? null,
+					submissionId: submission.id,
+					priceCents: priceOf(personId),
 					cancelledAt: null,
 				};
 				const row = await tx.registrant.upsert({
@@ -557,8 +950,19 @@ async function saveSignup(
 				}
 				out[placement].push(name(p));
 			}
-			if (placement === "confirmed") confirmed += group.length;
-			else waitlisted += group.length;
+			if (placement === "confirmed") {
+				confirmed += group.length;
+				for (const [k, n] of Object.entries(need)) {
+					bySel[k] ??= { confirmed: 0, waiting: 0 };
+					bySel[k].confirmed += n;
+					if (load[k]) load[k].confirmed += n;
+				}
+			} else {
+				for (const [k, n] of Object.entries(need)) {
+					bySel[k] ??= { confirmed: 0, waiting: 0 };
+					bySel[k].waiting += n;
+				}
+			}
 		}
 		if (actorUserId) {
 			await audit(
@@ -569,6 +973,7 @@ async function saveSignup(
 					entityId: registrationId,
 					metadata: {
 						personIds,
+						number: submission.number,
 						confirmed: out.confirmed.length,
 						waitlisted: out.waitlisted.length,
 						forced: opts.force,
@@ -608,9 +1013,11 @@ export async function _signUp(
 		f.registrationId,
 		f.personIds,
 		f.answers,
+		{ byLeader: false, force: false },
 		{
-			byLeader: false,
-			force: false,
+			selections: f.selections,
+			submissionAnswers: f.submissionAnswers,
+			contactPersonId: user.personId,
 		},
 	);
 	await notifySignup(user, f.registrationId, result);
@@ -648,15 +1055,29 @@ export async function _guestSignUp(
 	const questions = await db.registrationQuestion.findMany({
 		where: { registrationId: r.id, isActive: true },
 		orderBy: { sortOrder: "asc" },
-		select: {
-			id: true,
-			label: true,
-			kind: true,
-			options: true,
-			required: true,
-		},
+		select: questionPick,
 	});
-	const { errors } = checkAnswers(questions, ["guest"], f.answers);
+	checkRegistrationAnswers(questions, f.submissionAnswers, true);
+	const types = await db.registrationSelectionType.findMany({
+		where: { registrationId: r.id, isActive: true },
+		select: { id: true, name: true, priceCents: true, leadersOnly: true },
+	});
+	const pick = resolveSelections(
+		types,
+		["guest"],
+		{ guest: f.selectionTypeId },
+		{ byLeader: false },
+	);
+	if (!pick.ok) {
+		throw new ValidationError(pick.error, [
+			{ path: ["selections"], message: pick.error },
+		]);
+	}
+	const { errors } = checkAnswers(
+		questions.filter((q) => q.scope === "attendee"),
+		["guest"],
+		f.answers,
+	);
 	if (errors.length) {
 		throw new ValidationError(errors[0].message, [
 			{
@@ -672,6 +1093,11 @@ export async function _guestSignUp(
 		[personId],
 		{ [personId]: f.answers.guest ?? {} },
 		{ byLeader: false, force: false },
+		{
+			selections: { [personId]: f.selectionTypeId },
+			submissionAnswers: f.submissionAnswers,
+			contactPersonId: personId,
+		},
 	);
 	if (emailEnabled()) {
 		const e = await emailEvent(r.id);
@@ -680,6 +1106,10 @@ export async function _guestSignUp(
 				{ ...e, link: `${await siteOrigin()}/signup/${r.id}` },
 				result.confirmed,
 				result.waitlisted,
+				{
+					number: result.number,
+					totalLabel: result.totalCents ? formatCost(result.totalCents) : null,
+				},
 			);
 			after(() => sendEmail({ to: guest.email, ...m }));
 		}
@@ -703,10 +1133,18 @@ export async function _addRegistrants(
 			throw new ForbiddenError("people.read_minors", "Person");
 		}
 	}
-	return saveSignup(user.id, f.registrationId, f.personIds, f.answers, {
-		byLeader: true,
-		force: f.force,
-	});
+	return saveSignup(
+		user.id,
+		f.registrationId,
+		f.personIds,
+		f.answers,
+		{ byLeader: true, force: f.force },
+		{
+			selections: f.selections,
+			submissionAnswers: f.submissionAnswers,
+			contactPersonId: f.personIds[0] ?? null,
+		},
+	);
 }
 
 async function loadRegistrant(id: string) {
@@ -845,9 +1283,10 @@ async function emailEvent(registrationId: string): Promise<EmailEvent | null> {
 		name: r.event.name,
 		when: `${day} · ${describeTiming(r.event, timezone)}`,
 		location: r.event.location,
-		costLabel: r.costCents ? formatCost(r.costCents) : null,
+		costLabel: null,
 		instructions: r.instructions,
-		link: `${await siteOrigin()}/registrations/${registrationId}`,
+		confirmationMessage: r.confirmationMessage,
+		link: `${await siteOrigin()}/my/signups/${registrationId}`,
 	};
 }
 
@@ -859,7 +1298,10 @@ async function notifySignup(
 	if (!user.email || !emailEnabled()) return;
 	const e = await emailEvent(registrationId);
 	if (!e) return;
-	const m = signupEmail(e, res.confirmed, res.waitlisted);
+	const m = signupEmail(e, res.confirmed, res.waitlisted, {
+		number: res.number,
+		totalLabel: res.totalCents ? formatCost(res.totalCents) : null,
+	});
 	after(() => sendEmail({ to: user.email, ...m }));
 }
 
@@ -926,7 +1368,7 @@ export async function createRegistrationFormAction(
 		eventId: str(formData, "eventId"),
 	});
 	revalidatePath("/calendar");
-	redirect(`/registrations/${id}/settings`);
+	redirect(`/registrations/${id}/configuration/settings?new=1`);
 }
 
 export async function saveRegistrationSettingsFormAction(
@@ -950,7 +1392,7 @@ export async function saveRegistrationSettingsFormAction(
 		return failure(err, prev);
 	}
 	revalidatePath("/registrations");
-	redirect(`/registrations/${id}/settings?saved=1`);
+	redirect(`/registrations/${id}/configuration/settings?saved=1`);
 }
 
 export async function setRegistrationClosedFormAction(
@@ -964,7 +1406,10 @@ export async function setRegistrationClosedFormAction(
 	});
 	revalidatePath("/registrations");
 	revalidatePath("/calendar");
-	redirect(`/registrations/${id}/settings`);
+	const back = str(formData, "back");
+	redirect(
+		back.startsWith(`/registrations/${id}`) ? back : `/registrations/${id}`,
+	);
 }
 
 export async function deleteRegistrationFormAction(
@@ -992,11 +1437,12 @@ export async function addQuestionFormAction(
 			kind: str(formData, "kind") || "text",
 			options: str(formData, "options"),
 			required: formData.get("required") === "on",
+			scope: str(formData, "scope") || "attendee",
 		});
 	} catch (err) {
 		return failure(err, prev);
 	}
-	revalidatePath(`/registrations/${registrationId}`);
+	revalidatePath(`/registrations/${registrationId}`, "layout");
 	return { attempt: (prev?.attempt ?? 0) + 1 };
 }
 
@@ -1039,6 +1485,113 @@ export async function moveQuestionFormAction(
 	revalidatePath("/registrations");
 }
 
+function selectionFormFields(formData: FormData) {
+	return {
+		name: str(formData, "name"),
+		description: str(formData, "description"),
+		price: str(formData, "price"),
+		capacity: str(formData, "capacity"),
+		leadersOnly: formData.get("leadersOnly") === "on",
+	};
+}
+
+export async function addSelectionTypeFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	const registrationId = str(formData, "registrationId");
+	try {
+		await _addSelectionType(user, {
+			registrationId,
+			...selectionFormFields(formData),
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath(`/registrations/${registrationId}`, "layout");
+	return { attempt: (prev?.attempt ?? 0) + 1 };
+}
+
+export async function updateSelectionTypeFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	try {
+		await _updateSelectionType(user, {
+			id: str(formData, "id"),
+			...selectionFormFields(formData),
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath("/registrations", "layout");
+	return { attempt: (prev?.attempt ?? 0) + 1 };
+}
+
+export async function removeSelectionTypeFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _removeSelectionType(user, { id: str(formData, "id") });
+	revalidatePath("/registrations", "layout");
+}
+
+export async function moveSelectionTypeFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _moveSelectionType(user, {
+		id: str(formData, "id"),
+		direction: str(formData, "direction"),
+	});
+	revalidatePath("/registrations", "layout");
+}
+
+export async function saveConfirmationMessageFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	try {
+		await _setConfirmationMessage(user, {
+			id,
+			message: str(formData, "message"),
+		});
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath(`/registrations/${id}`, "layout");
+	redirect(`/registrations/${id}/configuration/confirmation?saved=1`);
+}
+
+export async function changeRegistrantSelectionFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _changeRegistrantSelection(user, {
+		id: str(formData, "id"),
+		selectionTypeId: str(formData, "selectionTypeId"),
+	});
+	revalidatePath("/registrations", "layout");
+	const back = str(formData, "back");
+	if (back.startsWith("/registrations/")) redirect(back);
+}
+
+/** Selections come in as `sel:<personId>`; once-per-sign-up answers as `r:<questionId>`. */
+function readSelections(formData: FormData) {
+	const out: Record<string, string> = {};
+	const answers: Record<string, string> = {};
+	for (const [k, v] of formData.entries()) {
+		if (typeof v !== "string") continue;
+		if (k.startsWith("sel:")) out[k.slice(4)] = v;
+		else if (k.startsWith("r:")) answers[k.slice(2)] = v;
+	}
+	return { selections: out, submissionAnswers: answers };
+}
+
 /** Answers come in as fields named `a:<personId>:<questionId>`. */
 function readAnswers(formData: FormData) {
 	const answers: Record<string, Record<string, string>> = {};
@@ -1069,12 +1622,13 @@ export async function signUpFormAction(
 		.filter((v): v is string => typeof v === "string");
 	const values: Record<string, string> = {};
 	for (const [k, v] of formData.entries())
-		if (typeof v === "string" && k.startsWith("a:")) values[k] = v;
+		if (typeof v === "string" && /^(a|r|sel):/.test(k)) values[k] = v;
 	try {
 		const result = await _signUp(user, {
 			registrationId,
 			personIds,
 			answers: readAnswers(formData),
+			...readSelections(formData),
 		});
 		revalidatePath(`/registrations/${registrationId}`);
 		revalidatePath("/calendar");
@@ -1117,6 +1671,8 @@ export async function guestSignUpFormAction(
 				adult: formData.get("adult") === "on",
 			},
 			answers: readAnswers(formData),
+			selectionTypeId: str(formData, "sel:guest") || undefined,
+			submissionAnswers: readSelections(formData).submissionAnswers,
 		});
 		revalidatePath(`/registrations/${registrationId}`);
 		return { attempt: (prev?.attempt ?? 0) + 1, done };
@@ -1135,16 +1691,20 @@ export async function addRegistrantsFormAction(
 		.getAll("personIds")
 		.filter((v): v is string => typeof v === "string");
 	try {
+		const sel = str(formData, "selectionTypeId");
 		await _addRegistrants(user, {
 			registrationId,
 			personIds,
 			answers: {},
+			selections: sel
+				? Object.fromEntries(personIds.map((id) => [id, sel]))
+				: {},
 			force: formData.get("force") === "on",
 		});
 	} catch (err) {
 		return failure(err, prev);
 	}
-	revalidatePath(`/registrations/${registrationId}`);
+	revalidatePath(`/registrations/${registrationId}`, "layout");
 	return { attempt: (prev?.attempt ?? 0) + 1 };
 }
 
@@ -1165,5 +1725,7 @@ export async function confirmRegistrantFormAction(
 ): Promise<void> {
 	const user = await getCurrentUser();
 	await _confirmRegistrant(user, { id: str(formData, "id") });
-	revalidatePath("/registrations");
+	revalidatePath("/registrations", "layout");
+	const back = str(formData, "back");
+	if (back.startsWith("/registrations/")) redirect(back);
 }

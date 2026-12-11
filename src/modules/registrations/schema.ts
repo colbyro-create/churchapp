@@ -45,10 +45,12 @@ export const questionSchema = z.object({
 	/** Choices, one per line (or comma-separated). */
 	options: z.string().max(2000).default(""),
 	required: z.boolean().default(false),
+	/** attendee = each person; registration = once per sign-up. */
+	scope: z.enum(["attendee", "registration"]).default("attendee"),
 });
 
 export const updateQuestionSchema = questionSchema
-	.omit({ registrationId: true })
+	.omit({ registrationId: true, scope: true })
 	.extend({ id });
 
 export const questionIdSchema = z.object({ id });
@@ -63,10 +65,19 @@ const answers = z
 	.record(z.string(), z.record(z.string(), z.string().max(1000)))
 	.default({});
 
+/** personId → selection type id (docs/07 § 56). */
+const selections = z.record(z.string(), z.string().max(64)).default({});
+/** questionId → answer, for once-per-sign-up questions. */
+const submissionAnswers = z
+	.record(z.string(), z.string().max(1000))
+	.default({});
+
 export const signUpSchema = z.object({
 	registrationId: id,
 	personIds: z.array(id).min(1, "Pick who's coming.").max(30),
 	answers,
+	selections,
+	submissionAnswers,
 });
 
 /** Guest sign-up: the guest's details are checked by guests/schema. */
@@ -74,6 +85,9 @@ export const guestSignUpSchema = z.object({
 	registrationId: id,
 	guest: z.unknown(),
 	answers,
+	/** The guest's selection type, if the registration has them. */
+	selectionTypeId: z.string().max(64).optional(),
+	submissionAnswers,
 });
 
 export const addRegistrantsSchema = signUpSchema.extend({
@@ -92,3 +106,43 @@ export function splitOptions(text: string): string[] {
 		.map((s) => s.slice(0, 100));
 	return [...new Set(parts)].slice(0, 30);
 }
+
+// ─── Selection types (docs/07 § 56) ────────────────────────────────────────
+
+export const selectionTypeSchema = z.object({
+	registrationId: id,
+	name: z.string().trim().min(1, "Give it a name.").max(80),
+	description: optional(z.string().trim().max(500)),
+	/** Typed like "$150" or "75.50"; checked with parseCost. */
+	price: z.string().trim().max(20).default(""),
+	capacity: optional(
+		z.coerce
+			.number()
+			.int("Whole number, please.")
+			.min(1, "At least 1 spot.")
+			.max(100000),
+	),
+	leadersOnly: z.boolean().default(false),
+});
+
+export const updateSelectionTypeSchema = selectionTypeSchema
+	.omit({ registrationId: true })
+	.extend({ id });
+
+export const selectionTypeIdSchema = z.object({ id });
+
+export const moveSelectionTypeSchema = z.object({
+	id,
+	direction: z.enum(["up", "down"]),
+});
+
+export const confirmationMessageSchema = z.object({
+	id,
+	message: optional(z.string().trim().max(4000)),
+});
+
+export const changeSelectionSchema = z.object({
+	id,
+	/** Empty = Standard (only when the registration has no types). */
+	selectionTypeId: z.string().max(64).default(""),
+});

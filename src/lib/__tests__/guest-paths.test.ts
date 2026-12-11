@@ -6,6 +6,9 @@ describe("guestPathFor", () => {
 		expect(guestPathFor("/my/groups/abc123")).toBe("/join/abc123");
 		expect(guestPathFor("/my/groups/abc123/")).toBe("/join/abc123");
 		expect(guestPathFor("/my/signups/r_1")).toBe("/signup/r_1");
+		expect(guestPathFor("/my/signups/r_1/register")).toBe(
+			"/signup/r_1/register",
+		);
 	});
 
 	it("leaves everything else to the sign-in page", () => {

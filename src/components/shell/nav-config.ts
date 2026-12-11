@@ -246,7 +246,7 @@ export const PAGE_TITLES: {
 	},
 	{
 		prefix: "/registrations",
-		title: "Sign-ups",
+		title: "Registrations",
 		icon: Ticket,
 		chip: "bg-hc-coral text-hc-deep",
 	},

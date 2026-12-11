@@ -389,7 +389,7 @@ export default async function HomePage() {
 
 				{homeSignups.length ? (
 					<DashboardCard
-						title="Sign-ups"
+						title="Registrations"
 						icon={Ticket}
 						tone="coral"
 						href="/registrations"

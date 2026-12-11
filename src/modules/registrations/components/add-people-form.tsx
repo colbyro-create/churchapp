@@ -9,6 +9,8 @@ export function AddPeopleForm(p: {
 	registrationId: string;
 	people: { id: string; name: string }[];
 	hasCapacity: boolean;
+	/** Selection types to pick from (empty = none). */
+	selections?: { id: string; name: string; leadersOnly: boolean }[];
 }) {
 	const [state, action, pending] = useActionState<RegFormState, FormData>(
 		addRegistrantsFormAction,
@@ -44,6 +46,23 @@ export function AddPeopleForm(p: {
 					</li>
 				))}
 			</ul>
+			{p.selections?.length ? (
+				<label className="flex flex-col gap-1 text-sm">
+					<span className="font-medium">Selection</span>
+					<select
+						name="selectionTypeId"
+						defaultValue={p.selections[0].id}
+						className="h-10 rounded-xl border border-input bg-transparent px-3 text-sm"
+					>
+						{p.selections.map((t) => (
+							<option key={t.id} value={t.id}>
+								{t.name}
+								{t.leadersOnly ? " (leaders only)" : ""}
+							</option>
+						))}
+					</select>
+				</label>
+			) : null}
 			{p.hasCapacity ? (
 				<label className="flex items-center gap-2 text-sm">
 					<input

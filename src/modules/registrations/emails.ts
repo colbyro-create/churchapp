@@ -7,6 +7,8 @@ export type EmailEvent = {
 	location: string | null;
 	costLabel: string | null;
 	instructions: string | null;
+	/** The leader's note shown after signing up (docs/07 § 56). */
+	confirmationMessage?: string | null;
 	/** Full link to the sign-up page. */
 	link: string;
 };
@@ -20,7 +22,7 @@ function details(e: EmailEvent): string {
 	return [
 		`When: ${e.when}`,
 		e.location ? `Where: ${e.location}` : null,
-		e.costLabel ? `Cost: ${e.costLabel} (pay at the event)` : null,
+		e.costLabel ? `Cost: ${e.costLabel}` : null,
 		e.instructions ? `\n${e.instructions}` : null,
 		`\nSee or change your sign-up: ${e.link}`,
 	]
@@ -34,8 +36,10 @@ export function signupEmail(
 	e: EmailEvent,
 	confirmed: string[],
 	waitlisted: string[],
+	extra: { number?: number | null; totalLabel?: string | null } = {},
 ): { subject: string; text: string } {
 	const lines: string[] = [];
+	if (extra.number) lines.push(`Registration #${extra.number}`);
 	if (confirmed.length) {
 		lines.push(`You're signed up for ${e.name}: ${list(confirmed)}.`);
 	}
@@ -44,6 +48,12 @@ export function signupEmail(
 			`${list(waitlisted)} ${waitlisted.length === 1 ? "is" : "are"} on the waitlist. We'll email you if a spot opens.`,
 		);
 	}
+	if (extra.totalLabel) {
+		lines.push(
+			`Total: ${extra.totalLabel}. Pay at the event or the church office.`,
+		);
+	}
+	if (e.confirmationMessage) lines.push(e.confirmationMessage);
 	return {
 		subject: confirmed.length
 			? `You're signed up: ${e.name}`

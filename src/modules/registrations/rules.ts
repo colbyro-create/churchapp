@@ -35,20 +35,65 @@ export const WINDOW_MESSAGES: Record<
 	ended: "Sign-ups have ended.",
 };
 
+/**
+ * Key for people with no selection type (a registration without selection
+ * types has one implicit "Standard" spot kind; docs/07 § 56).
+ */
+export const STANDARD = "";
+
+/** Per selection type: its own limit and how many are confirmed in it. */
+export type SelectionLoad = Record<
+	string,
+	{ capacity: number | null; confirmed: number }
+>;
+
 export type Capacity = {
 	capacity: number | null;
 	confirmed: number;
 	waitlistEnabled: boolean;
-	/** Anyone already waiting? Newcomers don't jump the line. */
+	/**
+	 * Anyone already waiting for a spot this group wants? Newcomers don't
+	 * jump the line.
+	 */
 	waiting: boolean;
+	selections?: SelectionLoad;
 };
 
 export type Placement = "confirmed" | "waitlisted" | "full";
 
-/** Where a new group of `size` people lands. */
-export function placeGroup(c: Capacity, size: number): Placement {
-	if (c.capacity === null) return "confirmed";
-	const fits = c.confirmed + size <= c.capacity;
+/** How many people a group needs of each selection type. */
+export type Need = Record<string, number>;
+
+function fitsSelections(
+	selections: SelectionLoad | undefined,
+	need: Need | undefined,
+	left?: Map<string, number>,
+): boolean {
+	if (!need) return true;
+	return Object.entries(need).every(([k, n]) => {
+		if (left) return (left.get(k) ?? Number.POSITIVE_INFINITY) >= n;
+		const s = selections?.[k];
+		return !s || s.capacity === null || s.confirmed + n <= s.capacity;
+	});
+}
+
+function limitedFor(c: Capacity, need?: Need): boolean {
+	if (c.capacity !== null) return true;
+	if (!need || !c.selections) return false;
+	return Object.keys(need).some(
+		(k) => (c.selections?.[k]?.capacity ?? null) !== null,
+	);
+}
+
+/**
+ * Where a new group of `size` people lands. Both the registration's limit
+ * and each picked selection type's limit must have room.
+ */
+export function placeGroup(c: Capacity, size: number, need?: Need): Placement {
+	if (!limitedFor(c, need)) return "confirmed";
+	const fits =
+		(c.capacity === null || c.confirmed + size <= c.capacity) &&
+		fitsSelections(c.selections, need);
 	if (fits && !c.waiting) return "confirmed";
 	return c.waitlistEnabled ? "waitlisted" : "full";
 }
@@ -57,7 +102,24 @@ export function spotsLeft(capacity: number | null, confirmed: number) {
 	return capacity === null ? null : Math.max(0, capacity - confirmed);
 }
 
-export type WaitingGroup = { groupId: string; size: number; queuedAt: Date };
+/** Spots left for one selection type, counting the registration's limit too. */
+export function selectionSpotsLeft(
+	overall: { capacity: number | null; confirmed: number },
+	sel: { capacity: number | null; confirmed: number },
+): number | null {
+	const a = spotsLeft(overall.capacity, overall.confirmed);
+	const b = spotsLeft(sel.capacity, sel.confirmed);
+	if (a === null) return b;
+	if (b === null) return a;
+	return Math.min(a, b);
+}
+
+export type WaitingGroup = {
+	groupId: string;
+	size: number;
+	queuedAt: Date;
+	need?: Need;
+};
 
 function inLine(waiting: WaitingGroup[]): WaitingGroup[] {
 	return [...waiting].sort(
@@ -69,22 +131,32 @@ function inLine(waiting: WaitingGroup[]): WaitingGroup[] {
 
 /**
  * Groups to move off the waitlist, in line order: each next group that fits
- * the open spots (a big family waits while smaller ones behind fit).
+ * the open spots (a big family waits while smaller ones behind fit). With
+ * selection types, the group's own types need room too.
  */
 export function promotable(
 	capacity: number | null,
 	confirmed: number,
 	waiting: WaitingGroup[],
+	selections?: SelectionLoad,
 ): string[] {
 	const line = inLine(waiting);
-	if (capacity === null) return line.map((g) => g.groupId);
-	let free = capacity - confirmed;
+	let free =
+		capacity === null ? Number.POSITIVE_INFINITY : capacity - confirmed;
+	const left = new Map(
+		Object.entries(selections ?? {}).map(([k, s]) => [
+			k,
+			s.capacity === null ? Number.POSITIVE_INFINITY : s.capacity - s.confirmed,
+		]),
+	);
 	const out: string[] = [];
 	for (const g of line) {
-		if (free <= 0) break;
-		if (g.size <= free) {
-			out.push(g.groupId);
-			free -= g.size;
+		if (g.size > free) continue;
+		if (!fitsSelections(undefined, g.need, left)) continue;
+		out.push(g.groupId);
+		free -= g.size;
+		for (const [k, n] of Object.entries(g.need ?? {})) {
+			if (left.has(k)) left.set(k, (left.get(k) ?? 0) - n);
 		}
 	}
 	return out;
@@ -169,4 +241,78 @@ export function parseCost(text: string): number | null | "invalid" {
 	if (!/^\d+(\.\d{1,2})?$/.test(t)) return "invalid";
 	const cents = Math.round(Number(t) * 100);
 	return cents === 0 ? null : cents;
+}
+
+// ─── Selection types (docs/07 § 56) ────────────────────────────────────────
+
+export type SelectionChoice = {
+	id: string;
+	name: string;
+	priceCents: number | null;
+	leadersOnly: boolean;
+};
+
+/**
+ * Which selection type each person takes. Without selection types everyone
+ * is "Standard" (null). Members must pick one that's open to them; a leader
+ * who doesn't pick gets the first one.
+ */
+export function resolveSelections(
+	types: SelectionChoice[],
+	personIds: string[],
+	picks: Record<string, string | undefined>,
+	opts: { byLeader: boolean },
+):
+	| { ok: true; byPerson: Record<string, string | null> }
+	| { ok: false; error: string } {
+	const byPerson: Record<string, string | null> = {};
+	if (!types.length) {
+		for (const id of personIds) byPerson[id] = null;
+		return { ok: true, byPerson };
+	}
+	const allowed = types.filter((t) => opts.byLeader || !t.leadersOnly);
+	for (const id of personIds) {
+		const pick = picks[id];
+		if (!pick) {
+			if (opts.byLeader && allowed.length) {
+				byPerson[id] = allowed[0].id;
+				continue;
+			}
+			return { ok: false, error: "Pick a selection for everyone." };
+		}
+		if (!allowed.some((t) => t.id === pick)) {
+			return { ok: false, error: "That selection isn't available." };
+		}
+		byPerson[id] = pick;
+	}
+	return { ok: true, byPerson };
+}
+
+/** Each picked type's price, or the registration's own price without types. */
+export function priceFor(
+	types: SelectionChoice[],
+	selectionId: string | null,
+	fallbackCents: number | null,
+): number | null {
+	if (selectionId === null) return fallbackCents;
+	return types.find((t) => t.id === selectionId)?.priceCents ?? null;
+}
+
+/** People needed per selection type ("" = Standard). */
+export function needOf(selectionIds: (string | null)[]): Need {
+	const need: Need = {};
+	for (const id of selectionIds) {
+		const k = id ?? STANDARD;
+		need[k] = (need[k] ?? 0) + 1;
+	}
+	return need;
+}
+
+export function totalCents(prices: (number | null)[]): number {
+	return prices.reduce<number>((a, b) => a + (b ?? 0), 0);
+}
+
+/** "#1042". */
+export function submissionLabel(n: number | null | undefined): string {
+	return n ? `#${n}` : "—";
 }

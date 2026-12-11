@@ -9,10 +9,16 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
-import { getPublicEvent, type PublicEvent } from "@/modules/sharing/public";
+import {
+	getPublicEvent,
+	type PublicEvent,
+	publicEventWhere,
+} from "@/modules/sharing/public";
 import { type FamilyMember, familyFor } from "./family";
 import {
 	type Question,
+	STANDARD,
+	selectionSpotsLeft,
 	signupWindow,
 	spotsLeft,
 	type WaitingGroup,
@@ -102,12 +108,103 @@ async function lineFor(registrationId: string) {
 	return waitlistPositions([...groups.values()]);
 }
 
+// ─── Selections (docs/07 § 56) ─────────────────────────────────────────────
+
+/** A kind of spot to pick. `id` "" = the implicit one (no selection types). */
+export type SelectionOption = {
+	id: string;
+	name: string;
+	description: string | null;
+	priceCents: number | null;
+	capacity: number | null;
+	confirmed: number;
+	/** Counting the registration's own limit too. Null = no limit. */
+	spotsLeft: number | null;
+	leadersOnly: boolean;
+};
+
+const questionSelect = {
+	id: true,
+	label: true,
+	kind: true,
+	options: true,
+	required: true,
+	scope: true,
+} as const;
+
+export type ScopedQuestion = Question & { scope: "attendee" | "registration" };
+
+async function confirmedBySelection(
+	registrationId: string,
+): Promise<Map<string, number>> {
+	const rows = await db.registrant.groupBy({
+		by: ["selectionTypeId"],
+		where: { registrationId, status: "confirmed" },
+		_count: { _all: true },
+	});
+	return new Map(
+		rows.map((r) => [r.selectionTypeId ?? STANDARD, r._count._all]),
+	);
+}
+
+/**
+ * The spot kinds for a registration. Without selection types there's one
+ * implicit option (id "") priced at the registration's cost. Leaders-only
+ * types are left out unless `withLeadersOnly`.
+ */
+export async function selectionOptions(
+	r: { id: string; capacity: number | null; costCents: number | null },
+	confirmed: number,
+	opts: { withLeadersOnly?: boolean } = {},
+): Promise<SelectionOption[]> {
+	const types = await db.registrationSelectionType.findMany({
+		where: { registrationId: r.id, isActive: true },
+		orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+	});
+	const overall = { capacity: r.capacity, confirmed };
+	if (!types.length) {
+		return [
+			{
+				id: STANDARD,
+				name: "Attendees",
+				description: null,
+				priceCents: r.costCents,
+				capacity: null,
+				confirmed,
+				spotsLeft: spotsLeft(r.capacity, confirmed),
+				leadersOnly: false,
+			},
+		];
+	}
+	const by = await confirmedBySelection(r.id);
+	return types
+		.filter((t) => opts.withLeadersOnly || !t.leadersOnly)
+		.map((t) => {
+			const n = by.get(t.id) ?? 0;
+			return {
+				id: t.id,
+				name: t.name,
+				description: t.description,
+				priceCents: t.priceCents,
+				capacity: t.capacity,
+				confirmed: n,
+				spotsLeft: selectionSpotsLeft(overall, {
+					capacity: t.capacity,
+					confirmed: n,
+				}),
+				leadersOnly: t.leadersOnly,
+			};
+		});
+}
+
 // ─── Sign-up page ──────────────────────────────────────────────────────────
 
 export type MySignup = {
 	registrantId: string;
 	personId: string;
 	name: string;
+	/** Selection type name, or null without types. */
+	selection: string | null;
 	status: "confirmed" | "waitlisted";
 	/** Place in line when waitlisted. */
 	position: number | null;
@@ -140,7 +237,14 @@ export type SignupPage = {
 	closesAt: Date | null;
 	isClosed: boolean;
 	window: WindowState;
+	/** Asked for each person. */
 	questions: Question[];
+	/** Asked once per sign-up (docs/07 § 56). */
+	registrationQuestions: Question[];
+	selections: SelectionOption[];
+	confirmationMessage: string | null;
+	/** Who's filling it in. */
+	contact: { name: string; email: string | null } | null;
 	/** People this user may sign up (self + household they're a grown-up in). */
 	family: FamilyMember[];
 	/** Of those, who's already in. */
@@ -163,13 +267,7 @@ export async function getSignupPage(
 			questions: {
 				where: { isActive: true },
 				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-				select: {
-					id: true,
-					label: true,
-					kind: true,
-					options: true,
-					required: true,
-				},
+				select: questionSelect,
 			},
 		},
 	});
@@ -188,9 +286,26 @@ export async function getSignupPage(
 					personId: { in: family.map((m) => m.id) },
 					status: { in: ["confirmed", "waitlisted"] },
 				},
-				select: { id: true, personId: true, status: true, groupId: true },
+				select: {
+					id: true,
+					personId: true,
+					status: true,
+					groupId: true,
+					selectionType: { select: { name: true } },
+				},
 			})
 		: [];
+	const me = user.personId
+		? await db.person.findUnique({
+				where: { id: user.personId },
+				select: {
+					firstName: true,
+					nickname: true,
+					lastName: true,
+					email: true,
+				},
+			})
+		: null;
 	const line = rows.some((x) => x.status === "waitlisted")
 		? await lineFor(r.id)
 		: new Map<string, number>();
@@ -222,12 +337,21 @@ export async function getSignupPage(
 		closesAt: r.closesAt,
 		isClosed: r.isClosed,
 		window: windowOf(r, r.event, now),
-		questions: r.questions,
+		questions: r.questions.filter((q) => q.scope === "attendee"),
+		registrationQuestions: r.questions.filter(
+			(q) => q.scope === "registration",
+		),
+		selections: await selectionOptions(r, c.confirmed),
+		confirmationMessage: r.confirmationMessage,
+		contact: me
+			? { name: personName(me), email: me.email ?? user.email ?? null }
+			: null,
 		family,
 		mine: rows.map((x) => ({
 			registrantId: x.id,
 			personId: x.personId,
 			name: names.get(x.personId) ?? "",
+			selection: x.selectionType?.name ?? null,
 			status: x.status as "confirmed" | "waitlisted",
 			position:
 				x.status === "waitlisted" ? (line.get(x.groupId) ?? null) : null,
@@ -286,6 +410,9 @@ export type GuestSignupPage = {
 	instructions: string | null;
 	window: WindowState;
 	questions: Question[];
+	registrationQuestions: Question[];
+	selections: SelectionOption[];
+	confirmationMessage: string | null;
 };
 
 export async function getGuestSignupPage(
@@ -299,13 +426,7 @@ export async function getGuestSignupPage(
 			questions: {
 				where: { isActive: true },
 				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-				select: {
-					id: true,
-					label: true,
-					kind: true,
-					options: true,
-					required: true,
-				},
+				select: questionSelect,
 			},
 		},
 	});
@@ -324,7 +445,12 @@ export async function getGuestSignupPage(
 		costCents: r.costCents,
 		instructions: r.instructions,
 		window: windowOf(r, r.event, now),
-		questions: r.questions,
+		questions: r.questions.filter((q) => q.scope === "attendee"),
+		registrationQuestions: r.questions.filter(
+			(q) => q.scope === "registration",
+		),
+		selections: await selectionOptions(r, c.confirmed),
+		confirmationMessage: r.confirmationMessage,
 	};
 }
 
@@ -346,6 +472,10 @@ export type RegistrationRow = {
 	window: WindowState;
 	/** How many of this user's family are in. */
 	mineCount: number;
+	/** Shown on the public site (docs/07 § 32). */
+	isPublic: boolean;
+	/** Latest sign-up. */
+	lastSignupAt: Date | null;
 };
 
 /**
@@ -406,6 +536,30 @@ export async function listRegistrations(
 			})
 		: [];
 	const mineBy = new Map(mine.map((m) => [m.registrationId, m._count._all]));
+	const ids = regs.map((r) => r.id);
+	const publicIds = new Set(
+		(
+			await db.event.findMany({
+				where: {
+					AND: [
+						{ id: { in: regs.map((r) => r.event.id) } },
+						await publicEventWhere(),
+					],
+				},
+				select: { id: true },
+			})
+		).map((e) => e.id),
+	);
+	const latest = leader
+		? await db.registrant.groupBy({
+				by: ["registrationId"],
+				where: { registrationId: { in: ids } },
+				_max: { createdAt: true },
+			})
+		: [];
+	const latestBy = new Map(
+		latest.map((l) => [l.registrationId, l._max.createdAt]),
+	);
 	return regs
 		.map((r) => {
 			const c = counts.get(r.id) ?? { confirmed: 0, waitlisted: 0 };
@@ -422,6 +576,8 @@ export async function listRegistrations(
 				spotsLeft: spotsLeft(r.capacity, c.confirmed),
 				window: windowOf(r, r.event, now),
 				mineCount: mineBy.get(r.id) ?? 0,
+				isPublic: publicIds.has(r.event.id),
+				lastSignupAt: latestBy.get(r.id) ?? null,
 			};
 		})
 		.filter((r) => leader || r.window.open || r.mineCount > 0);
@@ -434,6 +590,15 @@ export type RosterRow = {
 	personId: string | null;
 	/** Hidden for children unless the viewer may see them. */
 	name: string;
+	firstName: string;
+	lastName: string;
+	/** Sign-up (#1042) they came in on. */
+	submissionId: string | null;
+	submissionNumber: number | null;
+	selectionTypeId: string | null;
+	/** "Standard" without selection types. */
+	selection: string;
+	priceCents: number | null;
 	hidden: boolean;
 	isChild: boolean;
 	status: "confirmed" | "waitlisted" | "cancelled";
@@ -456,6 +621,9 @@ export type Roster = {
 	questions: Question[];
 	showAnswers: boolean;
 	rows: RosterRow[];
+	cancelled: number;
+	/** Every type, leaders-only ones too, for changing someone's selection. */
+	selections: SelectionOption[];
 };
 
 export async function getRoster(
@@ -469,9 +637,10 @@ export async function getRoster(
 		select: {
 			id: true,
 			capacity: true,
+			costCents: true,
 			event: { select: { id: true, name: true, startsAt: true } },
 			questions: {
-				where: { isActive: true },
+				where: { isActive: true, scope: "attendee" },
 				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
 				select: {
 					id: true,
@@ -495,6 +664,10 @@ export async function getRoster(
 			status: true,
 			groupId: true,
 			createdAt: true,
+			selectionTypeId: true,
+			priceCents: true,
+			selectionType: { select: { name: true } },
+			submission: { select: { id: true, number: true } },
 			person: {
 				select: {
 					firstName: true,
@@ -524,6 +697,13 @@ export async function getRoster(
 			id: x.id,
 			personId: hidden ? null : x.personId,
 			name: hidden ? "Child (hidden)" : personName(x.person),
+			firstName: hidden ? "Child" : x.person.nickname || x.person.firstName,
+			lastName: hidden ? "(hidden)" : x.person.lastName,
+			submissionId: x.submission?.id ?? null,
+			submissionNumber: x.submission?.number ?? null,
+			selectionTypeId: x.selectionTypeId,
+			selection: x.selectionType?.name ?? "Standard",
+			priceCents: x.priceCents,
 			hidden,
 			isChild,
 			status: x.status,
@@ -564,6 +744,214 @@ export async function getRoster(
 		questions: r.questions,
 		showAnswers,
 		rows: out,
+		cancelled: out.filter((x) => x.status === "cancelled").length,
+		selections: await selectionOptions(
+			r,
+			out.filter((x) => x.status === "confirmed").length,
+			{ withLeadersOnly: true },
+		),
+	};
+}
+
+// ─── Leader pages (docs/07 § 56) ───────────────────────────────────────────
+
+export type RegistrationHeader = {
+	id: string;
+	eventId: string;
+	eventName: string;
+	startsAt: Date;
+	endsAt: Date | null;
+	allDay: boolean;
+	isPublic: boolean;
+	isClosed: boolean;
+	window: WindowState;
+	imageKey: string | null;
+};
+
+/** Title bar on every leader registration page. */
+export async function getRegistrationHeader(
+	user: AppUser,
+	id: string,
+	now = new Date(),
+): Promise<RegistrationHeader | null> {
+	requirePermission(user, "registration.view");
+	const r = await db.registration.findFirst({
+		where: { id, deletedAt: null, event: { deletedAt: null } },
+		select: {
+			id: true,
+			isClosed: true,
+			opensAt: true,
+			closesAt: true,
+			event: {
+				select: {
+					id: true,
+					name: true,
+					startsAt: true,
+					endsAt: true,
+					allDay: true,
+					approvalStatus: true,
+					imageKey: true,
+				},
+			},
+		},
+	});
+	if (!r) return null;
+	const isPublic = Boolean(
+		await db.event.findFirst({
+			where: { AND: [{ id: r.event.id }, await publicEventWhere()] },
+			select: { id: true },
+		}),
+	);
+	return {
+		id: r.id,
+		eventId: r.event.id,
+		eventName: r.event.name,
+		startsAt: r.event.startsAt,
+		endsAt: r.event.endsAt,
+		allDay: r.event.allDay,
+		isPublic,
+		isClosed: r.isClosed,
+		window: windowOf(r, r.event, now),
+		imageKey: r.event.imageKey,
+	};
+}
+
+export type SubmissionDetail = {
+	id: string;
+	number: number;
+	registrationId: string;
+	createdAt: Date;
+	contact: {
+		personId: string | null;
+		name: string;
+		email: string | null;
+	} | null;
+	signedUpBy: string;
+	totalCents: number;
+	registrationAnswers: { label: string; value: string }[];
+	people: (RosterRow & { answers: Record<string, string> })[];
+};
+
+/** One sign-up (#1042): contact, its answers and its people. */
+export async function getSubmission(
+	user: AppUser,
+	registrationId: string,
+	submissionId: string,
+	now = new Date(),
+): Promise<{ s: SubmissionDetail; roster: Roster } | null> {
+	requirePermission(user, "registration.view");
+	const sub = await db.registrationSubmission.findFirst({
+		where: { id: submissionId, registrationId },
+		select: {
+			id: true,
+			number: true,
+			createdAt: true,
+			contactPerson: {
+				select: {
+					id: true,
+					firstName: true,
+					nickname: true,
+					lastName: true,
+					email: true,
+					birthdate: true,
+				},
+			},
+			signedUpBy: {
+				select: {
+					email: true,
+					person: {
+						select: { firstName: true, nickname: true, lastName: true },
+					},
+				},
+			},
+			answers: {
+				select: {
+					value: true,
+					question: { select: { label: true, sortOrder: true } },
+				},
+			},
+		},
+	});
+	if (!sub) return null;
+	const roster = await getRoster(user, registrationId, now);
+	if (!roster) return null;
+	const people = roster.rows.filter((x) => x.submissionId === sub.id);
+	const showAnswers = can(user, "registration.edit");
+	const seeMinors = can(user, "people.read_minors");
+	const c = sub.contactPerson;
+	const contactHidden = c
+		? isProtectedMinor(c.birthdate, now) && !seeMinors
+		: false;
+	return {
+		roster,
+		s: {
+			id: sub.id,
+			number: sub.number,
+			registrationId,
+			createdAt: sub.createdAt,
+			contact: c
+				? contactHidden
+					? { personId: null, name: "Child (hidden)", email: null }
+					: { personId: c.id, name: personName(c), email: c.email }
+				: null,
+			signedUpBy: !sub.signedUpBy
+				? "a guest (no account)"
+				: sub.signedUpBy.person
+					? personName(sub.signedUpBy.person)
+					: sub.signedUpBy.email,
+			totalCents: people
+				.filter((x) => x.status !== "cancelled")
+				.reduce((a, x) => a + (x.priceCents ?? 0), 0),
+			registrationAnswers: showAnswers
+				? [...sub.answers]
+						.sort((a, b) => a.question.sortOrder - b.question.sortOrder)
+						.map((a) => ({ label: a.question.label, value: a.value }))
+				: [],
+			people,
+		},
+	};
+}
+
+/** Everything the Configuration pages edit (registration.manage). */
+export async function getRegistrationConfig(user: AppUser, id: string) {
+	requirePermission(user, "registration.manage");
+	const r = await db.registration.findFirst({
+		where: { id, deletedAt: null, event: { deletedAt: null } },
+		include: {
+			event: {
+				select: {
+					id: true,
+					name: true,
+					startsAt: true,
+					endsAt: true,
+					allDay: true,
+					location: true,
+					description: true,
+					approvalStatus: true,
+					imageKey: true,
+					calendar: { select: { name: true } },
+				},
+			},
+			questions: {
+				where: { isActive: true },
+				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+			},
+		},
+	});
+	if (!r) return null;
+	const c = (await countsFor([r.id])).get(r.id) ?? {
+		confirmed: 0,
+		waitlisted: 0,
+	};
+	const types = await db.registrationSelectionType.count({
+		where: { registrationId: r.id, isActive: true },
+	});
+	return {
+		...r,
+		hasSelectionTypes: types > 0,
+		selections: types
+			? await selectionOptions(r, c.confirmed, { withLeadersOnly: true })
+			: [],
 	};
 }
 

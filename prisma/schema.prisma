@@ -88,6 +88,13 @@ enum QuestionKind {
   yesno
 }
 
+/// attendee: asked for each person; registration: asked once per sign-up
+/// (docs/07 § 56).
+enum QuestionScope {
+  attendee
+  registration
+}
+
 enum EventApproval {
   pending
   approved
@@ -175,6 +182,7 @@ model User {
   approvedEvents          Event[]                    @relation("EventApprover")
   registrationsMade       Registration[]             @relation("RegistrationCreator")
   signupsMade             Registrant[]               @relation("RegistrantSigner")
+  submissionsMade         RegistrationSubmission[]   @relation("SubmissionSigner")
   createdServicePlans     ServicePlan[]              @relation("ServicePlanCreator")
   uploadedAttachments     SongAttachment[]
   auditEntries            AuditLog[]
@@ -259,6 +267,7 @@ model Person {
   primaryInHouseholds    Household[]                @relation("HouseholdPrimary")
   servicePlanAssignments ServicePlanAssignment[]
   registrations          Registrant[]
+  registrationsContact   RegistrationSubmission[]
   groupMemberships       GroupMember[]
   groupEventRsvps        GroupEventRsvp[]
   groupAttendance        GroupEventAttendance[]
@@ -930,49 +939,55 @@ model EventResource {
 /// Sign-ups for one event (docs/07 § 31). One per calendar event; for a
 /// repeating event, each date can have its own.
 model Registration {
-  id              String           @id @default(cuid())
-  eventId         String           @unique @map("event_id")
+  id                  String           @id @default(cuid())
+  eventId             String           @unique @map("event_id")
   /// Spots, counted in people. Null = no limit.
-  capacity        Int?
-  waitlistEnabled Boolean          @default(true) @map("waitlist_enabled")
-  opensAt         DateTime?        @map("opens_at")
-  closesAt        DateTime?        @map("closes_at")
+  capacity            Int?
+  waitlistEnabled     Boolean          @default(true) @map("waitlist_enabled")
+  opensAt             DateTime?        @map("opens_at")
+  closesAt            DateTime?        @map("closes_at")
   /// person: one person per sign-up; family: sign up household members together.
-  mode            RegistrationMode @default(person)
+  mode                RegistrationMode @default(person)
   /// Shown only — no payments are taken (docs/07).
-  costCents       Int?             @map("cost_cents")
+  costCents           Int?             @map("cost_cents")
   /// Shown on the sign-up page, e.g. what to bring.
-  instructions    String?
+  instructions        String?
   /// Manually closed by a leader, whatever the dates say.
-  isClosed        Boolean          @default(false) @map("is_closed")
-  createdByUserId String           @map("created_by_user_id")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
-  deletedAt       DateTime?        @map("deleted_at")
+  isClosed            Boolean          @default(false) @map("is_closed")
+  /// Shown after signing up and in the confirmation email (docs/07 § 56).
+  confirmationMessage String?          @map("confirmation_message")
+  createdByUserId     String           @map("created_by_user_id")
+  createdAt           DateTime         @default(now()) @map("created_at")
+  updatedAt           DateTime         @updatedAt @map("updated_at")
+  deletedAt           DateTime?        @map("deleted_at")
 
-  event       Event                  @relation(fields: [eventId], references: [id])
-  createdBy   User                   @relation("RegistrationCreator", fields: [createdByUserId], references: [id])
-  questions   RegistrationQuestion[]
-  registrants Registrant[]
+  event          Event                       @relation(fields: [eventId], references: [id])
+  createdBy      User                        @relation("RegistrationCreator", fields: [createdByUserId], references: [id])
+  questions      RegistrationQuestion[]
+  registrants    Registrant[]
+  selectionTypes RegistrationSelectionType[]
+  submissions    RegistrationSubmission[]
 
   @@index([deletedAt])
   @@map("registrations")
 }
 
 model RegistrationQuestion {
-  id             String       @id @default(cuid())
-  registrationId String       @map("registration_id")
+  id             String        @id @default(cuid())
+  registrationId String        @map("registration_id")
   label          String
-  kind           QuestionKind @default(text)
+  kind           QuestionKind  @default(text)
   /// Choices for kind = choice.
-  options        String[]     @default([])
-  required       Boolean      @default(false)
-  sortOrder      Int          @default(0) @map("sort_order")
-  isActive       Boolean      @default(true) @map("is_active")
-  createdAt      DateTime     @default(now()) @map("created_at")
+  options        String[]      @default([])
+  required       Boolean       @default(false)
+  scope          QuestionScope @default(attendee)
+  sortOrder      Int           @default(0) @map("sort_order")
+  isActive       Boolean       @default(true) @map("is_active")
+  createdAt      DateTime      @default(now()) @map("created_at")
 
-  registration Registration         @relation(fields: [registrationId], references: [id])
-  answers      RegistrationAnswer[]
+  registration      Registration                   @relation(fields: [registrationId], references: [id])
+  answers           RegistrationAnswer[]
+  submissionAnswers RegistrationSubmissionAnswer[]
 
   @@index([registrationId, sortOrder])
   @@map("registration_questions")
@@ -991,20 +1006,92 @@ model Registrant {
   queuedAt         DateTime?        @map("queued_at")
   /// Null for a guest sign-up (no account; docs/07 § 55).
   signedUpByUserId String?          @map("signed_up_by_user_id")
+  /// Which kind of spot (Student, Leader…). Null = the registration has no
+  /// selection types ("Standard"; docs/07 § 56).
+  selectionTypeId  String?          @map("selection_type_id")
+  /// The sign-up they came in on (people signed up together share one).
+  submissionId     String?          @map("submission_id")
+  /// Price when they signed up, in cents (null = free).
+  priceCents       Int?             @map("price_cents")
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
   cancelledAt      DateTime?        @map("cancelled_at")
 
-  registration Registration         @relation(fields: [registrationId], references: [id])
-  person       Person               @relation(fields: [personId], references: [id])
-  signedUpBy   User?                @relation("RegistrantSigner", fields: [signedUpByUserId], references: [id])
-  answers      RegistrationAnswer[]
+  registration  Registration               @relation(fields: [registrationId], references: [id])
+  person        Person                     @relation(fields: [personId], references: [id])
+  signedUpBy    User?                      @relation("RegistrantSigner", fields: [signedUpByUserId], references: [id])
+  selectionType RegistrationSelectionType? @relation(fields: [selectionTypeId], references: [id], onDelete: SetNull)
+  submission    RegistrationSubmission?    @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  answers       RegistrationAnswer[]
 
   @@unique([registrationId, personId])
   @@index([registrationId, status, queuedAt])
   @@index([personId])
   @@index([groupId])
+  @@index([submissionId])
   @@map("registrants")
+}
+
+/// A kind of spot people pick when they sign up (docs/07 § 56): e.g.
+/// "Student $150" and "Leader $75" for camp. Each can have its own limit.
+model RegistrationSelectionType {
+  id             String   @id @default(cuid())
+  registrationId String   @map("registration_id")
+  name           String
+  description    String?
+  /// Cents; null = free.
+  priceCents     Int?     @map("price_cents")
+  /// People; null = no limit of its own (the registration's limit still applies).
+  capacity       Int?
+  /// Only leaders can sign people up for it (e.g. staff comps).
+  leadersOnly    Boolean  @default(false) @map("leaders_only")
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  registration Registration @relation(fields: [registrationId], references: [id])
+  registrants  Registrant[]
+
+  @@index([registrationId, sortOrder])
+  @@map("registration_selection_types")
+}
+
+/// One sign-up form sent in (docs/07 § 56): who registered, a short number
+/// (#1001…), the once-per-sign-up answers, and the people on it.
+model RegistrationSubmission {
+  id               String   @id @default(cuid())
+  number           Int      @unique @default(autoincrement())
+  registrationId   String   @map("registration_id")
+  /// The person who filled it in (the contact). Null if their record is gone.
+  contactPersonId  String?  @map("contact_person_id")
+  /// Null for a guest (no account).
+  signedUpByUserId String?  @map("signed_up_by_user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  registration  Registration                   @relation(fields: [registrationId], references: [id])
+  contactPerson Person?                        @relation(fields: [contactPersonId], references: [id], onDelete: SetNull)
+  signedUpBy    User?                          @relation("SubmissionSigner", fields: [signedUpByUserId], references: [id], onDelete: SetNull)
+  registrants   Registrant[]
+  answers       RegistrationSubmissionAnswer[]
+
+  @@index([registrationId, createdAt])
+  @@index([contactPersonId])
+  @@map("registration_submissions")
+}
+
+/// Answer to a once-per-sign-up question.
+model RegistrationSubmissionAnswer {
+  submissionId String   @map("submission_id")
+  questionId   String   @map("question_id")
+  value        String
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  submission RegistrationSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  question   RegistrationQuestion   @relation(fields: [questionId], references: [id])
+
+  @@id([submissionId, questionId])
+  @@map("registration_submission_answers")
 }
 
 model RegistrationAnswer {

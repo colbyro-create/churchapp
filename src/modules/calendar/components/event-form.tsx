@@ -66,6 +66,8 @@ export function EventForm(p: {
 	canApprove?: boolean;
 	/** Can turn on sign-ups (registration.manage) — new events only. */
 	canTakeSignups?: boolean;
+	/** Tick "Take sign-ups" to start with (New registration, docs/07 § 56). */
+	takeSignups?: boolean;
 	cancelHref: string;
 }) {
 	const [state, action, pending] = useActionState<EventFormState, FormData>(
@@ -97,6 +99,7 @@ export function EventForm(p: {
 			resources={p.resources ?? []}
 			canApprove={p.canApprove ?? false}
 			canTakeSignups={p.canTakeSignups ?? false}
+			takeSignups={p.takeSignups ?? false}
 			cancelHref={p.cancelHref}
 		/>
 	);
@@ -111,6 +114,7 @@ function Fields(p: {
 	resources: FormResource[];
 	canApprove: boolean;
 	canTakeSignups: boolean;
+	takeSignups: boolean;
 	cancelHref: string;
 }) {
 	const { v, state } = p;
@@ -520,7 +524,9 @@ function Fields(p: {
 					<input
 						type="checkbox"
 						name="takeSignups"
-						defaultChecked={state.values?.takeSignups === "on"}
+						defaultChecked={
+							state.values ? state.values.takeSignups === "on" : p.takeSignups
+						}
 						className="mt-0.5 size-5 accent-[var(--color-hc-teal)]"
 					/>
 					<span className="flex flex-col gap-0.5">

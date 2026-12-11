@@ -93,6 +93,11 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Sign-ups they filled in as the contact (docs/07 § 56).
+	await tx.registrationSubmission.updateMany({
+		where: { contactPersonId: from },
+		data: { contactPersonId: to },
+	});
 	// Serve-team positions: keep one row per position.
 	const kept = new Set(
 		(

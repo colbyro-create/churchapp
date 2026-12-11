@@ -357,7 +357,7 @@ describe("spots and the waitlist", () => {
 			answers: {},
 		});
 		// Person mode: Mike takes the last spot, Sarah waits.
-		expect(res).toEqual({
+		expect(res).toMatchObject({
 			confirmed: ["Mike Thompson"],
 			waitlisted: ["Sarah Thompson"],
 		});

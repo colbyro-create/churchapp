@@ -970,3 +970,49 @@ The pastor asked that signed-in people never retype their details, that signed-o
 - **Members-app group page for non-members:** picture, type, title, meeting time, place name, description, and the Join / Ask to join button. Nothing else: no members, leaders, contact email, address, online link, events, chat, resources, tags or settings. Members and leaders see the full page as before; manage tools appear only for the group's own leaders. Staff who aren't in the group get a "manage this group in the leader app" link instead.
 - **Schema:** migration `20270108000000_guest_signups` (additive: `people.created_via`; `registrants.signed_up_by_user_id` made optional, FK now `ON DELETE SET NULL`). No new permissions; guest actions check the event/group is public instead.
 - **Code:** `src/modules/guests/` (schema, rules, `record.ts` `guestPersonId`, `GuestFields`, `GuestChoice`); `_guestSignUp` in `registrations/actions.ts`; `_guestJoinGroup` + `getPublicGroup` in `groups/`; pages `src/app/(public)/signup/[id]` and `join/[id]`; `src/lib/auth/signed-in.ts` (routing only, never authorization).
+
+## 56. Registrations, part 1: selection types and a cleaner sign-up (Dec 11, 2026)
+
+The pastor asked for congregation sign-ups to feel as clean as Church Center's, and for the leader side to follow Planning Center Registrations' layout and features, using our brand. Payments are **tracked by hand** (no card processor). This is part 1 of 3:
+
+1. **Part 1 (this):** selection types, the members flow, the leader layout.
+2. **Part 2:** payments recorded by hand, add-ons, discounts, scholarships.
+3. **Part 3:** assignments, reminders, automations, forms, check-ins, CSV export / email all.
+
+Tabs and menu items for parts 2–3 show as "Soon".
+
+- **Selection types** (`registration_selection_types`): what someone registers as, e.g. *Student* and *Leader* for camp. Each has a name, an optional description, a price (typed like `$150`; blank = free) and an optional spot limit. **Leaders only** types are hidden from the sign-up page; staff put people in them (e.g. free leader spots).
+  - With no types, everyone registers as one kind ("Standard") and the old single cost applies.
+  - Each type's limit is checked as well as the overall limit. Each type has its own waitlist order, and when a spot opens the next person who fits moves up (`rules.ts` `placeGroup` / `promotable`).
+  - Each attendee's price is **saved when they register** (`registrants.price_cents`), so changing a price later doesn't change what people owe. Leaders with edit can change someone's type (they're re-priced).
+  - Removing a type hides it; people already in it keep it.
+- **A registration** (`registration_submissions`) is one sign-up of one or more people. It is numbered from **#1001**, has a contact person (the signer, or the guest), and holds the answers to **registration questions**.
+  - **Attendee questions** are asked about each person; **registration questions** are asked once (e.g. an emergency contact) (`registration_questions.scope`).
+  - Existing sign-ups were turned into numbered registrations by the migration.
+- **Confirmation message** (`registrations.confirmation_message`): shown after registering and added to the confirmation email, with the registration number and total ("Pay at the event or the church office").
+- **Members app:**
+  - `/my/signups/[id]` is an event page: picture (if any), title, DATES AND TIMES, LOCATION, SELECTIONS with prices, About, and a bar with "Registration is open" and **Register**. People already registered see their registration and can cancel.
+  - **Register** → `/my/signups/[id]/register`, a step-by-step form:
+    1. **Selections:** + / − per type, with your contact details filled in from your record.
+    2. **Attendees:** pick who fills each spot from your family.
+    3. **Questions**, if there are any.
+    4. **Review** with the total.
+    The done screen shows the number, who's confirmed or waiting, the total and the confirmation message.
+  - Guests (`/signup/[id]` → `/signup/[id]/register`) get the same page and steps, registering only themselves (§ 55).
+- **Leader app** (`/registrations`):
+  - The list is a table: picture, name, date, attendees (/ limit), Public or Members only, Open / Closed / Full / Ended, most recent sign-up. It has a status filter and search; **New registration** opens a new calendar event with "Take sign-ups" ticked.
+  - Each registration has a header (picture, date, visibility, status, **Sign-up page**, **Actions**: close/reopen, settings, the calendar event, share, turn off) and tabs: **Registrations**, Payments (soon), Assignments (soon), **Configuration**, Automations (soon).
+  - **Registrations tab:** Active / Cancelled / Waitlist on the left, search by name or #, "N attendees", **New registration** (add people, choosing their type), and a table: #, submitted, first name, last name, selection, then attendee questions. A ⋮ menu opens the registration, lets someone in now, cancels, or opens their profile. `/registrations/[id]/submissions/[sid]` shows one registration (contact, attendees with type, price and status, answers); children's details stay hidden without `people.read_minors`.
+  - **Configuration** (manage only) has a left menu: About, Settings, Selection types, Attendee questions, Registration questions, Confirmation message. Add-on options, Discounts, Scholarships, Forms, Reminders and Check-ins are "Soon". The old `/settings` and `/roster` addresses redirect.
+  - The module is now called **Registrations** in the leader app (was "Sign-ups").
+- **Schema:** migration `20270109000000_registration_selections`, additive. It adds enum `QuestionScope` and these tables and columns:
+  - `registration_selection_types`, `registration_submissions` (number sequence starts at 1001) and `registration_submission_answers`, all with RLS on;
+  - `registrants.selection_type_id` / `submission_id` / `price_cents`;
+  - `registration_questions.scope`;
+  - `registrations.confirmation_message`.
+  `merge.ts` moves `registration_submissions.contact_person_id`.
+- **Permissions:** no new ones. Types, questions and the confirmation message need `registration.manage`. Changing someone's type and opening a registration need `registration.edit`. Members can't choose leaders-only types.
+- **Code:** in `src/modules/registrations/`:
+  - pure `rules.ts` (`resolveSelections`, `priceFor`, per-type capacity) and `status.ts`;
+  - components `registration-overview.tsx`, `register-flow.tsx`, `reg-tabs.tsx`, `config-forms.tsx`, `question-list.tsx`, `answer.tsx`;
+  - tests in `__tests__/selections.test.ts` and `selections.integration.test.ts`.

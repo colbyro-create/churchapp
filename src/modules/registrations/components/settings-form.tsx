@@ -38,7 +38,14 @@ export type SettingsValues = {
 	instructions: string;
 };
 
-export function SettingsForm({ initial }: { initial: SettingsValues }) {
+export function SettingsForm({
+	initial,
+	hasSelectionTypes = false,
+}: {
+	initial: SettingsValues;
+	/** Prices then live on each selection type (docs/07 § 56). */
+	hasSelectionTypes?: boolean;
+}) {
 	const [state, action, pending] = useActionState<RegFormState, FormData>(
 		saveRegistrationSettingsFormAction,
 		{ attempt: 0 },
@@ -67,22 +74,33 @@ export function SettingsForm({ initial }: { initial: SettingsValues }) {
 						How many people. Leave blank for no limit.
 					</p>
 				</div>
-				<div className="flex flex-col gap-1">
-					<label htmlFor="rs-cost" className="font-medium text-sm">
-						Cost
-					</label>
-					<Input
-						id="rs-cost"
-						name="cost"
-						inputMode="decimal"
-						defaultValue={v.cost}
-						placeholder="Free"
-						aria-invalid={state.field === "cost"}
-					/>
-					<p className="text-muted-foreground text-xs">
-						Per person, paid at the event. Online payment comes later.
-					</p>
-				</div>
+				{hasSelectionTypes ? (
+					<div className="flex flex-col gap-1">
+						<span className="font-medium text-sm">Cost</span>
+						<input type="hidden" name="cost" value={v.cost} />
+						<p className="text-muted-foreground text-sm">
+							Each selection type has its own price.
+						</p>
+					</div>
+				) : (
+					<div className="flex flex-col gap-1">
+						<label htmlFor="rs-cost" className="font-medium text-sm">
+							Cost
+						</label>
+						<Input
+							id="rs-cost"
+							name="cost"
+							inputMode="decimal"
+							defaultValue={v.cost}
+							placeholder="Free"
+							aria-invalid={state.field === "cost"}
+						/>
+						<p className="text-muted-foreground text-xs">
+							Per person. For different prices (Student, Leader…), add selection
+							types.
+						</p>
+					</div>
+				)}
 			</div>
 			<label className="flex items-start gap-3 text-sm">
 				<input
@@ -197,6 +215,8 @@ export type QuestionValues = {
 export function QuestionForm(p: {
 	registrationId?: string;
 	initial?: QuestionValues;
+	/** New questions: asked per person or once per registration. */
+	scope?: "attendee" | "registration";
 }) {
 	const [state, action, pending] = useActionState<RegFormState, FormData>(
 		p.initial?.id ? updateQuestionFormAction : addQuestionFormAction,
@@ -217,6 +237,7 @@ export function QuestionForm(p: {
 function QuestionFields(p: {
 	registrationId?: string;
 	initial?: QuestionValues;
+	scope?: "attendee" | "registration";
 	state: RegFormState;
 	action: (f: FormData) => void;
 	pending: boolean;
@@ -235,6 +256,7 @@ function QuestionFields(p: {
 			{p.registrationId ? (
 				<input type="hidden" name="registrationId" value={p.registrationId} />
 			) : null}
+			{p.scope ? <input type="hidden" name="scope" value={p.scope} /> : null}
 			<Alert text={p.state.error} />
 			<div className="grid gap-2 sm:grid-cols-[1fr_11rem]">
 				<label htmlFor={`${k}-label`} className="sr-only">

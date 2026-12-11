@@ -15,7 +15,15 @@ export type GroupTab = {
 	section?: "reports";
 };
 
-export function GroupTabs({ tabs }: { tabs: GroupTab[] }) {
+export function GroupTabs({
+	tabs,
+	label = "Group",
+	reportsLabel = "Reports",
+}: {
+	tabs: GroupTab[];
+	label?: string;
+	reportsLabel?: string;
+}) {
 	const pathname = usePathname();
 	const main = tabs.filter((t) => t.section !== "reports");
 	const reports = tabs.filter((t) => t.section === "reports");
@@ -59,12 +67,12 @@ export function GroupTabs({ tabs }: { tabs: GroupTab[] }) {
 		);
 	};
 	return (
-		<nav aria-label="Group" className="md:w-40 md:shrink-0 lg:w-48">
+		<nav aria-label={label} className="md:w-40 md:shrink-0 lg:w-48">
 			<ul className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0">
 				{main.map(item)}
 				{reports.length ? (
 					<li className="hidden px-3 pt-4 pb-1 font-semibold text-muted-foreground text-xs uppercase tracking-wide md:block">
-						Reports
+						{reportsLabel}
 					</li>
 				) : null}
 				{reports.map(item)}

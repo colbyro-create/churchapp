@@ -1,129 +1,267 @@
-import { Plus, Ticket } from "lucide-react";
+// Registrations (leader app, docs/07 § 56): one table like the Groups list —
+// picture, name, date, attendees, who can see it, open/closed, latest
+// sign-up. Search and a status filter above; "New registration" top right.
+// People without registration.view use the members app instead.
+
+import { Eye, Lock, Plus, Search, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import {
 	listRegistrations,
 	type RegistrationRow,
 } from "@/modules/registrations/queries";
+import { registrationStatus } from "@/modules/registrations/status";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Sign-ups" };
+export const metadata: Metadata = { title: "Registrations" };
 
-function status(r: RegistrationRow): { text: string; cls: string } {
-	if (!r.window.open) {
-		const text = {
-			pending: "Waiting for approval",
-			closed: "Closed",
-			not_yet: "Opens soon",
-			ended: "Ended",
-		}[r.window.reason];
-		return { text, cls: "bg-muted text-muted-foreground" };
-	}
-	if (r.spotsLeft === 0)
-		return { text: "Full · waitlist", cls: "bg-hc-sun/40" };
-	return {
-		text: "Open",
-		cls: "bg-hc-teal/15 text-hc-teal-dark dark:text-hc-teal",
-	};
+function Thumb({ url, className }: { url: string | null; className: string }) {
+	return url ? (
+		// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
+		<img src={url} alt="" className={`object-cover ${className}`} />
+	) : (
+		<span
+			aria-hidden
+			className={`flex items-center justify-center bg-hc-coral/15 text-hc-coral ${className}`}
+		>
+			<Ticket className="size-5" />
+		</span>
+	);
 }
 
-export default async function RegistrationsPage() {
+function Visibility({ isPublic }: { isPublic: boolean }) {
+	return isPublic ? (
+		<span className="flex items-center gap-1 text-xs">
+			<Eye className="size-3.5" aria-hidden /> Public
+		</span>
+	) : (
+		<span className="flex items-center gap-1 text-muted-foreground text-xs">
+			<Lock className="size-3.5" aria-hidden /> Members only
+		</span>
+	);
+}
+
+export default async function RegistrationsPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ q?: string; status?: string }>;
+}) {
 	const user = await getCurrentUser();
-	const leader = can(user, "registration.view");
-	if (!leader && !user.personId) notFound();
-	const rows = await listRegistrations(user);
-	const { timezone } = await getChurchPlace();
+	if (!can(user, "registration.view")) redirect("/my/events");
+	const { q = "", status = "" } = await searchParams;
+	const [all, { timezone }] = await Promise.all([
+		listRegistrations(user),
+		getChurchPlace(),
+	]);
+	const needle = q.trim().toLowerCase();
+	const rows = all
+		.filter((r) => (needle ? r.eventName.toLowerCase().includes(needle) : true))
+		.filter((r) =>
+			status === "open"
+				? r.window.open
+				: status === "closed"
+					? !r.window.open
+					: true,
+		);
+	const pictures = await signedImageUrls(rows.map((r) => r.imageKey));
+	const pic = (r: RegistrationRow) =>
+		r.imageKey ? (pictures.get(r.imageKey) ?? null) : null;
+	const filtered = Boolean(needle || status);
+	const canCreate =
+		can(user, "registration.manage") && can(user, "event.create");
+	const when = (r: RegistrationRow) =>
+		formatInCampusTz(r.startsAt, timezone, "date");
+	const attendees = (r: RegistrationRow) =>
+		`${r.confirmed}${r.capacity !== null ? ` / ${r.capacity}` : ""}`;
 
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-			<header className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 className="font-extrabold font-heading text-2xl">Sign-ups</h1>
-					<p className="text-muted-foreground text-sm">
-						{leader
-							? "Every upcoming event that takes sign-ups."
-							: "Events you can sign up for."}
-					</p>
-				</div>
-				{can(user, "registration.manage") && can(user, "event.create") ? (
+		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<h1 className="font-bold font-heading text-3xl">Registrations</h1>
+				{canCreate ? (
 					<Button asChild>
-						<Link href="/calendar/new">
-							<Plus className="size-4" aria-hidden="true" /> New event with
-							sign-ups
+						<Link href="/calendar/new?signups=1">
+							<Plus className="size-4" aria-hidden /> New registration
 						</Link>
 					</Button>
 				) : null}
-			</header>
+			</div>
 
-			{rows.length === 0 ? (
-				<div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed p-8 text-center">
-					<Ticket className="size-8 text-hc-coral" aria-hidden="true" />
-					<p className="font-medium">No sign-ups right now.</p>
-					{can(user, "registration.manage") ? (
-						<p className="max-w-sm text-muted-foreground text-sm">
-							Open any event on the calendar and tap{" "}
-							<strong>Take sign-ups</strong>, or tick the box when you create
-							one.
-						</p>
-					) : null}
+			<section className="overflow-hidden rounded-3xl border border-border bg-card">
+				<form
+					action="/registrations"
+					className="flex flex-col gap-2 border-border border-b p-3 sm:flex-row sm:items-center"
+				>
+					<label className="flex items-center gap-2 rounded-xl bg-muted px-3 py-1.5 text-sm">
+						<span className="font-semibold text-muted-foreground">Show</span>
+						<select
+							name="status"
+							defaultValue={status}
+							className="bg-transparent py-0.5 font-medium outline-none"
+						>
+							<option value="">All upcoming</option>
+							<option value="open">Open</option>
+							<option value="closed">Closed</option>
+						</select>
+					</label>
+					<label className="flex flex-1 items-center gap-2 rounded-xl border border-border px-3 py-1.5">
+						<Search className="size-4 text-muted-foreground" aria-hidden />
+						<input
+							name="q"
+							defaultValue={q}
+							placeholder="Search"
+							aria-label="Search registrations"
+							className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+						/>
+					</label>
+					<div className="flex gap-2">
+						<Button type="submit" variant="outline" size="sm">
+							Filter
+						</Button>
+						{filtered ? (
+							<Button asChild variant="ghost" size="sm">
+								<Link href="/registrations">Clear</Link>
+							</Button>
+						) : null}
+					</div>
+				</form>
+
+				<div className="border-border border-b px-4 py-3 font-bold font-heading text-lg">
+					{rows.length} active{" "}
+					{rows.length === 1 ? "registration" : "registrations"}
 				</div>
-			) : (
-				<ul className="flex flex-col gap-2">
-					{rows.map((r) => {
-						const st = status(r);
-						return (
-							<li key={r.id}>
-								<Link
-									href={`/registrations/${r.id}`}
-									className="flex items-stretch overflow-hidden rounded-2xl border border-border bg-card transition hover:border-hc-teal/60 hover:shadow-md"
-								>
-									<span
-										aria-hidden="true"
-										className="w-2 shrink-0"
-										style={{ background: r.color }}
-									/>
-									<span className="flex min-w-0 flex-1 flex-col gap-0.5 px-3 py-2.5">
-										<span className="truncate font-bold font-heading">
-											{r.eventName}
-										</span>
-										<span className="text-muted-foreground text-sm">
-											{formatInCampusTz(
-												r.startsAt,
-												timezone,
-												r.allDay ? "date" : "datetime",
-											)}
-										</span>
-										<span className="text-sm">
-											{r.capacity === null
-												? `${r.confirmed} signed up`
-												: `${r.confirmed} of ${r.capacity} spots`}
-											{r.waitlisted ? ` · ${r.waitlisted} waiting` : ""}
-										</span>
-									</span>
-									<span className="flex flex-col items-end justify-center gap-1 p-3">
-										<span
-											className={`rounded-full px-2.5 py-0.5 font-semibold text-xs ${st.cls}`}
+
+				{rows.length === 0 ? (
+					<div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+						<Ticket className="size-8 text-hc-coral" aria-hidden />
+						<p className="font-medium">
+							{filtered ? "Nothing matches." : "No registrations right now."}
+						</p>
+						{!filtered && can(user, "registration.manage") ? (
+							<p className="max-w-sm text-muted-foreground text-sm">
+								Tap <strong>New registration</strong>, or open any event on the
+								calendar and tap <strong>Take sign-ups</strong>.
+							</p>
+						) : null}
+					</div>
+				) : (
+					<>
+						<table className="hidden w-full text-sm md:table">
+							<thead>
+								<tr className="border-border border-b text-left text-muted-foreground text-xs uppercase tracking-widest">
+									<th className="w-36 py-2 pl-4" aria-label="Picture" />
+									<th className="py-2 pl-3 font-semibold">Name</th>
+									<th className="py-2 font-semibold">Date</th>
+									<th className="py-2 font-semibold">Attendees</th>
+									<th className="py-2 font-semibold">Visibility</th>
+									<th className="py-2 font-semibold">Registration</th>
+									<th className="py-2 pr-4 font-semibold">Most recent</th>
+								</tr>
+							</thead>
+							<tbody>
+								{rows.map((r) => {
+									const st = registrationStatus(r);
+									return (
+										<tr
+											key={r.id}
+											className="border-border border-b last:border-0 hover:bg-accent/50"
 										>
-											{st.text}
-										</span>
-										{r.mineCount ? (
-											<span className="rounded-full bg-hc-coral/25 px-2.5 py-0.5 font-semibold text-xs">
-												You're signed up
+											<td className="py-3 pl-4">
+												<Link
+													href={`/registrations/${r.id}`}
+													tabIndex={-1}
+													aria-hidden
+												>
+													<Thumb
+														url={pic(r)}
+														className="aspect-video w-32 rounded-lg"
+													/>
+												</Link>
+											</td>
+											<td className="py-3 pr-3 pl-3">
+												<Link
+													href={`/registrations/${r.id}`}
+													className="font-semibold text-base hover:underline"
+												>
+													{r.eventName}
+												</Link>
+											</td>
+											<td className="py-3 pr-3 whitespace-nowrap">{when(r)}</td>
+											<td className="py-3 pr-3 tabular-nums">
+												{attendees(r)}
+												{r.waitlisted ? (
+													<span className="block text-muted-foreground text-xs">
+														{r.waitlisted} waiting
+													</span>
+												) : null}
+											</td>
+											<td className="py-3 pr-3">
+												<Visibility isPublic={r.isPublic} />
+											</td>
+											<td
+												className={`py-3 pr-3 ${st.open ? "" : "text-muted-foreground"}`}
+											>
+												{st.text}
+											</td>
+											<td className="py-3 pr-4 text-muted-foreground text-xs">
+												{r.lastSignupAt
+													? formatInCampusTz(
+															r.lastSignupAt,
+															timezone,
+															"datetime",
+														)
+													: "—"}
+											</td>
+										</tr>
+									);
+								})}
+							</tbody>
+						</table>
+
+						<ul className="flex flex-col divide-y divide-border md:hidden">
+							{rows.map((r) => {
+								const st = registrationStatus(r);
+								return (
+									<li key={r.id}>
+										<Link
+											href={`/registrations/${r.id}`}
+											className="flex items-center gap-3 px-4 py-3 hover:bg-accent/50"
+										>
+											<Thumb
+												url={pic(r)}
+												className="aspect-video w-20 shrink-0 rounded-lg"
+											/>
+											<span className="min-w-0 flex-1">
+												<span className="block font-semibold">
+													{r.eventName}
+												</span>
+												<span className="block text-muted-foreground text-xs">
+													{when(r)} · {attendees(r)} signed up
+												</span>
+												<span className="mt-1 flex flex-wrap items-center gap-3 text-xs">
+													<Visibility isPublic={r.isPublic} />
+													<span
+														className={st.open ? "" : "text-muted-foreground"}
+													>
+														{st.text}
+													</span>
+												</span>
 											</span>
-										) : null}
-									</span>
-								</Link>
-							</li>
-						);
-					})}
-				</ul>
-			)}
+										</Link>
+									</li>
+								);
+							})}
+						</ul>
+					</>
+				)}
+			</section>
 		</main>
 	);
 }

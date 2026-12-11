@@ -5,7 +5,9 @@
 export function guestPathFor(pathname: string): string | null {
 	const group = /^\/my\/groups\/([\w-]{1,64})\/?$/.exec(pathname);
 	if (group) return `/join/${group[1]}`;
-	const signup = /^\/my\/signups\/([\w-]{1,64})\/?$/.exec(pathname);
-	if (signup) return `/signup/${signup[1]}`;
+	const signup = /^\/my\/signups\/([\w-]{1,64})(\/register)?\/?$/.exec(
+		pathname,
+	);
+	if (signup) return `/signup/${signup[1]}${signup[2] ?? ""}`;
 	return null;
 }

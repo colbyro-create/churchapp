@@ -1,13 +1,20 @@
+// A registration in the members app (docs/07 § 56): the event page with
+// the picture, dates, selections and a Register bar; who from your family
+// is already registered (with Cancel) sits above the description.
+
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
-import { SignupDetail } from "@/modules/registrations/components/signup-detail";
+import { cancelRegistrantFormAction } from "@/modules/registrations/actions";
+import { RegistrationOverview } from "@/modules/registrations/components/registration-overview";
 import { getSignupPage } from "@/modules/registrations/queries";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Sign up" };
+export const metadata: Metadata = { title: "Register" };
 
 export default async function MySignupPage({
 	params,
@@ -18,16 +25,80 @@ export default async function MySignupPage({
 	const { id } = await params;
 	const s = await getSignupPage(user, id);
 	if (!s) notFound();
-	const { timezone } = await getChurchPlace();
+	const [{ timezone }, imageUrl] = await Promise.all([
+		getChurchPlace(),
+		signedImageUrl(s.event.imageKey),
+	]);
+	const inIds = new Set(s.mine.map((m) => m.personId));
+	const left = s.family.filter((m) => !inIds.has(m.id)).length;
+	const self = `/my/signups/${s.id}`;
+
 	return (
-		<SignupDetail
-			imageUrl={await signedImageUrl(s.event.imageKey)}
-			s={s}
-			timezone={timezone}
-			backHref="/my/events"
-			backLabel="Events"
-			selfHref={`/my/signups/${s.id}`}
-			leaderLinks={null}
-		/>
+		<div className="flex flex-col gap-4">
+			<Link
+				href="/my/events"
+				className="text-muted-foreground text-sm hover:underline"
+			>
+				← Events
+			</Link>
+			<RegistrationOverview
+				d={s}
+				timezone={timezone}
+				imageUrl={imageUrl}
+				registerHref={left > 0 ? `${self}/register` : null}
+				registerLabel={s.mine.length ? "Register someone else" : undefined}
+				barClassName="bottom-[calc(6.5rem+env(safe-area-inset-bottom))]"
+			>
+				{s.mine.length ? (
+					<section className="hc-card flex flex-col gap-3 p-4">
+						<h2 className="font-bold font-heading">You're registered</h2>
+						<ul className="flex flex-col gap-2">
+							{s.mine.map((m) => (
+								<li
+									key={m.registrantId}
+									className="flex flex-wrap items-center justify-between gap-2 text-sm"
+								>
+									<span className="flex flex-wrap items-center gap-2">
+										<span className="font-medium">{m.name}</span>
+										{m.selection ? (
+											<span className="text-muted-foreground">
+												{m.selection}
+											</span>
+										) : null}
+										{m.status === "confirmed" ? (
+											<span className="rounded-full bg-hc-teal/15 px-2.5 py-0.5 font-semibold text-hc-accent text-xs">
+												Confirmed
+											</span>
+										) : (
+											<span className="rounded-full bg-hc-sun/40 px-2.5 py-0.5 font-semibold text-xs">
+												Waitlist{m.position ? ` · #${m.position} in line` : ""}
+											</span>
+										)}
+									</span>
+									<form action={cancelRegistrantFormAction}>
+										<input type="hidden" name="id" value={m.registrantId} />
+										<input type="hidden" name="back" value={self} />
+										<Button
+											type="submit"
+											variant="outline"
+											size="sm"
+											className="text-destructive"
+										>
+											Cancel
+										</Button>
+									</form>
+								</li>
+							))}
+						</ul>
+					</section>
+				) : null}
+				{s.family.length === 0 ? (
+					<p className="rounded-2xl bg-muted p-4 text-muted-foreground text-sm">
+						Your account isn't linked to a person record yet, so you can't
+						register here. Ask the church office to link it.
+					</p>
+				) : null}
+			</RegistrationOverview>
+		</div>
 	);
 }

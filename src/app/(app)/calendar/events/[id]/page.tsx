@@ -264,20 +264,20 @@ export default async function EventPage({
 					)}
 					<div className="flex flex-wrap gap-2">
 						<Button asChild>
-							<Link href={`/registrations/${signups.id}`}>
+							<Link href={`/my/signups/${signups.id}`}>
 								{signups.window.open ? "Sign up" : "Open sign-up page"}
 							</Link>
 						</Button>
 						{can(user, "registration.view") ? (
 							<Button asChild variant="outline">
-								<Link href={`/registrations/${signups.id}/roster`}>
-									Who's coming
-								</Link>
+								<Link href={`/registrations/${signups.id}`}>Registrations</Link>
 							</Button>
 						) : null}
 						{canManageSignups ? (
 							<Button asChild variant="outline">
-								<Link href={`/registrations/${signups.id}/settings`}>
+								<Link
+									href={`/registrations/${signups.id}/configuration/settings`}
+								>
 									Settings
 								</Link>
 							</Button>

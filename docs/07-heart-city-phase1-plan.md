@@ -927,3 +927,29 @@ The church used a Planning Center form: people ask to use the building, and a st
 - **Alerts:** a new request emails the requester ("we got it") and alerts the reviewers (app alert + email). Email is off until `RESEND_API_KEY` is set.
 - **No person link:** requests store the requester's own name and contact details, not a church record, so nothing changes in `merge.ts`.
 - **Merch:** the Home merch bubble defaults to https://heartcitychurch.printify.me (`MERCH_URL` overrides it).
+
+## 53. Form layout fixes, sharper sermon pictures, Events and Groups tidy-up (Dec 11, 2026)
+
+- **Forms (all of them, via `globals.css` base layer):**
+  - `fieldset { min-width: 0 }`: a fieldset normally won't shrink below its widest child, which pushed cards past the screen on iPad.
+  - `fieldset > legend { float: left; width: 100% }`: legends were drawn on the card's border line. Floating them makes them an ordinary first line inside the card.
+  - `form .grid > *`, `fieldset .grid > * { min-width: 0 }`: grid columns can be narrower than what's in them, so boxes stop spilling into the next column.
+  - Date/time inputs: `appearance: none`, `min-width: 0`, left-aligned. Safari otherwise draws them at a fixed width, centred, ignoring `width: 100%`.
+  - Checked with a geometry script in Chromium at iPad (820 px) and phone (390 px) widths: no legend on a border, no overlapping or off-screen boxes, no sideways scroll. WebKit itself couldn't be downloaded here, so the pastor's iPad is the final check.
+- **Sermon pictures:** `src/modules/media/thumbnail.ts` `bestThumbnail` / `bestThumbnails` ask YouTube (one HEAD request, remembered) for the sharpest picture that exists. Home's latest message uses up to `maxresdefault` (1280×720). Past sermons use up to `sddefault` (640×480), down from `mqdefault`. Both fall back to `hqdefault`.
+- **Events tab:** the Groups card is gone; the tab is only events.
+- **Groups tab:** "Your groups" comes first (with an empty note if you're in none, plus the church prayer group card). Then **Find a group** lists every other group, by type. Tag chips filter only the finder. Group cards wrap a long meeting line instead of widening the page on phones.
+
+## 54. Leader Groups screens: table layout (Dec 11, 2026)
+
+The pastor asked for the leader-side Groups screens to follow the layout he knows from Planning Center Groups: where things sit and how they're arranged, not its artwork. We use our own brand colours, icons and wording throughout.
+
+- **Groups list (`/groups`):** one table with picture, name (with type and "N asking" underneath), leader chips with initials, member count, and who can find it (Public / Link only / Private, plus "Not taking people"). Above it: a Type filter, a search box (matches group, leader or type) and "N Groups". Top right: a ⚙ menu (Group types, Tags) and **New group**. On a phone the table becomes rows.
+- **Group header:** **View in members app** plus an **Actions** menu (Settings, Add member, Automations, QR code to join, Delete group → the delete box on Settings). Each item shows only to people allowed to use it.
+- **Members tab:** one card with "Search by name" at the top, then "N Members", **Email all** (a `mailto:` with everyone in Bcc) and **Add member** on the right. The roster is a table: photo or initials, first name, last name, role, email, phone, and a ⋮ menu (Make leader / Remove from group). Below desktop width, email and phone stack in one "Contact" column so the table fits beside the side tabs on an iPad. Phones get compact rows. **Add member** opens the add panel (`?add=1`), which stays open after each add.
+- **Settings:** one column of cards, like the reference.
+- **Plumbing:**
+  - `src/components/menu.tsx`: a `<details>` drop-down that closes on outside tap, Escape or a choice.
+  - `src/components/menu-item.ts`: the item classes. They live in a plain module because a value exported from a client module reaches server components as a reference, not the string.
+  - `RosterRow` gains `firstName`, `lastName` and `photoKey`. `RosterTable` is in `groups/components/roster.tsx`; the members app keeps `RosterList`.
+  - No new permissions or schema.

@@ -1,9 +1,8 @@
 // Congregation app — Events: open sign-ups, then the next three months of
 // events on public calendars, with a calendar subscribe link.
 
-import { CalendarPlus, ChevronRight, Users } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { siteOrigin } from "@/lib/site-origin";
 import { signedImageUrls } from "@/lib/storage/image-url";
@@ -83,38 +82,6 @@ export default async function MyEventsPage() {
 					</ul>
 				</Section>
 			) : null}
-
-			<Link
-				href="/my/groups"
-				className="hc-card group relative block overflow-hidden transition hover:shadow-lg"
-			>
-				<span
-					aria-hidden="true"
-					className="absolute inset-0"
-					style={{
-						background: "linear-gradient(120deg, #f26b4f 0%, #f5b841 100%)",
-					}}
-				/>
-				<Users
-					aria-hidden="true"
-					className="-right-4 -bottom-6 absolute size-36 text-white/25"
-					strokeWidth={1.5}
-				/>
-				<span className="relative flex items-center gap-3 p-5 text-hc-deep">
-					<span className="min-w-0 flex-1">
-						<span className="block font-bold font-heading text-xs uppercase tracking-widest opacity-80">
-							Find your people
-						</span>
-						<span className="block font-extrabold font-heading text-xl">
-							Groups
-						</span>
-						<span className="text-sm">
-							Small groups and classes to grow with.
-						</span>
-					</span>
-					<ChevronRight className="size-5" aria-hidden="true" />
-				</span>
-			</Link>
 
 			<Section title="Church calendar">
 				{events.length === 0 ? (

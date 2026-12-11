@@ -160,6 +160,50 @@
 	h3 {
 		font-family: var(--font-heading);
 	}
+
+	/* Forms (iPad Safari): a fieldset never shrinks below its widest
+	   child by default, so a row of date/time boxes pushed the card past
+	   the screen. Let it shrink like any other box. */
+	fieldset {
+		min-width: 0;
+	}
+	/* A legend normally sits ON the fieldset's border line, which looked
+	   like the title was cut through by the rounded card. Floating it
+	   turns it into an ordinary first line inside the card (and a plain
+	   item when the fieldset is a flex column). */
+	fieldset > legend {
+		float: left;
+		width: 100%;
+	}
+	fieldset > legend + * {
+		clear: both;
+	}
+	/* Grid columns are allowed to be narrower than what's in them; without
+	   this a box that "wants" to be wide spills into the next column. */
+	form .grid > *,
+	fieldset .grid > * {
+		min-width: 0;
+	}
+	/* Safari draws date/time boxes at a fixed width with the text centred,
+	   ignoring width: 100%. Drop its built-in look so they fit their
+	   column and line up with the other boxes. */
+	input[type="date"],
+	input[type="time"],
+	input[type="datetime-local"],
+	input[type="month"] {
+		-webkit-appearance: none;
+		appearance: none;
+		min-width: 0;
+		max-width: 100%;
+		text-align: left;
+	}
+	input::-webkit-date-and-time-value {
+		text-align: left;
+		margin: 0;
+	}
+	input::-webkit-datetime-edit {
+		padding: 0;
+	}
 }
 
 /* Auth screens: Deep Water with the faint repeating HC pattern (Brand

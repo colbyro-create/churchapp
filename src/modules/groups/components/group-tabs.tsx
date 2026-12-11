@@ -59,7 +59,7 @@ export function GroupTabs({ tabs }: { tabs: GroupTab[] }) {
 		);
 	};
 	return (
-		<nav aria-label="Group" className="md:w-48 md:shrink-0">
+		<nav aria-label="Group" className="md:w-40 md:shrink-0 lg:w-48">
 			<ul className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0">
 				{main.map(item)}
 				{reports.length ? (

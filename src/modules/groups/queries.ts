@@ -258,6 +258,10 @@ export type RosterRow = {
 	memberId: string;
 	personId: string;
 	name: string;
+	/** First name as people use it (nickname if set). */
+	firstName: string;
+	lastName: string;
+	photoKey: string | null;
 	role: "leader" | "member";
 	email: string | null;
 	phone: string | null;
@@ -299,6 +303,7 @@ async function rosterRows(groupId: string, today: Date) {
 					phone: true,
 					birthdate: true,
 					householdId: true,
+					photoR2Key: true,
 				},
 			},
 		},
@@ -309,6 +314,9 @@ async function rosterRows(groupId: string, today: Date) {
 			memberId: r.id,
 			personId: r.person.id,
 			name: displayName(r.person),
+			firstName: r.person.nickname || r.person.firstName,
+			lastName: r.person.lastName,
+			photoKey: r.person.photoR2Key,
 			role: r.role,
 			email: r.person.email,
 			phone: r.person.phone,

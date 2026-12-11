@@ -48,7 +48,7 @@ export function MemberGroupCard({
 						{g.name}
 					</span>
 					{meta ? (
-						<span className="truncate text-muted-foreground text-xs">
+						<span className="line-clamp-2 text-muted-foreground text-xs">
 							{meta}
 						</span>
 					) : null}

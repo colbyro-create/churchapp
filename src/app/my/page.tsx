@@ -36,6 +36,11 @@ import {
 } from "@/modules/congregation/components/ui";
 import { listChurchChats } from "@/modules/groups/chat-queries";
 import { getSermons } from "@/modules/media/sermons";
+import {
+	bestThumbnail,
+	bestThumbnails,
+	thumbUrl,
+} from "@/modules/media/thumbnail";
 import { isVideoId } from "@/modules/media/youtube";
 import { listRegistrations } from "@/modules/registrations/queries";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
@@ -66,9 +71,16 @@ export default async function CongregationHome() {
 	const past = videos.slice(1, 9);
 	const mine = registrations.filter((r) => r.mineCount > 0).slice(0, 3);
 	const serving = assignments.filter((a) => a.status !== "declined");
-	const pictures = await signedImageUrls([
-		...upcoming.map((e) => e.imageKey),
-		...mine.map((r) => r.imageKey),
+	const [pictures, latestThumb, pastThumbs] = await Promise.all([
+		signedImageUrls([
+			...upcoming.map((e) => e.imageKey),
+			...mine.map((r) => r.imageKey),
+		]),
+		latest ? bestThumbnail(latest.id, "maxresdefault") : null,
+		bestThumbnails(
+			past.map((v) => v.id),
+			"sddefault",
+		),
 	]);
 	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 	const links = [
@@ -141,7 +153,7 @@ export default async function CongregationHome() {
 					<span className="relative block aspect-video overflow-hidden rounded-2xl bg-hc-deep">
 						{/* biome-ignore lint/performance/noImgElement: YouTube's thumbnail CDN */}
 						<img
-							src={`https://i.ytimg.com/vi/${latest.id}/hqdefault.jpg`}
+							src={latestThumb ?? thumbUrl(latest.id, "hqdefault")}
 							alt=""
 							className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
 						/>
@@ -321,7 +333,7 @@ export default async function CongregationHome() {
 									<span className="relative block aspect-video overflow-hidden rounded-2xl bg-hc-deep">
 										{/* biome-ignore lint/performance/noImgElement: YouTube's thumbnail CDN */}
 										<img
-											src={`https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`}
+											src={pastThumbs.get(v.id) ?? thumbUrl(v.id, "hqdefault")}
 											alt=""
 											loading="lazy"
 											className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"

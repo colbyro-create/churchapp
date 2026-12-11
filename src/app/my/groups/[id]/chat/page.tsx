@@ -26,7 +26,7 @@ export default async function MyGroupChatPage({
 		<main className="flex flex-col gap-4">
 			<Link
 				href={`/my/groups/${id}`}
-				className="font-semibold text-hc-teal-dark text-sm hover:underline"
+				className="font-semibold text-hc-accent text-sm hover:underline"
 			>
 				← {chat.groupName}
 			</Link>

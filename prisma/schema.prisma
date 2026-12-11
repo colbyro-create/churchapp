@@ -179,6 +179,7 @@ model User {
   moduleGrants         ModuleGrant[]
   invitesSent          Invite[]                   @relation("InviteSender")
   invitesAccepted      Invite[]                   @relation("InviteAcceptor")
+  prayerRequests       PrayerRequest[]
   notesWritten         PersonNote[]               @relation("NoteAuthor")
   tagsApplied          PersonTag[]
   savedLists           SavedList[]
@@ -256,6 +257,7 @@ model Person {
   groupAttendance        GroupEventAttendance[]
   servePositions         PositionVolunteer[]
   blockouts              Blockout[]
+  prayerRequests         PrayerRequest[]
 
   @@index([campusId])
   @@index([householdId])
@@ -427,6 +429,31 @@ model Blockout {
   @@index([personId])
   @@index([endsOn])
   @@map("blockouts")
+}
+
+/// A prayer request from the members app (docs/07 § 49). Only admins and
+/// staff read them (`prayer.manage`); the person who sent one sees their own.
+/// The email to staff never includes the request itself.
+model PrayerRequest {
+  id           String    @id @default(cuid())
+  userId       String    @map("user_id")
+  /// The sender's church record, when their account is linked.
+  personId     String?   @map("person_id")
+  body         String
+  /// "I'd like someone to reach out to me."
+  wantsContact Boolean   @default(false) @map("wants_contact")
+  prayedAt     DateTime? @map("prayed_at")
+  prayedById   String?   @map("prayed_by_id")
+  archivedAt   DateTime? @map("archived_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  person Person? @relation(fields: [personId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([personId])
+  @@index([archivedAt, createdAt])
+  @@map("prayer_requests")
 }
 
 // ═══ EVENTS + SERVICE PLANS ══════════════════════════════════════════════════

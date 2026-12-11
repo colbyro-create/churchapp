@@ -27,7 +27,7 @@ export function Section({
 				{href ? (
 					<Link
 						href={href}
-						className="flex items-center font-semibold text-hc-teal-dark text-sm hover:underline"
+						className="flex items-center font-semibold text-hc-accent text-sm hover:underline"
 					>
 						{linkLabel}
 						<ChevronRight className="size-4" aria-hidden="true" />
@@ -61,7 +61,7 @@ export function DateBlock({
 	return (
 		<span
 			className={`flex shrink-0 flex-col items-center justify-center rounded-xl leading-none ${size === "lg" ? "size-16" : "size-13"}`}
-			style={{ background: `${color}26`, color: "#0b2e36" }}
+			style={{ background: `${color}26` }}
 		>
 			<span
 				className="font-bold font-heading text-[10px] tracking-widest"
@@ -70,7 +70,7 @@ export function DateBlock({
 				{month}
 			</span>
 			<span
-				className={`font-extrabold font-heading ${size === "lg" ? "text-2xl" : "text-xl"}`}
+				className={`font-extrabold font-heading text-foreground ${size === "lg" ? "text-2xl" : "text-xl"}`}
 			>
 				{day}
 			</span>
@@ -126,7 +126,7 @@ export function Badge({
 	children: React.ReactNode;
 }) {
 	const cls = {
-		teal: "bg-hc-teal/15 text-hc-teal-dark",
+		teal: "bg-hc-teal/15 text-hc-accent",
 		coral: "bg-hc-coral/15 text-[#b5452d]",
 		sun: "bg-hc-sun/25 text-[#8a5d00]",
 		muted: "bg-muted text-muted-foreground",

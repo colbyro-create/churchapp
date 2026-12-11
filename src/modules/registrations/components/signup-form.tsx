@@ -45,7 +45,7 @@ function Result({ r }: { r: { confirmed: string[]; waitlisted: string[] } }) {
 			{r.confirmed.length ? (
 				<p className="flex items-start gap-2 rounded-2xl bg-hc-teal/15 p-3 text-sm">
 					<CheckCircle2
-						className="size-5 shrink-0 text-hc-teal-dark"
+						className="size-5 shrink-0 text-hc-accent"
 						aria-hidden="true"
 					/>
 					<span>

@@ -93,7 +93,7 @@ export default async function MyProfilePage({
 						{person?.household ? (
 							<Link
 								href="/my/family"
-								className="text-hc-teal-dark text-sm hover:underline"
+								className="text-hc-accent text-sm hover:underline"
 							>
 								{person.household.name}
 							</Link>

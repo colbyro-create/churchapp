@@ -265,7 +265,7 @@ export function EventDetailView({
 				</h1>
 				<p className="flex items-center gap-2 text-sm">
 					<CalendarClock
-						className="size-4 shrink-0 text-hc-teal-dark"
+						className="size-4 shrink-0 text-hc-accent"
 						aria-label="When"
 					/>
 					{whenText(e.startsAt, e.endsAt, e.timezone)}
@@ -273,7 +273,7 @@ export function EventDetailView({
 				{e.location ? (
 					<p className="flex items-center gap-2 text-sm">
 						<MapPin
-							className="size-4 shrink-0 text-hc-teal-dark"
+							className="size-4 shrink-0 text-hc-accent"
 							aria-label="Where"
 						/>
 						{e.location}
@@ -282,7 +282,7 @@ export function EventDetailView({
 				{e.present !== null || e.askRsvp ? (
 					<p className="flex items-center gap-2 text-sm">
 						<Users
-							className="size-4 shrink-0 text-hc-teal-dark"
+							className="size-4 shrink-0 text-hc-accent"
 							aria-label={e.present !== null ? "Attendance" : "RSVPs"}
 						/>
 						{e.present !== null

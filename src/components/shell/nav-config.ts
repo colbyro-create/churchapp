@@ -149,6 +149,12 @@ export const PAGE_TITLES: {
 		chip: "bg-hc-coral text-hc-deep",
 	},
 	{
+		prefix: "/my/prayer",
+		title: "Prayer",
+		icon: HandHeart,
+		chip: "bg-hc-sun text-hc-deep",
+	},
+	{
 		prefix: "/my/giving",
 		title: "Giving",
 		icon: HandCoins,
@@ -209,6 +215,12 @@ export const PAGE_TITLES: {
 		chip: "bg-hc-teal text-hc-deep",
 	},
 	{
+		prefix: "/prayer",
+		title: "Prayer requests",
+		icon: HandHeart,
+		chip: "bg-hc-plum text-white",
+	},
+	{
 		prefix: "/people",
 		title: "People",
 		icon: Users,
@@ -264,31 +276,33 @@ export function titleForPath(pathname: string) {
 	);
 }
 
-/**
- * Congregation app tab bar (docs/07 § 33): Home, Giving, Media, Events,
- * Serving. Profile and family live in the account menu (top right);
- * groups show on Home and Events.
- */
+/** Members app bottom bar (docs/07 § 49). Events, sign-ups, sermons and
+ * prayer open from Home, so Home stays lit on those pages. */
 export const CONGREGATION_NAV: NavItem[] = [
 	{ href: "/my", label: "Home", icon: House },
-	{ href: "/my/giving", label: "Giving", icon: HandCoins },
-	{ href: "/my/media", label: "Media", icon: MonitorPlay },
-	{ href: "/my/events", label: "Events", icon: CalendarDays },
+	{ href: "/my/groups", label: "Groups", icon: UsersRound },
 	{ href: "/my/serving", label: "Serving", icon: HandHeart },
+	{ href: "/my/giving", label: "Giving", icon: HandCoins },
 ];
+
+const HOME_PAGES = ["/my/events", "/my/signups", "/my/media", "/my/prayer"];
 
 export function isCongregationTabActive(
 	href: string,
 	pathname: string,
 ): boolean {
-	if (href === "/my") return pathname === "/my";
-	// Sign-ups and groups belong to the Events tab.
-	if (href === "/my/events") {
-		return ["/my/events", "/my/signups", "/my/groups"].some((p) =>
-			under(p, pathname),
-		);
+	if (href === "/my") {
+		return pathname === "/my" || HOME_PAGES.some((p) => under(p, pathname));
 	}
 	return under(href, pathname);
+}
+
+/** Exact section match for the full-screen Menu's big links. */
+export function isCongregationMenuActive(
+	href: string,
+	pathname: string,
+): boolean {
+	return href === "/my" ? pathname === "/my" : under(href, pathname);
 }
 
 export function isActive(href: string, pathname: string): boolean {

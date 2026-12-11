@@ -40,7 +40,7 @@ export function ChatView({
 	const card = warm
 		? "hc-card flex flex-col gap-3 p-4"
 		: "flex flex-col gap-3 rounded-3xl border border-border bg-card p-4";
-	const theirs = warm ? "bg-white" : "bg-foreground/5";
+	const theirs = warm ? "bg-card" : "bg-foreground/5";
 	return (
 		<div className="flex flex-col gap-4">
 			<ChatAutoRefresh />

@@ -839,3 +839,24 @@ Teams, rosters, blockout dates, warnings while scheduling, and messages to volun
 - Tap a date to schedule it. There's a "Schedule" button on Services and a "Next weeks" link on each service.
 
 **Not built yet:** several people per position, rehearsal times, leaders adding blockouts for someone, and texting.
+
+## 49. Members app Home redesign + prayer requests (Dec 11, 2026)
+
+The pastor liked how a large church's app looks (big title, round buttons, a big picture card, swipe rows) and asked for that feel in our members app, built with our own name, logo, colors and icons.
+
+**Answers (Dec 11 2026):**
+- **Look:** follow the phone's setting. Light and warm in light mode; near-black with Deep Water cards in dark mode.
+- **Round buttons:** Watch (sermons), Invite a friend, Ask for prayer.
+- **Bottom bar:** Home, Groups, Serving, Giving. Events and sermons move onto Home; their pages still exist and open from Home and the Menu.
+
+**What's built:**
+- **Dark mode for `/my`.** `.hc-warm` gets dark tokens under `prefers-color-scheme: dark`. The `dark:` variant applies inside `.hc-warm` from the phone setting, while the leader app still uses the `.dark` class. New `text-hc-accent` color: dark teal on light screens, bright teal on dark. Theme colors for the browser bar follow the phone too.
+- **Home** (`src/app/my/page.tsx`): greeting + "Heart City Church" title; pills Watch → `/my/media`, Invite (phone share sheet, `invite-button.tsx`; copies the message on computers), Prayer → `/my/prayer`; "Latest message" card; Ask-for-prayer and Sunday/directions cards; You're serving (answer from Home); Upcoming events (6 weeks, "Sign up" badge, "Calendar" link); Your sign-ups; Past sermons row.
+- **Bottom bar** `CONGREGATION_NAV`: Home stays lit on events, sign-ups, sermons and prayer pages. The Menu lists Home, Events, Sermons, Groups, Serving, Giving, Prayer.
+- **Prayer requests:** table `prayer_requests` (user, person, body ≤ 2000, wants_contact, prayed_at/by, archived_at; RLS on; moved by merge). Module `src/modules/prayer/` (pure `rules.ts`).
+  - Members: `/my/prayer`: write a request, tick "I'd like someone to reach out", see your own with "Received" / "Prayed for". Five an hour.
+  - Staff: `/prayer`: New / Prayed for / Archived; name links to the profile; phone + email shown when they asked for contact; Mark prayed for, Archive, Restore. Home card "Prayer requests" with the count of new ones.
+  - Alerts: admins + staff get an app alert and email that say who sent it and whether they want contact, **never the words**.
+  - Perms `prayer.submit` (everyone) and `prayer.manage` (admin + staff). Audit: `prayer.submitted` (no text), `prayer.archived` / `prayer.restored`, `prayer.viewed` at most every 30 minutes.
+
+**Not built yet:** a prayer team role (requests go to admins + staff only), sharing requests with the congregation, a live-stream "We're live" banner on Home.

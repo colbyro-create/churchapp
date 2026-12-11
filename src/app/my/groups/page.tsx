@@ -52,7 +52,7 @@ export default async function MyGroupsPage({
 	return (
 		<main className="flex flex-col gap-7">
 			<header>
-				<p className="font-bold font-heading text-hc-teal-dark text-xs uppercase tracking-[0.2em]">
+				<p className="font-bold font-heading text-hc-accent text-xs uppercase tracking-[0.2em]">
 					Find your people
 				</p>
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight">

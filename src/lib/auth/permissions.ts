@@ -95,6 +95,8 @@ export type Permission =
 	| "blockout.edit"
 	/** Take an open serving spot yourself (sign-up sheets / open to team, docs/07 § 48). */
 	| "assignment.claim"
+	| "prayer.submit"
+	| "prayer.manage"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
 	| "notifications.setup"
 	| "serviceplan.read"
@@ -299,6 +301,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"team.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"prayer.submit": true,
+		"prayer.manage": true,
 		"notifications.setup": true,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -365,6 +369,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"team.manage": grant("services", "manage"),
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"prayer.submit": true,
+		"prayer.manage": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": grant("services", "edit"),
@@ -430,6 +436,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"team.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"prayer.submit": true,
+		"prayer.manage": false,
 		"notifications.setup": false,
 		"serviceplan.read": true,
 		"serviceplan.create": true,
@@ -500,6 +508,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"team.manage": grant("services", "manage"),
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"prayer.submit": true,
+		"prayer.manage": false,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": grant("services", "edit"),
@@ -565,6 +575,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"team.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"prayer.submit": true,
+		"prayer.manage": false,
 		"notifications.setup": false,
 		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
 		"serviceplan.create": false,
@@ -630,6 +642,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"team.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"prayer.submit": true,
+		"prayer.manage": false,
 		"notifications.setup": false,
 		"serviceplan.read": isAssignedToPlan,
 		"serviceplan.create": false,

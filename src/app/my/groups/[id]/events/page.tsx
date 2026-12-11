@@ -38,7 +38,7 @@ export default async function MyGroupEventsPage({
 		<main className="flex flex-col gap-6">
 			<Link
 				href={base}
-				className="font-semibold text-hc-teal-dark text-sm hover:underline"
+				className="font-semibold text-hc-accent text-sm hover:underline"
 			>
 				← {g.name}
 			</Link>

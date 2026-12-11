@@ -48,7 +48,7 @@ export default async function MyEventsPage() {
 	return (
 		<main className="flex flex-col gap-7">
 			<header>
-				<p className="font-bold font-heading text-hc-teal-dark text-xs uppercase tracking-[0.2em]">
+				<p className="font-bold font-heading text-hc-accent text-xs uppercase tracking-[0.2em]">
 					What&rsquo;s happening
 				</p>
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
@@ -156,10 +156,7 @@ export default async function MyEventsPage() {
 
 			<section className="hc-card flex flex-col gap-2 p-5 text-sm">
 				<h2 className="flex items-center gap-2 font-extrabold font-heading text-base">
-					<CalendarPlus
-						className="size-5 text-hc-teal-dark"
-						aria-hidden="true"
-					/>
+					<CalendarPlus className="size-5 text-hc-accent" aria-hidden="true" />
 					Put these on your phone&rsquo;s calendar
 				</h2>
 				<p className="text-muted-foreground">

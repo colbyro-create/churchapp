@@ -69,7 +69,7 @@ export default async function MyGroupPage({
 		<main className="flex flex-col gap-6">
 			<Link
 				href="/my/groups"
-				className="font-semibold text-hc-teal-dark text-sm hover:underline"
+				className="font-semibold text-hc-accent text-sm hover:underline"
 			>
 				← Groups
 			</Link>
@@ -112,7 +112,7 @@ export default async function MyGroupPage({
 						{g.scheduleText ? (
 							<div className="flex items-center gap-2">
 								<CalendarClock
-									className="size-4 shrink-0 text-hc-teal-dark"
+									className="size-4 shrink-0 text-hc-accent"
 									aria-label="When"
 								/>
 								<dd>{g.scheduleText}</dd>
@@ -121,7 +121,7 @@ export default async function MyGroupPage({
 						{g.locationType === "virtual" ? (
 							<div className="flex items-center gap-2">
 								<Video
-									className="size-4 shrink-0 text-hc-teal-dark"
+									className="size-4 shrink-0 text-hc-accent"
 									aria-label="Where"
 								/>
 								<dd>
@@ -130,7 +130,7 @@ export default async function MyGroupPage({
 											href={g.virtualUrl}
 											target="_blank"
 											rel="noopener noreferrer"
-											className="font-semibold text-hc-teal-dark hover:underline"
+											className="font-semibold text-hc-accent hover:underline"
 										>
 											Join online
 										</a>
@@ -142,7 +142,7 @@ export default async function MyGroupPage({
 						) : g.location || g.address ? (
 							<div className="flex items-start gap-2">
 								<MapPin
-									className="mt-0.5 size-4 shrink-0 text-hc-teal-dark"
+									className="mt-0.5 size-4 shrink-0 text-hc-accent"
 									aria-label="Where"
 								/>
 								<dd>
@@ -152,7 +152,7 @@ export default async function MyGroupPage({
 											href={`https://maps.apple.com/?q=${encodeURIComponent(g.address)}`}
 											target="_blank"
 											rel="noopener noreferrer"
-											className="block text-hc-teal-dark hover:underline"
+											className="block text-hc-accent hover:underline"
 										>
 											{g.address}
 										</a>
@@ -163,7 +163,7 @@ export default async function MyGroupPage({
 						{g.leaders.length > 0 ? (
 							<div className="flex items-center gap-2">
 								<UserRound
-									className="size-4 shrink-0 text-hc-teal-dark"
+									className="size-4 shrink-0 text-hc-accent"
 									aria-label="Leaders"
 								/>
 								<dd>Led by {g.leaders.join(", ")}</dd>
@@ -172,13 +172,13 @@ export default async function MyGroupPage({
 						{g.contactEmail ? (
 							<div className="flex items-center gap-2">
 								<Mail
-									className="size-4 shrink-0 text-hc-teal-dark"
+									className="size-4 shrink-0 text-hc-accent"
 									aria-label="Contact"
 								/>
 								<dd>
 									<a
 										href={`mailto:${g.contactEmail}`}
-										className="text-hc-teal-dark hover:underline"
+										className="text-hc-accent hover:underline"
 									>
 										{g.contactEmail}
 									</a>
@@ -372,7 +372,7 @@ export default async function MyGroupPage({
 						<h2 className="font-extrabold font-heading text-lg">Coming up</h2>
 						<Link
 							href={`${back}/events`}
-							className="font-semibold text-hc-teal-dark text-sm hover:underline"
+							className="font-semibold text-hc-accent text-sm hover:underline"
 						>
 							{events.canLead ? "Plan & attendance" : "All events"}
 						</Link>
@@ -400,7 +400,7 @@ export default async function MyGroupPage({
 								: "Announcements from the leaders"}
 						</span>
 					</span>
-					<span aria-hidden className="text-hc-teal-dark text-xl">
+					<span aria-hidden className="text-hc-accent text-xl">
 						→
 					</span>
 				</Link>
@@ -423,7 +423,7 @@ export default async function MyGroupPage({
 									: `${resources.items.length} files and links`}
 						</span>
 					</span>
-					<span aria-hidden className="text-hc-teal-dark text-xl">
+					<span aria-hidden className="text-hc-accent text-xl">
 						→
 					</span>
 				</Link>
@@ -477,7 +477,7 @@ export default async function MyGroupPage({
 					{g.visibility !== "private" ? (
 						<Link
 							href={`/my/groups/${g.id}/qr`}
-							className="self-start rounded-xl border border-border px-3 py-1.5 font-semibold text-hc-teal-dark text-sm hover:bg-accent"
+							className="self-start rounded-xl border border-border px-3 py-1.5 font-semibold text-hc-accent text-sm hover:bg-accent"
 						>
 							Show QR code to join
 						</Link>

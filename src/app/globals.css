@@ -2,8 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Dark mode, except inside the always-warm congregation app (.hc-warm). */
-@custom-variant dark (&:is(.dark *):not(:is(.hc-warm, .hc-warm *)));
+/* Dark mode. Leader app: the .dark class (account menu toggle). Members app
+   (.hc-warm): follows the phone's light/dark setting instead. */
+@custom-variant dark {
+	&:is(.dark *):not(:is(.hc-warm, .hc-warm *)) {
+		@slot;
+	}
+	@media (prefers-color-scheme: dark) {
+		&:is(.hc-warm *) {
+			@slot;
+		}
+	}
+}
 
 @theme inline {
 	--color-background: var(--background);
@@ -22,6 +32,8 @@
 	--color-hc-ink: #0d1416;
 	--color-hc-sage: #6e9f6b;
 	--color-hc-plum: #8a5a9e;
+	/* Teal for text/icons: dark teal on light surfaces, bright teal on dark. */
+	--color-hc-accent: var(--hc-accent);
 	--color-sidebar-ring: var(--sidebar-ring);
 	--color-sidebar-border: var(--sidebar-border);
 	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -61,6 +73,7 @@
 }
 
 :root {
+	--hc-accent: #016e82;
 	/* Light theme — warm Sand surfaces, Deep Water text, dark teal actions */
 	--background: #f7f1e8;
 	--foreground: #0b2e36;
@@ -98,6 +111,7 @@
 
 .dark {
 	/* Dark theme (default) — Deep Water, like the printed calendars */
+	--hc-accent: #5cc6d8;
 	--background: #08242b;
 	--foreground: #f7f1e8;
 	--card: #0f3640;
@@ -229,6 +243,7 @@
    the /my wrapper, so it wins over the leader app's dark theme. */
 .hc-warm {
 	color-scheme: light;
+	--hc-accent: #016e82;
 	--background: #fbf7f1;
 	--foreground: #0b2e36;
 	--card: #ffffff;
@@ -257,6 +272,34 @@
 	color: var(--foreground);
 }
 
+/* Members app on a phone set to dark mode: near-black, like a streaming
+   app, with Deep Water cards and bright teal/coral accents. */
+@media (prefers-color-scheme: dark) {
+	.hc-warm {
+		color-scheme: dark;
+		--hc-accent: #5cc6d8;
+		--background: #0a1315;
+		--foreground: #f7f1e8;
+		--card: #142124;
+		--card-foreground: #f7f1e8;
+		--popover: #142124;
+		--popover-foreground: #f7f1e8;
+		--primary: #0197b2;
+		--primary-foreground: #ffffff;
+		--secondary: #1b2b2f;
+		--secondary-foreground: #f7f1e8;
+		--muted: #1b2b2f;
+		--muted-foreground: #a3b4b7;
+		--accent: #22343a;
+		--accent-foreground: #f7f1e8;
+		--destructive: #f26b4f;
+		--border: rgb(247 241 232 / 9%);
+		--input: rgb(247 241 232 / 16%);
+		--ring: #0197b2;
+		background-image: none;
+	}
+}
+
 /* Soft, modern card shadow for the congregation app. */
 .hc-card {
 	background-color: var(--card);
@@ -267,10 +310,18 @@
 		0 8px 24px -12px rgb(11 46 54 / 14%);
 }
 
+@media (prefers-color-scheme: dark) {
+	.hc-warm .hc-card {
+		box-shadow: none;
+	}
+}
+
 /* Horizontal swipe rows (events, sermon series) without a visible bar. */
 .hc-scroll-row {
 	scrollbar-width: none;
 	scroll-snap-type: x mandatory;
+	/* Snap cards to the page gutter, not the screen edge. */
+	scroll-padding-inline: 1rem;
 	-webkit-overflow-scrolling: touch;
 }
 .hc-scroll-row::-webkit-scrollbar {

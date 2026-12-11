@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 import { CONGREGATION_NAV, isCongregationTabActive } from "./nav-config";
 
 /**
- * Congregation app tabs: Home, Giving, Media, Events, Serving (docs/07
- * § 36). A slim floating pill at the bottom; the active tab sits in a soft
+ * Congregation app tabs: Home, Groups, Serving, Giving (docs/07 § 49). A slim floating pill at the bottom; the active tab sits in a soft
  * Coral circle. Everything else lives in the header's Menu.
  */
 export function CongregationNav() {

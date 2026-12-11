@@ -927,3 +927,15 @@ The church used a Planning Center form: people ask to use the building, and a st
 - **Alerts:** a new request emails the requester ("we got it") and alerts the reviewers (app alert + email). Email is off until `RESEND_API_KEY` is set.
 - **No person link:** requests store the requester's own name and contact details, not a church record, so nothing changes in `merge.ts`.
 - **Merch:** the Home merch bubble defaults to https://heartcitychurch.printify.me (`MERCH_URL` overrides it).
+
+## 53. Form layout fixes, sharper sermon pictures, Events and Groups tidy-up (Dec 11, 2026)
+
+- **Forms (all of them, via `globals.css` base layer):**
+  - `fieldset { min-width: 0 }`: a fieldset normally won't shrink below its widest child, which pushed cards past the screen on iPad.
+  - `fieldset > legend { float: left; width: 100% }`: legends were drawn on the card's border line. Floating them makes them an ordinary first line inside the card.
+  - `form .grid > *`, `fieldset .grid > * { min-width: 0 }`: grid columns can be narrower than what's in them, so boxes stop spilling into the next column.
+  - Date/time inputs: `appearance: none`, `min-width: 0`, left-aligned. Safari otherwise draws them at a fixed width, centred, ignoring `width: 100%`.
+  - Checked with a geometry script in Chromium at iPad (820 px) and phone (390 px) widths: no legend on a border, no overlapping or off-screen boxes, no sideways scroll. WebKit itself couldn't be downloaded here, so the pastor's iPad is the final check.
+- **Sermon pictures:** `src/modules/media/thumbnail.ts` `bestThumbnail` / `bestThumbnails` ask YouTube (one HEAD request, remembered) for the sharpest picture that exists. Home's latest message uses up to `maxresdefault` (1280×720). Past sermons use up to `sddefault` (640×480), down from `mqdefault`. Both fall back to `hqdefault`.
+- **Events tab:** the Groups card is gone; the tab is only events.
+- **Groups tab:** "Your groups" comes first (with an empty note if you're in none, plus the church prayer group card). Then **Find a group** lists every other group, by type. Tag chips filter only the finder. Group cards wrap a long meeting line instead of widening the page on phones.

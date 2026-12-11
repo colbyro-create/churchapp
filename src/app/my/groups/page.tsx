@@ -1,5 +1,6 @@
-// Congregation app — Groups (docs/07 § 37): the groups you're in, then
-// "Find a group" sorted by type. Pictures show when a leader added one.
+// Congregation app — Groups (docs/07 § 37, § 53): "Your groups" first,
+// then "Find a group" with every other group, sorted by type (tags filter
+// only the finder). Pictures show when a leader added one.
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -45,8 +46,7 @@ export default async function MyGroupsPage({
 	]);
 	const activeTag = tags.find((t) => t.id === tag) ?? null;
 	const mineIds = new Set(mine.map((g) => g.id));
-	// With a tag picked, show every matching group (yours too).
-	const others = activeTag ? finder : finder.filter((g) => !mineIds.has(g.id));
+	const others = finder.filter((g) => !mineIds.has(g.id));
 	const pictures = await signedImageUrls(
 		[...mine, ...others].map((g) => g.imageKey),
 	);
@@ -66,12 +66,8 @@ export default async function MyGroupsPage({
 				</p>
 			</header>
 
-			{!activeTag
-				? chats.map((c) => <ChurchChatCard key={c.groupId} chat={c} />)
-				: null}
-
-			{mine.length > 0 && !activeTag ? (
-				<Section title="My groups">
+			<Section title="Your groups">
+				{mine.length > 0 ? (
 					<ul className="grid gap-3 sm:grid-cols-2">
 						{mine.map((g) => (
 							<li key={g.id}>
@@ -79,55 +75,79 @@ export default async function MyGroupsPage({
 							</li>
 						))}
 					</ul>
-				</Section>
-			) : null}
+				) : (
+					<p className="hc-card p-5 text-muted-foreground text-sm">
+						You&rsquo;re not in a group yet &mdash; find one below.
+					</p>
+				)}
+				{chats.map((c) => (
+					<ChurchChatCard key={c.groupId} chat={c} />
+				))}
+			</Section>
 
-			{tags.length > 0 ? (
-				<nav aria-label="Filter by tag" className="-mx-4 overflow-x-auto px-4">
-					<ul className="flex gap-2 pb-1">
-						<li>
-							<Link
-								href="/my/groups"
-								className={`block whitespace-nowrap rounded-xl px-3 py-1.5 font-semibold text-sm ${activeTag ? "hc-card" : "bg-hc-deep text-white"}`}
-							>
-								All
-							</Link>
-						</li>
-						{tags.map((t) => (
-							<li key={t.id}>
+			<section id="find" className="flex scroll-mt-24 flex-col gap-4">
+				<div>
+					<h2 className="font-extrabold font-heading text-2xl tracking-tight">
+						Find a group
+					</h2>
+					<p className="text-muted-foreground text-sm">
+						Every other group you can join.
+					</p>
+				</div>
+
+				{tags.length > 0 ? (
+					<nav
+						aria-label="Filter by tag"
+						className="-mx-4 overflow-x-auto px-4"
+					>
+						<ul className="flex gap-2 pb-1">
+							<li>
 								<Link
-									href={`/my/groups?tag=${t.id}`}
-									className={`block whitespace-nowrap rounded-xl px-3 py-1.5 font-semibold text-sm ${activeTag?.id === t.id ? "bg-hc-deep text-white" : "hc-card"}`}
+									href="/my/groups#find"
+									className={`block whitespace-nowrap rounded-xl px-3 py-1.5 font-semibold text-sm ${activeTag ? "hc-card" : "bg-hc-deep text-white"}`}
 								>
-									{t.label}
+									All
 								</Link>
 							</li>
-						))}
-					</ul>
-				</nav>
-			) : null}
-
-			{others.length === 0 ? (
-				<p className="hc-card p-8 text-center text-muted-foreground">
-					{activeTag
-						? "No groups with that tag right now."
-						: mine.length > 0
-							? "You're in every group we list right now."
-							: "No groups are listed yet — check back soon."}
-				</p>
-			) : (
-				byType(others).map(([type, list]) => (
-					<Section key={type} title={type}>
-						<ul className="grid gap-3 sm:grid-cols-2">
-							{list.map((g) => (
-								<li key={g.id}>
-									<MemberGroupCard group={g} imageUrl={pic(g.imageKey)} />
+							{tags.map((t) => (
+								<li key={t.id}>
+									<Link
+										href={`/my/groups?tag=${t.id}#find`}
+										className={`block whitespace-nowrap rounded-xl px-3 py-1.5 font-semibold text-sm ${activeTag?.id === t.id ? "bg-hc-deep text-white" : "hc-card"}`}
+									>
+										{t.label}
+									</Link>
 								</li>
 							))}
 						</ul>
-					</Section>
-				))
-			)}
+					</nav>
+				) : null}
+
+				{others.length === 0 ? (
+					<p className="hc-card p-8 text-center text-muted-foreground">
+						{activeTag
+							? "No other groups with that tag right now."
+							: mine.length > 0
+								? "You're in every group we list right now."
+								: "No groups are listed yet — check back soon."}
+					</p>
+				) : (
+					byType(others).map(([type, list]) => (
+						<div key={type} className="flex flex-col gap-2">
+							<h3 className="font-bold font-heading text-muted-foreground text-xs uppercase tracking-widest">
+								{type}
+							</h3>
+							<ul className="grid gap-3 sm:grid-cols-2">
+								{list.map((g) => (
+									<li key={g.id}>
+										<MemberGroupCard group={g} imageUrl={pic(g.imageKey)} />
+									</li>
+								))}
+							</ul>
+						</div>
+					))
+				)}
+			</section>
 		</main>
 	);
 }

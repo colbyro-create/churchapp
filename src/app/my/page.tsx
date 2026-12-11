@@ -1,12 +1,26 @@
-// Members app — Home (docs/07 § 33, § 49). Laid out like a streaming app:
-// the church's name, a row of round buttons (Watch, Invite, Prayer), a big
-// "latest message" card, prayer + Sunday cards, then swipe rows for
+// Members app — Home (docs/07 § 33, § 49, § 50). Laid out like a streaming
+// app: the church's name, a row of round buttons (Watch, Invite, Prayer,
+// Check-in), a big "latest message" card, the prayer group, a swipe row of
+// quick links (prayer, Sunday, connect card, merch, facility rental), then
+// swipe rows for
 // upcoming events & sign-ups and past sermons. Groups, Serving and Giving
 // have their own tabs; anything you need to answer (serving) shows here too.
 
-import { CirclePlay, Clock, HandHeart, MapPin, Play } from "lucide-react";
+import {
+	Building2,
+	CirclePlay,
+	ClipboardList,
+	Clock,
+	HandHeart,
+	MapPin,
+	Play,
+	ScanLine,
+	Shirt,
+	UserPlus,
+} from "lucide-react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { churchLink } from "@/lib/church-links";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { signedImageUrls } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
@@ -14,7 +28,6 @@ import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { describeTiming } from "@/modules/calendar/timing";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
-import { InviteButton } from "@/modules/congregation/components/invite-button";
 import {
 	Badge,
 	EventCard,
@@ -58,6 +71,29 @@ export default async function CongregationHome() {
 		...mine.map((r) => r.imageKey),
 	]);
 	const pic = (key: string | null) => (key ? pictures.get(key) : null);
+	const links = [
+		{
+			href: churchLink("CONNECT_CARD_URL"),
+			title: "Connect card",
+			text: "New here? Tell us about you.",
+			icon: ClipboardList,
+			chip: "bg-hc-coral text-hc-deep",
+		},
+		{
+			href: churchLink("MERCH_URL"),
+			title: "Heart City merch",
+			text: "Shirts, hats and more.",
+			icon: Shirt,
+			chip: "bg-hc-deep text-hc-teal dark:bg-hc-teal dark:text-hc-deep",
+		},
+		{
+			href: churchLink("FACILITY_RENTAL_URL"),
+			title: "Rent our building",
+			text: "Ask about using our space.",
+			icon: Building2,
+			chip: "bg-hc-plum text-white",
+		},
+	].filter((l): l is typeof l & { href: string } => !!l.href);
 
 	return (
 		<div className="flex flex-col gap-8">
@@ -73,14 +109,17 @@ export default async function CongregationHome() {
 						<CirclePlay className="size-5" aria-hidden="true" />
 						Watch
 					</Link>
-					<InviteButton
-						className={PILL}
-						url={`https://${CHURCH_INFO.website}`}
-						text={`Come to church with me! Heart City Church, ${CHURCH_INFO.serviceTimes}, ${CHURCH_INFO.address}, TX.`}
-					/>
+					<Link href="/my/invite" className={PILL}>
+						<UserPlus className="size-5" aria-hidden="true" />
+						Invite
+					</Link>
 					<Link href="/my/prayer" className={PILL}>
 						<HandHeart className="size-5" aria-hidden="true" />
 						Prayer
+					</Link>
+					<Link href="/my/check-in" className={PILL}>
+						<ScanLine className="size-5" aria-hidden="true" />
+						Check-in
 					</Link>
 				</nav>
 			</header>
@@ -176,6 +215,30 @@ export default async function CongregationHome() {
 						</span>
 					</a>
 				</li>
+				{links.map(({ href, title, text, icon: Icon, chip }) => (
+					<li key={title} className="w-[82%] max-w-sm shrink-0">
+						<a
+							href={href}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
+						>
+							<span
+								className={`flex size-14 shrink-0 items-center justify-center rounded-full ${chip}`}
+							>
+								<Icon className="size-7" aria-hidden="true" />
+							</span>
+							<span className="min-w-0">
+								<span className="block font-extrabold font-heading text-lg">
+									{title}
+								</span>
+								<span className="block text-muted-foreground text-sm">
+									{text}
+								</span>
+							</span>
+						</a>
+					</li>
+				))}
 			</ul>
 
 			{serving.length > 0 ? (

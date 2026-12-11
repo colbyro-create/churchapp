@@ -39,11 +39,15 @@ export async function getGroupChat(
 	user: AppUser,
 	groupId: string,
 	now = new Date(),
-): Promise<GroupChat | { groupName: string; access: ChatAccess } | null> {
+): Promise<
+	| GroupChat
+	| { groupName: string; churchWide: boolean; access: ChatAccess }
+	| null
+> {
 	const loaded = await loadChatAccess(user, groupId, now);
 	if (!loaded) return null;
 	const { access, groupName, churchWide } = loaded;
-	if (!access.read) return { groupName, access };
+	if (!access.read) return { groupName, churchWide, access };
 	// One log entry per staff visit: the page refreshes itself every 15 s,
 	// so skip if this person was logged reading this chat in the last 30 min.
 	const recentlyLogged =
@@ -115,19 +119,30 @@ export type ChurchChatCard = {
 	groupId: string;
 	name: string;
 	description: string | null;
-	/** Newest first, at most two, removed messages left out. */
+	/** This person joined (only then do they see messages). */
+	joined: boolean;
+	/** No church record yet: joining asks for their name first. */
+	needsRecord: boolean;
+	/** How many people have joined. */
+	memberCount: number;
+	/** Newest first, at most two, removed messages left out; empty until joined. */
 	recent: { id: string; authorName: string; body: string; createdAt: Date }[];
 };
 
 /**
- * Church-wide chats (the prayer group, docs/07 § 49) for the members Home:
- * adults with a church record only — children never see them.
+ * Church-wide chats (the prayer group, docs/07 § 49–50) for the members
+ * Home: shown to every adult (and to accounts with no record yet, who can
+ * join by typing their name). Children never see them. Messages only show
+ * once you've joined.
  */
 export async function listChurchChats(
 	user: AppUser,
 	now = new Date(),
 ): Promise<ChurchChatCard[]> {
-	if (!(await isAdultWithRecord(user.personId, now))) return [];
+	if (user.personId && !(await isAdultWithRecord(user.personId, now))) {
+		return [];
+	}
+	const me = user.personId;
 	const groups = await db.group.findMany({
 		where: { everyone: true, deletedAt: null },
 		orderBy: { createdAt: "asc" },
@@ -135,6 +150,17 @@ export async function listChurchChats(
 			id: true,
 			name: true,
 			description: true,
+			_count: {
+				select: {
+					members: {
+						where: { status: "active", person: { deletedAt: null } },
+					},
+				},
+			},
+			members: {
+				where: { personId: me ?? "-", status: "active" },
+				select: { id: true },
+			},
 			messages: {
 				where: { deletedAt: null },
 				orderBy: { createdAt: "desc" },
@@ -148,18 +174,26 @@ export async function listChurchChats(
 			},
 		},
 	});
-	return groups.map((g) => ({
-		groupId: g.id,
-		name: g.name,
-		description: g.description,
-		recent: g.messages.map((m) => ({
-			id: m.id,
-			authorName:
-				`${m.author.firstName} ${m.author.lastName}`.trim() || "Someone",
-			body: m.body,
-			createdAt: m.createdAt,
-		})),
-	}));
+	return groups.map((g) => {
+		const joined = !!me && g.members.length > 0;
+		return {
+			groupId: g.id,
+			name: g.name,
+			description: g.description,
+			joined,
+			needsRecord: !me,
+			memberCount: g._count.members,
+			recent: joined
+				? g.messages.map((m) => ({
+						id: m.id,
+						authorName:
+							`${m.author.firstName} ${m.author.lastName}`.trim() || "Someone",
+						body: m.body,
+						createdAt: m.createdAt,
+					}))
+				: [],
+		};
+	});
 }
 
 /** Is this the church-wide prayer group (or another `everyone` group)? */

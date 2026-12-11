@@ -38,6 +38,8 @@ const BIG_LINKS = [
 	{ href: "/my/serving", label: "Serving" },
 	{ href: "/my/giving", label: "Giving" },
 	{ href: "/my/prayer", label: "Prayer" },
+	{ href: "/my/invite", label: "Invite" },
+	{ href: "/my/check-in", label: "Check-in" },
 ] as const;
 
 const DIRECTIONS = `https://maps.apple.com/?q=${encodeURIComponent(`${CHURCH_INFO.address}, TX`)}`;
@@ -189,7 +191,7 @@ export function CongregationMenu({ user }: { user: ShellUser }) {
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				aria-label="Open menu"
-				className="flex size-12 items-center justify-center rounded-full bg-card ring-1 ring-border transition-colors hover:bg-accent"
+				className="hc-glass flex size-12 items-center justify-center rounded-full transition-colors hover:bg-accent"
 			>
 				<Menu className="size-5.5" aria-hidden="true" />
 			</button>

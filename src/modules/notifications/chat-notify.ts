@@ -20,18 +20,28 @@ export async function chatRecipientUserIds(
 		select: { everyone: true },
 	});
 	if (group?.everyone) {
-		const users = await db.user.findMany({
+		// Church-wide group: the adults who joined (docs/07 § 50).
+		const joined = await db.groupMember.findMany({
 			where: {
-				deletedAt: null,
-				id: { not: authorUserId },
-				person: { deletedAt: null },
-				groupChatMutes: { none: { groupId } },
+				groupId,
+				status: "active",
+				person: {
+					deletedAt: null,
+					user: {
+						deletedAt: null,
+						id: { not: authorUserId },
+						groupChatMutes: { none: { groupId } },
+					},
+				},
 			},
-			select: { id: true, person: { select: { birthdate: true } } },
+			select: {
+				person: { select: { birthdate: true, userId: true } },
+			},
 		});
-		return users
-			.filter((u) => u.person && !isProtectedMinor(u.person.birthdate, now))
-			.map((u) => u.id);
+		return joined
+			.filter((m) => !isProtectedMinor(m.person.birthdate, now))
+			.map((m) => m.person.userId)
+			.filter((id): id is string => !!id);
 	}
 	const members = await db.groupMember.findMany({
 		where: { groupId, status: "active", person: { deletedAt: null } },

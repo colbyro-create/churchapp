@@ -17,10 +17,10 @@ export function CongregationHeader({
 	alertCount: number;
 }) {
 	return (
-		<header className="sticky top-0 z-30 bg-background/80 backdrop-blur-xl">
+		<header className="sticky top-0 z-30 bg-gradient-to-b from-background via-background/70 to-transparent">
 			<div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
 				<CongregationMenu user={user} />
-				<div className="flex items-center gap-1 rounded-full bg-card p-1 ring-1 ring-border">
+				<div className="hc-glass flex items-center gap-1 rounded-full p-1">
 					<Link
 						href="/my/notifications"
 						aria-label={

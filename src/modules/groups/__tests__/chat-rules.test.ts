@@ -65,12 +65,12 @@ describe("church-wide chat (the prayer group)", () => {
 	const base = {
 		familyPersonIds: new Set<string>(),
 		leaderPersonIds: ["lead"],
-		memberPersonIds: [],
+		memberPersonIds: ["p1", "lead", "kid"],
 		oversee: false,
 		youth: false,
 		everyone: true,
 	};
-	it("every adult with a record reads and posts", () => {
+	it("adults who joined read and post", () => {
 		const a = chatAccess({ ...base, personId: "p1", adult: true });
 		expect(a).toMatchObject({
 			read: true,
@@ -78,6 +78,10 @@ describe("church-wide chat (the prayer group)", () => {
 			moderate: false,
 			youth: false,
 		});
+	});
+	it("adults who haven't joined yet can't read", () => {
+		const a = chatAccess({ ...base, personId: "p2", adult: true });
+		expect(a).toMatchObject({ read: false, post: false });
 	});
 	it("children and people without a record are left out", () => {
 		expect(chatAccess({ ...base, personId: "kid", adult: false }).read).toBe(

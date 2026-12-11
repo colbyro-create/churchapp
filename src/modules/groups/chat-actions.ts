@@ -7,22 +7,32 @@
 // - Report: anyone who can read the chat. Staff get an email (when email
 //   is on) and see it flagged in the chat. Audited.
 // - Resolve a report: group.chat_oversee. Audited.
+// - Join / leave the church-wide prayer group (docs/07 § 50): any adult
+//   (group.join for yourself). Someone with no church record yet types
+//   their name first and gets a Visitor record (people.create_self).
 
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
 import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
-import { ForbiddenError, NotFoundError } from "@/lib/auth/errors";
+import {
+	ConflictError,
+	ForbiddenError,
+	NotFoundError,
+} from "@/lib/auth/errors";
 import { type AppUser, getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { emailEnabled, sendEmail } from "@/lib/email/send";
 import { siteOrigin } from "@/lib/site-origin";
 import { notifyChatMessage } from "@/modules/notifications/chat-notify";
-import { loadChatAccess } from "./chat-access";
+import { _createMyRecord } from "@/modules/people/self-record";
+import { _leaveGroup } from "./actions";
+import { isAdultWithRecord, loadChatAccess } from "./chat-access";
 import { canRemoveMessage, MAX_MESSAGE_LENGTH } from "./chat-rules";
 
 const postSchema = z.object({
@@ -232,4 +242,112 @@ export async function resolveReportsFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	await _resolveReports(user, { messageId: str(formData, "messageId") });
 	refresh();
+}
+
+// ─── The church-wide prayer group: join / leave ────────────────────────────
+
+const joinChurchChatSchema = z.object({ groupId: z.string().min(1) });
+
+async function requireChurchWide(groupId: string) {
+	const g = await db.group.findFirst({
+		where: { id: groupId, deletedAt: null, everyone: true },
+		select: { id: true },
+	});
+	if (!g) throw new NotFoundError("Group", groupId);
+}
+
+/**
+ * Join a church-wide group (the prayer group). Adults only; no leader
+ * approval. With no church record yet, `record` (first/last name, phone)
+ * makes a Visitor record first.
+ */
+export async function _joinChurchChat(
+	user: AppUser,
+	input: unknown,
+	record?: unknown,
+	now = new Date(),
+): Promise<{ personId: string }> {
+	const { groupId } = joinChurchChatSchema.parse(input);
+	await requireChurchWide(groupId);
+	const personId =
+		user.personId ?? (await _createMyRecord(user, record, "church-chat"));
+	requirePermission({ ...user, personId }, "group.join", {
+		personIds: [personId],
+		familyPersonIds: [personId],
+	});
+	if (!(await isAdultWithRecord(personId, now))) {
+		throw new ConflictError("The prayer group is for adults 18 and over.");
+	}
+	await db.$transaction(async (tx) => {
+		const existing = await tx.groupMember.findUnique({
+			where: { groupId_personId: { groupId, personId } },
+			select: { id: true, status: true },
+		});
+		if (existing?.status === "active") return;
+		if (existing) {
+			await tx.groupMember.update({
+				where: { id: existing.id },
+				data: { status: "active", joinedAt: new Date() },
+			});
+		} else {
+			await tx.groupMember.create({
+				data: {
+					groupId,
+					personId,
+					role: "member",
+					status: "active",
+					addedByUserId: user.id,
+					joinedAt: new Date(),
+				},
+			});
+		}
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "group.joined",
+				entityType: "Group",
+				entityId: groupId,
+				metadata: { personIds: [personId], churchWide: true },
+			},
+			tx,
+		);
+	});
+	return { personId };
+}
+
+export async function joinChurchChatFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const groupId = str(formData, "groupId");
+	const to = `/my/groups/${encodeURIComponent(groupId)}/chat`;
+	let msg: string | null = null;
+	try {
+		await _joinChurchChat(
+			user,
+			{ groupId },
+			user.personId
+				? undefined
+				: {
+						firstName: str(formData, "firstName"),
+						lastName: str(formData, "lastName"),
+						phone: str(formData, "phone"),
+					},
+		);
+	} catch (err) {
+		const e = toActionError(err);
+		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+		msg = e.error.issues?.[0]?.message ?? e.error.message;
+	}
+	refresh();
+	redirect(msg ? `${to}?msg=${encodeURIComponent(msg)}` : to);
+}
+
+export async function leaveChurchChatFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const groupId = str(formData, "groupId");
+	await requireChurchWide(groupId);
+	if (user.personId) {
+		await _leaveGroup(user, { groupId, personId: user.personId });
+	}
+	refresh();
+	redirect("/my");
 }

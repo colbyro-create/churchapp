@@ -471,6 +471,8 @@ export async function listMyGroups(user: AppUser): Promise<FinderGroup[]> {
 	const rows = await db.group.findMany({
 		where: {
 			deletedAt: null,
+			// The church-wide prayer group has its own card (docs/07 § 50).
+			everyone: false,
 			members: { some: { personId: user.personId } },
 		},
 		orderBy: { name: "asc" },

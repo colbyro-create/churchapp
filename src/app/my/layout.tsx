@@ -4,10 +4,11 @@
 // home-screen app ("Heart City", teal icon).
 
 import type { Metadata, Viewport } from "next";
+import { CongregationHeader } from "@/components/shell/congregation-header";
 import { CongregationNav } from "@/components/shell/congregation-nav";
-import { ShellHeader } from "@/components/shell/shell-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isMfaEnforced } from "@/lib/auth/mfa";
+import { countMyAlerts } from "@/modules/congregation/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +25,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
 	themeColor: [
-		{ media: "(prefers-color-scheme: light)", color: "#f5efe6" },
-		{ media: "(prefers-color-scheme: dark)", color: "#0a1315" },
+		{ media: "(prefers-color-scheme: light)", color: "#ffffff" },
+		{ media: "(prefers-color-scheme: dark)", color: "#000000" },
 	],
 };
 
@@ -41,10 +42,11 @@ export default async function CongregationLayout({
 }) {
 	const user = await getCurrentUser();
 	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
+	const alertCount = await countMyAlerts(user);
 	return (
 		<div className="hc-warm flex min-h-dvh flex-col">
-			<ShellHeader
-				app="congregation"
+			<CongregationHeader
+				alertCount={alertCount}
 				user={{
 					initials: initialsFor(user.firstName, user.lastName, user.email),
 					name,

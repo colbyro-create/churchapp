@@ -13,6 +13,7 @@ import { getChurchPlace } from "@/modules/calendar/queries";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { describeTiming } from "@/modules/calendar/timing";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
+import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
 import { InviteButton } from "@/modules/congregation/components/invite-button";
 import {
 	Badge,
@@ -20,6 +21,7 @@ import {
 	EventRow,
 	Section,
 } from "@/modules/congregation/components/ui";
+import { listChurchChats } from "@/modules/groups/chat-queries";
 import { getSermons } from "@/modules/media/sermons";
 import { isVideoId } from "@/modules/media/youtube";
 import { listRegistrations } from "@/modules/registrations/queries";
@@ -34,29 +36,17 @@ const DIRECTIONS = `https://maps.apple.com/?q=${encodeURIComponent(`${CHURCH_INF
 const PILL =
 	"inline-flex h-12 shrink-0 items-center gap-2.5 rounded-full bg-card px-5 font-bold font-heading text-base shadow-sm ring-1 ring-border transition hover:bg-accent";
 
-function greeting(now: Date): string {
-	const hour = Number(
-		now.toLocaleString("en-US", {
-			hour: "numeric",
-			hour12: false,
-			timeZone: "America/Chicago",
-		}),
-	);
-	if (hour < 12) return "Good morning";
-	if (hour < 17) return "Good afternoon";
-	return "Good evening";
-}
-
 export default async function CongregationHome() {
 	const user = await getCurrentUser();
 	const now = new Date();
-	const [registrations, assignments, upcoming, { timezone }, sermons] =
+	const [registrations, assignments, upcoming, { timezone }, sermons, chats] =
 		await Promise.all([
 			listRegistrations(user, now),
 			user.personId ? listMyAssignments(user) : [],
 			listPublicEvents(now, new Date(now.getTime() + 42 * DAY), { take: 10 }),
 			getChurchPlace(),
 			getSermons(),
+			listChurchChats(user, now),
 		]);
 	const videos = sermons.videos.filter((v) => isVideoId(v.id));
 	const latest = videos[0] ?? null;
@@ -72,14 +62,9 @@ export default async function CongregationHome() {
 	return (
 		<div className="flex flex-col gap-8">
 			<header className="flex flex-col gap-4">
-				<div>
-					<p className="font-serif text-hc-accent text-lg italic">
-						{greeting(now)}, {user.firstName || "friend"}
-					</p>
-					<h1 className="font-extrabold font-heading text-4xl leading-none tracking-tight sm:text-5xl">
-						Heart City Church
-					</h1>
-				</div>
+				<h1 className="font-extrabold font-heading text-[clamp(1.75rem,8vw,3rem)] leading-none tracking-tight">
+					<span className="text-hc-accent">my.</span>heartcitychurch
+				</h1>
 				<nav
 					aria-label="Quick actions"
 					className="hc-scroll-row -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1"
@@ -144,6 +129,10 @@ export default async function CongregationHome() {
 					</p>
 				</section>
 			)}
+
+			{chats.map((c) => (
+				<ChurchChatCard key={c.groupId} chat={c} />
+			))}
 
 			<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-1">
 				<li className="w-[82%] max-w-sm shrink-0">

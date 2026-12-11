@@ -1,7 +1,7 @@
 "use client";
 
-// Congregation app menu (docs/07 § 36): a round Menu button in the header
-// opens a full-screen menu like heartcitychurch.net's — big links to every
+// Congregation app menu (docs/07 § 36, § 49): a round Menu button at the
+// top left of the header opens a full-screen menu — big links to every
 // part of the app, then profile, family, Watch live, directions, the
 // website and sign out. The bottom bar keeps Home, Groups, Serving and Giving
 // one tap away; this holds everything else.
@@ -189,13 +189,9 @@ export function CongregationMenu({ user }: { user: ShellUser }) {
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				aria-label="Open menu"
-				className="flex items-center gap-2 rounded-full border bg-card py-1 pr-1 pl-3.5 font-bold font-heading text-sm shadow-sm transition-colors hover:bg-accent"
+				className="flex size-12 items-center justify-center rounded-full bg-card ring-1 ring-border transition-colors hover:bg-accent"
 			>
-				<Menu className="size-4.5" aria-hidden="true" />
-				Menu
-				<span className="flex size-8 items-center justify-center rounded-full bg-hc-teal font-semibold text-white text-xs">
-					{user.initials}
-				</span>
+				<Menu className="size-5.5" aria-hidden="true" />
 			</button>
 			{open && mounted ? createPortal(sheet, document.body) : null}
 		</>

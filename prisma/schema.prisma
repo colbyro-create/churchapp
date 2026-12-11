@@ -1099,6 +1099,10 @@ model Group {
   welcomeMessage          String?           @map("welcome_message")
   /// Tell leaders (notification + email) when someone asks to join.
   notifyLeadersOfRequests Boolean           @default(true) @map("notify_leaders_of_requests")
+  /// Church-wide chat (docs/07 § 49, the prayer group): every adult with a
+  /// church record can read and post, without joining. No member list;
+  /// anyone 18 or under is left out. Group leaders + staff moderate.
+  everyone                Boolean           @default(false)
   createdByUserId         String            @map("created_by_user_id")
   createdAt               DateTime          @default(now()) @map("created_at")
   updatedAt               DateTime          @updatedAt @map("updated_at")

@@ -152,3 +152,21 @@ export async function getMyFamily(
 		canAddChild: familyEdit,
 	};
 }
+
+/**
+ * How many things are waiting on you — the bell's number in the members
+ * app header (docs/07 § 49): serving requests you haven't answered yet.
+ */
+export async function countMyAlerts(user: AppUser): Promise<number> {
+	if (!user.personId) return 0;
+	return db.servicePlanAssignment.count({
+		where: {
+			personId: user.personId,
+			status: "unconfirmed",
+			plan: {
+				deletedAt: null,
+				event: { deletedAt: null, startsAt: { gte: new Date() } },
+			},
+		},
+	});
+}

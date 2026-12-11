@@ -60,3 +60,48 @@ describe("chatAccess", () => {
 		);
 	});
 });
+
+describe("church-wide chat (the prayer group)", () => {
+	const base = {
+		familyPersonIds: new Set<string>(),
+		leaderPersonIds: ["lead"],
+		memberPersonIds: [],
+		oversee: false,
+		youth: false,
+		everyone: true,
+	};
+	it("every adult with a record reads and posts", () => {
+		const a = chatAccess({ ...base, personId: "p1", adult: true });
+		expect(a).toMatchObject({
+			read: true,
+			post: true,
+			moderate: false,
+			youth: false,
+		});
+	});
+	it("children and people without a record are left out", () => {
+		expect(chatAccess({ ...base, personId: "kid", adult: false }).read).toBe(
+			false,
+		);
+		expect(chatAccess({ ...base, personId: null, adult: false }).read).toBe(
+			false,
+		);
+	});
+	it("its leaders and staff moderate", () => {
+		expect(
+			chatAccess({ ...base, personId: "lead", adult: true }).moderate,
+		).toBe(true);
+		const staff = chatAccess({
+			...base,
+			personId: null,
+			adult: false,
+			oversee: true,
+		});
+		expect(staff).toMatchObject({
+			read: true,
+			post: false,
+			moderate: true,
+			oversight: true,
+		});
+	});
+});

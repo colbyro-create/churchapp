@@ -6,7 +6,7 @@
 import { CalendarClock, Mail, MapPin, UserRound, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -18,6 +18,7 @@ import {
 	leaveGroupFormAction,
 } from "@/modules/groups/actions";
 import { loadChatAccess } from "@/modules/groups/chat-access";
+import { isChurchWideGroup } from "@/modules/groups/chat-queries";
 import { AutomationsForm } from "@/modules/groups/components/automation-forms";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { EventList } from "@/modules/groups/components/event-views";
@@ -44,6 +45,8 @@ export default async function MyGroupPage({
 	const { id } = await params;
 	const { msg } = await searchParams;
 	const user = await getCurrentUser();
+	// The church-wide prayer group is just its chat (docs/07 § 49).
+	if (await isChurchWideGroup(id)) redirect(`/my/groups/${id}/chat`);
 	const g = await getGroupForMember(user, id);
 	if (!g) notFound();
 	const imageUrl = await signedImageUrl(g.imageKey);

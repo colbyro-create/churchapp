@@ -860,3 +860,9 @@ The pastor liked how a large church's app looks (big title, round buttons, a big
   - Perms `prayer.submit` (everyone) and `prayer.manage` (admin + staff). Audit: `prayer.submitted` (no text), `prayer.archived` / `prayer.restored`, `prayer.viewed` at most every 30 minutes.
 
 **Not built yet:** a prayer team role (requests go to admins + staff only), sharing requests with the congregation, a live-stream "We're live" banner on Home.
+
+**Round 2 (pastor, Dec 11 2026):**
+- **No greeting.** The Home title is **my.heartcitychurch** ("my." in teal).
+- **Colors:** white background in light mode, true black in dark mode, so photos and brand colors pop. Cards are soft gray / charcoal, flat (no tan, no shadows).
+- **Header:** round Menu button on the left; on the right one pill with the **bell** and your initials (profile). The bell's number = serving requests you haven't answered (`countMyAlerts`). The bell opens `/my/notifications`: Waiting on you (accept/decline), open spots on your teams, and turning on app alerts for this phone.
+- **Church prayer group** (like the church's GroupMe): `groups.everyone` = a church-wide chat. Migration `20270104000000_church_prayer_group` creates **Heart City Prayer** (`id = church-prayer`, private, not in the finder, owned by the first admin). Every adult with a church record reads and posts without joining. Anyone 18 or under, and accounts not linked to a record, are left out (children stay protected). Group leaders + staff remove messages; people remove their own; reports work as in other chats. New messages alert every adult with a record (mute per person). Shown as a big card on Home and the Groups tab with the newest two messages; `/my/groups/church-prayer` opens the chat. Private requests still go through Ask for prayer (staff only). There's no screen to make another church-wide group yet.

@@ -285,7 +285,13 @@ export const CONGREGATION_NAV: NavItem[] = [
 	{ href: "/my/giving", label: "Giving", icon: HandCoins },
 ];
 
-const HOME_PAGES = ["/my/events", "/my/signups", "/my/media", "/my/prayer"];
+const HOME_PAGES = [
+	"/my/events",
+	"/my/signups",
+	"/my/media",
+	"/my/prayer",
+	"/my/notifications",
+];
 
 export function isCongregationTabActive(
 	href: string,

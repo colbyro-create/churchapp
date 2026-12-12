@@ -378,7 +378,7 @@ export type CountScreen = {
 	title: string | null;
 	note: string | null;
 	sessionId: string | null;
-	categories: (CategoryRow & { total: number | null })[];
+	categories: (CategoryRow & { total: number | null; auto: boolean })[];
 	updatedAt: Date | null;
 	updatedBy: string | null;
 	canManage: boolean;
@@ -427,6 +427,7 @@ export async function getCountScreen(
 		headcounts: {
 			categoryId: string;
 			total: number;
+			fromCheckins: boolean;
 			updatedAt: Date;
 			updatedBy: { firstName: string; lastName: string } | null;
 		}[];
@@ -439,6 +440,7 @@ export async function getCountScreen(
 			select: {
 				categoryId: true,
 				total: true,
+				fromCheckins: true,
 				updatedAt: true,
 				updatedBy: { select: { firstName: true, lastName: true } },
 			},
@@ -518,7 +520,11 @@ export async function getCountScreen(
 		// Archived groups only show when this session already has a number for them.
 		categories: event.categories
 			.filter((c) => c.isActive || counts.has(c.id))
-			.map((c) => ({ ...c, total: counts.get(c.id)?.total ?? null })),
+			.map((c) => ({
+				...c,
+				total: counts.get(c.id)?.total ?? null,
+				auto: counts.get(c.id)?.fromCheckins ?? false,
+			})),
 		updatedAt: latest?.updatedAt ?? null,
 		updatedBy: latest?.updatedBy
 			? `${latest.updatedBy.firstName} ${latest.updatedBy.lastName}`.trim()

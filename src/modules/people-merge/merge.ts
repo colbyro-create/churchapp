@@ -184,6 +184,22 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Kids check-in (docs/07 § 69): one check-in per session; the kept
+	// record's wins when both were checked in to the same session.
+	const keptSessions = await tx.checkin.findMany({
+		where: { personId: to },
+		select: { sessionId: true },
+	});
+	await tx.checkin.deleteMany({
+		where: {
+			personId: from,
+			sessionId: { in: keptSessions.map((c) => c.sessionId) },
+		},
+	});
+	await tx.checkin.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
 	const optOut = await tx.person.findUnique({
 		where: { id: from },
 		select: { emailOptOutAt: true },

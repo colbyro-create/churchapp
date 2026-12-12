@@ -1,16 +1,18 @@
 "use client";
-import { CalendarDays, Settings } from "lucide-react";
+import { CalendarDays, MonitorSmartphone, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const SOON = ["Check-ins", "Rooms", "Name tags", "Stations"];
+const SOON = ["Label designs", "Allergy notes", "Parent pre-check"];
 
 export function EventNav({
 	id,
 	canManage,
+	canRun = false,
 }: {
 	id: string;
 	canManage: boolean;
+	canRun?: boolean;
 }) {
 	const path = usePathname();
 	const base = `/checkins/${id}`;
@@ -48,6 +50,23 @@ export function EventNav({
 			<p className="mt-3 hidden px-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide md:block">
 				Kids check-in
 			</p>
+			{canRun ? (
+				<Link
+					href={`/station/${id}`}
+					className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-muted"
+				>
+					<MonitorSmartphone className="size-4" aria-hidden="true" />
+					Check-in station
+				</Link>
+			) : null}
+			{canManage ? (
+				<Link
+					href={`${base}/settings#rooms`}
+					className="hidden shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-muted md:flex"
+				>
+					Rooms
+				</Link>
+			) : null}
 			{SOON.map((s) => (
 				<span
 					key={s}

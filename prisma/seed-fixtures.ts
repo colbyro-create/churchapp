@@ -567,6 +567,53 @@ async function seedAttendance(db: PrismaClient): Promise<void> {
 			},
 		});
 	}
+	// Kids rooms (docs/07 § 69): only when Sunday Morning has none yet.
+	const sundayRooms = await db.checkinRoom.count({
+		where: { checkinEventId: "checkin-sunday" },
+	});
+	if (sundayRooms === 0) {
+		const cats = new Set(
+			(
+				await db.attendanceCategory.findMany({
+					where: { checkinEventId: "checkin-sunday" },
+					select: { id: true },
+				})
+			).map((c) => c.id),
+		);
+		const cat = (id: string) => (cats.has(id) ? id : null);
+		await db.checkinRoom.createMany({
+			data: [
+				{
+					id: "room-nursery",
+					checkinEventId: "checkin-sunday",
+					name: "Nursery",
+					minMonths: 0,
+					maxMonths: 35,
+					categoryId: cat("att-nursery"),
+					sortOrder: 0,
+				},
+				{
+					id: "room-preschool",
+					checkinEventId: "checkin-sunday",
+					name: "Preschool",
+					minMonths: 36,
+					maxGrade: 0,
+					categoryId: cat("att-preschool"),
+					sortOrder: 1,
+				},
+				{
+					id: "room-elementary",
+					checkinEventId: "checkin-sunday",
+					name: "Elementary",
+					minGrade: 1,
+					maxGrade: 5,
+					categoryId: cat("att-kids"),
+					sortOrder: 2,
+				},
+			],
+			skipDuplicates: true,
+		});
+	}
 	const youth = await db.checkinEvent.findUnique({
 		where: { id: "checkin-youth" },
 		select: { id: true },

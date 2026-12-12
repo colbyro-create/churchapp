@@ -232,6 +232,8 @@ model User {
   pushSubscriptions       PushSubscription[]
   groupChatMutes          GroupChatMute[]
   duplicateDismissals     PersonDuplicateDismissal[]
+  checkinsMade            Checkin[]                  @relation("CheckinBy")
+  checkoutsMade           Checkin[]                  @relation("CheckoutBy")
 
   @@index([role])
   @@index([deletedAt])
@@ -311,6 +313,7 @@ model Person {
   listEmailRecipients    ListEmailRecipient[]
   workflowCards          WorkflowCard[]
   prayerRequests         PrayerRequest[]
+  checkins               Checkin[]
 
   @@index([campusId])
   @@index([householdId])
@@ -2429,6 +2432,7 @@ model CheckinEvent {
   categories    AttendanceCategory[]
   sessions      CheckinSession[]
   counterTeams  CheckinCounterTeam[]
+  rooms         CheckinRoom[]
 
   @@index([archivedAt, sortOrder])
   @@index([serviceTypeId])
@@ -2449,8 +2453,9 @@ model AttendanceCategory {
   createdAt      DateTime        @default(now()) @map("created_at")
   updatedAt      DateTime        @updatedAt @map("updated_at")
 
-  checkinEvent CheckinEvent @relation(fields: [checkinEventId], references: [id], onDelete: Cascade)
+  checkinEvent CheckinEvent  @relation(fields: [checkinEventId], references: [id], onDelete: Cascade)
   headcounts   Headcount[]
+  rooms        CheckinRoom[]
 
   @@index([checkinEventId, sortOrder])
   @@map("attendance_categories")
@@ -2471,6 +2476,7 @@ model CheckinSession {
   servicePlan  ServicePlan? @relation(fields: [servicePlanId], references: [id], onDelete: SetNull)
   event        Event?       @relation(fields: [eventId], references: [id], onDelete: SetNull)
   headcounts   Headcount[]
+  checkins     Checkin[]
 
   @@unique([checkinEventId, startsAt])
   @@index([startsAt])
@@ -2485,6 +2491,8 @@ model Headcount {
   sessionId       String   @map("session_id")
   categoryId      String   @map("category_id")
   total           Int
+  /// Filled in by kids check-in (rooms tied to this group), not typed.
+  fromCheckins    Boolean  @default(false) @map("from_checkins")
   updatedByUserId String?  @map("updated_by_user_id")
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
@@ -2510,4 +2518,58 @@ model CheckinCounterTeam {
   @@id([checkinEventId, ministryId])
   @@index([ministryId])
   @@map("checkin_counter_teams")
+}
+
+/// A kids room for check-in ("Nursery", "Preschool", "Elementary").
+/// Age in months and/or school grade (-1 pre-K, 0 K, 1-12) suggest the room.
+model CheckinRoom {
+  id             String   @id @default(cuid())
+  checkinEventId String   @map("checkin_event_id")
+  name           String
+  minMonths      Int?     @map("min_months")
+  maxMonths      Int?     @map("max_months")
+  minGrade       Int?     @map("min_grade")
+  maxGrade       Int?     @map("max_grade")
+  /// Headcount group this room's check-ins fill in.
+  categoryId     String?  @map("category_id")
+  capacity       Int?
+  sortOrder      Int      @default(0) @map("sort_order")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  checkinEvent CheckinEvent        @relation(fields: [checkinEventId], references: [id], onDelete: Cascade)
+  category     AttendanceCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  checkins     Checkin[]
+
+  @@index([checkinEventId, sortOrder])
+  @@index([categoryId])
+  @@map("checkin_rooms")
+}
+
+/// One child checked in to one session. Siblings checked in together share
+/// a security code; the parent tag shows the same code for pick-up.
+model Checkin {
+  id                 String    @id @default(cuid())
+  sessionId          String    @map("session_id")
+  personId           String    @map("person_id")
+  roomId             String?   @map("room_id")
+  householdId        String?   @map("household_id")
+  securityCode       String    @map("security_code")
+  checkedInAt        DateTime  @default(now()) @map("checked_in_at")
+  checkedInByUserId  String?   @map("checked_in_by_user_id")
+  checkedOutAt       DateTime? @map("checked_out_at")
+  checkedOutByUserId String?   @map("checked_out_by_user_id")
+
+  session      CheckinSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  person       Person         @relation(fields: [personId], references: [id], onDelete: Restrict)
+  room         CheckinRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  checkedInBy  User?          @relation("CheckinBy", fields: [checkedInByUserId], references: [id], onDelete: SetNull)
+  checkedOutBy User?          @relation("CheckoutBy", fields: [checkedOutByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([sessionId, personId])
+  @@index([sessionId, securityCode])
+  @@index([personId])
+  @@index([roomId])
+  @@map("checkins")
 }

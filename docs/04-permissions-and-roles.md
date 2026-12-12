@@ -132,6 +132,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `attendance.view` | ✅ | ✅ | ❌ | Check-ins grant (view+) | Check-ins grant (view+) | ❌ | See attendance numbers, charts, the Check-ins event list and CSV downloads (docs/07 § 68). Ushers who only count don't get this. |
 | `attendance.count` | ✅ | ✅ | scoped | Check-ins edit, or scoped | scoped | scoped | Enter headcounts. Scoped = on one of that event's counting teams (roster or team leader), e.g. Ushers. A volunteer's grant never counts. |
 | `attendance.manage` | ✅ | ✅ | ❌ | Check-ins manage | ❌ | ❌ | Add check-in events, headcount groups and counting teams; archive; remove a date's numbers (audited `attendance.session_deleted`). |
+| `checkin.run` | ✅ | ✅ | ❌ | Check-ins edit | Check-ins edit | ❌ | Run a kids check-in station (`/station`): find a family by phone/last name, check children in/out, print tags, room lists, add a first-time family (Visitor records, audited `checkin.family_added`). Shows only the searched family; room lists are first name + last initial. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

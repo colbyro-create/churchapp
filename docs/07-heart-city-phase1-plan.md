@@ -1403,3 +1403,19 @@ The pastor asked for the serve team screens to follow the Planning Center layout
 - Photos only show for people allowed to read People (`people.read`); everyone else sees initials.
 
 Code: `listTeams` adds `leaderCount`, `memberCount`, `lastScheduledAt`, `createdAt`; `getTeam` adds `serviceTypes` and per-person `firstName`, `lastName`, `photoKey`, and each member's `positions`. Pure helpers in `src/modules/scheduling/team-format.ts` (dates in church time, initials, sort, which view is open) with `__tests__/team-format.test.ts`.
+
+## 67. Forms, part 3: birthday and anniversary emails, and email to a list (Dec 12, 2026)
+
+Last of three parts of "forms and follow-up". Everything goes out from info@heartcitychurch.net through Resend, so nothing sends until `RESEND_API_KEY` is set in Vercel (greetings also need the daily job, `CRON_SECRET`). **Children (18 and under) never get these emails.**
+
+**Email a list** (People → Email → New email, or **Email** on a saved list): pick a saved list → see how many addresses it reaches and who's skipped (children, no email, turned emails off) → write subject + message (`{first_name}`) → **Send me a test** → **Send to N** (asks to confirm). People sharing one address get one email ("Hi Ann & Bob"). Sent in batches of 100 (Resend batch API) right after sending; a daily safety net finishes any that a deploy cut short. Each sent email has a page with the message and every address (Sent / Waiting / Didn't go). Limits: 3 list emails per person per hour, 2,000 addresses per email. Audited `email.list_sent`.
+
+**Birthday & anniversary emails** (People → Email → Birthdays & anniversaries): each is written once (starting words provided, with a verse), **off until turned on**, with Send me a test and a "coming up this week" list. The daily job sends on the morning of the day (church time); Feb 29 people get theirs on Feb 28 in other years. Placeholders `{first_name}` and, for anniversaries, `{years}` ("20th"). A couple sharing an email gets one anniversary email. Once per person per year (`greeting_sends` row claimed before sending). Audited `email.greeting_changed`.
+
+**Stop these emails:** every list or greeting email ends with a link to `/email-settings/<token>` (public, no sign-in; a long random `people.email_token`). It turns church emails off — or back on — for everyone sharing that address (`people.email_opt_out_at`). Sign-up, serving, workflow and form emails still go. Staff see "Turned off church emails" on the profile. A merge keeps emails off if either record had them off.
+
+**Tables:** `greetings` (kind, enabled, subject, body), `greeting_sends` (person, kind, year — unique), `list_emails` (list + name snapshot, subject, body, sender, counts skipped, finished), `list_email_recipients` (address, names, first person, pending/sent/failed); `people.email_opt_out_at`, `people.email_token`. RLS on all. Both person-linked tables are in `merge.ts`.
+
+**Permissions:** `email.send` (email a list; also needs `lists.read`) and `email.greetings` (birthday/anniversary settings) — admin + staff.
+
+**Code:** `src/modules/church-email/` — pure `rules.ts` (`planRecipients`, `fillEmail`, `matchingDays`, `anniversaryYears`, `skippedText`), `schema.ts`, `tokens.ts`, `send.ts` (`deliverListEmail`, `runPendingListEmails`, `runGreetings`), `queries.ts`, `core.ts` (`_sendListEmail`, `_sendTestEmail`, `_saveGreeting`, `_setEmailSetting`), `actions.ts`, `components/compose-form.tsx`; `sendEmailBatch` in `src/lib/email/send.ts`. Pages `/people/email` (+ `/new`, `/[id]`, `/greetings`) and `(public)/email-settings/[token]`. Tests: `__tests__/rules.test.ts`, `__tests__/church-email.integration.test.ts`. **Forms and follow-up complete.**

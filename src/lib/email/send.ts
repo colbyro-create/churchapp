@@ -50,3 +50,41 @@ export async function sendEmail(m: Email): Promise<boolean> {
 		return false;
 	}
 }
+
+/**
+ * Send up to 100 emails in one call (Resend's batch API). All or nothing:
+ * returns true when Resend accepted the batch. Never throws.
+ */
+export async function sendEmailBatch(list: Email[]): Promise<boolean> {
+	const key = process.env.RESEND_API_KEY?.trim();
+	if (!key || list.length === 0) return false;
+	if (list.length > 100) throw new Error("sendEmailBatch: at most 100");
+	try {
+		const res = await fetch("https://api.resend.com/emails/batch", {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${key}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify(
+				list.map((m) => ({
+					from: EMAIL_FROM,
+					to: [m.to],
+					subject: m.subject,
+					text: m.text,
+				})),
+			),
+		});
+		if (!res.ok) {
+			console.error("email: batch failed", res.status);
+			return false;
+		}
+		return true;
+	} catch (err) {
+		console.error(
+			"email: batch failed",
+			err instanceof Error ? err.message : err,
+		);
+		return false;
+	}
+}

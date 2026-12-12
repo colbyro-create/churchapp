@@ -127,6 +127,8 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `forms.submissions` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Read form responses, mark them reviewed, delete them; get new-response alerts (name only). Opening one is audited (`form.submission_viewed`); deleting is audited (`form.submission_deleted`). |
 | `workflow.manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Make, change and delete follow-up workflows and their steps (tasks + automatic emails) at `/people/workflows` (docs/07 § 65). Audited `workflow.created` / `workflow.deleted`. |
 | `workflow.work` | ✅ | ✅ | ❌ | G:people edit | ❌ | ❌ | Work workflow cards: add people, mark steps done, move, assign, add notes, remove (audited `workflow.card_removed`), restore; the Tasks tab. Children's cards only with `people.read_minors` (admin + staff), and only admins/staff can be given one. Volunteer grants don't count. |
+| `email.send` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Email everyone on a saved list at `/people/email` (docs/07 § 67). Also needs `lists.read`. Adults with an email who haven't turned church emails off; children never. 3 per person per hour, ≤ 2,000 addresses. Audited `email.list_sent`. |
+| `email.greetings` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Turn on and write the automatic birthday / anniversary emails (docs/07 § 67). Audited `email.greeting_changed`. The "stop these emails" page needs no permission: its long random link is the key. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

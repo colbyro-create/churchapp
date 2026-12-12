@@ -115,6 +115,10 @@ export type Permission =
 	 * people.read_minors too.
 	 */
 	| "workflow.work"
+	/** Email everyone on a saved list (adults with an email who haven't opted out) — docs/07 § 67. */
+	| "email.send"
+	/** Turn on and write the automatic birthday / anniversary emails — docs/07 § 67. */
+	| "email.greetings"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -343,6 +347,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"forms.submissions": true,
 		"workflow.manage": true,
 		"workflow.work": true,
+		"email.send": true,
+		"email.greetings": true,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -421,6 +427,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"forms.submissions": true,
 		"workflow.manage": true,
 		"workflow.work": true,
+		"email.send": true,
+		"email.greetings": true,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -498,6 +506,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"forms.submissions": false,
 		"workflow.manage": false,
 		"workflow.work": false,
+		"email.send": false,
+		"email.greetings": false,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -580,6 +590,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"forms.submissions": false,
 		"workflow.manage": false,
 		"workflow.work": grant("people", "edit"),
+		"email.send": false,
+		"email.greetings": false,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -657,6 +669,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"forms.submissions": false,
 		"workflow.manage": false,
 		"workflow.work": false,
+		"email.send": false,
+		"email.greetings": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -734,6 +748,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"forms.submissions": false,
 		"workflow.manage": false,
 		"workflow.work": false,
+		"email.send": false,
+		"email.greetings": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,

@@ -68,6 +68,11 @@ export default async function PeopleListPage({
 			show: can(user, "forms.manage") || can(user, "forms.submissions"),
 		},
 		{
+			href: "/people/email",
+			label: "Email",
+			show: can(user, "email.send") || can(user, "email.greetings"),
+		},
+		{
 			href: "/people/fields",
 			label: "Fields",
 			show: can(user, "fields.manage"),

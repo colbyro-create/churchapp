@@ -109,6 +109,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.count": true,
 		"attendance.manage": true,
 		"checkin.run": true,
+		"checkin.precheck": "scoped",
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -191,6 +192,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.count": true,
 		"attendance.manage": true,
 		"checkin.run": true,
+		"checkin.precheck": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -273,6 +275,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.count": "scoped",
 		"attendance.manage": false,
 		"checkin.run": false,
+		"checkin.precheck": "scoped",
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -355,6 +358,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.count": "scoped",
 		"attendance.manage": "scoped",
 		"checkin.run": "scoped",
+		"checkin.precheck": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -437,6 +441,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.count": "scoped",
 		"attendance.manage": false,
 		"checkin.run": "scoped",
+		"checkin.precheck": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -519,6 +524,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.count": "scoped",
 		"attendance.manage": false,
 		"checkin.run": false,
+		"checkin.precheck": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -1371,5 +1377,42 @@ describe("checkin.run (kids check-in station)", () => {
 	it("members and legacy planners never", () => {
 		expect(can(fixtureUser("member"), "checkin.run")).toBe(false);
 		expect(can(fixtureUser("planner"), "checkin.run")).toBe(false);
+	});
+});
+
+describe("checkin.precheck (parents, members app)", () => {
+	const family = {
+		householdId: "h1",
+		adultPersonIds: ["person-parent"],
+	};
+	for (const role of [
+		"admin",
+		"staff",
+		"planner",
+		"leader",
+		"volunteer",
+		"member",
+	] as const) {
+		it(`${role}: only a grown-up in the child's household`, () => {
+			expect(
+				can(
+					fixtureUser(role, { personId: "person-parent" }),
+					"checkin.precheck",
+					family,
+				),
+			).toBe(true);
+			expect(
+				can(
+					fixtureUser(role, { personId: "person-other" }),
+					"checkin.precheck",
+					family,
+				),
+			).toBe(false);
+			expect(can(fixtureUser(role), "checkin.precheck")).toBe(false);
+		});
+	}
+	it("no record → no", () => {
+		const u = fixtureUser("member", { personId: null });
+		expect(can(u, "checkin.precheck", family)).toBe(false);
 	});
 });

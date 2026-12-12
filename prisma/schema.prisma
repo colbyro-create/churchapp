@@ -234,6 +234,7 @@ model User {
   duplicateDismissals     PersonDuplicateDismissal[]
   checkinsMade            Checkin[]                  @relation("CheckinBy")
   checkoutsMade           Checkin[]                  @relation("CheckoutBy")
+  prechecksMade           Checkin[]                  @relation("PrecheckBy")
 
   @@index([role])
   @@index([deletedAt])
@@ -2560,12 +2561,18 @@ model Checkin {
   checkedInByUserId  String?   @map("checked_in_by_user_id")
   checkedOutAt       DateTime? @map("checked_out_at")
   checkedOutByUserId String?   @map("checked_out_by_user_id")
+  /// Pre-checked by a parent in the members app and not at the desk yet:
+  /// not counted, no tags, can't be picked up (docs/07 § 70).
+  pending            Boolean   @default(false)
+  precheckedAt       DateTime? @map("prechecked_at")
+  precheckedByUserId String?   @map("prechecked_by_user_id")
 
   session      CheckinSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   person       Person         @relation(fields: [personId], references: [id], onDelete: Restrict)
   room         CheckinRoom?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
   checkedInBy  User?          @relation("CheckinBy", fields: [checkedInByUserId], references: [id], onDelete: SetNull)
   checkedOutBy User?          @relation("CheckoutBy", fields: [checkedOutByUserId], references: [id], onDelete: SetNull)
+  precheckedBy User?          @relation("PrecheckBy", fields: [precheckedByUserId], references: [id], onDelete: SetNull)
 
   @@unique([sessionId, personId])
   @@index([sessionId, securityCode])

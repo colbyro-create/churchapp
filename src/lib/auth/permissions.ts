@@ -130,6 +130,8 @@ export type Permission =
 	| "attendance.manage"
 	/** Run a kids check-in station: find families, check children in and out (docs/07 § 69). */
 	| "checkin.run"
+	/** Pre-check your own children for kids check-in from the members app (docs/07 § 70). */
+	| "checkin.precheck"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -373,6 +375,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.count": true,
 		"attendance.manage": true,
 		"checkin.run": true,
+		"checkin.precheck": isHouseholdAdult,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -457,6 +460,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.count": true,
 		"attendance.manage": true,
 		"checkin.run": true,
+		"checkin.precheck": isHouseholdAdult,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -540,6 +544,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.count": isHeadcounter,
 		"attendance.manage": false,
 		"checkin.run": false,
+		"checkin.precheck": isHouseholdAdult,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -628,6 +633,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.count": anyOf(grant("checkins", "edit"), isHeadcounter),
 		"attendance.manage": grant("checkins", "manage"),
 		"checkin.run": grant("checkins", "edit"),
+		"checkin.precheck": isHouseholdAdult,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -711,6 +717,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.count": isHeadcounter,
 		"attendance.manage": false,
 		"checkin.run": grant("checkins", "edit"),
+		"checkin.precheck": isHouseholdAdult,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -794,6 +801,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.count": isHeadcounter,
 		"attendance.manage": false,
 		"checkin.run": false,
+		"checkin.precheck": isHouseholdAdult,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,

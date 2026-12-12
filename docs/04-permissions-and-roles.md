@@ -133,6 +133,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `attendance.count` | ✅ | ✅ | scoped | Check-ins edit, or scoped | scoped | scoped | Enter headcounts. Scoped = on one of that event's counting teams (roster or team leader), e.g. Ushers. A volunteer's grant never counts. |
 | `attendance.manage` | ✅ | ✅ | ❌ | Check-ins manage | ❌ | ❌ | Add check-in events, headcount groups and counting teams; archive; remove a date's numbers (audited `attendance.session_deleted`). |
 | `checkin.run` | ✅ | ✅ | ❌ | Check-ins edit | Check-ins edit | ❌ | Run a kids check-in station (`/station`): find a family by phone/last name, check children in/out, print tags, room lists, add a first-time family (Visitor records, audited `checkin.family_added`). Shows only the searched family; room lists are first name + last initial. |
+| `checkin.precheck` | scoped | scoped | scoped | scoped | scoped | scoped | Pre-check your own children for an upcoming service from the members app (`/my/check-in`). Scoped to grown-ups (head / spouse / adult, 18+) in the child's household. Pre-checked children are pending — not counted, no tags, no pick-up — until the kids desk confirms them. |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

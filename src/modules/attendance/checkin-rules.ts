@@ -176,3 +176,22 @@ export function shortName(first: string, last: string): string {
 	const l = last.trim();
 	return l ? `${first.trim()} ${l[0]?.toUpperCase()}.` : first.trim();
 }
+
+// ─── parent pre-check (docs/07 § 70) ────────────────────────────────────────
+
+/** Pre-check opens this long before a service starts… */
+export const PRECHECK_OPENS_HOURS = 36;
+/** …and closes this long after it starts (late families use the desk). */
+export const PRECHECK_CLOSES_MINUTES = 60;
+
+export function precheckOpen(startsAt: Date, now: Date = new Date()): boolean {
+	const t = startsAt.getTime();
+	const n = now.getTime();
+	return (
+		n >= t - PRECHECK_OPENS_HOURS * 3_600_000 &&
+		n <= t + PRECHECK_CLOSES_MINUTES * 60_000
+	);
+}
+
+/** Household roles that count as a child's grown-ups. */
+export const GUARDIAN_ROLES = ["head", "spouse", "adult"] as const;

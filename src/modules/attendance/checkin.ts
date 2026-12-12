@@ -177,6 +177,8 @@ export type Station = {
 	event: { id: string; name: string };
 	session: TodaySession;
 	rooms: StationRoom[];
+	/** Families a parent pre-checked in the members app, not at the desk yet. */
+	prechecked: { householdId: string; name: string; children: number }[];
 };
 
 export async function getStation(
@@ -194,15 +196,40 @@ export async function getStation(
 	const counts = session.sessionId
 		? await db.checkin.groupBy({
 				by: ["roomId"],
-				where: { sessionId: session.sessionId },
+				where: { sessionId: session.sessionId, pending: false },
 				_count: { _all: true },
 			})
 		: [];
 	const here = session.sessionId
 		? await db.checkin.groupBy({
 				by: ["roomId"],
-				where: { sessionId: session.sessionId, checkedOutAt: null },
+				where: {
+					sessionId: session.sessionId,
+					checkedOutAt: null,
+					pending: false,
+				},
 				_count: { _all: true },
+			})
+		: [];
+	const pendingRows = session.sessionId
+		? await db.checkin.findMany({
+				where: { sessionId: session.sessionId, pending: true },
+				select: { householdId: true },
+			})
+		: [];
+	const pendingByHousehold = new Map<string, number>();
+	for (const r of pendingRows) {
+		if (!r.householdId) continue;
+		pendingByHousehold.set(
+			r.householdId,
+			(pendingByHousehold.get(r.householdId) ?? 0) + 1,
+		);
+	}
+	const pendingHouseholds = pendingByHousehold.size
+		? await db.household.findMany({
+				where: { id: { in: [...pendingByHousehold.keys()] } },
+				orderBy: { name: "asc" },
+				select: { id: true, name: true },
 			})
 		: [];
 	const total = new Map(counts.map((c) => [c.roomId, c._count._all]));
@@ -210,6 +237,11 @@ export async function getStation(
 	return {
 		event,
 		session,
+		prechecked: pendingHouseholds.map((h) => ({
+			householdId: h.id,
+			name: h.name,
+			children: pendingByHousehold.get(h.id) ?? 0,
+		})),
 		rooms: rooms
 			.filter((r) => r.isActive)
 			.map((r) => ({
@@ -229,7 +261,7 @@ export type FamilyHit = {
 	children: string[];
 };
 
-function isChild(
+export function isChild(
 	p: { birthdate: Date | null },
 	role: string | null,
 	today: string,
@@ -320,7 +352,14 @@ export type FamilyChild = {
 	lastName: string;
 	ageText: string | null;
 	suggestedRoomId: string | null;
-	checkedIn: { roomName: string | null; code: string; out: boolean } | null;
+	checkedIn: {
+		roomId: string | null;
+		roomName: string | null;
+		code: string;
+		out: boolean;
+		/** Pre-checked from the members app, not at the desk yet. */
+		pending: boolean;
+	} | null;
 };
 
 export type Family = {
@@ -389,6 +428,8 @@ export async function getFamily(
 					personId: true,
 					securityCode: true,
 					checkedOutAt: true,
+					pending: true,
+					roomId: true,
 					room: { select: { name: true } },
 				},
 			})
@@ -410,19 +451,27 @@ export async function getFamily(
 			firstName: first,
 			lastName: p.lastName,
 			ageText: ageText(birth, session.day),
-			suggestedRoomId: suggestRoom(rooms, birth, session.day)?.id ?? null,
+			suggestedRoomId:
+				(c?.pending && c.roomId && rooms.some((r) => r.id === c.roomId)
+					? c.roomId
+					: null) ??
+				suggestRoom(rooms, birth, session.day)?.id ??
+				null,
 			checkedIn: c
 				? {
+						roomId: c.roomId,
 						roomName: c.room?.name ?? null,
 						code: c.securityCode,
 						out: c.checkedOutAt !== null,
+						pending: c.pending,
 					}
 				: null,
 		});
 	}
 	children.sort((a, b) => a.firstName.localeCompare(b.firstName));
 	const activeCode =
-		existing.find((c) => c.checkedOutAt === null)?.securityCode ?? null;
+		existing.find((c) => c.checkedOutAt === null && !c.pending)?.securityCode ??
+		null;
 	return {
 		householdId: h.id,
 		name: h.name,
@@ -447,7 +496,7 @@ const checkInSchema = z.object({
 });
 
 /** Re-count each room-linked headcount group from check-ins (in a tx). */
-async function syncHeadcounts(
+export async function syncHeadcounts(
 	tx: Prisma.TransactionClient,
 	sessionId: string,
 	checkinEventId: string,
@@ -466,7 +515,7 @@ async function syncHeadcounts(
 	}
 	for (const [categoryId, roomIds] of byCategory) {
 		const total = await tx.checkin.count({
-			where: { sessionId, roomId: { in: roomIds } },
+			where: { sessionId, roomId: { in: roomIds }, pending: false },
 		});
 		if (total === 0) {
 			await tx.headcount.deleteMany({
@@ -563,6 +612,7 @@ export async function _checkIn(
 					checkedInByUserId: user.id,
 					checkedOutAt: null,
 					checkedOutByUserId: null,
+					pending: false,
 				},
 				create: {
 					sessionId,
@@ -604,7 +654,12 @@ export async function getTags(
 	});
 	if (!s) throw new NotFoundError("That check-in isn't here.");
 	const rows = await db.checkin.findMany({
-		where: { sessionId, securityCode: code, checkedOutAt: null },
+		where: {
+			sessionId,
+			securityCode: code,
+			checkedOutAt: null,
+			pending: false,
+		},
 		orderBy: { checkedInAt: "asc" },
 		select: {
 			householdId: true,
@@ -654,7 +709,7 @@ export async function pickupList(
 	const session = await todaySession(checkinEventId);
 	if (!session.sessionId) return { code, rows: [] };
 	const rows = await db.checkin.findMany({
-		where: { sessionId: session.sessionId, securityCode: code },
+		where: { sessionId: session.sessionId, securityCode: code, pending: false },
 		orderBy: { checkedInAt: "asc" },
 		select: {
 			id: true,
@@ -696,7 +751,7 @@ export async function roomRosters(
 	const rooms = (await eventRooms(checkinEventId)).filter((r) => r.isActive);
 	const rows = session.sessionId
 		? await db.checkin.findMany({
-				where: { sessionId: session.sessionId },
+				where: { sessionId: session.sessionId, pending: false },
 				orderBy: { checkedInAt: "asc" },
 				select: {
 					id: true,
@@ -748,6 +803,7 @@ export async function _checkOut(
 			id: { in: v.ids },
 			sessionId: session.sessionId,
 			checkedOutAt: null,
+			pending: false,
 		},
 		data: { checkedOutAt: new Date(), checkedOutByUserId: user.id },
 	});

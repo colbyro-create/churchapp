@@ -14,6 +14,7 @@ import {
 	_undoCheckin,
 	_updateRoom,
 } from "./checkin";
+import { _cancelPrecheck, _precheck } from "./precheck";
 
 const str = (f: FormData, k: string) => {
 	const v = f.get(k);
@@ -195,4 +196,44 @@ export async function updateRoomFormAction(formData: FormData) {
 	}
 	refresh();
 	redirect(`${to}#rooms`);
+}
+
+// ─── Members app: parent pre-check (docs/07 § 70) ───────────────────────────
+
+export async function precheckFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	let to: string;
+	try {
+		const r = await _precheck(user, {
+			eventId: str(formData, "eventId"),
+			key: str(formData, "key"),
+			personIds: formData
+				.getAll("personId")
+				.filter((v) => typeof v === "string"),
+		});
+		to = withMsg(
+			"/my/check-in",
+			"done",
+			`Pre-checked! Show code ${r.codes.join(" / ")} at the kids desk when you arrive.`,
+		);
+	} catch (err) {
+		to = withMsg("/my/check-in", "msg", friendly(err));
+	}
+	refresh();
+	revalidatePath("/my/check-in");
+	redirect(to);
+}
+
+export async function cancelPrecheckFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	let to: string;
+	try {
+		await _cancelPrecheck(user, { sessionId: str(formData, "sessionId") });
+		to = withMsg("/my/check-in", "done", "Pre-check cancelled.");
+	} catch (err) {
+		to = withMsg("/my/check-in", "msg", friendly(err));
+	}
+	refresh();
+	revalidatePath("/my/check-in");
+	redirect(to);
 }

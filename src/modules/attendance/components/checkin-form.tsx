@@ -44,7 +44,8 @@ export function CheckinForm({
 		Object.fromEntries(
 			kids.map((k) => [
 				k.personId,
-				Boolean(k.suggestedRoomId) && (!k.checkedIn || k.checkedIn.out),
+				Boolean(k.suggestedRoomId) &&
+					(!k.checkedIn || k.checkedIn.out || k.checkedIn.pending),
 			]),
 		),
 	);
@@ -62,7 +63,8 @@ export function CheckinForm({
 			<ul className="flex flex-col gap-2">
 				{kids.map((k) => {
 					const on = Boolean(picked[k.personId]);
-					const here = k.checkedIn && !k.checkedIn.out;
+					const pre = k.checkedIn?.pending === true;
+					const here = k.checkedIn && !k.checkedIn.out && !pre;
 					return (
 						<li
 							key={k.personId}
@@ -94,11 +96,13 @@ export function CheckinForm({
 									<span className="block font-bold text-lg">{k.firstName}</span>
 									<span className="block text-muted-foreground text-sm">
 										{k.ageText ?? "No birthday on record"}
-										{here
-											? ` · Checked in${k.checkedIn?.roomName ? ` to ${k.checkedIn.roomName}` : ""} (${k.checkedIn?.code})`
-											: k.checkedIn?.out
-												? " · Picked up earlier"
-												: ""}
+										{pre
+											? " · Pre-checked by a parent — confirm to check in"
+											: here
+												? ` · Checked in${k.checkedIn?.roomName ? ` to ${k.checkedIn.roomName}` : ""} (${k.checkedIn?.code})`
+												: k.checkedIn?.out
+													? " · Picked up earlier"
+													: ""}
 									</span>
 								</span>
 							</label>

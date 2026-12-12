@@ -75,6 +75,32 @@ export default async function StationSearchPage({
 				)
 			) : null}
 
+			{station.prechecked.length ? (
+				<section aria-labelledby="prechecked">
+					<h2
+						id="prechecked"
+						className="mb-2 font-semibold text-muted-foreground text-sm"
+					>
+						Pre-checked in the app — tap to confirm when they arrive
+					</h2>
+					<ul className="grid gap-2 sm:grid-cols-2">
+						{station.prechecked.map((h) => (
+							<li key={h.householdId}>
+								<Link
+									href={`/station/${eventId}/family/${h.householdId}`}
+									className="flex items-center justify-between rounded-2xl border border-primary/50 bg-primary/5 p-4 font-semibold hover:bg-primary/10"
+								>
+									{h.name}
+									<span className="font-normal text-muted-foreground text-sm">
+										{h.children} {h.children === 1 ? "child" : "children"}
+									</span>
+								</Link>
+							</li>
+						))}
+					</ul>
+				</section>
+			) : null}
+
 			<Link
 				href={`/station/${eventId}/new-family`}
 				className="flex items-center justify-center gap-2 rounded-2xl border border-dashed p-4 font-semibold"

@@ -1465,3 +1465,21 @@ Event page: left menu **Dates & counts** / **Settings** (kids check-in pieces sh
 **Code:** `src/modules/attendance/checkin-rules.ts` (pure: ages, `gradeFor`, `suggestRoom`, `roomRuleText`, codes, `parseFamilySearch`, `shortName`), `checkin.ts` (station reads, `_checkIn`, `_checkOut`, `_undoCheckin`, `_addFamily`, `_addRoom`, `_updateRoom`, `syncHeadcounts`), `checkin-actions.ts`; components `checkin-form.tsx`, `station-tabs.tsx`, `print-tags.tsx`, `new-family-kids.tsx`, `room-fields.tsx`. Pages `src/app/station/` (`/station`, `/[eventId]`, `/family/[householdId]`, `/tags/[sessionId]?code=`, `/pickup`, `/rooms`, `/new-family`); Rooms card in `/checkins/[id]/settings`. Tag styles `.hc-tag` / `.hc-no-print` in `globals.css`. Tests: `__tests__/checkin-rules.test.ts`, `__tests__/checkin.integration.test.ts`, permission rows.
 
 **Next:** part 3 — labels sized for the church's printer + custom label designs, allergy/medical notes (extra protection); part 4 — parents pre-check from the members app; volunteer check-in; Planning Center attendance history import (last).
+
+## 70. Check-ins part 4: parents pre-check kids from the members app (Dec 12, 2026)
+
+**Asked for:** "Part 4" — parents pre-check their kids from the members app so the kids desk is faster on Sunday.
+
+**Decisions:**
+- **Who:** a grown-up (role head / spouse / adult, and 18+) in the child's household. New scoped permission `checkin.precheck` (every role, only for their own household — same rule as `household.family_edit`). Children 18 and under can't pre-check anyone.
+- **When:** from **36 hours before** a service until **1 hour after** it starts, for check-in events that follow a service type's plans or a calendar event and have at least one active room. Events counted "by date" only aren't offered (no set dates).
+- **What it does:** the child gets a **pending** check-in row (room suggested from age/grade, the family's 4-character code). Pending children are **not counted**, get **no tags** and **can't be picked up**. A child with no room for their age (e.g. a teen) must be checked in at the desk.
+- **At the desk:** the station home lists "Pre-checked in the app — tap to confirm when they arrive"; on the family page pre-checked kids are already ticked in their room. Tapping **Check in** confirms them (same code), prints tags and fills in the kids counts.
+- **Cancel:** "Not coming? Cancel pre-check" removes only still-pending rows of the parent's own children; children already confirmed at the desk stay.
+- **Code shown to the parent** is a reminder to tell the desk; the printed parent tag is still what's needed at pick-up.
+
+**Tables:** `checkins` gains `pending` (default false), `prechecked_at`, `prechecked_by_user_id` (→ users, set null). No new person columns (merge already moves `checkins`).
+
+**Code:** `src/modules/attendance/precheck.ts` (`getMyPrecheck`, `_precheck`, `_cancelPrecheck`), `checkin-rules.ts` (`PRECHECK_OPENS_HOURS`, `PRECHECK_CLOSES_MINUTES`, `precheckOpen`, `GUARDIAN_ROLES`), station reads in `checkin.ts` skip pending rows for counts / tags / pick-up / room lists; actions `precheckFormAction`, `cancelPrecheckFormAction`; page `/my/check-in` (was "coming soon"); component `precheck-submit.tsx`. Tests: `__tests__/precheck.integration.test.ts`, `checkin-rules.test.ts`, permission rows.
+
+**Next:** part 3 — labels for the church's printer, allergy/medical notes; volunteer check-in; Planning Center attendance history import (last).

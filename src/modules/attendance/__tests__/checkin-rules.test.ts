@@ -9,6 +9,7 @@ import {
 	gradeLabel,
 	makeCode,
 	parseFamilySearch,
+	precheckOpen,
 	type RoomRule,
 	roomRuleText,
 	shortName,
@@ -138,5 +139,17 @@ describe("family search", () => {
 	it("short names", () => {
 		expect(shortName("Ava", "smith")).toBe("Ava S.");
 		expect(shortName("Ava", "")).toBe("Ava");
+	});
+});
+
+describe("pre-check window", () => {
+	const start = new Date("2026-12-13T16:00:00Z");
+	const at = (h: number) => new Date(start.getTime() + h * 3_600_000);
+	it("opens 36 hours before and closes an hour after the start", () => {
+		expect(precheckOpen(start, at(-37))).toBe(false);
+		expect(precheckOpen(start, at(-36))).toBe(true);
+		expect(precheckOpen(start, at(-1))).toBe(true);
+		expect(precheckOpen(start, at(1))).toBe(true);
+		expect(precheckOpen(start, at(1.01))).toBe(false);
 	});
 });

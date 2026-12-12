@@ -26,6 +26,7 @@ import {
 	listUpcomingAnniversaries,
 	listUpcomingBirthdays,
 } from "@/modules/dashboard/queries";
+import { countNewResponses } from "@/modules/forms/queries";
 import { countNewPrayerRequests } from "@/modules/prayer/queries";
 import { listRegistrations } from "@/modules/registrations/queries";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
@@ -87,6 +88,7 @@ export default async function HomePage() {
 		pendingApprovals,
 		signups,
 		newPrayers,
+		newResponses,
 	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
@@ -97,6 +99,7 @@ export default async function HomePage() {
 		approves ? listPendingApprovals(user, now) : null,
 		listRegistrations(user, now),
 		readsPrayer ? countNewPrayerRequests(user) : null,
+		countNewResponses(user),
 	]);
 	// Open sign-ups, plus any your family is in (even once closed).
 	const homeSignups = signups.filter((r) => r.window.open || r.mineCount > 0);
@@ -448,6 +451,23 @@ export default async function HomePage() {
 								app.
 							</p>
 						)}
+					</DashboardCard>
+				) : null}
+
+				{newResponses > 0 ? (
+					<DashboardCard
+						title="Form responses"
+						icon={ClipboardList}
+						tone="plum"
+						href="/people/forms"
+						updatedLabel={updated}
+					>
+						<p>
+							<span className="font-bold font-heading text-3xl">
+								{newResponses}
+							</span>{" "}
+							new {newResponses === 1 ? "response" : "responses"} to read.
+						</p>
 					</DashboardCard>
 				) : null}
 

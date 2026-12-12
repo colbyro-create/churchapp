@@ -1295,3 +1295,39 @@ The test matrix in `permissions.test.ts` covers it.
 - `congregation/components/serving-tabs.tsx`.
 
 Tests: `__tests__/team.integration.test.ts` and `team-rules.test.ts`.
+
+## 64. Forms, part 1: connect cards, serve interest and any form you like (Dec 12, 2026)
+
+First of three parts of "forms and follow-up". Part 2 adds workflows (steps, staff tasks, automatic emails, the 6-week guest welcome). Part 3 adds birthday/anniversary emails and email to a list.
+
+**Who:** admins and staff build forms and read responses. Nobody else does in part 1.
+
+**Leader app** (People → **Forms**, `/people/forms`):
+- List of forms with Open/Closed, response count and "N new".
+- **Make a form** from a starter: Connect card, Serve interest, Baptism or Blank. New forms start **closed**.
+- Form page `/people/forms/<id>`:
+  - **Share:** the public link (`/forms/<id>`, copied with the `my.` address when you're on `leaders.`) and Preview.
+  - **Settings:** title, description, thank-you message, add a tag to the person, Open, Sign-in needed, Tell staff about new responses.
+  - **Questions:** add, edit, move up/down, remove. Kinds: short answer, paragraph, email, phone, date, number, pick one, pick any, yes/no, heading. A question can **save to the profile** as first name, last name, email, phone or birthday (one question each, matching kind only).
+  - Delete form (soft delete; the link stops working).
+- Responses `/people/forms/<id>/responses` (All / New / Reviewed) and one response `/responses/<sid>`: answers, Open profile, Mark reviewed / Mark as new, Delete.
+- Profile gets a **Forms** card (forms that person sent). Home gets a **Form responses** card while there are new ones.
+
+**Filling it in** (`/forms/<id>`, public, no sign-in unless the form says so):
+- Signed-in people get their name, email, phone and birthday filled in. Their response goes on their own record.
+- Signed-out people: a **Visitor record** is made (or a guest record they made before is reused) only when the form has first name + last name + email questions **and** they tick "I'm 18 or older" **and** any birthday given isn't 18 or under. Otherwise the response is saved with no record.
+- The form's tag is added to the record (skipped when there's no record).
+- Guarded by a hidden trap field, 5 per email per day, 60 per form per hour, and a full check of every answer (choices must be from the list; unknown questions are ignored).
+- Answers are saved with the question's words, so editing or removing a question later doesn't change past answers.
+
+**Alerts:** when "Tell staff" is on, admins and staff get an app notification and email (email needs `RESEND_API_KEY`). It has the form title and the person's name only — never the answers. No name when there's no adult record.
+
+**Permissions:** `forms.manage` and `forms.submissions` (admin + staff). See docs/04.
+
+**Schema:** migration `20270125000000_forms` (additive): `forms`, `form_fields`, `form_submissions` (answers as JSON), enums `FormFieldType`, `FormPersonField`, `FormSubmissionStatus`; RLS on all three. `form_submissions.person_id` is moved by `people-merge/merge.ts`.
+
+**Code:** `src/modules/forms/` — pure `rules.ts` (answer checks, templates, alert text), `schema.ts`, `actions.ts`, `queries.ts`, `notify.ts`, `components/` (`form-fill.tsx`, `field-inputs.tsx`, `copy-form-link.tsx`). Public page in `src/app/(public)/forms/[id]` (`/forms/` is a public prefix in `src/proxy.ts`).
+
+Tests: `__tests__/rules.test.ts`, `__tests__/forms.integration.test.ts`.
+
+**Tip:** once the Connect card is open, set `CONNECT_CARD_URL` in Vercel to its link so the members app Home button opens it.

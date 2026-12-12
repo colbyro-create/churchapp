@@ -110,6 +110,11 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Forms they sent (docs/07 § 64).
+	await tx.formSubmission.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
 	// Team leaders (docs/07 § 63): leading the same team twice → keep one.
 	const keptLeads = await tx.teamLeader.findMany({
 		where: { personId: to },

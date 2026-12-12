@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { churchTodayKey } from "@/modules/groups/queries";
 import {
 	matrixAssignFormAction,
@@ -20,13 +21,23 @@ import {
 	type MatrixCell,
 } from "@/modules/scheduling/matrix";
 import {
+	MAX_NEXT,
+	MAX_PREV,
 	matrixQuery,
 	monthTitle,
 	parseMatrixParams,
 	type RawMatrixParams,
 	shiftMonth,
 } from "@/modules/scheduling/matrix-params";
-import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
+import {
+	Done,
+	fieldCls,
+	Msg,
+} from "@/modules/service-planning/components/plan-ui";
+import { SeriesArt } from "@/modules/service-planning/components/series-art";
+import { setPlanSeriesFormAction } from "@/modules/service-planning/series-actions";
+import { seriesChoices } from "@/modules/service-planning/series-queries";
+import { TOPIC_MAX } from "@/modules/service-planning/series-schema";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Matrix" };
@@ -162,6 +173,94 @@ function Cell({
 	);
 }
 
+type MatrixPlan = Awaited<
+	ReturnType<typeof getScheduleMatrix>
+>["plans"][number];
+
+/** Series + topic for one week, editable in place (docs/07 § 62). */
+function SeriesCell({
+	plan,
+	art,
+	choices,
+	back,
+}: {
+	plan: MatrixPlan;
+	art: string | undefined;
+	choices: { id: string; title: string }[] | null;
+	back: string;
+}) {
+	const face = (
+		<span className="flex flex-col gap-1">
+			{plan.seriesTitle || art ? (
+				<SeriesArt
+					url={art}
+					title={plan.seriesTitle}
+					className="w-full max-w-40"
+				/>
+			) : null}
+			<span className="block truncate font-medium text-xs">
+				{plan.seriesTitle ?? (choices ? "Add series" : "—")}
+			</span>
+			{plan.topic ? (
+				<span className="line-clamp-2 block text-muted-foreground text-xs">
+					{plan.topic}
+				</span>
+			) : null}
+		</span>
+	);
+	if (!choices) return <div className="p-1">{face}</div>;
+	return (
+		<details className="group relative">
+			<summary
+				className="cursor-pointer list-none rounded-md p-1 hover:bg-muted/60 group-open:bg-muted/60 [&::-webkit-details-marker]:hidden"
+				aria-label={`Series and topic for ${plan.title}`}
+			>
+				{face}
+			</summary>
+			<form
+				action={setPlanSeriesFormAction}
+				className="absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-2 rounded-2xl border bg-popover p-3 text-popover-foreground shadow-lg"
+			>
+				<input type="hidden" name="planId" value={plan.id} />
+				<input type="hidden" name="back" value={back} />
+				<label className="flex flex-col gap-1 text-sm">
+					<span className="font-medium">Sermon series</span>
+					<select
+						name="seriesId"
+						defaultValue={plan.seriesId ?? ""}
+						className={fieldCls}
+					>
+						<option value="">No series</option>
+						{choices.map((c) => (
+							<option key={c.id} value={c.id}>
+								{c.title}
+							</option>
+						))}
+					</select>
+				</label>
+				<label className="flex flex-col gap-1 text-sm">
+					<span className="font-medium">This week's topic</span>
+					<input
+						name="topic"
+						defaultValue={plan.topic ?? ""}
+						maxLength={TOPIC_MAX}
+						className={fieldCls}
+					/>
+				</label>
+				<Button type="submit" size="sm">
+					Save
+				</Button>
+				<Link
+					href="/services/series"
+					className="text-muted-foreground text-xs underline"
+				>
+					Series library (art, new series)
+				</Link>
+			</form>
+		</details>
+	);
+}
+
 export default async function SchedulePage({
 	searchParams,
 }: {
@@ -176,6 +275,15 @@ export default async function SchedulePage({
 	const back = `/services/schedule${query ? `?${query}` : ""}`;
 	const monthLink = (month: string) =>
 		`/services/schedule?${matrixQuery({ typeId: m.typeId, month })}`;
+	const count = m.count;
+	const typeLink = (typeId: string | null) =>
+		`/services/schedule?${matrixQuery(count ? { typeId, count } : { typeId, month: params.month })}`;
+	const canSeries = can(user, "serviceplan.update");
+	const [choices, art] = await Promise.all([
+		canSeries ? seriesChoices(user) : null,
+		signedImageUrls(m.plans.map((p) => p.seriesImageKey)),
+	]);
+	const anySeries = canSeries || m.plans.some((p) => p.seriesTitle || p.topic);
 
 	return (
 		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
@@ -212,7 +320,7 @@ export default async function SchedulePage({
 			<div className="flex flex-wrap items-center gap-2">
 				<nav className="flex flex-wrap gap-1" aria-label="Service type">
 					<Link
-						href={`/services/schedule?${matrixQuery({ month: params.month })}`}
+						href={typeLink(null)}
 						aria-current={m.typeId === null ? "page" : undefined}
 						className={pill(m.typeId === null)}
 					>
@@ -221,7 +329,7 @@ export default async function SchedulePage({
 					{m.types.map((t) => (
 						<Link
 							key={t.id}
-							href={`/services/schedule?${matrixQuery({ typeId: t.id, month: params.month })}`}
+							href={typeLink(t.id)}
 							aria-current={m.typeId === t.id ? "page" : undefined}
 							className={pill(m.typeId === t.id)}
 						>
@@ -239,7 +347,11 @@ export default async function SchedulePage({
 						</Link>
 					</Button>
 					<span className="min-w-36 text-center font-medium text-sm">
-						{m.picked ? "Chosen services" : monthTitle(params.month)}
+						{m.picked
+							? "Chosen services"
+							: count
+								? "Around today"
+								: monthTitle(params.month)}
 					</span>
 					<Button asChild size="icon" variant="outline" className="size-9">
 						<Link
@@ -251,6 +363,43 @@ export default async function SchedulePage({
 					</Button>
 				</div>
 			</div>
+
+			<form
+				action="/services/schedule"
+				method="get"
+				className="flex flex-wrap items-end gap-3 rounded-2xl border bg-card p-3"
+			>
+				{m.typeId ? <input type="hidden" name="type" value={m.typeId} /> : null}
+				<label className="flex flex-col gap-1 text-sm">
+					<span className="font-medium">Previous plans</span>
+					<input
+						type="number"
+						name="prev"
+						min={0}
+						max={MAX_PREV}
+						defaultValue={count?.prev ?? 1}
+						className="h-10 w-20 rounded-md border border-input bg-background px-2"
+					/>
+				</label>
+				<label className="flex flex-col gap-1 text-sm">
+					<span className="font-medium">Next plans</span>
+					<input
+						type="number"
+						name="next"
+						min={1}
+						max={MAX_NEXT}
+						defaultValue={count?.next ?? 4}
+						className="h-10 w-20 rounded-md border border-input bg-background px-2"
+					/>
+				</label>
+				<Button type="submit" variant={count ? "default" : "outline"}>
+					Show
+				</Button>
+				<p className="basis-full text-muted-foreground text-xs sm:basis-auto">
+					How many weeks to show, counting from today. Or use the arrows for a
+					whole month.
+				</p>
+			</form>
 
 			<details className="rounded-2xl border bg-card" open={m.picked}>
 				<summary className="cursor-pointer px-4 py-3 font-medium text-sm">
@@ -316,7 +465,7 @@ export default async function SchedulePage({
 
 			{m.plans.length === 0 ? (
 				<p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">
-					No services in {monthTitle(params.month)}.{" "}
+					No services {count ? "coming up" : `in ${monthTitle(params.month)}`}.{" "}
 					<Link href="/services" className="underline">
 						Add a plan
 					</Link>
@@ -347,6 +496,27 @@ export default async function SchedulePage({
 							</tr>
 						</thead>
 						<tbody>
+							{anySeries ? (
+								<tr className="border-t align-top">
+									<th className="sticky left-0 z-20 bg-card p-2 text-left font-medium">
+										Series & topic
+									</th>
+									{m.plans.map((p) => (
+										<td key={p.id} className="p-1">
+											<SeriesCell
+												plan={p}
+												art={
+													p.seriesImageKey
+														? art.get(p.seriesImageKey)
+														: undefined
+												}
+												choices={choices}
+												back={back}
+											/>
+										</td>
+									))}
+								</tr>
+							) : null}
 							{m.teams.map((team) => (
 								<Fragment key={team.name}>
 									<tr>

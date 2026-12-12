@@ -6,6 +6,7 @@ import {
 	CalendarDays,
 	ChevronLeft,
 	ChevronRight,
+	Images,
 	Inbox,
 	LayoutGrid,
 	Plus,
@@ -20,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import {
 	monthKey,
 	monthTitle,
@@ -48,10 +50,12 @@ function PlanRows({
 	plans,
 	tz,
 	now,
+	art,
 }: {
 	plans: PlanListItem[];
 	tz: string;
 	now: Date;
+	art: Map<string, string>;
 }) {
 	if (!plans.length)
 		return (
@@ -61,31 +65,44 @@ function PlanRows({
 		);
 	return (
 		<ul className="divide-y divide-border">
-			{plans.map((p) => (
-				<li key={p.id}>
-					<Link
-						href={`/services/${p.id}`}
-						className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-0.5 px-4 py-3 hover:bg-muted/50 sm:grid-cols-[12rem_1fr_auto]"
-					>
-						<span className="min-w-0">
-							<span className="block font-medium">
-								{formatInCampusTz(p.startsAt, tz, "longDate")}
+			{plans.map((p) => {
+				const pic = p.seriesImageKey ? art.get(p.seriesImageKey) : undefined;
+				return (
+					<li key={p.id}>
+						<Link
+							href={`/services/${p.id}`}
+							className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3 hover:bg-muted/50 sm:grid-cols-[6rem_12rem_1fr_auto]"
+						>
+							<span className="block aspect-video overflow-hidden rounded-md bg-muted">
+								{pic ? (
+									// biome-ignore lint/performance/noImgElement: signed, short-lived link.
+									<img src={pic} alt="" className="size-full object-cover" />
+								) : p.seriesTitle ? (
+									<span className="flex size-full items-center justify-center p-1 text-center font-semibold text-[0.6rem] text-muted-foreground leading-tight">
+										{p.seriesTitle}
+									</span>
+								) : null}
 							</span>
-							{p.title !== p.typeName ? (
-								<span className="block truncate text-muted-foreground text-xs">
-									{p.title}
+							<span className="min-w-0">
+								<span className="block font-medium">
+									{formatInCampusTz(p.startsAt, tz, "longDate")}
 								</span>
-							) : null}
-						</span>
-						<span className="hidden truncate text-muted-foreground text-sm sm:block">
-							{p.seriesTitle ?? ""}
-						</span>
-						<span className="text-right text-muted-foreground text-xs">
-							Updated {ago(p.updatedAt, now)}
-						</span>
-					</Link>
-				</li>
-			))}
+								{p.topic || p.title !== p.typeName ? (
+									<span className="block truncate text-muted-foreground text-xs">
+										{p.topic ?? p.title}
+									</span>
+								) : null}
+							</span>
+							<span className="hidden truncate text-muted-foreground text-sm sm:block">
+								{p.seriesTitle ?? ""}
+							</span>
+							<span className="text-right text-muted-foreground text-xs">
+								Updated {ago(p.updatedAt, now)}
+							</span>
+						</Link>
+					</li>
+				);
+			})}
 		</ul>
 	);
 }
@@ -114,6 +131,11 @@ export default async function PlansHomePage({
 	const canAssign = can(user, "serviceplan.assign");
 	const canTypes = can(user, "servicetype.manage");
 	const canTeams = can(user, "team.manage") || canAssign;
+	const canSeries = can(user, "serviceplan.update");
+	const art = await signedImageUrls([
+		...home.types.flatMap((t) => t.plans.map((p) => p.seriesImageKey)),
+		...home.untyped.map((p) => p.seriesImageKey),
+	]);
 
 	return (
 		<main className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -129,12 +151,28 @@ export default async function PlansHomePage({
 						Services
 					</h1>
 				</div>
-				<div className="ml-auto flex items-center gap-2">
+				<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
 					{canAssign ? (
 						<Button asChild size="sm" variant="outline">
 							<Link href="/services/schedule">
 								<LayoutGrid className="size-4" aria-hidden="true" />
 								Matrix
+							</Link>
+						</Button>
+					) : null}
+					{canTeams ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/services/teams">
+								<Users className="size-4" aria-hidden="true" />
+								Manage teams
+							</Link>
+						</Button>
+					) : null}
+					{canSeries ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/services/series">
+								<Images className="size-4" aria-hidden="true" />
+								Series
 							</Link>
 						</Button>
 					) : null}
@@ -341,7 +379,7 @@ export default async function PlansHomePage({
 									Templates & settings
 								</Link>
 							</summary>
-							<PlanRows plans={t.plans} tz={tz} now={now} />
+							<PlanRows plans={t.plans} tz={tz} now={now} art={art} />
 							{canCreate ? (
 								<div className="border-t px-4 py-2">
 									<Button asChild size="sm" variant="outline">
@@ -366,7 +404,7 @@ export default async function PlansHomePage({
 								/>
 								<span className="flex-1 font-semibold">Other services</span>
 							</summary>
-							<PlanRows plans={home.untyped} tz={tz} now={now} />
+							<PlanRows plans={home.untyped} tz={tz} now={now} art={art} />
 						</details>
 					) : null}
 					{home.types.length === 0 && home.untyped.length === 0 ? (

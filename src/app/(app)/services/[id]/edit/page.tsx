@@ -12,6 +12,7 @@ import {
 	listServiceTypes,
 } from "@/modules/service-planning/plans-queries";
 import { getServicePlan } from "@/modules/service-planning/queries";
+import { getPlanSeries } from "@/modules/service-planning/series-queries";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export default async function EditServicePage({
 		listServiceTypes(user, { includeArchived: true }),
 		getPlanHeader(plan.id),
 	]);
+	const series = await getPlanSeries(plan.id);
 	const campuses = allCampuses.filter(
 		(c) => c.isActive || c.id === plan.event.campus.id,
 	);
@@ -90,18 +92,25 @@ export default async function EditServicePage({
 					</select>
 				</div>
 
-				<div className="flex flex-col gap-1">
-					<label htmlFor="svc-series" className="font-medium text-sm">
-						Series (optional)
-					</label>
-					<Input
-						id="svc-series"
-						name="seriesTitle"
-						maxLength={120}
-						defaultValue={header?.seriesTitle ?? ""}
-						placeholder="The Table"
-					/>
-				</div>
+				{series.seriesId ? (
+					<p className="rounded-xl bg-muted p-3 text-sm">
+						Series: <span className="font-medium">{series.seriesTitle}</span>.
+						Change it under “Series & topic” on the plan page.
+					</p>
+				) : (
+					<div className="flex flex-col gap-1">
+						<label htmlFor="svc-series" className="font-medium text-sm">
+							Series (optional)
+						</label>
+						<Input
+							id="svc-series"
+							name="seriesTitle"
+							maxLength={120}
+							defaultValue={header?.seriesTitle ?? ""}
+							placeholder="The Table"
+						/>
+					</div>
+				)}
 
 				{/* One location: the campus picker only appears if a second
 				    campus is ever added (docs/07 — keep campus_id, hide pickers). */}

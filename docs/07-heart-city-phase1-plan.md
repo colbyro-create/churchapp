@@ -1206,3 +1206,42 @@ Everyone who schedules (`serviceplan.assign`) gets an email and an app notificat
 - alerts in `notify.ts`.
 
 Members-app notices are in `congregation/components/notices.tsx`. Tests: `__tests__/request-rules.test.ts`, `requests.integration.test.ts`. **Services complete.**
+
+## 62. Services, part 4: sermon series library, quicker buttons and a "next plans" matrix (Dec 12, 2026)
+
+**Sermon series library** (`sermon_series`, `/services/series`). Each series has a title, an optional description and optional 16:9 **series art**. You set these up once, then add the series to every week it runs:
+- **New series** (`/services/series/new`) → the series page.
+- The series page shows:
+  - the art, with Change / Remove;
+  - **Weeks in this series**, each with its own **topic** ("This week's topic") and a Remove button;
+  - **Add to weeks**: tick any upcoming plans (up to 26 at once). A week that's in another series moves to this one;
+  - **Edit title & description**. Renaming updates every week's copy of the title (`service_plans.series_title`, which lists and the printout read);
+  - **Archive** hides the series from pickers. Its weeks keep their art and title.
+- Art uses the same phone-side 16:9 crop and JPEG check as event pictures. Only the object key is stored (`series/<id>/<uuid>.jpg`), and the old file is deleted when the art changes. Until picture storage is on (`STORAGE_*`), the series page says art can be added later, and a plain tile shows the title instead.
+
+**Where series show:**
+- **Services home:** each plan row has a series-art thumbnail (or a title tile), the date, the week's topic and the series title.
+- **Plan page:** the art sits beside the title, with "Series: …" and the topic below. A **Series & topic** card on the side picks a series from the library and types the topic. It's open while the plan has no series.
+- **New plan:** a series picker and a topic field replace the old free-text series box. Edit details still shows the free-text box only for older plans without a library series.
+- **Matrix:** a top **Series & topic** row shows each week's art, title and topic. Tap it to change them in place.
+
+**Buttons:**
+- The Services home has **Matrix**, **Manage teams** and **Series** buttons, not only the ⚙ menu.
+- Each plan has **Matrix** (that plan's type and month) and **Manage teams** next to Print.
+
+**Matrix: previous / next plans.** By default the matrix shows the **previous 1** and **next 4** plans from today, like Planning Center. Change the counts (previous 0–8, next 1–16) and tap **Show**. The ‹ › arrows still show whole months, and "Choose services" still picks exact plans. The address keeps the view (`?type=&prev=&next=`).
+
+**Permissions:** no new perms. The library and a plan's series/topic use `serviceplan.update`. Reading uses `serviceplan.read`. Series cells in the matrix are only editable with `serviceplan.update`.
+
+**Schema:** migration `20270115000000_sermon_series` (additive):
+- `sermon_series`, with RLS on;
+- `service_plans.series_id` (set null if a series is ever deleted) and `service_plans.topic`.
+
+There are no person columns.
+
+**Code:** `src/modules/service-planning/`:
+- `series-schema.ts`, `series-actions.ts`, `series-queries.ts`;
+- `components/series-art.tsx` and `series-image-picker.tsx`;
+- the matrix count mode is in `scheduling/matrix-params.ts` and `matrix.ts` (`plansAroundNow`).
+
+Tests: `__tests__/series.integration.test.ts`; matrix params in `scheduling/__tests__/fill.test.ts`. **Next (part 5):** the team page in Planning Center style (Settings / Members / Automations, team leaders, scheduling defaults, gap alerts, what scheduled volunteers see), and the members app Serving tab in three parts: Join a serve team, My schedule, and Schedule my team (team leaders only).

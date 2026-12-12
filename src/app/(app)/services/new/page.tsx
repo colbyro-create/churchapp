@@ -20,6 +20,8 @@ import {
 	listServiceTypes,
 	listTemplatesFor,
 } from "@/modules/service-planning/plans-queries";
+import { seriesChoices } from "@/modules/service-planning/series-queries";
+import { TOPIC_MAX } from "@/modules/service-planning/series-schema";
 
 export const metadata: Metadata = { title: "Add plan" };
 export const dynamic = "force-dynamic";
@@ -40,9 +42,10 @@ export default async function NewPlanPage({
 	}
 	const type = types.find((t) => t.id === sp.type) ?? types[0];
 	if (!type) redirect("/services");
-	const [templates, { timezone }] = await Promise.all([
+	const [templates, { timezone }, series] = await Promise.all([
 		listTemplatesFor(user, type.id),
 		getChurchPlace(),
+		seriesChoices(user),
 	]);
 	const today = formatInCampusTz(
 		new Date(),
@@ -137,12 +140,26 @@ export default async function NewPlanPage({
 						))}
 					</select>
 				</Field>
-				<Field label="Series (optional)" htmlFor="np-series">
+				<Field
+					label="Sermon series (optional)"
+					htmlFor="np-series"
+					hint="Brings the series art and title along."
+				>
+					<select id="np-series" name="seriesId" className={fieldCls}>
+						<option value="">No series</option>
+						{series.map((x) => (
+							<option key={x.id} value={x.id}>
+								{x.title}
+							</option>
+						))}
+					</select>
+				</Field>
+				<Field label="This week's topic (optional)" htmlFor="np-topic">
 					<input
-						id="np-series"
-						name="seriesTitle"
-						maxLength={120}
-						placeholder="The Table"
+						id="np-topic"
+						name="topic"
+						maxLength={TOPIC_MAX}
+						placeholder="e.g. Bread for the journey"
 						className={fieldCls}
 					/>
 				</Field>

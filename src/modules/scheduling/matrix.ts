@@ -69,6 +69,10 @@ async function loadFacts(planIds: string[]) {
 			id: true,
 			title: true,
 			serviceTypeId: true,
+			seriesId: true,
+			seriesTitle: true,
+			topic: true,
+			series: { select: { imageKey: true } },
 			serviceType: { select: { name: true } },
 			event: {
 				select: { startsAt: true, campus: { select: { timezone: true } } },
@@ -281,7 +285,43 @@ export type MatrixParams = {
 	month: string;
 	/** Exact plans picked in "Choose services" (overrides the month). */
 	planIds: string[];
+	/** Previous / next plans from now instead of a month (docs/07 § 62). */
+	count?: { prev: number; next: number } | null;
 };
+
+/** The last `prev` plans before now and the next `next` from now. */
+async function plansAroundNow(
+	typeId: string | null,
+	count: { prev: number; next: number },
+	now: Date,
+): Promise<string[]> {
+	const where = {
+		deletedAt: null,
+		...(typeId ? { serviceTypeId: typeId } : {}),
+	};
+	// A service still counts as "next" for the rest of its day.
+	const cut = new Date(now.getTime() - 12 * 3600000);
+	const [before, after] = await Promise.all([
+		count.prev
+			? db.servicePlan.findMany({
+					where: {
+						...where,
+						event: { deletedAt: null, startsAt: { lt: cut } },
+					},
+					orderBy: { event: { startsAt: "desc" } },
+					take: count.prev,
+					select: { id: true },
+				})
+			: [],
+		db.servicePlan.findMany({
+			where: { ...where, event: { deletedAt: null, startsAt: { gte: cut } } },
+			orderBy: { event: { startsAt: "asc" } },
+			take: count.next,
+			select: { id: true },
+		}),
+	]);
+	return [...before.reverse(), ...after].map((p) => p.id).slice(0, MAX_PLANS);
+}
 
 /** Plans in a church month (and type), in date order. */
 async function plansInMonth(typeId: string | null, month: string, months = 1) {
@@ -338,10 +378,12 @@ async function resolvePlans(params: MatrixParams) {
 	const choices = await plansInMonth(typeId, params.month, 3);
 	const ids = params.planIds.length
 		? params.planIds.slice(0, MAX_PLANS)
-		: choices
-				.filter((c) => monthOf(c.day) === params.month)
-				.map((c) => c.id)
-				.slice(0, MAX_PLANS);
+		: params.count
+			? await plansAroundNow(typeId, params.count, new Date())
+			: choices
+					.filter((c) => monthOf(c.day) === params.month)
+					.map((c) => c.id)
+					.slice(0, MAX_PLANS);
 	return { types, typeId, choices, ids };
 }
 
@@ -379,7 +421,18 @@ export type ScheduleMatrix = {
 	/** Plans of the next three months, for "Choose services". */
 	choices: { id: string; title: string; day: string }[];
 	picked: boolean;
-	plans: { id: string; title: string; startsAt: Date; timezone: string }[];
+	count: { prev: number; next: number } | null;
+	plans: {
+		id: string;
+		title: string;
+		startsAt: Date;
+		timezone: string;
+		/** Sermon series + this week's topic (docs/07 § 62). */
+		seriesId: string | null;
+		seriesTitle: string | null;
+		topic: string | null;
+		seriesImageKey: string | null;
+	}[];
 	teams: {
 		name: string;
 		positions: { id: string; name: string; cells: MatrixCell[] }[];
@@ -481,11 +534,16 @@ export async function getScheduleMatrix(
 		month: params.month,
 		choices,
 		picked: params.planIds.length > 0,
+		count: params.count ?? null,
 		plans: f.plans.map((p) => ({
 			id: p.id,
 			title: p.title,
 			startsAt: p.event.startsAt,
 			timezone: p.event.campus.timezone,
+			seriesId: p.seriesId,
+			seriesTitle: p.seriesTitle,
+			topic: p.topic,
+			seriesImageKey: p.series?.imageKey ?? null,
 		})),
 		teams: [...teams.entries()]
 			.sort(([a], [b]) =>

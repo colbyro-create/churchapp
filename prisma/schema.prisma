@@ -567,19 +567,44 @@ model ServicePlan {
   /// Kind of service (docs/07 § 59). Older plans have none.
   serviceTypeId String? @map("service_type_id")
   /// Sermon series ("The Table"), shown in lists and on the printout.
+  /// Kept in step with the series' title when one is picked (docs/07 § 62).
   seriesTitle   String? @map("series_title")
+  /// Series from the library (docs/07 § 62): art + title in one place.
+  seriesId      String? @map("series_id")
+  /// What this week is about ("Bread for the journey").
+  topic         String? @map("topic")
 
   event       Event                   @relation(fields: [eventId], references: [id])
   createdBy   User                    @relation("ServicePlanCreator", fields: [createdByUserId], references: [id])
   serviceType ServiceType?            @relation(fields: [serviceTypeId], references: [id])
+  series      SermonSeries?           @relation(fields: [seriesId], references: [id], onDelete: SetNull)
   items       ServicePlanItem[]
   assignments ServicePlanAssignment[]
   needs       ServicePlanNeed[]
 
   @@index([serviceTypeId])
+  @@index([seriesId])
   @@index([status])
   @@index([deletedAt])
   @@map("service_plans")
+}
+
+/// Sermon series library (docs/07 § 62). Set the art and title once, then
+/// add the series to as many weeks as you like.
+model SermonSeries {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  /// Storage object key of the 16:9 series art (never a URL).
+  imageKey    String?   @map("image_key")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  plans ServicePlan[]
+
+  @@index([isActive])
+  @@map("sermon_series")
 }
 
 model ServicePlanItem {

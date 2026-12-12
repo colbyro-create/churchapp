@@ -7,10 +7,13 @@ import {
 	ChevronRight,
 	Clock,
 	FileText,
+	Images,
+	LayoutGrid,
 	MoreHorizontal,
 	Pencil,
 	Printer,
 	StickyNote,
+	Users,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,11 +24,18 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { signedImageUrl } from "@/lib/storage/image-url";
 import { SchedulingBoardView } from "@/modules/scheduling/components/board";
+import { matrixQuery } from "@/modules/scheduling/matrix-params";
 import { getSchedulingBoard } from "@/modules/scheduling/queries";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { DeleteServiceButton } from "@/modules/service-planning/components/delete-service-button";
-import { fieldCls, Msg } from "@/modules/service-planning/components/plan-ui";
+import {
+	Done,
+	fieldCls,
+	Msg,
+} from "@/modules/service-planning/components/plan-ui";
+import { SeriesArt } from "@/modules/service-planning/components/series-art";
 import { reorderPlanItemFormAction } from "@/modules/service-planning/items/actions";
 import { RemovePlanItemButton } from "@/modules/service-planning/items/components/remove-plan-item-button";
 import {
@@ -43,6 +53,12 @@ import {
 import { getPlanHeader } from "@/modules/service-planning/plans-queries";
 import type { PlanAssignmentRow } from "@/modules/service-planning/queries";
 import { getServicePlan } from "@/modules/service-planning/queries";
+import { setPlanSeriesFormAction } from "@/modules/service-planning/series-actions";
+import {
+	getPlanSeries,
+	seriesChoices,
+} from "@/modules/service-planning/series-queries";
+import { TOPIC_MAX } from "@/modules/service-planning/series-schema";
 
 export const metadata: Metadata = { title: "Plan" };
 export const dynamic = "force-dynamic";
@@ -71,7 +87,7 @@ export default async function ServicePlanDetailPage({
 	searchParams,
 }: {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ tab?: string; msg?: string }>;
+	searchParams: Promise<{ tab?: string; msg?: string; done?: string }>;
 }) {
 	const [{ id }, sp] = await Promise.all([params, searchParams]);
 	const user = await getCurrentUser();
@@ -83,10 +99,24 @@ export default async function ServicePlanDetailPage({
 	const canAssign = can(user, "serviceplan.assign");
 	const tz = plan.event.campus.timezone;
 	const tab = sp.tab === "teams" ? "teams" : "order";
-	const [header, board] = await Promise.all([
+	const [header, board, series] = await Promise.all([
 		getPlanHeader(plan.id),
 		canAssign && tab === "teams" ? getSchedulingBoard(user, plan.id) : null,
+		getPlanSeries(plan.id),
 	]);
+	const [artUrl, choices] = await Promise.all([
+		signedImageUrl(series.imageKey),
+		canEdit ? seriesChoices(user, series.seriesId) : [],
+	]);
+	const canTeams = can(user, "team.manage") || canAssign;
+	const matrixHref = `/services/schedule?${matrixQuery({
+		typeId: header?.serviceType?.id ?? null,
+		month: formatInCampusTz(
+			plan.event.startsAt,
+			tz,
+			"inputDatetimeLocal",
+		).slice(0, 7),
+	})}`;
 	const total = totalLength(plan.items);
 	const starts = itemStarts(plan.items, plan.event.startsAt);
 	const here = `/services/${plan.id}`;
@@ -94,6 +124,13 @@ export default async function ServicePlanDetailPage({
 	return (
 		<main className="mx-auto flex w-full max-w-6xl flex-col gap-5">
 			<div className="flex flex-wrap items-start gap-3">
+				{series.seriesTitle || artUrl ? (
+					<SeriesArt
+						url={artUrl}
+						title={series.seriesTitle}
+						className="w-36 shrink-0 sm:w-48"
+					/>
+				) : null}
 				<div className="min-w-0 flex-1">
 					<Link
 						href={
@@ -108,10 +145,13 @@ export default async function ServicePlanDetailPage({
 					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
 						{plan.title}
 					</h1>
-					{header?.seriesTitle ? (
+					{series.seriesTitle ? (
 						<p className="text-muted-foreground text-sm">
-							Series: {header.seriesTitle}
+							Series: {series.seriesTitle}
 						</p>
+					) : null}
+					{series.topic ? (
+						<p className="break-words font-medium text-sm">{series.topic}</p>
 					) : null}
 					<div className="mt-2 flex flex-wrap items-center gap-2">
 						<div className="flex overflow-hidden rounded-md border">
@@ -156,7 +196,23 @@ export default async function ServicePlanDetailPage({
 						</span>
 					</div>
 				</div>
-				<div className="flex items-center gap-2">
+				<div className="flex flex-wrap items-center gap-2">
+					{canAssign ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href={matrixHref}>
+								<LayoutGrid className="size-4" aria-hidden="true" />
+								Matrix
+							</Link>
+						</Button>
+					) : null}
+					{canTeams ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/services/teams">
+								<Users className="size-4" aria-hidden="true" />
+								Manage teams
+							</Link>
+						</Button>
+					) : null}
 					<Button asChild size="sm" variant="outline">
 						<Link href={`${here}/print`}>
 							<Printer className="size-4" aria-hidden="true" />
@@ -218,9 +274,68 @@ export default async function ServicePlanDetailPage({
 			</div>
 
 			<Msg msg={sp.msg} />
+			<Done msg={sp.done} />
 
 			<div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
 				<aside className="flex flex-col gap-4 text-sm">
+					{canEdit ? (
+						<details
+							className="rounded-2xl border bg-card"
+							open={!series.seriesId}
+						>
+							<summary className="flex cursor-pointer items-center gap-2 p-3 font-semibold">
+								<Images className="size-4" aria-hidden="true" />
+								Series & topic
+							</summary>
+							<form
+								action={setPlanSeriesFormAction}
+								className="flex flex-col gap-3 border-t p-3"
+							>
+								<input type="hidden" name="planId" value={plan.id} />
+								<input type="hidden" name="back" value={here} />
+								<label className="flex flex-col gap-1">
+									<span className="font-medium">Sermon series</span>
+									<select
+										name="seriesId"
+										defaultValue={series.seriesId ?? ""}
+										className={fieldCls}
+									>
+										<option value="">No series</option>
+										{choices.map((c) => (
+											<option key={c.id} value={c.id}>
+												{c.title}
+											</option>
+										))}
+									</select>
+								</label>
+								<label className="flex flex-col gap-1">
+									<span className="font-medium">This week's topic</span>
+									<input
+										name="topic"
+										defaultValue={series.topic ?? ""}
+										maxLength={TOPIC_MAX}
+										placeholder="e.g. Bread for the journey"
+										className={fieldCls}
+									/>
+								</label>
+								<Button type="submit" size="sm">
+									Save
+								</Button>
+								<Link
+									href={
+										series.seriesId
+											? `/services/series/${series.seriesId}`
+											: "/services/series/new"
+									}
+									className="text-muted-foreground text-xs underline"
+								>
+									{series.seriesId
+										? "Open this series (art, other weeks)"
+										: "New series…"}
+								</Link>
+							</form>
+						</details>
+					) : null}
 					<section className="rounded-2xl border bg-card p-3">
 						<h2 className="mb-1 flex items-center gap-2 font-semibold">
 							<Clock className="size-4" aria-hidden="true" />

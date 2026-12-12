@@ -36,6 +36,8 @@ export type PersonDetail = {
 	nickname: string | null;
 	lastName: string;
 	email: string | null;
+	/** Turned off church emails from an email link (docs/07 § 67). */
+	emailOptOutAt: Date | null;
 	phone: string | null;
 	birthdate: Date | null;
 	gender: "male" | "female" | "unspecified" | null;
@@ -210,6 +212,7 @@ export async function getPerson(
 			nickname: true,
 			lastName: true,
 			email: true,
+			emailOptOutAt: true,
 			phone: true,
 			birthdate: true,
 			gender: true,

@@ -203,6 +203,7 @@ model User {
   paymentsVoided          RegistrationPayment[]      @relation("PaymentVoider")
   registrantsCheckedIn    Registrant[]               @relation("RegistrantCheckIn")
   registrationMessages    RegistrationMessage[]      @relation("RegistrationMessageSender")
+  listEmailsSent          ListEmail[]                @relation("ListEmailSender")
   submissionsMade         RegistrationSubmission[]   @relation("SubmissionSigner")
   createdServicePlans     ServicePlan[]              @relation("ServicePlanCreator")
   uploadedAttachments     SongAttachment[]
@@ -272,6 +273,11 @@ model Person {
   /// Set when this record was merged into another (docs/07 § 46); it is
   /// then soft-deleted and its old details stay here as history.
   mergedIntoId       String?        @map("merged_into_id")
+  /// Turned off church emails (birthday greetings, emails to lists) via the
+  /// link in an email (docs/07 § 67). Workflow and sign-up emails still go.
+  emailOptOutAt      DateTime?      @map("email_opt_out_at")
+  /// Random secret in the "stop these emails" link; made on first use.
+  emailToken         String?        @unique @map("email_token")
 
   user                   User?                      @relation(fields: [userId], references: [id])
   mergedInto             Person?                    @relation("PersonMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
@@ -298,6 +304,8 @@ model Person {
   serveRequests          ServeRequest[]
   teamLeads              TeamLeader[]
   formSubmissions        FormSubmission[]
+  greetingSends          GreetingSend[]
+  listEmailRecipients    ListEmailRecipient[]
   workflowCards          WorkflowCard[]
   prayerRequests         PrayerRequest[]
 
@@ -1056,7 +1064,8 @@ model SavedList {
   updatedAt   DateTime  @updatedAt @map("updated_at")
   deletedAt   DateTime? @map("deleted_at")
 
-  owner User @relation(fields: [ownerUserId], references: [id])
+  owner  User        @relation(fields: [ownerUserId], references: [id])
+  emails ListEmail[]
 
   @@index([deletedAt])
   @@map("saved_lists")
@@ -2286,4 +2295,94 @@ model WorkflowActivity {
 
   @@index([cardId, createdAt])
   @@map("workflow_activities")
+}
+
+// ─── Church emails (docs/07 § 67) ──────────────────────────────────────────
+
+enum GreetingKind {
+  birthday
+  anniversary
+}
+
+/// The birthday / anniversary email staff write once. Off until turned on.
+model Greeting {
+  kind      GreetingKind @id
+  enabled   Boolean      @default(false)
+  subject   String
+  body      String
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  @@map("greetings")
+}
+
+/// One greeting per person per kind per year (the daily job claims the row
+/// before sending, so it never goes twice).
+model GreetingSend {
+  id        String       @id @default(cuid())
+  personId  String       @map("person_id")
+  kind      GreetingKind
+  year      Int
+  email     String
+  /// Null = the send failed (not retried — the day has passed).
+  sentAt    DateTime?    @map("sent_at")
+  createdAt DateTime     @default(now()) @map("created_at")
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([personId, kind, year])
+  @@index([createdAt])
+  @@map("greeting_sends")
+}
+
+/// An email staff sent to everyone on a saved list.
+model ListEmail {
+  id              String    @id @default(cuid())
+  listId          String?   @map("list_id")
+  /// The list's name when it was sent (lists can be renamed or deleted).
+  listName        String    @map("list_name")
+  subject         String
+  body            String
+  sentByUserId    String    @map("sent_by_user_id")
+  recipientCount  Int       @map("recipient_count")
+  skippedChildren Int       @default(0) @map("skipped_children")
+  skippedNoEmail  Int       @default(0) @map("skipped_no_email")
+  skippedOptOut   Int       @default(0) @map("skipped_opt_out")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  /// Every address tried (sent or failed).
+  finishedAt      DateTime? @map("finished_at")
+
+  list       SavedList?           @relation(fields: [listId], references: [id], onDelete: SetNull)
+  sentBy     User                 @relation("ListEmailSender", fields: [sentByUserId], references: [id])
+  recipients ListEmailRecipient[]
+
+  @@index([createdAt])
+  @@index([sentByUserId, createdAt])
+  @@map("list_emails")
+}
+
+enum ListEmailStatus {
+  pending
+  sent
+  failed
+}
+
+/// One address on a list email (people sharing an address get one email).
+model ListEmailRecipient {
+  id          String          @id @default(cuid())
+  listEmailId String          @map("list_email_id")
+  /// The first person at this address (for links and merges).
+  personId    String?         @map("person_id")
+  email       String
+  /// "Ann" or "Ann & Bob" — who the email is for.
+  names       String
+  status      ListEmailStatus @default(pending)
+  sentAt      DateTime?       @map("sent_at")
+
+  listEmail ListEmail @relation(fields: [listEmailId], references: [id], onDelete: Cascade)
+  person    Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+
+  @@unique([listEmailId, email])
+  @@index([status])
+  @@index([personId])
+  @@map("list_email_recipients")
 }

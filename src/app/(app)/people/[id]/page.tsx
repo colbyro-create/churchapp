@@ -244,7 +244,18 @@ export default async function PersonDetailPage({
 			) : null}
 
 			<Card title="Contact">
-				<Row label="Email">{person.email}</Row>
+				<Row label="Email">
+					{person.email ? (
+						<>
+							{person.email}
+							{person.emailOptOutAt ? (
+								<span className="block text-muted-foreground text-xs">
+									Turned off church emails (list emails and birthday wishes)
+								</span>
+							) : null}
+						</>
+					) : null}
+				</Row>
 				<Row label="Mobile phone">{person.phone}</Row>
 				<Row label="Address">
 					{address.length

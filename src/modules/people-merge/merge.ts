@@ -164,6 +164,36 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Church emails (docs/07 § 67): greetings already sent this year on the
+	// kept record win; list email history moves over. Turned-off emails stay
+	// off if either record had turned them off.
+	const keptGreetings = await tx.greetingSend.findMany({
+		where: { personId: to },
+		select: { kind: true, year: true },
+	});
+	for (const g of keptGreetings) {
+		await tx.greetingSend.deleteMany({
+			where: { personId: from, kind: g.kind, year: g.year },
+		});
+	}
+	await tx.greetingSend.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
+	await tx.listEmailRecipient.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
+	const optOut = await tx.person.findUnique({
+		where: { id: from },
+		select: { emailOptOutAt: true },
+	});
+	if (optOut?.emailOptOutAt) {
+		await tx.person.updateMany({
+			where: { id: to, emailOptOutAt: null },
+			data: { emailOptOutAt: optOut.emailOptOutAt },
+		});
+	}
 	// Sign-ups they filled in as the contact (docs/07 § 56).
 	await tx.registrationSubmission.updateMany({
 		where: { contactPersonId: from },

@@ -1,4 +1,4 @@
-import { Pencil } from "lucide-react";
+import { Mail, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,13 @@ export default async function SavedListPage({
 							{list.ownerName || "someone"}
 						</p>
 					</div>
+					{can(user, "email.send") ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href={`/people/email/new?list=${id}`}>
+								<Mail className="size-4" aria-hidden /> Email
+							</Link>
+						</Button>
+					) : null}
 					{list.canEdit ? (
 						<Button asChild size="sm" variant="outline">
 							<Link href={`/people/lists/${id}/edit`}>

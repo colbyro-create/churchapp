@@ -22,6 +22,7 @@ import { refreshSupabaseSession } from "@/lib/supabase/proxy-session";
 
 // /rent is the public facility request form (docs/07 § 52).
 // /forms/<id> are church forms anyone can fill in (docs/07 § 64).
+// /email-settings/<token> is the "stop these emails" link (docs/07 § 67).
 // /events and /feeds are the public event pages and calendar feeds
 // (docs/07 § 32); they show only events on public calendars.
 const PUBLIC_PREFIXES = [
@@ -32,6 +33,7 @@ const PUBLIC_PREFIXES = [
 	"/feeds/",
 	"/rent",
 	"/forms/",
+	"/email-settings/",
 	"/signup/",
 	"/join/",
 ];

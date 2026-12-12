@@ -52,6 +52,7 @@ export const formSettingsSchema = z.object({
 	requireSignIn: z.boolean(),
 	notifyStaff: z.boolean(),
 	tagId: id.nullable(),
+	workflowId: id.nullable().default(null),
 });
 
 export const fieldSchema = z.object({

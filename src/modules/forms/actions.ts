@@ -29,6 +29,7 @@ import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { later } from "@/modules/groups/automations";
 import { guestPersonId } from "@/modules/guests/record";
+import { addCard, applyEffects } from "@/modules/workflows/engine";
 import { sendNewSubmissionAlert } from "./notify";
 import {
 	checkAnswers,
@@ -113,6 +114,13 @@ export async function _saveFormSettings(user: AppUser, input: unknown) {
 			select: { id: true },
 		});
 		if (!tag) throw new ValidationError("Pick a tag from the list.");
+	}
+	if (data.workflowId) {
+		const wf = await db.workflow.findFirst({
+			where: { id: data.workflowId, deletedAt: null, steps: { some: {} } },
+			select: { id: true },
+		});
+		if (!wf) throw new ValidationError("Pick a workflow from the list.");
 	}
 	await db.form.update({ where: { id }, data });
 	return { id };
@@ -284,6 +292,7 @@ export async function _submitForm(
 			isOpen: true,
 			requireSignIn: true,
 			tagId: true,
+			workflowId: true,
 			fields: {
 				orderBy: { position: "asc" },
 				select: {
@@ -375,6 +384,22 @@ export async function _submitForm(
 			data: [{ personId, tagId: form.tagId }],
 			skipDuplicates: true,
 		});
+	}
+	// Follow-up (docs/07 § 65): start them on the form's workflow.
+	if (personId && form.workflowId) {
+		try {
+			const r = await addCard({
+				workflowId: form.workflowId,
+				personId,
+				byUserId: null,
+				sourceFormId: form.id,
+				now,
+			});
+			applyEffects([r.effects]);
+		} catch (err) {
+			// The response is saved; a workflow problem mustn't lose it.
+			console.error("[forms] workflow add failed", err);
+		}
 	}
 	return { id: row.id, personId };
 }
@@ -497,6 +522,7 @@ export async function saveFormSettingsFormAction(formData: FormData) {
 				requireSignIn: formData.get("requireSignIn") === "on",
 				notifyStaff: formData.get("notifyStaff") === "on",
 				tagId: str(formData, "tagId") || null,
+				workflowId: str(formData, "workflowId") || null,
 			}),
 		"Saved.",
 	);

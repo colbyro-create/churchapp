@@ -58,6 +58,11 @@ export default async function PeopleListPage({
 		{ href: "/people/lists", label: "Lists", show: can(user, "lists.read") },
 		{ href: "/people/tags", label: "Tags", show: seeTags },
 		{
+			href: "/people/workflows",
+			label: "Workflows",
+			show: can(user, "workflow.work"),
+		},
+		{
 			href: "/people/forms",
 			label: "Forms",
 			show: can(user, "forms.manage") || can(user, "forms.submissions"),

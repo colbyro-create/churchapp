@@ -85,6 +85,7 @@ export type FormDetail = {
 	confirmationMessage: string | null;
 	notifyStaff: boolean;
 	tagId: string | null;
+	workflowId: string | null;
 	fields: FormFieldRow[];
 	total: number;
 	fresh: number;
@@ -117,6 +118,7 @@ export async function getForm(
 			confirmationMessage: true,
 			notifyStaff: true,
 			tagId: true,
+			workflowId: true,
 			fields: { orderBy: { position: "asc" }, select: fieldSelect },
 			_count: { select: { submissions: true } },
 		},

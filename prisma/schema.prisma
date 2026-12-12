@@ -298,6 +298,7 @@ model Person {
   serveRequests          ServeRequest[]
   teamLeads              TeamLeader[]
   formSubmissions        FormSubmission[]
+  workflowCards          WorkflowCard[]
   prayerRequests         PrayerRequest[]
 
   @@index([campusId])
@@ -2108,12 +2109,15 @@ model Form {
   notifyStaff         Boolean   @default(true) @map("notify_staff")
   /// Put this tag on the person's record when they send it.
   tagId               String?   @map("tag_id")
+  /// Add the person to this workflow when they send it (docs/07 § 65).
+  workflowId          String?   @map("workflow_id")
   createdByUserId     String?   @map("created_by_user_id")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
   deletedAt           DateTime? @map("deleted_at")
 
   tag         Tag?             @relation(fields: [tagId], references: [id], onDelete: SetNull)
+  workflow    Workflow?        @relation(fields: [workflowId], references: [id], onDelete: SetNull)
   fields      FormField[]
   submissions FormSubmission[]
 
@@ -2164,4 +2168,122 @@ model FormSubmission {
   @@index([email, createdAt])
   @@index([status])
   @@map("form_submissions")
+}
+
+// ─── Workflows (docs/07 § 65) ──────────────────────────────────────────────
+
+enum WorkflowStepKind {
+  /// Someone on staff does something (call, text, invite).
+  task
+  /// An email goes to the person automatically when the step is due.
+  email
+}
+
+enum WorkflowCardStatus {
+  active
+  completed
+  removed
+}
+
+enum WorkflowActivityKind {
+  added
+  step_done
+  moved
+  assigned
+  email_sent
+  email_skipped
+  note
+  completed
+  removed
+  restored
+}
+
+/// A follow-up process, e.g. "New guest welcome". People move through its steps.
+model Workflow {
+  id                    String    @id @default(cuid())
+  name                  String
+  description           String?
+  /// Who gets new cards when the step names nobody.
+  defaultAssigneeUserId String?   @map("default_assignee_user_id")
+  createdByUserId       String?   @map("created_by_user_id")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  deletedAt             DateTime? @map("deleted_at")
+
+  steps WorkflowStep[]
+  cards WorkflowCard[]
+  forms Form[]
+
+  @@index([deletedAt])
+  @@map("workflows")
+}
+
+model WorkflowStep {
+  id             String           @id @default(cuid())
+  workflowId     String           @map("workflow_id")
+  position       Int
+  name           String
+  /// What to do (shown to whoever has the card).
+  description    String?
+  kind           WorkflowStepKind @default(task)
+  /// Due this many days after the card reaches the step (email: sent then).
+  dueAfterDays   Int              @default(0) @map("due_after_days")
+  /// Who takes cards at this step (empty = keep whoever has it).
+  assigneeUserId String?          @map("assignee_user_id")
+  emailSubject   String?          @map("email_subject")
+  emailBody      String?          @map("email_body")
+  createdAt      DateTime         @default(now()) @map("created_at")
+
+  workflow Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  cards    WorkflowCard[]
+
+  @@index([workflowId, position])
+  @@map("workflow_steps")
+}
+
+/// One person going through one workflow.
+model WorkflowCard {
+  id             String             @id @default(cuid())
+  workflowId     String             @map("workflow_id")
+  personId       String             @map("person_id")
+  /// The step they're on (null once completed or removed).
+  stepId         String?            @map("step_id")
+  assigneeUserId String?            @map("assignee_user_id")
+  status         WorkflowCardStatus @default(active)
+  stepStartedAt  DateTime           @default(now()) @map("step_started_at")
+  dueAt          DateTime?          @map("due_at")
+  addedByUserId  String?            @map("added_by_user_id")
+  /// Form that added them, if any.
+  sourceFormId   String?            @map("source_form_id")
+  completedAt    DateTime?          @map("completed_at")
+  createdAt      DateTime           @default(now()) @map("created_at")
+  updatedAt      DateTime           @updatedAt @map("updated_at")
+
+  workflow   Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  person     Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
+  step       WorkflowStep?      @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  activities WorkflowActivity[]
+
+  @@index([workflowId, status])
+  @@index([personId])
+  @@index([assigneeUserId, status])
+  @@index([status, dueAt])
+  @@map("workflow_cards")
+}
+
+/// What happened on a card (history + notes).
+model WorkflowActivity {
+  id        String               @id @default(cuid())
+  cardId    String               @map("card_id")
+  kind      WorkflowActivityKind
+  /// The step's name at the time (steps can be renamed or removed later).
+  stepName  String?              @map("step_name")
+  userId    String?              @map("user_id")
+  note      String?
+  createdAt DateTime             @default(now()) @map("created_at")
+
+  card WorkflowCard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId, createdAt])
+  @@map("workflow_activities")
 }

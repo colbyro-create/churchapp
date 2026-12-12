@@ -100,6 +100,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"forms.manage": true,
 		"forms.submissions": true,
+		"workflow.manage": true,
+		"workflow.work": true,
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -174,6 +176,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"forms.manage": true,
 		"forms.submissions": true,
+		"workflow.manage": true,
+		"workflow.work": true,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -248,6 +252,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": false,
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -322,6 +328,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -396,6 +404,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": false,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -470,6 +480,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"assignment.claim": "scoped",
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": false,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -861,6 +873,29 @@ describe("notes.leaders — leaders need People: manage", () => {
 			can(
 				fixtureUser("volunteer", { grants: { people: "manage" } }),
 				"notes.leaders",
+			),
+		).toBe(false);
+	});
+});
+
+describe("workflow.work — leaders need People: Edit", () => {
+	it("leader: edit works cards, view doesn't, never builds", () => {
+		expect(
+			can(
+				fixtureUser("leader", { grants: { people: "view" } }),
+				"workflow.work",
+			),
+		).toBe(false);
+		const editor = fixtureUser("leader", { grants: { people: "edit" } });
+		expect(can(editor, "workflow.work")).toBe(true);
+		expect(can(editor, "workflow.manage")).toBe(false);
+		expect(can(fixtureUser("leader"), "workflow.work")).toBe(false);
+	});
+	it("volunteer with People: manage → denied", () => {
+		expect(
+			can(
+				fixtureUser("volunteer", { grants: { people: "manage" } }),
+				"workflow.work",
 			),
 		).toBe(false);
 	});

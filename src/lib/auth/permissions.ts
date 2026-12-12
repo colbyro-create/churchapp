@@ -107,6 +107,14 @@ export type Permission =
 	| "forms.manage"
 	/** Read what people send in through forms; mark them reviewed. */
 	| "forms.submissions"
+	/** Build follow-up workflows (steps, emails, who gets cards) — docs/07 § 65. */
+	| "workflow.manage"
+	/**
+	 * Work workflow cards: add people, finish steps, assign, note. Admin,
+	 * staff, and leaders with People: Edit. Children's cards need
+	 * people.read_minors too.
+	 */
+	| "workflow.work"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -333,6 +341,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.claim": hasRecord,
 		"forms.manage": true,
 		"forms.submissions": true,
+		"workflow.manage": true,
+		"workflow.work": true,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -409,6 +419,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.claim": hasRecord,
 		"forms.manage": true,
 		"forms.submissions": true,
+		"workflow.manage": true,
+		"workflow.work": true,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -484,6 +496,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.claim": hasRecord,
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": false,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -564,6 +578,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.claim": hasRecord,
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": grant("people", "edit"),
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -639,6 +655,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.claim": hasRecord,
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -714,6 +732,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"assignment.claim": hasRecord,
 		"forms.manage": false,
 		"forms.submissions": false,
+		"workflow.manage": false,
+		"workflow.work": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,

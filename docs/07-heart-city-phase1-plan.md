@@ -1331,3 +1331,61 @@ First of three parts of "forms and follow-up". Part 2 adds workflows (steps, sta
 Tests: `__tests__/rules.test.ts`, `__tests__/forms.integration.test.ts`.
 
 **Tip:** once the Connect card is open, set `CONNECT_CARD_URL` in Vercel to its link so the members app Home button opens it.
+
+## 65. Forms, part 2: follow-up workflows and the Tasks tab (Dec 12, 2026)
+
+Second of three parts of "forms and follow-up". Part 3 adds birthday/anniversary emails and email to a list.
+
+**What a workflow is:** a list of steps a person moves through, e.g. "New guest welcome". Each step is either:
+- a **task** for someone (call, text, invite) with a due date, or
+- an **automatic email** to the person, sent when it's due.
+
+Each person on a workflow has a **card**: which step they're on, who has it, when it's due, and its history and notes.
+
+**Who:**
+- `workflow.manage` (admin + staff) builds workflows.
+- `workflow.work` (admin, staff, and leaders with People: Edit) works cards.
+- Children (18 and under): their cards show only to admins and staff, only admins/staff can be given one, and **workflow emails never go to a child**. Task alerts never name a child.
+
+**Leader app:**
+- People → **Workflows** (`/people/workflows`): list with people / overdue / yours counts. Make one from a starter: **New guest welcome (6 weeks)**, **Next steps**, or **Blank**.
+- Board `/people/workflows/<id>`: one box per step with its cards (name, due chip, who has it); Everyone / Mine; **Add someone** (search by name); "Finished recently".
+- **Steps & settings** `/people/workflows/<id>/settings`: name, description, "New people go to"; steps with add / edit / move / remove (a step with people on it can't be removed); delete workflow (forms stop adding people to it).
+- Card `/people/workflows/cards/<id>`: tap-to-call / email, current step and what to do, **Mark step done**, who's following up, move to step, notes & history, remove / put back.
+- **Tasks tab** (`/tasks`): your task steps, soonest first, with a Done button; then "Nobody has these yet". Home shows a **My tasks** card (count + overdue).
+- Profile gets a **Workflows** card (their cards + Add to workflow).
+- Forms (§ 64) get **Start a follow-up workflow**: everyone who sends the form (when there's a record) is added.
+
+**How steps move:**
+- Added → first step. Already on that workflow → nothing changes.
+- Due date = days after reaching the step.
+- Who has it: the step's person → else whoever had it → else the workflow's "New people go to".
+- The new person gets an app notification + email (task steps only; not when you give it to yourself).
+- Last step done → the card is finished; they can be added again later.
+
+**Emails:**
+- Sent by the daily job (`/api/cron/group-reminders`, needs `CRON_SECRET`) and right away when a step with 0 days is reached.
+- Need `RESEND_API_KEY`. Until it's set, cards wait on the email step.
+- `{first_name}` / `{last_name}` fill in. Each card is locked while sending, so an email never goes twice.
+- Children and people with no email: skipped, noted in the history, and the card moves on.
+
+**Guest welcome template:**
+
+| Day | Step |
+| --- | --- |
+| 0 | Welcome email |
+| 2 | Personal call or text (task) |
+| 7 | Week 1 email: next steps |
+| 14 | Invite to a group (task) |
+| 28 | Week 4 email: serving |
+| 42 | Week 6 check-in (task) |
+
+**Schema:** migration `20270130000000_workflows` (additive): `workflows`, `workflow_steps`, `workflow_cards`, `workflow_activities`, enums `WorkflowStepKind` / `WorkflowCardStatus` / `WorkflowActivityKind`, `forms.workflow_id`; RLS on all four. `workflow_cards.person_id` is handled in `people-merge/merge.ts`: both on the same workflow → the other card is marked removed.
+
+**Code:** `src/modules/workflows/`:
+- pure `rules.ts` (next step, assignee, due dates, email text, templates);
+- `engine.ts` (`addCard`, `advanceCard`, `moveCardTo`, `applyEffects`, `runWorkflowEmails`);
+- `actions.ts`, `queries.ts`, `notify.ts` (`sendTaskAlert`), `workers.ts`;
+- `components/` (`due-badge`, `step-inputs`).
+
+Tests: `__tests__/rules.test.ts`, `__tests__/workflows.integration.test.ts`.

@@ -32,6 +32,7 @@ import { listRegistrations } from "@/modules/registrations/queries";
 import { respondToAssignmentFormAction } from "@/modules/service-planning/assignments/actions";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 import { getPeopleStats } from "@/modules/stats/queries";
+import { countMyTasks } from "@/modules/workflows/queries";
 
 // Every authed page is per-user — skip static prerendering at build time.
 export const dynamic = "force-dynamic";
@@ -89,6 +90,7 @@ export default async function HomePage() {
 		signups,
 		newPrayers,
 		newResponses,
+		myTasks,
 	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
@@ -100,6 +102,7 @@ export default async function HomePage() {
 		listRegistrations(user, now),
 		readsPrayer ? countNewPrayerRequests(user) : null,
 		countNewResponses(user),
+		countMyTasks(user, now),
 	]);
 	// Open sign-ups, plus any your family is in (even once closed).
 	const homeSignups = signups.filter((r) => r.window.open || r.mineCount > 0);
@@ -508,17 +511,25 @@ export default async function HomePage() {
 					</DashboardCard>
 				) : null}
 
-				{leader ? (
+				{myTasks ? (
 					<DashboardCard
-						title="Workflows"
+						title="My tasks"
 						icon={ClipboardList}
 						tone="plum"
-						updatedLabel="Coming soon"
+						href="/tasks"
+						updatedLabel={updated}
 					>
-						<EmptyState>
-							Follow-up workflows for new guests and prayer requests are coming
-							soon.
-						</EmptyState>
+						{myTasks.total === 0 ? (
+							<EmptyState>No follow-up tasks right now.</EmptyState>
+						) : (
+							<p>
+								<span className="font-bold font-heading text-3xl">
+									{myTasks.total}
+								</span>{" "}
+								{myTasks.total === 1 ? "task" : "tasks"}
+								{myTasks.overdue > 0 ? `, ${myTasks.overdue} overdue` : ""}.
+							</p>
+						)}
 					</DashboardCard>
 				) : null}
 

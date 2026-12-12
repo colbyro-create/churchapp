@@ -27,6 +27,7 @@ import {
 	fieldCls,
 	Msg,
 } from "@/modules/service-planning/components/plan-ui";
+import { workflowChoices } from "@/modules/workflows/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +73,11 @@ export default async function FormBuilderPage({
 		notFound();
 	}
 	const { msg, done } = await searchParams;
-	const [form, tags] = await Promise.all([getForm(user, id), tagChoices(user)]);
+	const [form, tags, workflows] = await Promise.all([
+		getForm(user, id),
+		tagChoices(user),
+		workflowChoices(user),
+	]);
 	if (!form) notFound();
 	const here = `/people/forms/${form.id}`;
 	const mapped = new Set(form.fields.map((f) => f.mapsTo));
@@ -175,6 +180,25 @@ export default async function FormBuilderPage({
 								</option>
 							))}
 						</select>
+					</label>
+					<label className="grid gap-1 text-sm">
+						<span className="font-medium">Start a follow-up workflow</span>
+						<select
+							name="workflowId"
+							defaultValue={form.workflowId ?? ""}
+							className={fieldCls}
+						>
+							<option value="">No workflow</option>
+							{workflows.map((w) => (
+								<option key={w.id} value={w.id}>
+									{w.name}
+								</option>
+							))}
+						</select>
+						<span className="text-muted-foreground text-xs">
+							Adds the person to it when they send the form (only when
+							there&rsquo;s a record for them).
+						</span>
 					</label>
 					<Toggle
 						name="isOpen"

@@ -35,6 +35,8 @@ import { getPerson } from "@/modules/people/queries";
 import { mergedInto } from "@/modules/people-merge/queries";
 import { TagsCard } from "@/modules/tags/components/tags-card";
 import { listTags, listTagsForPerson } from "@/modules/tags/queries";
+import { addToWorkflowFormAction } from "@/modules/workflows/actions";
+import { listPersonCards, workflowChoices } from "@/modules/workflows/queries";
 
 export const dynamic = "force-dynamic";
 
@@ -81,7 +83,7 @@ export default async function PersonDetailPage({
 	}
 	// Logs a view in the audit trail whenever notes are shown.
 	const canApplyTags = can(user, "tags.apply");
-	const [notes, photo, editAccess, tags, allTags, custom, forms] =
+	const [notes, photo, editAccess, tags, allTags, custom, forms, cards, wfs] =
 		await Promise.all([
 			listPersonNotes(user, person.id),
 			photoUrl(person.photoKey),
@@ -90,6 +92,8 @@ export default async function PersonDetailPage({
 			canApplyTags ? listTags(user) : Promise.resolve([]),
 			getProfileFields(user, person.id),
 			listPersonResponses(user, person.id),
+			listPersonCards(user, person.id),
+			can(user, "workflow.work") ? workflowChoices(user) : Promise.resolve([]),
 		]);
 	const canChangePhoto = editAccess !== null && isStorageConfigured();
 
@@ -374,6 +378,61 @@ export default async function PersonDetailPage({
 					available={allTags.filter((t) => !tags.some((x) => x.id === t.id))}
 					canApply={canApplyTags}
 				/>
+			) : null}
+			{cards ? (
+				<Card title="Workflows">
+					{cards.length > 0 ? (
+						<ul className="flex flex-col gap-1 text-sm">
+							{cards.map((c) => (
+								<li key={c.id}>
+									<Link
+										href={`/people/workflows/cards/${c.id}`}
+										className="hover:underline"
+									>
+										{c.workflowName}
+									</Link>
+									<span className="text-muted-foreground">
+										{" "}
+										·{" "}
+										{c.status === "active"
+											? (c.stepName ?? "")
+											: c.status === "completed"
+												? "Finished"
+												: "Removed"}
+										{c.status === "active" && c.due === "overdue"
+											? " · overdue"
+											: ""}
+									</span>
+								</li>
+							))}
+						</ul>
+					) : null}
+					{wfs.length > 0 ? (
+						<form
+							action={addToWorkflowFormAction}
+							className="mt-3 flex flex-wrap gap-2"
+						>
+							<input type="hidden" name="personId" value={person.id} />
+							<input type="hidden" name="back" value={`/people/${person.id}`} />
+							<select
+								name="workflowId"
+								aria-label="Workflow"
+								className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+							>
+								{wfs.map((w) => (
+									<option key={w.id} value={w.id}>
+										{w.name}
+									</option>
+								))}
+							</select>
+							<Button type="submit" size="sm" variant="outline">
+								Add to workflow
+							</Button>
+						</form>
+					) : cards.length === 0 ? (
+						<p className="text-muted-foreground text-sm">No workflows yet.</p>
+					) : null}
+				</Card>
 			) : null}
 			{forms.length > 0 ? (
 				<Card title="Forms">

@@ -115,6 +115,24 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Workflow cards (docs/07 § 65): both on the same workflow → keep the
+	// kept record's card; the other one is marked removed (history kept).
+	const keptCards = await tx.workflowCard.findMany({
+		where: { personId: to, status: "active" },
+		select: { workflowId: true },
+	});
+	await tx.workflowCard.updateMany({
+		where: {
+			personId: from,
+			status: "active",
+			workflowId: { in: keptCards.map((c) => c.workflowId) },
+		},
+		data: { status: "removed", dueAt: null, completedAt: new Date() },
+	});
+	await tx.workflowCard.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
 	// Team leaders (docs/07 § 63): leading the same team twice → keep one.
 	const keptLeads = await tx.teamLeader.findMany({
 		where: { personId: to },

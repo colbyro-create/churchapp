@@ -129,6 +129,9 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `workflow.work` | ✅ | ✅ | ❌ | G:people edit | ❌ | ❌ | Work workflow cards: add people, mark steps done, move, assign, add notes, remove (audited `workflow.card_removed`), restore; the Tasks tab. Children's cards only with `people.read_minors` (admin + staff), and only admins/staff can be given one. Volunteer grants don't count. |
 | `email.send` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Email everyone on a saved list at `/people/email` (docs/07 § 67). Also needs `lists.read`. Adults with an email who haven't turned church emails off; children never. 3 per person per hour, ≤ 2,000 addresses. Audited `email.list_sent`. |
 | `email.greetings` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Turn on and write the automatic birthday / anniversary emails (docs/07 § 67). Audited `email.greeting_changed`. The "stop these emails" page needs no permission: its long random link is the key. |
+| `attendance.view` | ✅ | ✅ | ❌ | Check-ins grant (view+) | Check-ins grant (view+) | ❌ | See attendance numbers, charts, the Check-ins event list and CSV downloads (docs/07 § 68). Ushers who only count don't get this. |
+| `attendance.count` | ✅ | ✅ | scoped | Check-ins edit, or scoped | scoped | scoped | Enter headcounts. Scoped = on one of that event's counting teams (roster or team leader), e.g. Ushers. A volunteer's grant never counts. |
+| `attendance.manage` | ✅ | ✅ | ❌ | Check-ins manage | ❌ | ❌ | Add check-in events, headcount groups and counting teams; archive; remove a date's numbers (audited `attendance.session_deleted`). |
 | `serviceplan.read` | ✅ | ✅ | ✅ | 🔒 / G:services view | 🔒 / G:services view | 🔒 | 🔒 = plans they're assigned to. |
 | `serviceplan.create` / `update` / `assign` | ✅ | G:services edit | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.delete` | ✅ | G:services manage | ❌ | G:services manage | ❌ | ❌ | |

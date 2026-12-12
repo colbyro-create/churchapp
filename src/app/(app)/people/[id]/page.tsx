@@ -14,6 +14,11 @@ import {
 	ADULT_HOUSEHOLD_ROLES,
 	HOUSEHOLD_ROLE_LABEL,
 } from "@/modules/households/schema";
+import {
+	MedicalForm,
+	MedicalLine,
+} from "@/modules/medical/components/medical-form";
+import { canEditMedical, getMedical } from "@/modules/medical/queries";
 import { NotesCard } from "@/modules/notes/components/notes-card";
 import { listPersonNotes } from "@/modules/notes/queries";
 import { DeletePersonButton } from "@/modules/people/components/delete-person-button";
@@ -33,6 +38,7 @@ import { resolveProfileEditAccess } from "@/modules/people/edit-access";
 import { photoUrl } from "@/modules/people/photo-url";
 import { getPerson } from "@/modules/people/queries";
 import { mergedInto } from "@/modules/people-merge/queries";
+import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
 import { TagsCard } from "@/modules/tags/components/tags-card";
 import { listTags, listTagsForPerson } from "@/modules/tags/queries";
 import { addToWorkflowFormAction } from "@/modules/workflows/actions";
@@ -69,10 +75,10 @@ export default async function PersonDetailPage({
 	searchParams,
 }: {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ merged?: string }>;
+	searchParams: Promise<{ merged?: string; msg?: string; done?: string }>;
 }) {
 	const { id } = await params;
-	const { merged } = await searchParams;
+	const { merged, msg, done } = await searchParams;
 	const user = await getCurrentUser();
 	const person = await getPerson(user, id);
 	if (!person) {
@@ -96,6 +102,11 @@ export default async function PersonDetailPage({
 			can(user, "workflow.work") ? workflowChoices(user) : Promise.resolve([]),
 		]);
 	const canChangePhoto = editAccess !== null && isStorageConfigured();
+	// Allergies + medical (docs/07 § 73): staff views are audited.
+	const [medical, canEditMed] = await Promise.all([
+		getMedical(user, person.id),
+		canEditMedical(user, person.id),
+	]);
 
 	const familyResource = person.household
 		? {
@@ -293,6 +304,35 @@ export default async function PersonDetailPage({
 				<Row label="Profile created">{formatLongDate(person.createdAt)}</Row>
 				<Row label="Can sign in">{person.userId ? "Yes" : "No"}</Row>
 			</Card>
+
+			{medical ? (
+				<section
+					id="medical"
+					className="scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5"
+				>
+					<h2 className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
+						Allergies &amp; medical
+					</h2>
+					<Done msg={done} />
+					<Msg msg={msg} />
+					<MedicalLine notes={medical} />
+					{canEditMed ? (
+						<details className="mt-3">
+							<summary className="cursor-pointer text-hc-accent text-sm">
+								{medical.allergies || medical.medicalNotes ? "Change" : "Add"}
+							</summary>
+							<div className="mt-3">
+								<MedicalForm
+									personId={person.id}
+									notes={medical}
+									returnTo={`/people/${person.id}#medical`}
+									firstName={person.nickname || person.firstName}
+								/>
+							</div>
+						</details>
+					) : null}
+				</section>
+			) : null}
 
 			{person.household ? (
 				<section className="rounded-2xl border border-border bg-card p-4 sm:p-5">

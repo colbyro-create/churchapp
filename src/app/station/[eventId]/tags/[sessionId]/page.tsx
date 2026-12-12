@@ -1,6 +1,7 @@
-// Station: name tags + parent pick-up tag with the same code (docs/07 § 69).
-// Printing uses the iPad's Print (AirPrint) for now; labels sized for a
-// specific label printer come once we know the church's model.
+// Station: name tags + parent pick-up tag with the same code (docs/07 §§ 69,
+// 73). Printing uses the iPad's Print (AirPrint), sized for this station's
+// label roll; what each tag shows comes from Check-ins → Labels.
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -9,6 +10,13 @@ import {
 	AutoPrint,
 	PrintTagsButton,
 } from "@/modules/attendance/components/print-tags";
+import { ChildTag, ParentTag } from "@/modules/attendance/components/tag";
+import {
+	printCss,
+	STATION_COOKIE,
+	stockFor,
+} from "@/modules/attendance/label-rules";
+import { getLabels, stationPrint } from "@/modules/attendance/stations";
 
 function niceDay(day: string): string {
 	const d = new Date(`${day}T12:00:00Z`);
@@ -37,6 +45,12 @@ export default async function StationTagsPage({
 	);
 	if (!tags) notFound();
 	const day = niceDay(tags.day);
+	const [labels, station] = await Promise.all([
+		getLabels(),
+		stationPrint((await cookies()).get(STATION_COOKIE)?.value),
+	]);
+	const stock = stockFor(station.labelStock);
+	const printing = station.printMode === "airprint";
 	return (
 		<div className="flex flex-col gap-5">
 			<div className="hc-no-print flex flex-col items-center gap-2 rounded-2xl border bg-card p-6 text-center">
@@ -52,7 +66,7 @@ export default async function StationTagsPage({
 					code.
 				</p>
 				<div className="mt-2 flex flex-wrap justify-center gap-2">
-					<PrintTagsButton />
+					{printing ? <PrintTagsButton /> : null}
 					<Link
 						href={`/station/${eventId}`}
 						className="flex h-12 items-center rounded-xl border px-5 font-semibold"
@@ -61,47 +75,31 @@ export default async function StationTagsPage({
 					</Link>
 				</div>
 			</div>
-			{sp.print === "1" ? <AutoPrint /> : null}
+			{sp.print === "1" && printing ? <AutoPrint /> : null}
+			{/* biome-ignore lint/security/noDangerouslySetInnerHtml: our own fixed CSS from label-rules */}
+			<style dangerouslySetInnerHTML={{ __html: printCss(stock) }} />
 
 			<div className="hc-tags-sheet flex flex-wrap gap-4">
 				{tags.children.map((c) => (
-					<div key={c.name} className="hc-tag">
-						<div className="flex items-start justify-between gap-2">
-							<p className="font-black text-[26pt] leading-none">
-								{c.name.split(" ")[0]}
-							</p>
-							<p className="font-black text-[20pt] leading-none tracking-wider">
-								{tags.code}
-							</p>
-						</div>
-						<p className="text-[12pt]">{c.name}</p>
-						<div className="mt-auto flex items-end justify-between text-[10pt]">
-							<span className="font-bold">{c.room ?? ""}</span>
-							<span>
-								{tags.eventName} · {day}
-							</span>
-						</div>
-					</div>
+					<ChildTag
+						key={`${c.firstName}-${c.lastName}`}
+						child={c}
+						code={tags.code}
+						eventName={tags.eventName}
+						day={day}
+						settings={labels.child}
+						stock={stock}
+					/>
 				))}
-				<div className="hc-tag">
-					<div className="flex items-start justify-between gap-2">
-						<p className="font-bold text-[12pt] uppercase tracking-wide">
-							Parent pick-up
-						</p>
-						<p className="font-black text-[26pt] leading-none tracking-wider">
-							{tags.code}
-						</p>
-					</div>
-					<p className="text-[11pt]">
-						{tags.children.map((c) => c.name.split(" ")[0]).join(", ")}
-					</p>
-					<div className="mt-auto flex items-end justify-between text-[10pt]">
-						<span>{tags.familyName ?? ""}</span>
-						<span>
-							{tags.eventName} · {day}
-						</span>
-					</div>
-				</div>
+				<ParentTag
+					childNames={tags.children.map((c) => c.firstName)}
+					familyName={tags.familyName}
+					code={tags.code}
+					eventName={tags.eventName}
+					day={day}
+					settings={labels.parent}
+					stock={stock}
+				/>
 			</div>
 		</div>
 	);

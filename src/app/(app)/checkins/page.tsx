@@ -1,13 +1,16 @@
-// Check-ins home (docs/07 §§ 68, 72): three big choices (check kids in,
-// enter headcounts, see attendance), then the events the church counts.
+// Check-ins home (docs/07 §§ 68, 72, 73): big choices (check kids in, enter
+// headcounts, stations, labels, people), then the events the church counts.
+// Attendance numbers live on the Attendance tab.
 
 import {
-	BarChart3,
 	ChevronRight,
 	ClipboardList,
+	MonitorSmartphone,
 	Plus,
 	Settings,
 	Tablet,
+	Tag,
+	Users,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -16,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { CheckinsTabs } from "@/modules/attendance/components/checkins-tabs";
+import { canSeeCheckinPeople } from "@/modules/attendance/people-report";
 import { listCheckinEvents } from "@/modules/attendance/queries";
 import { periodLabel } from "@/modules/attendance/report";
 import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
@@ -55,12 +59,36 @@ export default async function CheckinsPage({
 			title: "Enter headcounts",
 			text: "Pick a service below and type in the numbers.",
 		},
-		{
-			href: "/attendance",
-			icon: BarChart3,
-			title: "See attendance",
-			text: "Charts of how many came, week by week.",
-		},
+		...(run || manage
+			? [
+					{
+						href: "/checkins/stations",
+						icon: MonitorSmartphone,
+						title: "Stations",
+						text: "Set up the iPads and the label printer.",
+					},
+				]
+			: []),
+		...(manage
+			? [
+					{
+						href: "/checkins/labels",
+						icon: Tag,
+						title: "Labels",
+						text: "Choose what name tags show, like allergies.",
+					},
+				]
+			: []),
+		...(canSeeCheckinPeople(user)
+			? [
+					{
+						href: "/checkins/people",
+						icon: Users,
+						title: "People",
+						text: "Who's been checked in, and how often.",
+					},
+				]
+			: []),
 	];
 
 	return (
@@ -77,7 +105,7 @@ export default async function CheckinsPage({
 			<Done msg={sp.done} />
 			<Msg msg={sp.msg} />
 			<div
-				className={`grid gap-3 ${tiles.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+				className={`grid gap-3 sm:grid-cols-2 ${tiles.length > 2 ? "md:grid-cols-3" : ""}`}
 			>
 				{tiles.map((t) => (
 					<Link

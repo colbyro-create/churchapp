@@ -104,6 +104,11 @@ export function CheckinForm({
 													? " · Picked up earlier"
 													: ""}
 									</span>
+									{k.medical ? (
+										<span className="mt-1 block w-fit rounded-lg bg-amber-100 px-2 py-0.5 font-semibold text-amber-900 text-sm dark:bg-amber-400/20 dark:text-amber-200">
+											⚠ {k.medical}
+										</span>
+									) : null}
 								</span>
 							</label>
 							<label className="flex items-center gap-2 text-sm">

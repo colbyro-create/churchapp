@@ -1,6 +1,6 @@
 // Merging two records into one (docs/07 § 46). Everything attached to the
 // other record moves to the kept one: household, notes, tags, custom
-// fields, serving (spots, team positions, blockouts, how often, requests to join), prayer requests, sign-ups, groups, group RSVPs and attendance, and the
+// fields, serving (spots, team positions, blockouts, how often, requests to join), allergy/medical notes (both kept), prayer requests, sign-ups, groups, group RSVPs and attendance, and the
 // sign-in account. Where both have the same thing (both in one group, both
 // signed up for one event), the kept record's stays — unless the other's is
 // clearly better (active over asking, leader over member, signed up over
@@ -160,6 +160,33 @@ async function moveAll(tx: Tx, from: string, to: string) {
 			where: { personId: from },
 			data: { personId: to },
 		});
+	// Allergies + medical notes (docs/07 § 73): never lose one — when both
+	// records have notes, both texts are kept.
+	const [medTo, medFrom] = await Promise.all([
+		tx.personMedical.findUnique({ where: { personId: to } }),
+		tx.personMedical.findUnique({ where: { personId: from } }),
+	]);
+	if (medFrom && medTo) {
+		const both = (x: string | null, y: string | null) => {
+			const parts = [x, y]
+				.map((v) => v?.trim())
+				.filter((v): v is string => !!v);
+			return [...new Set(parts)].join("; ") || null;
+		};
+		await tx.personMedical.update({
+			where: { personId: to },
+			data: {
+				allergies: both(medTo.allergies, medFrom.allergies),
+				medicalNotes: both(medTo.medicalNotes, medFrom.medicalNotes),
+			},
+		});
+		await tx.personMedical.delete({ where: { personId: from } });
+	} else if (medFrom) {
+		await tx.personMedical.update({
+			where: { personId: from },
+			data: { personId: to },
+		});
+	}
 	await tx.prayerRequest.updateMany({
 		where: { personId: from },
 		data: { personId: to },

@@ -23,6 +23,7 @@ import { requirePermission } from "@/lib/auth/permissions";
 import { fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { medicalForCheckin } from "@/modules/medical/queries";
 import {
 	ageInMonths,
 	ageInYears,
@@ -359,6 +360,8 @@ export type FamilyChild = {
 	firstName: string;
 	lastName: string;
 	ageText: string | null;
+	/** Allergies / medical notes, for the volunteer checking this child in. */
+	medical: string | null;
 	suggestedRoomId: string | null;
 	checkedIn: {
 		roomId: string | null;
@@ -443,6 +446,11 @@ export async function getFamily(
 			})
 		: [];
 	const byPerson = new Map(existing.map((c) => [c.personId, c]));
+	const medical = await medicalForCheckin(
+		h.memberships
+			.filter((m) => isChild(m.person, m.role, session.day))
+			.map((m) => m.person.id),
+	);
 	const adults: string[] = [];
 	const children: FamilyChild[] = [];
 	for (const m of h.memberships) {
@@ -459,6 +467,7 @@ export async function getFamily(
 			firstName: first,
 			lastName: p.lastName,
 			ageText: ageText(birth, session.day),
+			medical: medical.get(p.id) ?? null,
 			suggestedRoomId:
 				(c?.pending && c.roomId && rooms.some((r) => r.id === c.roomId)
 					? c.roomId
@@ -648,7 +657,13 @@ export type TagSet = {
 	day: string;
 	code: string;
 	familyName: string | null;
-	children: { name: string; room: string | null }[];
+	children: {
+		firstName: string;
+		lastName: string;
+		room: string | null;
+		/** Allergies / medical notes for the tag. */
+		medical: string | null;
+	}[];
 };
 
 export async function getTags(
@@ -675,6 +690,7 @@ export async function getTags(
 		orderBy: { checkedInAt: "asc" },
 		select: {
 			householdId: true,
+			personId: true,
 			person: { select: { firstName: true, nickname: true, lastName: true } },
 			room: { select: { name: true } },
 		},
@@ -688,14 +704,17 @@ export async function getTags(
 			})
 		: null;
 	const { timezone } = await getChurchPlace();
+	const medical = await medicalForCheckin(rows.map((r) => r.personId));
 	return {
 		eventName: s.checkinEvent.name,
 		day: dayKeyIn(s.startsAt, timezone),
 		code,
 		familyName: hh?.name ?? null,
 		children: rows.map((r) => ({
-			name: `${r.person.nickname || r.person.firstName} ${r.person.lastName}`.trim(),
+			firstName: r.person.nickname || r.person.firstName,
+			lastName: r.person.lastName,
 			room: r.room?.name ?? null,
+			medical: medical.get(r.personId) ?? null,
 		})),
 	};
 }

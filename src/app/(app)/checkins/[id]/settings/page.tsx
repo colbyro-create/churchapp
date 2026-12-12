@@ -17,7 +17,13 @@ import {
 	updateCategoryFormAction,
 	updateCheckinEventFormAction,
 } from "@/modules/attendance/actions";
+import { listRooms } from "@/modules/attendance/checkin";
+import {
+	addRoomFormAction,
+	updateRoomFormAction,
+} from "@/modules/attendance/checkin-actions";
 import { EventForm } from "@/modules/attendance/components/event-form";
+import { RoomFields } from "@/modules/attendance/components/room-fields";
 import {
 	checkinEventChoices,
 	getCheckinEvent,
@@ -70,9 +76,10 @@ export default async function CheckinSettingsPage({
 	const [{ id }, sp] = await Promise.all([params, searchParams]);
 	const user = await getCurrentUser();
 	if (!can(user, "attendance.manage")) notFound();
-	const [e, choices] = await Promise.all([
+	const [e, choices, rooms] = await Promise.all([
 		getCheckinEvent(user, id).catch(() => null),
 		checkinEventChoices(user),
+		listRooms(user, id),
 	]);
 	if (!e) notFound();
 	const active = e.categories.filter((c) => c.isActive);
@@ -254,6 +261,76 @@ export default async function CheckinSettingsPage({
 							))}
 						</ul>
 					</div>
+				) : null}
+			</Card>
+
+			<Card
+				id="rooms"
+				title="Kids check-in rooms"
+				note="Children are suggested a room from their age or school grade (Texas: kindergarten if 5 by Sept 1). Check-ins in a room add to its headcount group automatically."
+			>
+				<ul className="flex flex-col gap-2">
+					{rooms.map((r) => (
+						<li
+							key={r.id}
+							className={`rounded-xl border p-3 ${r.isActive ? "" : "opacity-60"}`}
+						>
+							<p className="mb-2 text-muted-foreground text-xs">
+								{r.ruleText}
+								{r.isActive ? "" : " · turned off"}
+							</p>
+							<form
+								action={updateRoomFormAction}
+								className="flex flex-col gap-2"
+							>
+								<input type="hidden" name="eventId" value={e.id} />
+								<input type="hidden" name="roomId" value={r.id} />
+								<RoomFields
+									values={r}
+									categories={active}
+									fieldCls={fieldCls}
+								/>
+								<div className="flex gap-2">
+									<Button type="submit" size="sm">
+										Save room
+									</Button>
+								</div>
+							</form>
+							<form action={updateRoomFormAction} className="mt-2">
+								<input type="hidden" name="eventId" value={e.id} />
+								<input type="hidden" name="roomId" value={r.id} />
+								<input
+									type="hidden"
+									name="isActive"
+									value={r.isActive ? "off" : "on"}
+								/>
+								<Button type="submit" size="sm" variant="ghost">
+									{r.isActive ? "Turn off this room" : "Turn this room back on"}
+								</Button>
+							</form>
+						</li>
+					))}
+				</ul>
+				<form
+					action={addRoomFormAction}
+					className="mt-3 flex flex-col gap-2 rounded-xl border border-dashed p-3"
+				>
+					<input type="hidden" name="eventId" value={e.id} />
+					<p className="font-semibold text-sm">Add a room</p>
+					<RoomFields categories={active} fieldCls={fieldCls} />
+					<div>
+						<Button type="submit" size="sm">
+							Add room
+						</Button>
+					</div>
+				</form>
+				{rooms.some((r) => r.isActive) ? (
+					<Link
+						href={`/station/${e.id}`}
+						className="mt-3 inline-block font-semibold text-hc-accent text-sm underline"
+					>
+						Open the check-in station →
+					</Link>
 				) : null}
 			</Card>
 

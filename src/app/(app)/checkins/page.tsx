@@ -118,20 +118,38 @@ export default async function CheckinsPage({
 			>
 				{showArchived ? "Hide archived events" : "Show archived events"}
 			</Link>
+			{can(user, "checkin.run") ? (
+				<Link
+					href="/station"
+					className="flex items-center gap-3 rounded-2xl border bg-card p-4 hover:bg-muted/50 sm:p-5"
+				>
+					<Tablet
+						className="size-6 shrink-0 text-hc-accent"
+						aria-hidden="true"
+					/>
+					<span className="min-w-0 flex-1">
+						<span className="block font-semibold">Open kids check-in</span>
+						<span className="block text-muted-foreground text-sm">
+							Full-screen station for the iPad at the kids desk: find a family,
+							check in, print tags, pick up by code.
+						</span>
+					</span>
+				</Link>
+			) : null}
 			<section className="rounded-2xl border border-dashed bg-card/50 p-4 sm:p-5">
-				<h2 className="font-semibold">Coming next: kids check-in</h2>
+				<h2 className="font-semibold">Coming next for kids check-in</h2>
 				<ul className="mt-2 grid gap-2 text-muted-foreground text-sm sm:grid-cols-3">
 					<li className="flex items-start gap-2">
-						<Tablet className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-						Check-in station on an iPad, rooms by age, security codes
-					</li>
-					<li className="flex items-start gap-2">
 						<Printer className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-						Child + parent name tags with matching codes
+						Labels sized for your label printer, and your own label designs
 					</li>
 					<li className="flex items-start gap-2">
 						<Baby className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-						Allergy notes, live room lists, kids' numbers fill in here
+						Allergy and medical notes on tags (kept private)
+					</li>
+					<li className="flex items-start gap-2">
+						<Tablet className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+						Parents check in ahead from the members app
 					</li>
 				</ul>
 			</section>

@@ -279,7 +279,7 @@ export async function _setCounterTeams(
 // ─── Counting ───────────────────────────────────────────────────────────────
 
 /** Find or make the stored session for a link key. */
-async function ensureSession(
+export async function ensureSession(
 	tx: Prisma.TransactionClient,
 	event: {
 		id: string;
@@ -396,6 +396,17 @@ export async function _saveHeadcounts(
 		const sid = await ensureSession(tx, event, v.key, timezone);
 		// One writer at a time per session.
 		await tx.$queryRaw`SELECT id FROM checkin_sessions WHERE id = ${sid} FOR UPDATE`;
+		// Groups filled in by kids check-in aren't typed over (docs/07 § 69).
+		const auto = new Set(
+			(
+				await tx.headcount.findMany({
+					where: { sessionId: sid, fromCheckins: true },
+					select: { categoryId: true },
+				})
+			).map((h) => h.categoryId),
+		);
+		cleaned.cleared = cleaned.cleared.filter((c) => !auto.has(c));
+		for (const c of auto) delete cleaned.counts[c];
 		for (const [categoryId, total] of Object.entries(cleaned.counts)) {
 			await tx.headcount.upsert({
 				where: { sessionId_categoryId: { sessionId: sid, categoryId } },

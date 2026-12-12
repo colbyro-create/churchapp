@@ -55,6 +55,8 @@ const TABLES = [
 	"sermon_series",
 	"team_leaders",
 	"team_gap_alerts",
+	"checkins",
+	"checkin_rooms",
 	"headcounts",
 	"checkin_counter_teams",
 	"checkin_sessions",

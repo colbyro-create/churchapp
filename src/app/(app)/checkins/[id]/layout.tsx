@@ -56,7 +56,11 @@ export default async function CheckinEventLayout({
 				</p>
 			</header>
 			<div className="grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)]">
-				<EventNav id={e.id} canManage={can(user, "attendance.manage")} />
+				<EventNav
+					id={e.id}
+					canManage={can(user, "attendance.manage")}
+					canRun={can(user, "checkin.run")}
+				/>
 				<div className="min-w-0">{children}</div>
 			</div>
 		</div>

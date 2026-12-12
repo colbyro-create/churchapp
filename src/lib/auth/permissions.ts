@@ -128,6 +128,8 @@ export type Permission =
 	| "attendance.count"
 	/** Add check-in events, headcount groups and counting teams. */
 	| "attendance.manage"
+	/** Run a kids check-in station: find families, check children in and out (docs/07 § 69). */
+	| "checkin.run"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -370,6 +372,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.view": true,
 		"attendance.count": true,
 		"attendance.manage": true,
+		"checkin.run": true,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -453,6 +456,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.view": true,
 		"attendance.count": true,
 		"attendance.manage": true,
+		"checkin.run": true,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -535,6 +539,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.view": false,
 		"attendance.count": isHeadcounter,
 		"attendance.manage": false,
+		"checkin.run": false,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -622,6 +627,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.view": grant("checkins", "view"),
 		"attendance.count": anyOf(grant("checkins", "edit"), isHeadcounter),
 		"attendance.manage": grant("checkins", "manage"),
+		"checkin.run": grant("checkins", "edit"),
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -704,6 +710,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.view": grant("checkins", "view"),
 		"attendance.count": isHeadcounter,
 		"attendance.manage": false,
+		"checkin.run": grant("checkins", "edit"),
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -786,6 +793,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"attendance.view": false,
 		"attendance.count": isHeadcounter,
 		"attendance.manage": false,
+		"checkin.run": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,

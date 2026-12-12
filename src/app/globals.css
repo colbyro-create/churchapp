@@ -453,3 +453,33 @@
 		--viz-8: #ec4647;
 	}
 }
+
+/* Kids check-in tags (docs/07 § 69): about 4 × 2 inches each. */
+.hc-tag {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15in;
+	width: 4in;
+	height: 2in;
+	padding: 0.15in 0.2in;
+	border: 1px dashed var(--border);
+	border-radius: 0.1in;
+	background: #fff;
+	color: #000;
+	font-family: var(--font-sans, Inter, sans-serif);
+}
+@media print {
+	.hc-no-print {
+		display: none;
+	}
+	.hc-tags-sheet {
+		display: block;
+	}
+	.hc-tag {
+		border: 0;
+		border-radius: 0;
+		break-after: page;
+		page-break-after: always;
+		margin: 0;
+	}
+}

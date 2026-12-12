@@ -108,6 +108,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.view": true,
 		"attendance.count": true,
 		"attendance.manage": true,
+		"checkin.run": true,
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -189,6 +190,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.view": true,
 		"attendance.count": true,
 		"attendance.manage": true,
+		"checkin.run": true,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -270,6 +272,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.view": false,
 		"attendance.count": "scoped",
 		"attendance.manage": false,
+		"checkin.run": false,
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -351,6 +354,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.view": "scoped",
 		"attendance.count": "scoped",
 		"attendance.manage": "scoped",
+		"checkin.run": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -432,6 +436,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.view": "scoped",
 		"attendance.count": "scoped",
 		"attendance.manage": false,
+		"checkin.run": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -513,6 +518,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.view": false,
 		"attendance.count": "scoped",
 		"attendance.manage": false,
+		"checkin.run": false,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -1342,5 +1348,28 @@ describe("attendance.count (counting teams, e.g. Ushers)", () => {
 	it("no record → no", () => {
 		const u = fixtureUser("member", { personId: null });
 		expect(can(u, "attendance.count", event)).toBe(false);
+	});
+});
+
+// ─── kids check-in stations (docs/07 § 69) ─────────────────────────────────
+
+describe("checkin.run (kids check-in station)", () => {
+	it("admin and staff always", () => {
+		expect(can(fixtureUser("admin"), "checkin.run")).toBe(true);
+		expect(can(fixtureUser("staff"), "checkin.run")).toBe(true);
+	});
+	for (const role of ["leader", "volunteer"] as const) {
+		it(`${role} with Check-ins edit may run a station`, () => {
+			const u = fixtureUser(role, { grants: { checkins: "edit" } });
+			expect(can(u, "checkin.run")).toBe(true);
+		});
+		it(`${role} with only Check-ins view may not`, () => {
+			const u = fixtureUser(role, { grants: { checkins: "view" } });
+			expect(can(u, "checkin.run")).toBe(false);
+		});
+	}
+	it("members and legacy planners never", () => {
+		expect(can(fixtureUser("member"), "checkin.run")).toBe(false);
+		expect(can(fixtureUser("planner"), "checkin.run")).toBe(false);
 	});
 });

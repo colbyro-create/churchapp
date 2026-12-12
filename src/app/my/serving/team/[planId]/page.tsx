@@ -153,8 +153,8 @@ export default async function LeadPlanPage({
 				</section>
 			))}
 			<p className="text-muted-foreground text-xs">
-				People you add get a message asking them to accept. Anyone 18 or under
-				is scheduled by staff.
+				People you add get a message about their spot. Anyone 18 or under is
+				scheduled by staff.
 			</p>
 		</main>
 	);

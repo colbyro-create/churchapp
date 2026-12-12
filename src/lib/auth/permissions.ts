@@ -119,6 +119,15 @@ export type Permission =
 	| "email.send"
 	/** Turn on and write the automatic birthday / anniversary emails — docs/07 § 67. */
 	| "email.greetings"
+	/** See attendance numbers, charts and downloads (docs/07 § 68). */
+	| "attendance.view"
+	/**
+	 * Enter headcounts (scoped: on a counting team for that event, e.g.
+	 * Ushers), or admin / staff / leaders with Check-ins: Edit.
+	 */
+	| "attendance.count"
+	/** Add check-in events, headcount groups and counting teams. */
+	| "attendance.manage"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -192,6 +201,9 @@ export type GroupResource = {
 
 /** Shape for resource-scoped `team.lead`: that serve team's leaders (person ids). */
 export type TeamLeadResource = { leaderPersonIds: ReadonlyArray<string> };
+
+/** Shape for resource-scoped `attendance.count`: people on that event's counting teams. */
+export type HeadcountResource = { counterPersonIds: ReadonlyArray<string> };
 
 /** Shape required to evaluate resource-scoped `serviceplan.read` (member → assigned). */
 export type PlanResource = {
@@ -278,6 +290,12 @@ const isTeamLeader: ResourcePredicate = (user, resource) => {
 	return r.leaderPersonIds.includes(user.personId);
 };
 
+const isHeadcounter: ResourcePredicate = (user, resource) => {
+	const r = resource as HeadcountResource | undefined;
+	if (!r || user.personId === null) return false;
+	return r.counterPersonIds.includes(user.personId);
+};
+
 const isAssignedToPlan: ResourcePredicate = (user, resource) => {
 	const r = resource as PlanResource | undefined;
 	if (!r || user.personId === null) return false;
@@ -349,6 +367,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"workflow.work": true,
 		"email.send": true,
 		"email.greetings": true,
+		"attendance.view": true,
+		"attendance.count": true,
+		"attendance.manage": true,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -429,6 +450,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"workflow.work": true,
 		"email.send": true,
 		"email.greetings": true,
+		"attendance.view": true,
+		"attendance.count": true,
+		"attendance.manage": true,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -508,6 +532,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"workflow.work": false,
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": false,
+		"attendance.count": isHeadcounter,
+		"attendance.manage": false,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -592,6 +619,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"workflow.work": grant("people", "edit"),
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": grant("checkins", "view"),
+		"attendance.count": anyOf(grant("checkins", "edit"), isHeadcounter),
+		"attendance.manage": grant("checkins", "manage"),
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -671,6 +701,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"workflow.work": false,
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": grant("checkins", "view"),
+		"attendance.count": isHeadcounter,
+		"attendance.manage": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -750,6 +783,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"workflow.work": false,
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": false,
+		"attendance.count": isHeadcounter,
+		"attendance.manage": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,

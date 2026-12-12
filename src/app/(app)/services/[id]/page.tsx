@@ -25,6 +25,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { signedImageUrl } from "@/lib/storage/image-url";
+import { planAttendance } from "@/modules/attendance/queries";
 import { SchedulingBoardView } from "@/modules/scheduling/components/board";
 import { matrixQuery } from "@/modules/scheduling/matrix-params";
 import { getSchedulingBoard } from "@/modules/scheduling/queries";
@@ -99,10 +100,11 @@ export default async function ServicePlanDetailPage({
 	const canAssign = can(user, "serviceplan.assign");
 	const tz = plan.event.campus.timezone;
 	const tab = sp.tab === "teams" ? "teams" : "order";
-	const [header, board, series] = await Promise.all([
+	const [header, board, series, attendance] = await Promise.all([
 		getPlanHeader(plan.id),
 		canAssign && tab === "teams" ? getSchedulingBoard(user, plan.id) : null,
 		getPlanSeries(plan.id),
+		planAttendance(user, plan.id),
 	]);
 	const [artUrl, choices] = await Promise.all([
 		signedImageUrl(series.imageKey),
@@ -278,6 +280,24 @@ export default async function ServicePlanDetailPage({
 
 			<div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
 				<aside className="flex flex-col gap-4 text-sm">
+					{attendance.map((a) => (
+						<Link
+							key={a.eventId}
+							href={`/checkins/${a.eventId}/sessions/${a.key}`}
+							className="flex items-center justify-between gap-2 rounded-2xl border bg-card p-3"
+						>
+							<span className="font-semibold">Attendance</span>
+							<span
+								className={
+									a.total === null
+										? "text-hc-accent"
+										: "font-bold text-lg tabular-nums"
+								}
+							>
+								{a.total === null ? "Enter counts" : a.total}
+							</span>
+						</Link>
+					))}
 					{canEdit ? (
 						<details
 							className="rounded-2xl border bg-card"

@@ -13,6 +13,7 @@ import {
 	type AssignmentResource,
 	can,
 	ForbiddenError,
+	type HeadcountResource,
 	type HouseholdFamilyResource,
 	type Permission,
 	type PersonReadResource,
@@ -104,6 +105,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"workflow.work": true,
 		"email.send": true,
 		"email.greetings": true,
+		"attendance.view": true,
+		"attendance.count": true,
+		"attendance.manage": true,
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -182,6 +186,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"workflow.work": true,
 		"email.send": true,
 		"email.greetings": true,
+		"attendance.view": true,
+		"attendance.count": true,
+		"attendance.manage": true,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -260,6 +267,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"workflow.work": false,
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": false,
+		"attendance.count": "scoped",
+		"attendance.manage": false,
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -338,6 +348,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"workflow.work": "scoped",
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": "scoped",
+		"attendance.count": "scoped",
+		"attendance.manage": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -416,6 +429,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"workflow.work": false,
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": "scoped",
+		"attendance.count": "scoped",
+		"attendance.manage": false,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -494,6 +510,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"workflow.work": false,
 		"email.send": false,
 		"email.greetings": false,
+		"attendance.view": false,
+		"attendance.count": "scoped",
+		"attendance.manage": false,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -1277,5 +1296,51 @@ describe("team.lead (a leader of that serve team)", () => {
 	it("no record → no", () => {
 		const u = fixtureUser("member", { personId: null });
 		expect(can(u, "team.lead", team)).toBe(false);
+	});
+});
+
+// ─── attendance (docs/07 § 68) ──────────────────────────────────────────────
+
+describe("attendance.count (counting teams, e.g. Ushers)", () => {
+	const event: HeadcountResource = { counterPersonIds: ["person-usher"] };
+	for (const role of ["member", "volunteer", "leader", "planner"] as const) {
+		it(`${role} on the counting team may enter counts`, () => {
+			const u = fixtureUser(role, { personId: "person-usher", grants: {} });
+			expect(can(u, "attendance.count", event)).toBe(true);
+		});
+		it(`${role} not on the team may not`, () => {
+			const u = fixtureUser(role, { personId: "person-other", grants: {} });
+			expect(can(u, "attendance.count", event)).toBe(false);
+		});
+	}
+	it("a leader with Check-ins edit may count any event", () => {
+		const u = fixtureUser("leader", {
+			personId: "person-other",
+			grants: { checkins: "edit" },
+		});
+		expect(can(u, "attendance.count", event)).toBe(true);
+		expect(can(u, "attendance.view")).toBe(true);
+		expect(can(u, "attendance.manage")).toBe(false);
+	});
+	it("a leader with Check-ins manage may change settings", () => {
+		const u = fixtureUser("leader", { grants: { checkins: "manage" } });
+		expect(can(u, "attendance.manage")).toBe(true);
+	});
+	it("a volunteer's Check-ins grant only lets them look", () => {
+		const u = fixtureUser("volunteer", {
+			personId: "person-other",
+			grants: { checkins: "manage" },
+		});
+		expect(can(u, "attendance.view")).toBe(true);
+		expect(can(u, "attendance.count", event)).toBe(false);
+		expect(can(u, "attendance.manage")).toBe(false);
+	});
+	it("ushers can count but can't see the reports", () => {
+		const u = fixtureUser("member", { personId: "person-usher" });
+		expect(can(u, "attendance.view")).toBe(false);
+	});
+	it("no record → no", () => {
+		const u = fixtureUser("member", { personId: null });
+		expect(can(u, "attendance.count", event)).toBe(false);
 	});
 });

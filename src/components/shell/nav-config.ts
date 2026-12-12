@@ -58,6 +58,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		description: "Kids check-in and attendance",
 		icon: QrCode,
 		chip: "bg-hc-sun text-hc-deep",
+		href: "/checkins",
 	},
 	{
 		key: "giving",

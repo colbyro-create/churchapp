@@ -6,6 +6,7 @@
 import {
 	CalendarOff,
 	ChevronRight,
+	ClipboardList,
 	HandHeart,
 	Repeat,
 	UsersRound,
@@ -15,6 +16,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { canCountAnything } from "@/modules/attendance/queries";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import { Notices } from "@/modules/congregation/components/notices";
 import { ServingTabs } from "@/modules/congregation/components/serving-tabs";
@@ -37,12 +39,13 @@ export default async function MyServingPage({
 }) {
 	const user = await getCurrentUser();
 	const sp = await searchParams;
-	const [rows, blockouts, open, often, led] = await Promise.all([
+	const [rows, blockouts, open, often, led, counts] = await Promise.all([
 		listMyAssignments(user),
 		listMyBlockouts(user),
 		user.personId ? openSpotsFor(user.personId) : Promise.resolve([]),
 		getMyServingFrequency(user),
 		myLedTeams(user),
+		canCountAnything(user),
 	]);
 	const needsReply = rows.filter((r) => r.status === "unconfirmed").length;
 	const self = can(user, "serve.self");
@@ -91,6 +94,24 @@ export default async function MyServingPage({
 					) : null}
 				</div>
 			)}
+			{counts ? (
+				<Link
+					href="/my/serving/headcounts"
+					className="hc-card flex items-center gap-3 border-hc-teal/40 p-4"
+				>
+					<ClipboardList className="size-5 text-hc-teal" aria-hidden="true" />
+					<span className="min-w-0 flex-1">
+						<span className="block font-semibold">Headcounts</span>
+						<span className="block truncate text-muted-foreground text-sm">
+							Enter today's attendance numbers
+						</span>
+					</span>
+					<ChevronRight
+						className="size-4 text-muted-foreground"
+						aria-hidden="true"
+					/>
+				</Link>
+			) : null}
 			{open.length ? (
 				<Link
 					href="/my/serving/open"

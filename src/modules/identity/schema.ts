@@ -28,6 +28,7 @@ export const APP_MODULES = [
 	"registrations",
 	"groups",
 	"prayer",
+	"checkins",
 ] as const;
 const grantChoice = z.enum(["none", "view", "edit", "manage"]);
 
@@ -41,6 +42,7 @@ export const setModuleGrantsSchema = z.object({
 		registrations: grantChoice,
 		groups: grantChoice,
 		prayer: grantChoice,
+		checkins: grantChoice,
 	}),
 });
 export type SetModuleGrantsInput = z.infer<typeof setModuleGrantsSchema>;

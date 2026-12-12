@@ -17,6 +17,7 @@ export default async function BrowsePage() {
 		// Everyone with a person record can see open sign-ups.
 		registrations: can(user, "registration.view") || Boolean(user.personId),
 		groups: can(user, "group.view"),
+		"check-ins": can(user, "attendance.view"),
 		account: user.role === "admin",
 	};
 	return (

@@ -205,6 +205,8 @@ export async function seedDatabase(
 		},
 	});
 
+	await seedAttendance(db);
+
 	// Config-only early exit. Everything below is dev + test sample data.
 	if (!includeDevFixtures) {
 		return { startsAt: null, includeDevFixtures: false };
@@ -489,4 +491,112 @@ export async function seedDatabase(
 	});
 
 	return { startsAt, includeDevFixtures: true };
+}
+
+/**
+ * Attendance (docs/07 § 68): an Ushers team, "Sunday Morning" (every Sunday
+ * Service plan; ushers count) and "Heart City Youth", with the headcount
+ * groups the church used in Planning Center. Made once — after that the
+ * church edits them, and later seeds never change them back.
+ */
+async function seedAttendance(db: PrismaClient): Promise<void> {
+	let ushers = await db.ministry.findFirst({
+		where: { name: { startsWith: "Usher", mode: "insensitive" } },
+		select: { id: true },
+	});
+	if (!ushers) {
+		ushers = await db.ministry.upsert({
+			where: { slug: "ushers" },
+			update: {},
+			create: { id: "seed-ministry-ushers", slug: "ushers", name: "Ushers" },
+			select: { id: true },
+		});
+	}
+	const sunday = await db.checkinEvent.findUnique({
+		where: { id: "checkin-sunday" },
+		select: { id: true },
+	});
+	if (!sunday) {
+		await db.checkinEvent.create({
+			data: {
+				id: "checkin-sunday",
+				name: "Sunday Morning",
+				serviceTypeId: "service-type-sunday",
+				defaultTime: "10:00",
+				sortOrder: 0,
+				categories: {
+					create: [
+						{
+							id: "att-sanctuary",
+							name: "Sanctuary",
+							ageGroup: "adults",
+							color: 1,
+							sortOrder: 0,
+						},
+						{
+							id: "att-kids",
+							name: "Kids",
+							ageGroup: "kids",
+							color: 2,
+							sortOrder: 1,
+						},
+						{
+							id: "att-preschool",
+							name: "Preschool",
+							ageGroup: "kids",
+							color: 3,
+							sortOrder: 2,
+						},
+						{
+							id: "att-nursery",
+							name: "Nursery",
+							ageGroup: "kids",
+							color: 4,
+							sortOrder: 3,
+						},
+						{
+							id: "att-kids-workers",
+							name: "Kids Workers",
+							ageGroup: "volunteers",
+							color: 5,
+							sortOrder: 4,
+						},
+					],
+				},
+				counterTeams: { create: [{ ministryId: ushers.id }] },
+			},
+		});
+	}
+	const youth = await db.checkinEvent.findUnique({
+		where: { id: "checkin-youth" },
+		select: { id: true },
+	});
+	if (!youth) {
+		await db.checkinEvent.create({
+			data: {
+				id: "checkin-youth",
+				name: "Heart City Youth",
+				defaultTime: "19:00",
+				sortOrder: 1,
+				categories: {
+					create: [
+						{
+							id: "att-youth",
+							name: "Youth",
+							ageGroup: "youth",
+							color: 1,
+							sortOrder: 0,
+						},
+						{
+							id: "att-youth-leaders",
+							name: "Leaders",
+							ageGroup: "volunteers",
+							color: 2,
+							sortOrder: 1,
+						},
+					],
+				},
+			},
+		});
+	}
 }

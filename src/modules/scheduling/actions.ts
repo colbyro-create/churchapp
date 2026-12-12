@@ -268,6 +268,18 @@ export async function _fillOpenSpots(user: AppUser, input: unknown) {
 		async (tx) => {
 			await tx.$queryRaw`SELECT id FROM service_plans WHERE id = ANY(${planIds}) ORDER BY id FOR UPDATE`;
 			const ok = checkPicks(await fillFactsFor(planIds), picks);
+			// Teams that start spots as Confirmed (docs/07 § 63).
+			const confirmed = new Set(
+				(
+					await tx.teamPosition.findMany({
+						where: {
+							id: { in: [...new Set(ok.map((p) => p.positionId))] },
+							defaultMinistry: { autoConfirm: true },
+						},
+						select: { id: true },
+					})
+				).map((p) => p.id),
+			);
 			const out: string[] = [];
 			for (const p of ok) {
 				const row = await tx.servicePlanAssignment.create({
@@ -275,7 +287,7 @@ export async function _fillOpenSpots(user: AppUser, input: unknown) {
 						planId: p.planId,
 						teamPositionId: p.positionId,
 						personId: p.personId,
-						status: "unconfirmed",
+						status: confirmed.has(p.positionId) ? "confirmed" : "unconfirmed",
 					},
 					select: { id: true },
 				});
@@ -428,6 +440,7 @@ export async function _claimOpenSpot(user: AppUser, input: unknown) {
 			where: { id: positionId, isActive: true },
 			select: {
 				name: true,
+				defaultMinistryId: true,
 				defaultMinistry: {
 					select: { declineMode: true, signupsOn: true, isActive: true },
 				},
@@ -528,6 +541,7 @@ export async function _claimOpenSpot(user: AppUser, input: unknown) {
 		metadata: { planId, teamPositionId: positionId, personId },
 	});
 	claimedLater({
+		teamId: position.defaultMinistryId,
 		personId,
 		personName: shortName(me.firstName, me.nickname, me.lastName),
 		planId,

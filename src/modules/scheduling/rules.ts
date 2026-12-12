@@ -199,6 +199,8 @@ export type DeclineText = {
 	origin: string;
 	/** What happened next, from the team's "can't serve" setting. */
 	outcome?: DeclineOutcome;
+	/** Link path; defaults to the plan in the leader app. */
+	path?: string;
 };
 
 export function declineLine(d: DeclineText): string {
@@ -215,7 +217,7 @@ export function declineEmail(d: DeclineText) {
 	const next = outcomeLine(d.outcome ?? { kind: "leader" });
 	return {
 		subject: `${stillOpen(d) ? "Open spot" : "Covered"}: ${d.positionName} — ${d.planTitle}`,
-		text: `${declineLine(d)}\n${next}\n\nSee the service: ${d.origin}/services/${d.planId}${SIGN_OFF}`,
+		text: `${declineLine(d)}\n${next}\n\nSee the service: ${d.origin}${d.path ?? `/services/${d.planId}`}${SIGN_OFF}`,
 	};
 }
 
@@ -229,7 +231,7 @@ export function declinePayload(d: DeclineText): PushPayload {
 			`${declineLine(d)} ${outcomeLine(d.outcome ?? { kind: "leader" })}`,
 			160,
 		),
-		url: `/services/${d.planId}`,
+		url: d.path ?? `/services/${d.planId}`,
 		tag: `decline-${d.planId}`,
 	};
 }

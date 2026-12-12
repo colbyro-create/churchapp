@@ -2,17 +2,18 @@
 // approves or declines; approved people are added to that team.
 import { Check, Clock, HandHeart } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { Notices } from "@/modules/congregation/components/notices";
+import { ServingTabs } from "@/modules/congregation/components/serving-tabs";
 import { NOTE_MAX } from "@/modules/scheduling/request-rules";
 import {
 	requestToServeFormAction,
 	withdrawServeRequestFormAction,
 } from "@/modules/scheduling/requests-actions";
 import { getMyServeOverview } from "@/modules/scheduling/requests-queries";
+import { myLedTeams } from "@/modules/scheduling/team-queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Join a serve team" };
@@ -25,23 +26,19 @@ export default async function JoinServeTeamPage({
 	const user = await getCurrentUser();
 	const sp = await searchParams;
 	const here = "/my/serving/join";
+	const led = await myLedTeams(user);
 	const header = (
 		<>
-			<Link
-				href="/my/serving"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Serving
-			</Link>
 			<header>
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-					Join a serve team
+					Serving
 				</h1>
 				<p className="text-muted-foreground text-sm">
 					Pick where you'd like to help. A team leader will look at your request
 					and let you know.
 				</p>
 			</header>
+			<ServingTabs active="join" showJoin showTeam={led.length > 0} />
 		</>
 	);
 	if (!can(user, "serve.self")) {

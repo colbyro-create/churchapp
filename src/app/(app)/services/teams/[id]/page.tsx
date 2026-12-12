@@ -19,10 +19,28 @@ import {
 	setTeamActiveFormAction,
 } from "@/modules/scheduling/actions";
 import { FREQUENCY_CHOICES, frequencyLabel } from "@/modules/scheduling/fill";
-import { getTeam } from "@/modules/scheduling/queries";
+import { getTeam, type TeamDetail } from "@/modules/scheduling/queries";
 import { DECLINE_MODES, declineModeLabel } from "@/modules/scheduling/rules";
+import {
+	addTeamLeaderFormAction,
+	removeTeamLeaderFormAction,
+	saveTeamOptionsFormAction,
+} from "@/modules/scheduling/team-actions";
+import {
+	GAP_DAY_CHOICES,
+	gapDaysLabel,
+	REPLY_TO_CHOICES,
+	VIEWER_CHOICES,
+} from "@/modules/scheduling/team-rules";
 
 export const dynamic = "force-dynamic";
+
+type Tab = "people" | "leaders" | "settings";
+const TABS: { value: Tab; label: string }[] = [
+	{ value: "people", label: "People" },
+	{ value: "leaders", label: "Leaders" },
+	{ value: "settings", label: "Settings" },
+];
 export const metadata: Metadata = { title: "Serve team" };
 
 const selectCls =
@@ -33,16 +51,22 @@ export default async function TeamPage({
 	searchParams,
 }: {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ msg?: string }>;
+	searchParams: Promise<{ msg?: string; done?: string; tab?: string }>;
 }) {
-	const [{ id }, { msg }] = await Promise.all([params, searchParams]);
+	const [{ id }, { msg, done, tab: rawTab }] = await Promise.all([
+		params,
+		searchParams,
+	]);
+	const tab: Tab =
+		rawTab === "leaders" || rawTab === "settings" ? rawTab : "people";
 	const user = await getCurrentUser();
 	const canManage = can(user, "team.manage");
 	const canRoster = can(user, "serviceplan.assign");
 	if (!canManage && !canRoster) notFound();
 	const team = await getTeam(user, id);
 	if (!team) notFound();
-	const here = `/services/teams/${team.id}`;
+	const base = `/services/teams/${team.id}`;
+	const here = tab === "people" ? base : `${base}?tab=${tab}`;
 	const active = team.positions.filter((p) => p.isActive);
 	const archived = team.positions.filter((p) => !p.isActive);
 
@@ -72,8 +96,47 @@ export default async function TeamPage({
 					{msg}
 				</p>
 			) : null}
+			{done ? (
+				<p
+					role="status"
+					className="rounded-xl bg-primary/10 p-3 text-primary text-sm"
+				>
+					{done}
+				</p>
+			) : null}
 
-			{canManage && team.isActive ? (
+			<nav
+				aria-label="Team sections"
+				className="flex gap-1 rounded-full border border-border bg-card p-1 text-sm"
+			>
+				{TABS.map((t) => (
+					<Link
+						key={t.value}
+						href={t.value === "people" ? base : `${base}?tab=${t.value}`}
+						aria-current={tab === t.value ? "page" : undefined}
+						className={`flex-1 rounded-full px-3 py-1.5 text-center font-medium ${
+							tab === t.value
+								? "bg-primary text-primary-foreground"
+								: "text-muted-foreground hover:bg-muted"
+						}`}
+					>
+						{t.label}
+						{t.value === "leaders" && team.leaders.length
+							? ` (${team.leaders.length})`
+							: ""}
+					</Link>
+				))}
+			</nav>
+
+			{tab === "leaders" ? (
+				<LeadersTab team={team} canManage={canManage} here={here} />
+			) : null}
+
+			{tab === "settings" && canManage && team.isActive ? (
+				<OptionsCard team={team} here={here} />
+			) : null}
+
+			{tab === "settings" && canManage && team.isActive ? (
 				<section className="rounded-3xl border border-border bg-card p-4">
 					<h2 className="font-semibold">When someone can't serve</h2>
 					<p className="mb-3 text-muted-foreground text-sm">
@@ -153,7 +216,7 @@ export default async function TeamPage({
 						</div>
 					</form>
 				</section>
-			) : !canManage ? (
+			) : tab === "settings" && !canManage ? (
 				<p className="text-muted-foreground text-sm">
 					When someone can't serve: {declineModeLabel(team.declineMode)}.
 					{team.signupsOn ? " Sign-up sheets are on." : ""}
@@ -161,7 +224,7 @@ export default async function TeamPage({
 				</p>
 			) : null}
 
-			{active.length === 0 ? (
+			{tab === "people" && active.length === 0 ? (
 				<p className="rounded-3xl border border-dashed p-6 text-center text-muted-foreground text-sm">
 					No positions yet.
 					{canManage
@@ -170,7 +233,7 @@ export default async function TeamPage({
 				</p>
 			) : null}
 
-			{active.map((p) => {
+			{(tab === "people" ? active : []).map((p) => {
 				const onIt = new Set(p.volunteers.map((v) => v.id));
 				const addable = team.people.filter((x) => !onIt.has(x.id));
 				return (
@@ -281,7 +344,7 @@ export default async function TeamPage({
 				);
 			})}
 
-			{canRoster && team.members.length ? (
+			{tab === "people" && canRoster && team.members.length ? (
 				<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
 					<div>
 						<h2 className="font-semibold">How often each person serves</h2>
@@ -323,7 +386,7 @@ export default async function TeamPage({
 				</section>
 			) : null}
 
-			{canManage && team.isActive ? (
+			{tab === "people" && canManage && team.isActive ? (
 				<section className="rounded-3xl border border-border bg-card p-4">
 					<h2 className="mb-3 font-semibold text-sm">Add a position</h2>
 					<form action={addPositionFormAction} className="flex gap-2">
@@ -341,7 +404,7 @@ export default async function TeamPage({
 				</section>
 			) : null}
 
-			{canManage && archived.length ? (
+			{tab === "people" && canManage && archived.length ? (
 				<section className="flex flex-col gap-2">
 					<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
 						Archived positions
@@ -364,9 +427,9 @@ export default async function TeamPage({
 				</section>
 			) : null}
 
-			{canManage ? (
+			{tab === "settings" && canManage ? (
 				<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">
-					<h2 className="font-semibold text-sm">Team settings</h2>
+					<h2 className="font-semibold text-sm">Name and archive</h2>
 					<form action={renameTeamFormAction} className="flex gap-2">
 						<input type="hidden" name="id" value={team.id} />
 						<input type="hidden" name="back" value={here} />
@@ -405,5 +468,217 @@ export default async function TeamPage({
 				</section>
 			) : null}
 		</main>
+	);
+}
+
+const radioCard =
+	"flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5";
+
+function LeadersTab({
+	team,
+	canManage,
+	here,
+}: {
+	team: TeamDetail;
+	canManage: boolean;
+	here: string;
+}) {
+	return (
+		<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
+			<div>
+				<h2 className="font-semibold">Team leaders</h2>
+				<p className="text-muted-foreground text-sm">
+					Leaders schedule this team from the members app (Serving → My team),
+					using people on its positions. They can hear about replies and open
+					spots — see Settings.
+				</p>
+			</div>
+			{team.leaders.length ? (
+				<ul className="flex flex-col divide-y divide-border">
+					{team.leaders.map((l) => (
+						<li key={l.id} className="flex items-center gap-2 py-2">
+							<span className="flex-1 text-sm">{l.name}</span>
+							{canManage ? (
+								<form action={removeTeamLeaderFormAction}>
+									<input type="hidden" name="teamId" value={team.id} />
+									<input type="hidden" name="personId" value={l.id} />
+									<input type="hidden" name="back" value={here} />
+									<ConfirmSubmit
+										message={`Remove ${l.name} as a leader of ${team.name}?`}
+										variant="outline"
+									>
+										Remove
+									</ConfirmSubmit>
+								</form>
+							) : null}
+						</li>
+					))}
+				</ul>
+			) : (
+				<p className="text-muted-foreground text-sm">No leaders yet.</p>
+			)}
+			{canManage && team.leaderChoices.length ? (
+				<form action={addTeamLeaderFormAction} className="flex gap-2">
+					<input type="hidden" name="teamId" value={team.id} />
+					<input type="hidden" name="back" value={here} />
+					<select
+						name="personId"
+						required
+						defaultValue=""
+						aria-label="Add a team leader"
+						className={selectCls}
+					>
+						<option value="" disabled>
+							Add a leader…
+						</option>
+						{team.leaderChoices.map((x) => (
+							<option key={x.id} value={x.id}>
+								{x.name}
+							</option>
+						))}
+					</select>
+					<Button type="submit" size="sm">
+						Add
+					</Button>
+				</form>
+			) : null}
+			{canManage ? (
+				<p className="text-muted-foreground text-xs">
+					Leaders must be adults with a church record. They never see anyone 18
+					or under.
+				</p>
+			) : null}
+		</section>
+	);
+}
+
+function OptionsCard({ team, here }: { team: TeamDetail; here: string }) {
+	return (
+		<form
+			action={saveTeamOptionsFormAction}
+			className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4"
+		>
+			<input type="hidden" name="id" value={team.id} />
+			<input type="hidden" name="back" value={here} />
+			<fieldset className="flex flex-col gap-2">
+				<legend className="mb-1 font-semibold">Scheduling defaults</legend>
+				<label className={radioCard}>
+					<input
+						type="radio"
+						name="autoConfirm"
+						value="0"
+						defaultChecked={!team.autoConfirm}
+						className="mt-1"
+					/>
+					<span>
+						<span className="block font-medium text-sm">
+							Ask people to accept
+						</span>
+						<span className="block text-muted-foreground text-xs">
+							New spots start Unconfirmed until the person accepts.
+						</span>
+					</span>
+				</label>
+				<label className={radioCard}>
+					<input
+						type="radio"
+						name="autoConfirm"
+						value="1"
+						defaultChecked={team.autoConfirm}
+						className="mt-1"
+					/>
+					<span>
+						<span className="block font-medium text-sm">
+							Start as Confirmed
+						</span>
+						<span className="block text-muted-foreground text-xs">
+							New spots are Confirmed right away. People get a heads-up and can
+							still say they can't make it.
+						</span>
+					</span>
+				</label>
+			</fieldset>
+			<fieldset className="flex flex-col gap-2">
+				<legend className="mb-1 font-semibold">Who hears replies</legend>
+				{REPLY_TO_CHOICES.map((c) => (
+					<label key={c.value} className={radioCard}>
+						<input
+							type="radio"
+							name="replyTo"
+							value={c.value}
+							defaultChecked={team.replyTo === c.value}
+							className="mt-1"
+						/>
+						<span>
+							<span className="block font-medium text-sm">{c.label}</span>
+							<span className="block text-muted-foreground text-xs">
+								{c.help}
+							</span>
+						</span>
+					</label>
+				))}
+				<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3">
+					<input
+						type="checkbox"
+						name="notifyOnAccept"
+						defaultChecked={team.notifyOnAccept}
+						className="mt-1"
+					/>
+					<span>
+						<span className="block font-medium text-sm">
+							Also tell them when someone accepts
+						</span>
+						<span className="block text-muted-foreground text-xs">
+							Declines and filled spots are always told.
+						</span>
+					</span>
+				</label>
+			</fieldset>
+			<label className="flex flex-col gap-1">
+				<span className="font-semibold">Gap alerts</span>
+				<span className="text-muted-foreground text-xs">
+					Warn about open spots or people who haven't replied, once per service.
+					Goes to whoever hears replies. Needs the daily job (CRON_SECRET) to be
+					set up.
+				</span>
+				<select
+					name="gapAlertDays"
+					defaultValue={team.gapAlertDays ?? ""}
+					className={`${selectCls} max-w-56`}
+				>
+					{GAP_DAY_CHOICES.map((n) => (
+						<option key={n ?? "off"} value={n ?? ""}>
+							{gapDaysLabel(n)}
+						</option>
+					))}
+				</select>
+			</label>
+			<fieldset className="flex flex-col gap-2">
+				<legend className="mb-1 font-semibold">Who scheduled people see</legend>
+				{VIEWER_CHOICES.map((c) => (
+					<label key={c.value} className={radioCard}>
+						<input
+							type="radio"
+							name="viewerAccess"
+							value={c.value}
+							defaultChecked={team.viewerAccess === c.value}
+							className="mt-1"
+						/>
+						<span>
+							<span className="block font-medium text-sm">{c.label}</span>
+							<span className="block text-muted-foreground text-xs">
+								{c.help}
+							</span>
+						</span>
+					</label>
+				))}
+				<p className="text-muted-foreground text-xs">
+					Nobody ever sees anyone 18 or under serving with them.
+				</p>
+			</fieldset>
+			<div>
+				<Button type="submit">Save</Button>
+			</div>
+		</form>
 	);
 }

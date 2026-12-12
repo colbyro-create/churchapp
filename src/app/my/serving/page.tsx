@@ -1,6 +1,7 @@
 // Congregation app — Serving: everywhere you're scheduled, with Accept /
 // Decline, who's serving with you, your blockout dates (docs/07 § 47) and
-// open spots on your teams (docs/07 § 48).
+// open spots on your teams (docs/07 § 48). Tabs: My schedule · Join a team
+// · My team (team leaders, docs/07 § 63).
 
 import {
 	CalendarOff,
@@ -16,12 +17,14 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import { Notices } from "@/modules/congregation/components/notices";
+import { ServingTabs } from "@/modules/congregation/components/serving-tabs";
 import { openSpotsFor } from "@/modules/scheduling/coverage";
 import { frequencyLabel } from "@/modules/scheduling/fill";
 import { listMyBlockouts } from "@/modules/scheduling/queries";
 import { acceptAllMineFormAction } from "@/modules/scheduling/requests-actions";
 import { getMyServingFrequency } from "@/modules/scheduling/requests-queries";
 import { rangeText } from "@/modules/scheduling/rules";
+import { myLedTeams } from "@/modules/scheduling/team-queries";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 
 export const dynamic = "force-dynamic";
@@ -34,11 +37,12 @@ export default async function MyServingPage({
 }) {
 	const user = await getCurrentUser();
 	const sp = await searchParams;
-	const [rows, blockouts, open, often] = await Promise.all([
+	const [rows, blockouts, open, often, led] = await Promise.all([
 		listMyAssignments(user),
 		listMyBlockouts(user),
 		user.personId ? openSpotsFor(user.personId) : Promise.resolve([]),
 		getMyServingFrequency(user),
+		myLedTeams(user),
 	]);
 	const needsReply = rows.filter((r) => r.status === "unconfirmed").length;
 	const self = can(user, "serve.self");
@@ -54,6 +58,11 @@ export default async function MyServingPage({
 						: "Where you're scheduled. Thank you for serving!"}
 				</p>
 			</header>
+			<ServingTabs
+				active="schedule"
+				showJoin={self}
+				showTeam={led.length > 0}
+			/>
 			<Notices done={sp.done} msg={sp.msg} />
 			{needsReply > 1 ? (
 				<form action={acceptAllMineFormAction}>

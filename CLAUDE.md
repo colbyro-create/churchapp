@@ -205,6 +205,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Services part 4 (§ 62):** `sermon_series` library (`/services/series`, art via storage, title, archive) + `service_plans.series_id/topic` (renaming syncs `series_title`); add a series to many weeks at once; series art/topic on Services home, plan page ("Series & topic" card), New plan and a matrix row; Matrix / Manage teams / Series buttons; matrix defaults to previous 1 / next 4 plans (`?prev=&next=`, `plansAroundNow`); `series-*.ts`; no new perms. See docs/07 § 62.
 
+**Services part 5 (§ 63):** team page tabs People / Leaders / Settings; `team_leaders` (adults; schedule their own team from the members app); team options on `ministries` (`auto_confirm`, `reply_to` schedulers/leaders, `notify_on_accept`, `gap_alert_days` → daily `runGapAlerts` + `team_gap_alerts`, `viewer_access` full_plan/team_only); members Serving tabs My schedule · Join a team · My team (`/my/serving/team` grid + `/my/serving/team/[planId]`, roster adults only, children shown as "Youth volunteer"); `team-rules.ts`, `team-actions.ts`, `team-queries.ts`, `assignments/core.ts`; new perm `team.lead`. See docs/07 § 63.
+
 **Speed (§ 40):** `getCurrentUser()` + `getChurchPlace()` cached per request (React `cache()`); proxy gate uses `getSession()` (not authorization — `getCurrentUser()` still verifies with `getUser()` and redirects unverified sessions to `/sign-in`); `loading.tsx` placeholders (`page-loading.tsx`).
 
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.

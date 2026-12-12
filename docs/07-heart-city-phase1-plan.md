@@ -1245,3 +1245,53 @@ There are no person columns.
 - the matrix count mode is in `scheduling/matrix-params.ts` and `matrix.ts` (`plansAroundNow`).
 
 Tests: `__tests__/series.integration.test.ts`; matrix params in `scheduling/__tests__/fill.test.ts`. **Next (part 5):** the team page in Planning Center style (Settings / Members / Automations, team leaders, scheduling defaults, gap alerts, what scheduled volunteers see), and the members app Serving tab in three parts: Join a serve team, My schedule, and Schedule my team (team leaders only).
+
+## 63. Services, part 5: team leaders, team settings, gap alerts and Serving in three parts (Dec 12, 2026)
+
+**Team page tabs** (`/services/teams/[id]`): **People** (positions, rosters, how often), **Leaders**, **Settings**.
+
+**Team leaders** (`team_leaders`):
+- Team managers (`team.manage`) add or remove leaders on the Leaders tab. Leaders must be adults with a church record. Both changes are audited (`team.leader_added` / `team.leader_removed`).
+- A team leader schedules **their own team** from the members app, whatever their role (member, volunteer, leader).
+
+**Settings tab** (team managers), in addition to the "can't serve" choices, sign-up sheets and "let people ask to join":
+- **Scheduling defaults:**
+  - *Ask people to accept* (default), or
+  - *Start as Confirmed*: new spots are Confirmed right away, `respondedAt` stays empty, and the person gets a "you're on the schedule" heads-up instead of a question. This applies to scheduling from the plan, the matrix, Fill open spots and team leaders.
+- **Who hears replies:** *everyone who schedules* (default) or *this team's leaders*. If the team has no leaders, everyone who schedules hears.
+  - Covers declines, filled spots and (when ticked) **accepts**.
+  - Team leaders' links go to the members app (`/my/serving/team/<plan>?team=<team>`); everyone else's go to the plan.
+  - Join-a-team requests still go to everyone who schedules.
+- **Gap alerts:** off, or 1–14 days before. The daily job (`/api/cron/group-reminders`, needs `CRON_SECRET`) warns whoever hears replies about a service in that window that still has open spots or people who haven't replied.
+  - Counts only, never names.
+  - Once per team per service (`team_gap_alerts`).
+- **Who scheduled people see:** *everyone serving that day* (default) or *only their own team*. This changes the "serving with you" list in the members app. If someone serves on any "everyone" team that day, they see the whole day. Nobody 18 or under is ever shown.
+
+**Members app Serving, in three parts.** Tabs at the top: **My schedule** (`/my/serving`: spots, Accept all, open spots, how often, dates I can't serve), **Join a team** (`/my/serving/join`), and **My team** (only for team leaders).
+- **My team** (`/my/serving/team?team=&weeks=`): a grid of the next 4 / 8 / 12 services that use the team (following the service type's teams), one row per position, showing ✓ / ? / ✕ and "N open". Leaders of more than one team get team pills.
+- Tap a box to open `/my/serving/team/<plan>?team=` and schedule that service:
+  - pick only from that position's roster, adults only, with the usual warnings (away, already serving, often);
+  - remove an adult's spot.
+- Children's spots show as "Youth volunteer" and can only be changed by staff.
+
+**Permission:** new `team.lead` (resource `{ leaderPersonIds }`):
+- admin and planner: always;
+- staff and leader: with Services edit, or as that team's leader;
+- volunteer and member: as that team's leader only.
+
+The test matrix in `permissions.test.ts` covers it.
+
+**Schema:** migration `20270120000000_team_leaders` (additive):
+- `ministries.auto_confirm`, `reply_to` (enum `TeamReplyTo`), `notify_on_accept`, `gap_alert_days`, `viewer_access` (enum `TeamViewerAccess`);
+- new tables `team_leaders` and `team_gap_alerts`, both with RLS on.
+
+`team_leaders.person_id` is handled in `people-merge/merge.ts`: the same team twice keeps one row.
+
+**Code:** `src/modules/scheduling/`:
+- `team-rules.ts` (pure), `team-actions.ts` (`_addTeamLeader`, `_removeTeamLeader`, `_saveTeamOptions`, `_leadAssign`, `_leadUnassign`), `team-queries.ts` (`myLedTeams`, `getLeadMatrix`);
+- `queries.ts` `getTeamPlanBoard`;
+- `notify.ts` `replyRecipients` / `tellTeam` / `sendAcceptAlert` / `runGapAlerts`;
+- shared scheduling write in `service-planning/assignments/core.ts` (`assignSpot`);
+- `congregation/components/serving-tabs.tsx`.
+
+Tests: `__tests__/team.integration.test.ts` and `team-rules.test.ts`.

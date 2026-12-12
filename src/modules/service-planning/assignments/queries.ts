@@ -9,6 +9,7 @@ import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
 import { visibleTeammates } from "@/modules/scheduling/rules";
+import { visibleTeamIds } from "@/modules/scheduling/team-rules";
 
 export type MyAssignmentRow = {
 	id: string;
@@ -81,7 +82,13 @@ export async function listMyAssignments(
 						select: {
 							personId: true,
 							status: true,
-							teamPosition: { select: { name: true } },
+							teamPosition: {
+								select: {
+									name: true,
+									defaultMinistryId: true,
+									defaultMinistry: { select: { viewerAccess: true } },
+								},
+							},
 							person: {
 								select: { firstName: true, nickname: true, birthdate: true },
 							},
@@ -98,25 +105,44 @@ export async function listMyAssignments(
 			plan: { assignments, ...plan },
 			teamPosition: { defaultMinistry, ...teamPosition },
 			...a
-		}) => ({
-			...a,
-			teamPosition,
-			plan,
-			findReplacement:
-				defaultMinistry?.isActive === true &&
-				defaultMinistry.declineMode === "replacement",
-			teammates: visibleTeammates(
-				assignments.map((t) => ({
-					personId: t.personId,
-					firstName: t.person.firstName,
-					nickname: t.person.nickname,
-					birthdate: t.person.birthdate,
-					positionName: t.teamPosition.name,
-					status: t.status,
-				})),
-				me,
-				today,
-			),
-		}),
+		}) => {
+			// A team set to "only their own team" shows just that team (docs/07 § 63).
+			const teams = visibleTeamIds(
+				assignments
+					.filter((t) => t.personId === me && t.status !== "declined")
+					.map((t) => ({
+						id: t.teamPosition.defaultMinistryId,
+						viewerAccess:
+							t.teamPosition.defaultMinistry?.viewerAccess ?? "full_plan",
+					})),
+			);
+			const seen = teams
+				? assignments.filter(
+						(t) =>
+							t.teamPosition.defaultMinistryId !== null &&
+							teams.has(t.teamPosition.defaultMinistryId),
+					)
+				: assignments;
+			return {
+				...a,
+				teamPosition,
+				plan,
+				findReplacement:
+					defaultMinistry?.isActive === true &&
+					defaultMinistry.declineMode === "replacement",
+				teammates: visibleTeammates(
+					seen.map((t) => ({
+						personId: t.personId,
+						firstName: t.person.firstName,
+						nickname: t.person.nickname,
+						birthdate: t.person.birthdate,
+						positionName: t.teamPosition.name,
+						status: t.status,
+					})),
+					me,
+					today,
+				),
+			};
+		},
 	);
 }

@@ -53,6 +53,8 @@ const TABLES = [
 	"serving_preferences",
 	"serve_requests",
 	"sermon_series",
+	"team_leaders",
+	"team_gap_alerts",
 	"plan_template_needs",
 	"plan_template_items",
 	"plan_templates",

@@ -19,6 +19,7 @@ import {
 	type PersonResource,
 	type PlanResource,
 	requirePermission,
+	type TeamLeadResource,
 } from "./permissions";
 
 // ─── Fixtures ───────────────────────────────────────────────────────────────
@@ -97,6 +98,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": "scoped",
+		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": true,
@@ -168,6 +170,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": "scoped",
 		"blockout.edit": true,
 		"assignment.claim": "scoped",
+		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": true,
@@ -239,6 +242,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": false,
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": false,
@@ -310,6 +314,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": "scoped",
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": "scoped",
@@ -381,6 +386,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": false,
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": "scoped",
@@ -452,6 +458,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"servicetype.manage": false,
 		"blockout.edit": "scoped",
 		"assignment.claim": "scoped",
+		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": false,
@@ -1177,5 +1184,39 @@ describe("facility requests (docs/07 § 52)", () => {
 		const vol = fixtureUser("volunteer", { grants: { calendar: "manage" } });
 		expect(can(vol, "facility.review")).toBe(false);
 		expect(can(fixtureUser("member"), "facility.review")).toBe(false);
+	});
+});
+
+// ─── team.lead (docs/07 § 63) ───────────────────────────────────────────────
+
+describe("team.lead (a leader of that serve team)", () => {
+	const team: TeamLeadResource = { leaderPersonIds: ["person-lead"] };
+	for (const role of ["member", "volunteer", "leader", "staff"] as const) {
+		it(`${role} who leads the team may schedule it`, () => {
+			const u = fixtureUser(role, { personId: "person-lead", grants: {} });
+			expect(can(u, "team.lead", team)).toBe(true);
+		});
+		it(`${role} who doesn't lead it may not`, () => {
+			const u = fixtureUser(role, { personId: "person-other", grants: {} });
+			expect(can(u, "team.lead", team)).toBe(false);
+		});
+	}
+	it("a leader with Services edit may schedule any team", () => {
+		const u = fixtureUser("leader", {
+			personId: "person-other",
+			grants: { services: "edit" },
+		});
+		expect(can(u, "team.lead", team)).toBe(true);
+	});
+	it("a volunteer's Services grant doesn't count", () => {
+		const u = fixtureUser("volunteer", {
+			personId: "person-other",
+			grants: { services: "manage" },
+		});
+		expect(can(u, "team.lead", team)).toBe(false);
+	});
+	it("no record → no", () => {
+		const u = fixtureUser("member", { personId: null });
+		expect(can(u, "team.lead", team)).toBe(false);
 	});
 });

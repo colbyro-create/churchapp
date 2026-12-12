@@ -135,6 +135,18 @@ enum PlanItemType {
 }
 
 /// When someone can't serve (docs/07 § 48).
+/// Who hears replies for a team (docs/07 § 63).
+enum TeamReplyTo {
+  schedulers
+  leaders
+}
+
+/// Who scheduled people see serving with them (docs/07 § 63).
+enum TeamViewerAccess {
+  full_plan
+  team_only
+}
+
 enum DeclineMode {
   /// Leaders are told and pick someone.
   leader
@@ -284,6 +296,7 @@ model Person {
   blockouts              Blockout[]
   servingPreference      ServingPreference?
   serveRequests          ServeRequest[]
+  teamLeads              TeamLeader[]
   prayerRequests         PrayerRequest[]
 
   @@index([campusId])
@@ -381,29 +394,41 @@ model Campus {
 // ═══ MINISTRIES ══════════════════════════════════════════════════════════════
 
 model Ministry {
-  id               String      @id @default(cuid())
+  id               String           @id @default(cuid())
   name             String
-  slug             String      @unique
+  slug             String           @unique
   description      String?
   // Nullable: ministries can be church-wide (e.g., "Worship" spans campuses).
-  campusId         String?     @map("campus_id")
-  parentMinistryId String?     @map("parent_ministry_id")
-  isActive         Boolean     @default(true) @map("is_active")
+  campusId         String?          @map("campus_id")
+  parentMinistryId String?          @map("parent_ministry_id")
+  isActive         Boolean          @default(true) @map("is_active")
   /// What happens when someone on this team can't serve (docs/07 § 48).
-  declineMode      DeclineMode @default(leader) @map("decline_mode")
+  declineMode      DeclineMode      @default(leader) @map("decline_mode")
   /// Sign-up sheets: team members may take open spots themselves.
-  signupsOn        Boolean     @default(false) @map("signups_on")
+  signupsOn        Boolean          @default(false) @map("signups_on")
   /// Shown in the members app so people can ask to join (docs/07 § 61).
-  acceptsRequests  Boolean     @default(true) @map("accepts_requests")
-  createdAt        DateTime    @default(now()) @map("created_at")
-  updatedAt        DateTime    @updatedAt @map("updated_at")
+  acceptsRequests  Boolean          @default(true) @map("accepts_requests")
+  /// New spots start Confirmed instead of asking (docs/07 § 63).
+  autoConfirm      Boolean          @default(false) @map("auto_confirm")
+  /// Who hears accepts/declines/filled spots: everyone who schedules, or this team's leaders.
+  replyTo          TeamReplyTo      @default(schedulers) @map("reply_to")
+  /// Also tell them when someone accepts (declines are always told).
+  notifyOnAccept   Boolean          @default(false) @map("notify_on_accept")
+  /// Days ahead to warn leaders about open / unanswered spots; null = off.
+  gapAlertDays     Int?             @map("gap_alert_days")
+  /// What scheduled people see of who else is serving.
+  viewerAccess     TeamViewerAccess @default(full_plan) @map("viewer_access")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
 
-  campus         Campus?        @relation(fields: [campusId], references: [id])
-  parentMinistry Ministry?      @relation("MinistryHierarchy", fields: [parentMinistryId], references: [id])
-  subMinistries  Ministry[]     @relation("MinistryHierarchy")
+  campus         Campus?           @relation(fields: [campusId], references: [id])
+  parentMinistry Ministry?         @relation("MinistryHierarchy", fields: [parentMinistryId], references: [id])
+  subMinistries  Ministry[]        @relation("MinistryHierarchy")
   teamPositions  TeamPosition[]
   serviceTypes   ServiceTypeTeam[]
   serveRequests  ServeRequest[]
+  leaders        TeamLeader[]
+  gapAlerts      TeamGapAlert[]
 
   @@index([campusId])
   @@index([parentMinistryId])
@@ -581,6 +606,7 @@ model ServicePlan {
   items       ServicePlanItem[]
   assignments ServicePlanAssignment[]
   needs       ServicePlanNeed[]
+  gapAlerts   TeamGapAlert[]
 
   @@index([serviceTypeId])
   @@index([seriesId])
@@ -592,14 +618,14 @@ model ServicePlan {
 /// Sermon series library (docs/07 § 62). Set the art and title once, then
 /// add the series to as many weeks as you like.
 model SermonSeries {
-  id          String    @id @default(cuid())
+  id          String   @id @default(cuid())
   title       String
   description String?
   /// Storage object key of the 16:9 series art (never a URL).
-  imageKey    String?   @map("image_key")
-  isActive    Boolean   @default(true) @map("is_active")
-  createdAt   DateTime  @default(now()) @map("created_at")
-  updatedAt   DateTime  @updatedAt @map("updated_at")
+  imageKey    String?  @map("image_key")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
   plans ServicePlan[]
 
@@ -2003,4 +2029,34 @@ model RegistrationMessage {
 
   @@index([registrationId, createdAt])
   @@map("registration_messages")
+}
+
+/// A serve team's leaders (docs/07 § 63): adults who schedule their own
+/// team from the members app and can hear its replies and gap alerts.
+model TeamLeader {
+  id         String   @id @default(cuid())
+  ministryId String   @map("ministry_id")
+  personId   String   @map("person_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  ministry Ministry @relation(fields: [ministryId], references: [id], onDelete: Cascade)
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([ministryId, personId])
+  @@index([personId])
+  @@map("team_leaders")
+}
+
+/// One gap alert per team per plan, so the daily job never repeats itself.
+model TeamGapAlert {
+  id         String   @id @default(cuid())
+  ministryId String   @map("ministry_id")
+  planId     String   @map("plan_id")
+  sentAt     DateTime @default(now()) @map("sent_at")
+
+  ministry Ministry    @relation(fields: [ministryId], references: [id], onDelete: Cascade)
+  plan     ServicePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([ministryId, planId])
+  @@map("team_gap_alerts")
 }

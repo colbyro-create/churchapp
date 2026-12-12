@@ -24,6 +24,8 @@ import {
 } from "@/modules/groups/automations";
 import { churchTodayKey } from "@/modules/groups/queries";
 import { type PushSender, sendPushToUsers } from "@/modules/notifications/send";
+import { neededFor, openCount } from "@/modules/service-planning/plan-rules";
+import { positionInType, teamIdsForType } from "./matrix";
 import {
 	decisionEmail,
 	decisionPayload,
@@ -45,6 +47,17 @@ import {
 	scheduledPayload,
 	servingReminderDue,
 } from "./rules";
+import {
+	acceptEmail,
+	acceptPayload,
+	confirmedEmail,
+	confirmedPayload,
+	type GapPosition,
+	gapAlertDue,
+	gapEmail,
+	gapLines,
+	gapPayload,
+} from "./team-rules";
 
 type Sent = { emails: string[]; pushedUserIds: string[] };
 
@@ -53,7 +66,15 @@ const spotSelect = {
 	status: true,
 	personId: true,
 	reminderSentAt: true,
-	teamPosition: { select: { name: true } },
+	respondedAt: true,
+	teamPosition: {
+		select: {
+			name: true,
+			defaultMinistry: {
+				select: { id: true, name: true, notifyOnAccept: true },
+			},
+		},
+	},
 	person: { select: { ...nameSelect, deletedAt: true } },
 	plan: {
 		select: {
@@ -146,8 +167,18 @@ export async function sendScheduled(
 	now = new Date(),
 ): Promise<Sent> {
 	const a = await loadSpot(assignmentId);
-	if (!a || a.status !== "unconfirmed")
-		return { emails: [], pushedUserIds: [] };
+	if (!a) return { emails: [], pushedUserIds: [] };
+	// Team starts spots as Confirmed (docs/07 § 63): a heads-up, no question.
+	if (a.status === "confirmed" && a.respondedAt === null) {
+		return sendAboutSpot(
+			a,
+			origin,
+			{ email: confirmedEmail, push: confirmedPayload },
+			sender,
+			now,
+		);
+	}
+	if (a.status !== "unconfirmed") return { emails: [], pushedUserIds: [] };
 	return sendAboutSpot(
 		a,
 		origin,
@@ -200,9 +231,114 @@ export async function schedulerUsers(): Promise<
 		.map((r) => ({ id: r.id, email: r.email, personId: r.person?.id ?? null }));
 }
 
+// ─── Who hears replies (docs/07 § 63) ──────────────────────────────────────
+
+type Recipient = {
+	userId: string | null;
+	email: string | null;
+	personId: string | null;
+};
+
+/** Where a team leader schedules that service in the members app. */
+export const leaderPath = (teamId: string, planId: string) =>
+	`/my/serving/team/${planId}?team=${teamId}`;
+
+/** A team's adult leaders, with their live accounts. */
+export async function teamLeaderRecipients(
+	teamId: string,
+	now = new Date(),
+): Promise<Recipient[]> {
+	const rows = await db.teamLeader.findMany({
+		where: { ministryId: teamId, person: { deletedAt: null } },
+		select: { person: { select: nameSelect } },
+	});
+	const people = rows
+		.map((r) => r.person)
+		.filter((p) => !isProtectedMinor(p.birthdate, now));
+	const live = new Set(await liveUserIds(people));
+	return people.map((p) => ({
+		userId: p.userId && live.has(p.userId) ? p.userId : null,
+		email: p.email,
+		personId: p.id,
+	}));
+}
+
+/**
+ * Who hears about a team's replies: its leaders when the team says so and
+ * has some, otherwise everyone who schedules.
+ */
+export async function replyRecipients(
+	teamId: string | null,
+): Promise<{ to: Recipient[]; leaders: boolean }> {
+	if (teamId) {
+		const team = await db.ministry.findUnique({
+			where: { id: teamId },
+			select: { replyTo: true },
+		});
+		if (team?.replyTo === "leaders") {
+			const to = await teamLeaderRecipients(teamId);
+			if (to.length) return { to, leaders: true };
+		}
+	}
+	return {
+		to: (await schedulerUsers()).map((u) => ({
+			userId: u.id,
+			email: u.email,
+			personId: u.personId,
+		})),
+		leaders: false,
+	};
+}
+
+async function deliver(
+	to: Recipient[],
+	m: { subject: string; text: string },
+	payload: Parameters<typeof sendPushToUsers>[1],
+	exceptPersonIds: ReadonlyArray<string>,
+	sender: PushSender | null | undefined,
+): Promise<Sent> {
+	const kept = to.filter(
+		(u) => !u.personId || !exceptPersonIds.includes(u.personId),
+	);
+	const userIds = [
+		...new Set(kept.map((u) => u.userId).filter((u): u is string => !!u)),
+	];
+	if (sender === undefined) await sendPushToUsers(userIds, payload);
+	else await sendPushToUsers(userIds, payload, sender);
+	const emails = [
+		...new Set(kept.map((u) => u.email).filter((e): e is string => !!e)),
+	];
+	if (emailEnabled()) {
+		for (const email of emails) await sendEmail({ to: email, ...m });
+	}
+	return { emails, pushedUserIds: userIds };
+}
+
+/**
+ * Tell whoever hears this team's replies. `build` gets the link path: the
+ * members-app schedule for team leaders, the plan for everyone else.
+ */
+export async function tellTeam(
+	teamId: string | null,
+	planId: string,
+	build: (path: string) => {
+		email: { subject: string; text: string };
+		payload: Parameters<typeof sendPushToUsers>[1];
+	},
+	exceptPersonIds: ReadonlyArray<string>,
+	sender: PushSender | null | undefined,
+): Promise<Sent> {
+	const { to, leaders } = await replyRecipients(teamId);
+	const path =
+		leaders && teamId ? leaderPath(teamId, planId) : `/services/${planId}`;
+	const { email, payload } = build(path);
+	return deliver(to, email, payload, exceptPersonIds, sender);
+}
+
 /** The facts about a decline, taken before the spot changes hands. */
 export type DeclineSnapshot = Omit<DeclineText, "origin" | "outcome"> & {
 	declinerPersonId: string;
+	teamId: string | null;
 };
 
 export async function declineSnapshot(
@@ -225,6 +361,7 @@ export async function declineSnapshot(
 			"long",
 		),
 		declinerPersonId: a.personId,
+		teamId: a.teamPosition.defaultMinistry?.id ?? null,
 	};
 }
 
@@ -261,17 +398,22 @@ export async function sendDeclineSnapshotAlert(
 	origin: string,
 	sender?: PushSender | null,
 ): Promise<Sent & { line: string }> {
-	const { declinerPersonId, ...rest } = snap;
-	const d: DeclineText = { ...rest, origin, outcome };
-	const m = declineEmail(d);
+	const { declinerPersonId, teamId, ...rest } = snap;
+	let line = "";
 	// Not the person who declined (when they can schedule too).
-	const sent = await tellSchedulers(
-		m,
-		declinePayload(d),
+	const sent = await tellTeam(
+		teamId,
+		snap.planId,
+		(path) => {
+			const d: DeclineText = { ...rest, origin, outcome, path };
+			const email = declineEmail(d);
+			line = email.text.split("\n").slice(0, 2).join(" ");
+			return { email, payload: declinePayload(d) };
+		},
 		[declinerPersonId],
 		sender,
 	);
-	return { ...sent, line: m.text.split("\n").slice(0, 2).join(" ") };
+	return { ...sent, line };
 }
 
 /** Plain decline alert (leaders find someone). */
@@ -326,6 +468,7 @@ export async function sendOpenSpot(
 
 /** Leaders hear when someone takes an open spot. */
 export function claimedLater(d: {
+	teamId?: string | null;
 	personId: string;
 	personName: string;
 	planId: string;
@@ -338,6 +481,7 @@ export function claimedLater(d: {
 
 export async function sendClaimedAlert(
 	d: {
+		teamId?: string | null;
 		personId: string;
 		personName: string;
 		planId: string;
@@ -349,18 +493,65 @@ export async function sendClaimedAlert(
 	sender?: PushSender | null,
 ): Promise<Sent> {
 	const line = claimedLine(d);
-	return tellSchedulers(
-		{
-			subject: `Filled: ${d.positionName} — ${d.planTitle}`,
-			text: `${line}\n\nSee the service: ${origin}/services/${d.planId}\n\n— Heart City Church`,
-		},
-		{
-			title: `Filled: ${d.positionName}`,
-			body: line,
-			url: `/services/${d.planId}`,
-			tag: `claimed-${d.planId}`,
-		},
+	return tellTeam(
+		d.teamId ?? null,
+		d.planId,
+		(path) => ({
+			email: {
+				subject: `Filled: ${d.positionName} — ${d.planTitle}`,
+				text: `${line}\n\nSee the service: ${origin}${path}\n\n— Heart City Church`,
+			},
+			payload: {
+				title: `Filled: ${d.positionName}`,
+				body: line,
+				url: path,
+				tag: `claimed-${d.planId}`,
+			},
+		}),
 		[d.personId],
+		sender,
+	);
+}
+
+// ─── Accepted (docs/07 § 63) ───────────────────────────────────────────────
+
+export function acceptAlertLater(assignmentId: string): void {
+	later((origin) => sendAcceptAlert(assignmentId, origin));
+}
+
+/** When the team asks for it: whoever hears replies learns of an accept. */
+export async function sendAcceptAlert(
+	assignmentId: string,
+	origin: string,
+	sender?: PushSender | null,
+	now = new Date(),
+): Promise<Sent> {
+	const a = await loadSpot(assignmentId);
+	const team = a?.teamPosition.defaultMinistry;
+	if (!a || a.status !== "confirmed" || !team?.notifyOnAccept)
+		return { emails: [], pushedUserIds: [] };
+	const p = a.person;
+	const base = {
+		personName: isProtectedMinor(p.birthdate, now)
+			? null
+			: `${p.nickname || p.firstName} ${p.lastName}`.trim(),
+		planTitle: a.plan.title,
+		positionName: a.teamPosition.name,
+		when: formatInCampusTz(
+			a.plan.event.startsAt,
+			a.plan.event.campus.timezone,
+			"long",
+		),
+		origin,
+	};
+	return tellTeam(
+		team.id,
+		a.plan.id,
+		(path) => ({
+			email: acceptEmail({ ...base, path }),
+			payload: acceptPayload({ ...base, path }),
+		}),
+		[a.personId],
 		sender,
 	);
 }
@@ -493,4 +684,124 @@ export async function runServingReminders(
 		reminders += 1;
 	}
 	return { reminders };
+}
+
+// ─── Gap alerts (daily cron, docs/07 § 63) ─────────────────────────────────
+
+/**
+ * For teams with gap alerts on: a service within the team's days-ahead
+ * window that still has open spots or unanswered asks on that team gets one
+ * alert (to the team's leaders or everyone who schedules, per the team).
+ * Only counts — nobody is named, so children never are.
+ */
+export async function runGapAlerts(
+	now = new Date(),
+	sender?: PushSender | null,
+): Promise<{ gapAlerts: number }> {
+	const teams = await db.ministry.findMany({
+		where: { isActive: true, gapAlertDays: { not: null } },
+		select: {
+			id: true,
+			name: true,
+			gapAlertDays: true,
+			teamPositions: {
+				where: { isActive: true },
+				select: { id: true, name: true },
+			},
+		},
+	});
+	if (!teams.length) return { gapAlerts: 0 };
+	const { timezone } = await getChurchPlace();
+	const todayKey = await churchTodayKey(now);
+	const origin = await siteOrigin();
+	const keyOf = (d: Date) =>
+		d.toLocaleDateString("en-CA", { timeZone: timezone });
+	const maxDays = Math.max(...teams.map((t) => t.gapAlertDays ?? 0));
+	const plans = await db.servicePlan.findMany({
+		where: {
+			deletedAt: null,
+			event: {
+				deletedAt: null,
+				startsAt: {
+					gte: now,
+					lte: new Date(now.getTime() + (maxDays + 2) * 86400000),
+				},
+			},
+		},
+		orderBy: { event: { startsAt: "asc" } },
+		select: {
+			id: true,
+			title: true,
+			serviceTypeId: true,
+			event: {
+				select: { startsAt: true, campus: { select: { timezone: true } } },
+			},
+			needs: { select: { teamPositionId: true, needed: true } },
+			assignments: {
+				where: { person: { deletedAt: null } },
+				select: { teamPositionId: true, status: true },
+			},
+			gapAlerts: { select: { ministryId: true } },
+		},
+	});
+	const typeTeams = new Map<string | null, Set<string> | null>();
+	let gapAlerts = 0;
+	for (const plan of plans) {
+		const key = keyOf(plan.event.startsAt);
+		if (!typeTeams.has(plan.serviceTypeId)) {
+			typeTeams.set(
+				plan.serviceTypeId,
+				await teamIdsForType(plan.serviceTypeId),
+			);
+		}
+		const chosen = typeTeams.get(plan.serviceTypeId) ?? null;
+		const needs = new Map(plan.needs.map((n) => [n.teamPositionId, n.needed]));
+		const sent = new Set(plan.gapAlerts.map((g) => g.ministryId));
+		for (const team of teams) {
+			if (sent.has(team.id) || !positionInType(chosen, team.id)) continue;
+			if (!gapAlertDue(key, todayKey, team.gapAlertDays ?? 0)) continue;
+			const rows: GapPosition[] = team.teamPositions.map((pos) => {
+				const statuses = plan.assignments
+					.filter((a) => a.teamPositionId === pos.id)
+					.map((a) => a.status);
+				return {
+					name: pos.name,
+					open: openCount(neededFor(needs, pos.id), statuses),
+					waiting: statuses.filter((s) => s === "unconfirmed").length,
+				};
+			});
+			const lines = gapLines(rows);
+			if (!lines.length) continue;
+			// Claim first so two runs never double-send.
+			const claimed = await db.teamGapAlert.createMany({
+				data: [{ ministryId: team.id, planId: plan.id, sentAt: now }],
+				skipDuplicates: true,
+			});
+			if (claimed.count === 0) continue;
+			const when = formatInCampusTz(
+				plan.event.startsAt,
+				plan.event.campus.timezone,
+				"long",
+			);
+			await tellTeam(
+				team.id,
+				plan.id,
+				(path) => {
+					const g = {
+						teamName: team.name,
+						planTitle: plan.title,
+						when,
+						lines,
+						origin,
+						path,
+					};
+					return { email: gapEmail(g), payload: gapPayload(g) };
+				},
+				[],
+				sender,
+			);
+			gapAlerts += 1;
+		}
+	}
+	return { gapAlerts };
 }

@@ -14,14 +14,14 @@
 
 import { revalidatePath } from "next/cache";
 import { audit } from "@/lib/audit/log";
-import { NotFoundError, ValidationError } from "@/lib/auth/errors";
+import { NotFoundError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { handleDecline } from "@/modules/scheduling/coverage";
-import { scheduledLater } from "@/modules/scheduling/notify";
+import { acceptAlertLater } from "@/modules/scheduling/notify";
+import { assignSpot } from "./core";
 import {
 	type AssignPersonInput,
 	assignPersonSchema,
@@ -39,122 +39,7 @@ export async function _assignPerson(
 ): Promise<{ id: string; replaced: boolean }> {
 	requirePermission(user, "serviceplan.assign");
 	const parsed: AssignPersonInput = assignPersonSchema.parse(input);
-	const spot = { planId: parsed.planId, teamPositionId: parsed.teamPositionId };
-
-	const result = await db.$transaction(async (tx) => {
-		const [plan, position, person, existing, replacing] = await Promise.all([
-			tx.servicePlan.findFirst({
-				where: { id: parsed.planId, deletedAt: null },
-				select: { id: true },
-			}),
-			tx.teamPosition.findFirst({
-				where: { id: parsed.teamPositionId, isActive: true },
-				select: { id: true },
-			}),
-			tx.person.findFirst({
-				where: { id: parsed.personId, deletedAt: null },
-				select: { id: true, birthdate: true },
-			}),
-			tx.servicePlanAssignment.findUnique({
-				where: {
-					planId_teamPositionId_personId: {
-						...spot,
-						personId: parsed.personId,
-					},
-				},
-				select: { id: true, status: true },
-			}),
-			parsed.replaceId
-				? tx.servicePlanAssignment.findFirst({
-						where: { id: parsed.replaceId, ...spot },
-						select: { id: true, personId: true, status: true },
-					})
-				: Promise.resolve(null),
-		]);
-
-		if (!plan) throw new NotFoundError("ServicePlan", parsed.planId);
-		if (!position) {
-			throw new ValidationError("Team position not found or inactive", [
-				{
-					path: ["teamPositionId"],
-					message: "Team position not found or inactive",
-				},
-			]);
-		}
-		// Children (18 and under) only for those who may see them.
-		if (
-			!person ||
-			(isProtectedMinor(person.birthdate, new Date()) &&
-				!can(user, "people.read_minors"))
-		) {
-			throw new ValidationError("Person not found", [
-				{ path: ["personId"], message: "Person not found" },
-			]);
-		}
-		if (parsed.replaceId && !replacing) {
-			throw new NotFoundError("ServicePlanAssignment", parsed.replaceId);
-		}
-		// Already scheduled here and hasn't declined: nothing to do.
-		if (existing && existing.status !== "declined") {
-			return { id: existing.id, replaced: false, notify: false };
-		}
-
-		const fresh = {
-			status: "unconfirmed" as const,
-			respondedAt: null,
-			notes: null,
-			reminderSentAt: null,
-		};
-		let id: string;
-		let replacedPersonId: string | null = null;
-		if (replacing && replacing.personId !== parsed.personId) {
-			// Swap someone in for this spot; drop their old declined row.
-			if (existing) {
-				await tx.servicePlanAssignment.delete({ where: { id: existing.id } });
-			}
-			await tx.servicePlanAssignment.update({
-				where: { id: replacing.id },
-				data: { personId: parsed.personId, ...fresh },
-			});
-			id = replacing.id;
-			replacedPersonId = replacing.personId;
-		} else if (existing) {
-			// They declined before; ask again.
-			await tx.servicePlanAssignment.update({
-				where: { id: existing.id },
-				data: fresh,
-			});
-			id = existing.id;
-		} else {
-			id = (
-				await tx.servicePlanAssignment.create({
-					data: { ...spot, personId: parsed.personId, ...fresh },
-					select: { id: true },
-				})
-			).id;
-		}
-
-		await audit(
-			{
-				actorUserId: user.id,
-				action: replacedPersonId
-					? "serviceplan.assignment_replaced"
-					: "serviceplan.assignment_created",
-				entityType: "ServicePlanAssignment",
-				entityId: id,
-				metadata: {
-					...spot,
-					personId: parsed.personId,
-					replacedPersonId,
-				},
-			},
-			tx,
-		);
-
-		return { id, replaced: replacedPersonId !== null, notify: true };
-	});
-	if (result.notify) scheduledLater(result.id);
-	return { id: result.id, replaced: result.replaced };
+	return assignSpot(user.id, parsed, can(user, "people.read_minors"));
 }
 
 export async function _unassignPerson(
@@ -252,6 +137,10 @@ export async function _respondToAssignment(
 	// (docs/07 § 48).
 	if (parsed.response === "declined" && existing.status !== "declined") {
 		await handleDecline(updated.id, user.id);
+	}
+	// Teams can ask to hear accepts too (docs/07 § 63).
+	if (parsed.response === "confirmed" && existing.status !== "confirmed") {
+		acceptAlertLater(updated.id);
 	}
 	return updated;
 }

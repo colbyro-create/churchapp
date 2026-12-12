@@ -110,6 +110,21 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Team leaders (docs/07 § 63): leading the same team twice → keep one.
+	const keptLeads = await tx.teamLeader.findMany({
+		where: { personId: to },
+		select: { ministryId: true },
+	});
+	await tx.teamLeader.deleteMany({
+		where: {
+			personId: from,
+			ministryId: { in: keptLeads.map((l) => l.ministryId) },
+		},
+	});
+	await tx.teamLeader.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
 	// How often they want to serve (docs/07 § 60): the kept record's wins.
 	const pref = await tx.servingPreference.findUnique({
 		where: { personId: to },

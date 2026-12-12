@@ -98,6 +98,11 @@ export type Permission =
 	/** Take an open serving spot yourself (sign-up sheets / open to team, docs/07 § 48). */
 	| "assignment.claim"
 	| "serve.self"
+	/**
+	 * Schedule one serve team from the members app (scoped: a leader of that
+	 * team), or anyone who schedules Services. docs/07 § 63.
+	 */
+	| "team.lead"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -168,6 +173,9 @@ export type GroupResource = {
 	leaderPersonIds: ReadonlyArray<string>;
 	memberPersonIds: ReadonlyArray<string>;
 };
+
+/** Shape for resource-scoped `team.lead`: that serve team's leaders (person ids). */
+export type TeamLeadResource = { leaderPersonIds: ReadonlyArray<string> };
 
 /** Shape required to evaluate resource-scoped `serviceplan.read` (member → assigned). */
 export type PlanResource = {
@@ -248,6 +256,12 @@ const isGroupMember: ResourcePredicate = (user, resource) => {
 	);
 };
 
+const isTeamLeader: ResourcePredicate = (user, resource) => {
+	const r = resource as TeamLeadResource | undefined;
+	if (!r || user.personId === null) return false;
+	return r.leaderPersonIds.includes(user.personId);
+};
+
 const isAssignedToPlan: ResourcePredicate = (user, resource) => {
 	const r = resource as PlanResource | undefined;
 	if (!r || user.personId === null) return false;
@@ -313,6 +327,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": true,
@@ -386,6 +401,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": true,
@@ -458,6 +474,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": false,
@@ -535,6 +552,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": grant("prayer", "manage"),
@@ -607,6 +625,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": grant("prayer", "manage"),
@@ -679,6 +698,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": false,

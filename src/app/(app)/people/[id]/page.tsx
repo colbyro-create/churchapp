@@ -8,6 +8,7 @@ import { can } from "@/lib/auth/permissions";
 import { isStorageConfigured } from "@/lib/storage/s3";
 import { MoreCard } from "@/modules/custom-fields/components/more-card";
 import { getProfileFields } from "@/modules/custom-fields/queries";
+import { listPersonResponses } from "@/modules/forms/queries";
 import { createHouseholdFormAction } from "@/modules/households/actions";
 import {
 	ADULT_HOUSEHOLD_ROLES,
@@ -80,14 +81,16 @@ export default async function PersonDetailPage({
 	}
 	// Logs a view in the audit trail whenever notes are shown.
 	const canApplyTags = can(user, "tags.apply");
-	const [notes, photo, editAccess, tags, allTags, custom] = await Promise.all([
-		listPersonNotes(user, person.id),
-		photoUrl(person.photoKey),
-		resolveProfileEditAccess(user, person.id),
-		listTagsForPerson(user, person.id),
-		canApplyTags ? listTags(user) : Promise.resolve([]),
-		getProfileFields(user, person.id),
-	]);
+	const [notes, photo, editAccess, tags, allTags, custom, forms] =
+		await Promise.all([
+			listPersonNotes(user, person.id),
+			photoUrl(person.photoKey),
+			resolveProfileEditAccess(user, person.id),
+			listTagsForPerson(user, person.id),
+			canApplyTags ? listTags(user) : Promise.resolve([]),
+			getProfileFields(user, person.id),
+			listPersonResponses(user, person.id),
+		]);
 	const canChangePhoto = editAccess !== null && isStorageConfigured();
 
 	const familyResource = person.household
@@ -371,6 +374,33 @@ export default async function PersonDetailPage({
 					available={allTags.filter((t) => !tags.some((x) => x.id === t.id))}
 					canApply={canApplyTags}
 				/>
+			) : null}
+			{forms.length > 0 ? (
+				<Card title="Forms">
+					<ul className="flex flex-col gap-1 text-sm">
+						{forms.map((f) => (
+							<li key={f.id}>
+								<Link
+									href={`/people/forms/${f.formId}/responses/${f.id}`}
+									className="hover:underline"
+								>
+									{f.title}
+								</Link>
+								<span className="text-muted-foreground">
+									{" "}
+									·{" "}
+									{f.createdAt.toLocaleDateString("en-US", {
+										month: "short",
+										day: "numeric",
+										year: "numeric",
+										timeZone: "America/Chicago",
+									})}
+									{f.status === "new" ? " · New" : ""}
+								</span>
+							</li>
+						))}
+					</ul>
+				</Card>
 			) : null}
 			{notes ? <NotesCard personId={person.id} view={notes} /> : null}
 		</main>

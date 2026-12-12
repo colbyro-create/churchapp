@@ -103,6 +103,10 @@ export type Permission =
 	 * team), or anyone who schedules Services. docs/07 § 63.
 	 */
 	| "team.lead"
+	/** Build forms (connect card, serve interest, baptism…) — docs/07 § 64. */
+	| "forms.manage"
+	/** Read what people send in through forms; mark them reviewed. */
+	| "forms.submissions"
 	| "prayer.submit"
 	| "prayer.manage"
 	/**
@@ -327,6 +331,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"forms.manage": true,
+		"forms.submissions": true,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -401,6 +407,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
+		"forms.manage": true,
+		"forms.submissions": true,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -474,6 +482,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"forms.manage": false,
+		"forms.submissions": false,
 		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -552,6 +562,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": grant("services", "manage"),
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"forms.manage": false,
+		"forms.submissions": false,
 		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -625,6 +637,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"forms.manage": false,
+		"forms.submissions": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
@@ -698,6 +712,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"servicetype.manage": false,
 		"blockout.edit": isOwnAssignment,
 		"assignment.claim": hasRecord,
+		"forms.manage": false,
+		"forms.submissions": false,
 		"team.lead": isTeamLeader,
 		"serve.self": hasRecord,
 		"prayer.submit": true,

@@ -297,6 +297,7 @@ model Person {
   servingPreference      ServingPreference?
   serveRequests          ServeRequest[]
   teamLeads              TeamLeader[]
+  formSubmissions        FormSubmission[]
   prayerRequests         PrayerRequest[]
 
   @@index([campusId])
@@ -1011,6 +1012,7 @@ model Tag {
   people        PersonTag[]
   joinGroups    Group[]
   registrations Registration[] @relation("RegistrationTag")
+  forms         Form[]
 
   @@map("tags")
 }
@@ -2059,4 +2061,107 @@ model TeamGapAlert {
 
   @@unique([ministryId, planId])
   @@map("team_gap_alerts")
+}
+
+// ─── Forms (docs/07 § 64) ───────────────────────────────────────────────────
+
+enum FormFieldType {
+  short_text
+  long_text
+  email
+  phone
+  date
+  number
+  choice
+  checkboxes
+  yes_no
+  /// A heading / paragraph between questions; no answer.
+  heading
+}
+
+/// Which profile detail a question fills (to find or make the person's record).
+enum FormPersonField {
+  first_name
+  last_name
+  email
+  phone
+  birthdate
+}
+
+enum FormSubmissionStatus {
+  new
+  reviewed
+}
+
+/// A form the church builds: connect card, serve interest, baptism, anything.
+model Form {
+  id                  String    @id @default(cuid())
+  title               String
+  description         String?
+  /// Open = people can fill it in. New forms start closed (a draft).
+  isOpen              Boolean   @default(false) @map("is_open")
+  /// Only signed-in people may fill it in.
+  requireSignIn       Boolean   @default(false) @map("require_sign_in")
+  /// Shown after someone sends it.
+  confirmationMessage String?   @map("confirmation_message")
+  /// Admins and staff get an alert for each new one.
+  notifyStaff         Boolean   @default(true) @map("notify_staff")
+  /// Put this tag on the person's record when they send it.
+  tagId               String?   @map("tag_id")
+  createdByUserId     String?   @map("created_by_user_id")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
+
+  tag         Tag?             @relation(fields: [tagId], references: [id], onDelete: SetNull)
+  fields      FormField[]
+  submissions FormSubmission[]
+
+  @@index([deletedAt])
+  @@map("forms")
+}
+
+model FormField {
+  id       String           @id @default(cuid())
+  formId   String           @map("form_id")
+  label    String
+  help     String?
+  type     FormFieldType
+  /// Choices for choice / checkboxes questions.
+  options  String[]         @default([])
+  required Boolean          @default(false)
+  position Int
+  mapsTo   FormPersonField? @map("maps_to")
+
+  form Form @relation(fields: [formId], references: [id], onDelete: Cascade)
+
+  @@index([formId, position])
+  @@map("form_fields")
+}
+
+/// One filled-in form. Answers keep each question's words as they were.
+model FormSubmission {
+  id               String               @id @default(cuid())
+  formId           String               @map("form_id")
+  /// The person's record: their own (signed in) or a found/new Visitor record.
+  personId         String?              @map("person_id")
+  /// Signed-in account that sent it, if any.
+  userId           String?              @map("user_id")
+  /// Contact email typed in (for spam limits and replies).
+  email            String?
+  /// [{ fieldId, label, type, value }]
+  answers          Json
+  status           FormSubmissionStatus @default(new)
+  reviewedByUserId String?              @map("reviewed_by_user_id")
+  reviewedAt       DateTime?            @map("reviewed_at")
+  createdAt        DateTime             @default(now()) @map("created_at")
+
+  form   Form    @relation(fields: [formId], references: [id], onDelete: Cascade)
+  person Person? @relation(fields: [personId], references: [id], onDelete: SetNull)
+
+  @@index([formId, createdAt])
+  @@index([personId])
+  @@index([email, createdAt])
+  @@index([status])
+  @@map("form_submissions")
 }

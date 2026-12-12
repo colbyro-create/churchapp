@@ -2,7 +2,7 @@
 //
 //   • **Supabase Auth configured** (NEXT_PUBLIC_SUPABASE_URL + anon key):
 //     refreshes the session cookie on every request. Public routes
-//     (/sign-in, /auth/*, /api/*, /events*, /feeds/*, /rent, /signup/*, /join/*) pass through;
+//     (/sign-in, /auth/*, /api/*, /events*, /feeds/*, /rent, /forms/*, /signup/*, /join/*) pass through;
 //     /my/groups/<id> and /my/signups/<id> send signed-out visitors to their
 //     public guest pages (docs/07 § 55); everything else needs a
 //     verified Supabase user or is redirected to /sign-in?next=…
@@ -21,6 +21,7 @@ import { getSupabaseConfig } from "@/lib/supabase/config";
 import { refreshSupabaseSession } from "@/lib/supabase/proxy-session";
 
 // /rent is the public facility request form (docs/07 § 52).
+// /forms/<id> are church forms anyone can fill in (docs/07 § 64).
 // /events and /feeds are the public event pages and calendar feeds
 // (docs/07 § 32); they show only events on public calendars.
 const PUBLIC_PREFIXES = [
@@ -30,6 +31,7 @@ const PUBLIC_PREFIXES = [
 	"/events",
 	"/feeds/",
 	"/rent",
+	"/forms/",
 	"/signup/",
 	"/join/",
 ];

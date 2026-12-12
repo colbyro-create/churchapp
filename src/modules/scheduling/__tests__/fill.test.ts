@@ -168,12 +168,26 @@ describe("matrix params", () => {
 			typeId: "service-type-sunday",
 			month: "2027-01",
 			planIds: ["a"],
+			count: null,
 		});
 		expect(matrixQuery(p)).toBe(
 			"type=service-type-sunday&month=2027-01&plan=a",
 		);
 		expect(parseMatrixParams({ month: "2026-13" }, "2026-12-11").month).toBe(
 			"2026-12",
+		);
+	});
+
+	it("defaults to previous 1 / next 4 plans, clamped", () => {
+		expect(parseMatrixParams({}, "2026-12-11").count).toEqual({
+			prev: 1,
+			next: 4,
+		});
+		const p = parseMatrixParams({ prev: "20", next: "0" }, "2026-12-11");
+		expect(p.count).toEqual({ prev: 8, next: 1 });
+		expect(matrixQuery({ ...p, typeId: "t" })).toBe("type=t&prev=8&next=1");
+		expect(parseMatrixParams({ month: "2027-02" }, "2026-12-11").count).toBe(
+			null,
 		);
 	});
 

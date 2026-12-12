@@ -56,6 +56,9 @@ export type PlanListItem = {
 	id: string;
 	title: string;
 	seriesTitle: string | null;
+	/** This week's topic and the series art (docs/07 § 62). */
+	topic: string | null;
+	seriesImageKey: string | null;
 	startsAt: Date;
 	updatedAt: Date;
 	serviceTypeId: string | null;
@@ -66,6 +69,8 @@ const planListSelect = {
 	id: true,
 	title: true,
 	seriesTitle: true,
+	topic: true,
+	series: { select: { imageKey: true } },
 	updatedAt: true,
 	serviceTypeId: true,
 	serviceType: { select: { name: true } },
@@ -76,6 +81,8 @@ type PlanListDb = {
 	id: string;
 	title: string;
 	seriesTitle: string | null;
+	topic: string | null;
+	series: { imageKey: string | null } | null;
 	updatedAt: Date;
 	serviceTypeId: string | null;
 	serviceType: { name: string } | null;
@@ -86,6 +93,8 @@ const toListItem = (p: PlanListDb): PlanListItem => ({
 	id: p.id,
 	title: p.title,
 	seriesTitle: p.seriesTitle,
+	topic: p.topic,
+	seriesImageKey: p.series?.imageKey ?? null,
 	startsAt: p.event.startsAt,
 	updatedAt: p.updatedAt,
 	serviceTypeId: p.serviceTypeId,

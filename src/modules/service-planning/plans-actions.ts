@@ -37,6 +37,7 @@ import {
 	updateServiceTypeSchema,
 	updateTemplateItemSchema,
 } from "./plans-schema";
+import { _setPlanSeries } from "./series-actions";
 
 /** "5:00" → seconds, or a friendly error on the length field. */
 function lengthOf(raw: string | null | undefined): number | null {
@@ -669,6 +670,12 @@ export async function newPlanFormAction(formData: FormData) {
 			title: opt(formData, "title"),
 			templateId: opt(formData, "templateId"),
 		});
+		// Series from the library + this week's topic (docs/07 § 62).
+		const seriesId = opt(formData, "seriesId");
+		const topic = opt(formData, "topic");
+		if (seriesId || topic) {
+			await _setPlanSeries(user, { planId, seriesId, topic });
+		}
 		return `/services/${planId}`;
 	});
 }

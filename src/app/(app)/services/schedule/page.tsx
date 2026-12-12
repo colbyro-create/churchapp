@@ -192,7 +192,11 @@ function SeriesCell({
 	const face = (
 		<span className="flex flex-col gap-1">
 			{plan.seriesTitle || art ? (
-				<SeriesArt url={art} title={plan.seriesTitle} className="w-full" />
+				<SeriesArt
+					url={art}
+					title={plan.seriesTitle}
+					className="w-full max-w-40"
+				/>
 			) : null}
 			<span className="block truncate font-medium text-xs">
 				{plan.seriesTitle ?? (choices ? "Add series" : "—")}

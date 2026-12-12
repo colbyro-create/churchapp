@@ -10,7 +10,7 @@ export function SeriesArt({
 }) {
 	return (
 		<span
-			className={`block aspect-video overflow-hidden rounded-xl bg-hc-deep text-white ${className}`}
+			className={`block aspect-video overflow-hidden rounded-xl bg-hc-deep text-white ring-1 ring-border ${className}`}
 		>
 			{url ? (
 				// biome-ignore lint/performance/noImgElement: signed, short-lived link.

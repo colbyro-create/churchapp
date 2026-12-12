@@ -325,6 +325,37 @@ describe("reports", () => {
 		]);
 		expect(one.report.rows[0].values["att-sanctuary"]).toBe(80);
 		expect(one.report.grandTotal).toBe(194);
+		expect(one.groupChoices.map((g) => g.id)).toContain("att-kids");
+		// Only kids + nursery: totals shrink, other groups drop out.
+		const kids = await attendanceData(
+			admin,
+			parseReportParams(
+				{
+					range: "custom",
+					from: "2026-11-01",
+					to: "2026-11-14",
+					events: SUNDAY,
+					groups: "att-kids,att-nursery",
+				},
+				"2026-12-12",
+			),
+		);
+		expect(kids.series.map((s) => s.label)).toEqual(["Kids", "Nursery"]);
+		expect(kids.report.grandTotal).toBe(19);
+		// Every group cleared: nothing counted.
+		const none = await attendanceData(
+			admin,
+			parseReportParams(
+				{
+					range: "custom",
+					from: "2026-11-01",
+					to: "2026-11-14",
+					groups: "none",
+				},
+				"2026-12-12",
+			),
+		);
+		expect(none.report.grandTotal).toBe(0);
 	});
 });
 

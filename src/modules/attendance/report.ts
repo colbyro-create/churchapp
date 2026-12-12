@@ -2,7 +2,17 @@
 // Dates are church-time day keys ("YYYY-MM-DD"); weeks start on Sunday.
 
 export type Grouping = "day" | "week" | "month" | "year";
-export type RangePreset = "8w" | "6m" | "1y" | "2y" | "ytd" | "all" | "custom";
+export type RangePreset =
+	| "7d"
+	| "30d"
+	| "8w"
+	| "month"
+	| "6m"
+	| "ytd"
+	| "1y"
+	| "2y"
+	| "all"
+	| "custom";
 /** Color the chart by each headcount group, or by age (adults, kids…). */
 export type SeriesMode = "group" | "age";
 export type ValueMode = "total" | "weekly";
@@ -15,12 +25,15 @@ export const GROUPINGS: { value: Grouping; label: string }[] = [
 ];
 
 export const PRESETS: { value: RangePreset; label: string }[] = [
+	{ value: "7d", label: "Last 7 days" },
+	{ value: "30d", label: "Last 30 days" },
 	{ value: "8w", label: "Last 8 weeks" },
+	{ value: "month", label: "This month" },
 	{ value: "6m", label: "Last 6 months" },
-	{ value: "1y", label: "Last year" },
-	{ value: "2y", label: "Last 2 years" },
 	{ value: "ytd", label: "This year" },
-	{ value: "all", label: "Everything" },
+	{ value: "1y", label: "Last 12 months" },
+	{ value: "2y", label: "Last 2 years" },
+	{ value: "all", label: "All time" },
 	{ value: "custom", label: "Custom dates" },
 ];
 
@@ -104,9 +117,12 @@ export type ReportParams = {
 	events: string[];
 	mode: SeriesMode;
 	value: ValueMode;
+	/** Headcount group ids to count; null = every group. */
+	groups: string[] | null;
 };
 
 type RawParams = {
+	groups?: string;
 	range?: string;
 	from?: string;
 	to?: string;
@@ -126,6 +142,12 @@ export function presetRange(
 	earliest?: string | null,
 ): { from: string; to: string } {
 	switch (preset) {
+		case "7d":
+			return { from: addDays(today, -6), to: today };
+		case "30d":
+			return { from: addDays(today, -29), to: today };
+		case "month":
+			return { from: `${today.slice(0, 7)}-01`, to: today };
 		case "8w":
 			return { from: addDays(weekStart(today), -7 * 7), to: today };
 		case "6m":
@@ -166,7 +188,8 @@ export function parseReportParams(
 		({ from, to } = presetRange(preset, today, earliest));
 	}
 	const span = daysBetween(from, to);
-	const defaultGroup: Grouping = span > 400 ? "month" : "week";
+	const defaultGroup: Grouping =
+		span > 400 ? "month" : span <= 31 ? "day" : "week";
 	const group = GROUP_SET.has(raw.group as Grouping)
 		? (raw.group as Grouping)
 		: defaultGroup;
@@ -182,7 +205,16 @@ export function parseReportParams(
 		(group === "month" || group === "year") && raw.value !== "total"
 			? "weekly"
 			: "total";
-	return { preset, from, to, group, events, mode, value };
+	// "none" = every group cleared; missing = every group.
+	const groups =
+		raw.groups === undefined || raw.groups === ""
+			? null
+			: raw.groups
+					.split(",")
+					.map((s) => s.trim())
+					.filter((s) => /^[\w-]{1,40}$/.test(s) && s !== "none")
+					.slice(0, 60);
+	return { preset, from, to, group, events, mode, value, groups };
 }
 
 export function daysBetween(from: string, to: string): number {

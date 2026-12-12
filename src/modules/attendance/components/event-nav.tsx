@@ -1,9 +1,9 @@
 "use client";
+// Tabs across the top of one check-in event (docs/07 § 72): kept to the
+// three things people do there.
 import { CalendarDays, MonitorSmartphone, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const SOON = ["Label designs", "Allergy notes", "Parent pre-check"];
 
 export function EventNav({
 	id,
@@ -16,12 +16,13 @@ export function EventNav({
 }) {
 	const path = usePathname();
 	const base = `/checkins/${id}`;
+	const onSettings = path.startsWith(`${base}/settings`);
 	const items = [
 		{
 			href: base,
-			label: "Dates & counts",
+			label: "Dates",
 			icon: CalendarDays,
-			on: !path.startsWith(`${base}/settings`),
+			on: !onSettings,
 		},
 		...(canManage
 			? [
@@ -29,52 +30,40 @@ export function EventNav({
 						href: `${base}/settings`,
 						label: "Settings",
 						icon: Settings,
-						on: path.startsWith(`${base}/settings`),
+						on: onSettings,
+					},
+				]
+			: []),
+		...(canRun
+			? [
+					{
+						href: `/station/${id}`,
+						label: "Kids station",
+						icon: MonitorSmartphone,
+						on: false,
 					},
 				]
 			: []),
 	];
 	return (
-		<nav aria-label="Event" className="flex gap-1 overflow-x-auto md:flex-col">
+		<nav
+			aria-label="Event"
+			className="flex w-full gap-1 overflow-x-auto border-b"
+		>
 			{items.map((i) => (
 				<Link
 					key={i.href}
 					href={i.href}
 					aria-current={i.on ? "page" : undefined}
-					className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm ${i.on ? "bg-hc-teal/15 font-semibold" : "hover:bg-muted"}`}
+					className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm ${
+						i.on
+							? "border-hc-teal font-semibold text-foreground"
+							: "border-transparent text-muted-foreground hover:text-foreground"
+					}`}
 				>
 					<i.icon className="size-4" aria-hidden="true" />
 					{i.label}
 				</Link>
-			))}
-			<p className="mt-3 hidden px-3 font-semibold text-muted-foreground text-xs uppercase tracking-wide md:block">
-				Kids check-in
-			</p>
-			{canRun ? (
-				<Link
-					href={`/station/${id}`}
-					className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-muted"
-				>
-					<MonitorSmartphone className="size-4" aria-hidden="true" />
-					Check-in station
-				</Link>
-			) : null}
-			{canManage ? (
-				<Link
-					href={`${base}/settings#rooms`}
-					className="hidden shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-muted md:flex"
-				>
-					Rooms
-				</Link>
-			) : null}
-			{SOON.map((s) => (
-				<span
-					key={s}
-					className="hidden items-center justify-between px-3 py-1.5 text-muted-foreground text-sm md:flex"
-				>
-					{s}
-					<span className="rounded-full bg-muted px-1.5 text-[10px]">Soon</span>
-				</span>
 			))}
 		</nav>
 	);

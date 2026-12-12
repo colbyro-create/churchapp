@@ -1496,3 +1496,20 @@ Event page: left menu **Dates & counts** / **Settings** (kids check-in pieces sh
 - **Attendance page** (`/attendance`): date pills + "Bars by" Day/Week/Month/Year on top, then the **stacked bar chart** (taller, totals over the bars when ≤ 16 bars). Tap a bar → panel with that period's total and a colored bar per group with its number. Then the tiles; events + your own dates in "Choose events or your own dates"; the table is folded into "See every number as a table" (CSV downloads inside).
 
 **Code:** migration `20270207000000_plan_checkins_on`; `attendance/queries.ts` (`eventSessions` filter, `canCountAnyDate`, `checkinEventsForType`, `planCheckins`, `myHeadcountEvents` plan/calendar events only), `core.ts` (`ensureSession` refuses off plans, `_saveHeadcounts` date rule), `checkin.ts` (`todaySession().closed`, `_checkIn` date-key rule); `service-planning/plans-actions.ts` (`_setPlanCheckins`, `setPlanCheckinsFormAction`, `_newPlan` `checkinsOn`); `attendance-chart.tsx`; pages `/attendance`, `/services/new`, `/services/[id]`, `/my/serving/headcounts`, `/station/[eventId]`. Tests in `attendance.integration.test.ts` and `checkin.integration.test.ts`.
+
+## 72. Attendance filters + simpler Check-ins (Dec 12, 2026)
+
+Asked for: the attendance page laid out like Planning Center's (a date drop-down instead of a row of pills, filters on the left), and a much simpler Check-ins page.
+
+- **Attendance** (`/attendance`):
+  - **Date drop-down** (`components/range-select.tsx`): Last 7 days, Last 30 days, Last 8 weeks, This month, Last 6 months (default), This year, Last 12 months, Last 2 years, All time, Custom dates (from/to boxes appear). Ranges of a month or less group by day.
+  - **Day / Week / Month / Year** switch next to it.
+  - **Filters on the left** (iPad and wider; folded "Filters" button above the chart on a phone):
+    - *Events*: tick one or more to chart them; none ticked = every event; "Include archived events".
+    - *Headcounts*: one tick per group (Sanctuary, Kids, Preschool, Nursery, Youth…) with Select all / Clear all — e.g. just kids. Address bar `groups=a,b` (`none` = cleared). The CSV download follows the same filters.
+    - *Colors* (one event): a color per group, or adults / youth / kids.
+  - Chart card shows "Average attendance: N a week"; tiles and the folded table below.
+  - `report.ts`: new presets `7d`, `30d`, `month`; `ReportParams.groups`. `queries.ts` `attendanceData`: `groupChoices` + group filter.
+- **Check-ins** (`/checkins`): three big tiles — **Check kids in** (station; only with `checkin.run`), **Enter headcounts**, **See attendance** — then "What we count": one card per event (name + last count), **Open**, and a ⚙ for settings (managers). The "Coming next" box is gone.
+- **One event** (`/checkins/[id]`): tabs across the top — **Dates**, **Settings** (managers), **Kids station** (`checkin.run`); the stale "Soon" items are gone. Dates not counted yet show an **Enter count** button. "Add a date by hand" is folded at the bottom and only for people who can count any date (staff).
+- No new permissions, no schema change.

@@ -54,28 +54,54 @@ export type TeamListRow = {
 	name: string;
 	isActive: boolean;
 	positions: { id: string; name: string; volunteerCount: number }[];
+	/** Team leaders (adults, not deleted). */
+	leaderCount: number;
+	/** Different people on any active position (that the viewer may see). */
+	memberCount: number;
+	/** Latest service anyone on this team was scheduled for, or null. */
+	lastScheduledAt: Date | null;
+	createdAt: Date;
 };
 
 export async function listTeams(user: Viewer): Promise<TeamListRow[]> {
 	requireTeamsAccess(user);
 	const visible = pickableWhere(user);
-	const teams = await db.ministry.findMany({
-		orderBy: { name: "asc" },
-		select: {
-			id: true,
-			name: true,
-			isActive: true,
-			teamPositions: {
-				where: { isActive: true },
-				orderBy: { name: "asc" },
-				select: {
-					id: true,
-					name: true,
-					_count: { select: { volunteers: { where: { person: visible } } } },
+	const [teams, last] = await Promise.all([
+		db.ministry.findMany({
+			orderBy: { name: "asc" },
+			select: {
+				id: true,
+				name: true,
+				isActive: true,
+				createdAt: true,
+				_count: {
+					select: { leaders: { where: { person: { deletedAt: null } } } },
+				},
+				teamPositions: {
+					where: { isActive: true },
+					orderBy: { name: "asc" },
+					select: {
+						id: true,
+						name: true,
+						volunteers: {
+							where: { person: visible },
+							select: { personId: true },
+						},
+					},
 				},
 			},
-		},
-	});
+		}),
+		db.$queryRaw<{ ministry_id: string; last: Date }[]>`
+			SELECT tp.default_ministry_id AS ministry_id, MAX(e.starts_at) AS last
+			FROM service_plan_assignments a
+			JOIN team_positions tp ON tp.id = a.team_position_id
+			JOIN service_plans sp ON sp.id = a.plan_id
+			JOIN events e ON e.id = sp.event_id
+			WHERE sp.deleted_at IS NULL AND e.deleted_at IS NULL
+				AND tp.default_ministry_id IS NOT NULL
+			GROUP BY tp.default_ministry_id`,
+	]);
+	const lastBy = new Map(last.map((r) => [r.ministry_id, r.last]));
 	return teams.map((t) => ({
 		id: t.id,
 		name: t.name,
@@ -83,8 +109,14 @@ export async function listTeams(user: Viewer): Promise<TeamListRow[]> {
 		positions: t.teamPositions.map((p) => ({
 			id: p.id,
 			name: p.name,
-			volunteerCount: p._count.volunteers,
+			volunteerCount: p.volunteers.length,
 		})),
+		leaderCount: t._count.leaders,
+		memberCount: new Set(
+			t.teamPositions.flatMap((p) => p.volunteers.map((v) => v.personId)),
+		).size,
+		lastScheduledAt: lastBy.get(t.id) ?? null,
+		createdAt: t.createdAt,
 	}));
 }
 
@@ -102,19 +134,60 @@ export type TeamDetail = {
 	gapAlertDays: number | null;
 	viewerAccess: ViewerAccess;
 	/** Team leaders (adults), and adults who could be added (team.manage). */
-	leaders: { id: string; name: string }[];
+	leaders: TeamPerson[];
 	leaderChoices: { id: string; name: string }[];
 	positions: {
 		id: string;
 		name: string;
 		isActive: boolean;
-		volunteers: { id: string; name: string }[];
+		volunteers: TeamPerson[];
 	}[];
 	/** Everyone the viewer may add (for the "Add someone" pickers). */
 	people: { id: string; name: string }[];
 	/** Everyone on the team once, with how often they want to serve. */
-	members: { id: string; name: string; maxPerMonth: number | null }[];
+	members: (TeamPerson & {
+		maxPerMonth: number | null;
+		/** Active positions they're on, by name. */
+		positions: { id: string; name: string }[];
+	})[];
+	/** Service types that use this team (none ticked on a type = every team). */
+	serviceTypes: { id: string; name: string }[];
 };
+
+/** One person in the team tables: shown name, first/last for sorting, photo. */
+export type TeamPerson = {
+	id: string;
+	name: string;
+	firstName: string;
+	lastName: string;
+	photoKey: string | null;
+};
+
+const teamPersonSelect = {
+	id: true,
+	firstName: true,
+	nickname: true,
+	lastName: true,
+	photoR2Key: true,
+} as const;
+
+const teamPerson = (p: {
+	id: string;
+	firstName: string;
+	nickname: string | null;
+	lastName: string;
+	photoR2Key: string | null;
+}): TeamPerson => ({
+	id: p.id,
+	name: nameOf(p),
+	firstName: p.nickname || p.firstName,
+	lastName: p.lastName,
+	photoKey: p.photoR2Key,
+});
+
+const byFirstName = (a: TeamPerson, b: TeamPerson) =>
+	a.firstName.localeCompare(b.firstName) ||
+	a.lastName.localeCompare(b.lastName);
 
 export async function getTeam(
 	user: Viewer,
@@ -122,7 +195,7 @@ export async function getTeam(
 ): Promise<TeamDetail | null> {
 	requireTeamsAccess(user);
 	const visible = pickableWhere(user);
-	const [team, people, leaderChoices] = await Promise.all([
+	const [team, people, leaderChoices, types] = await Promise.all([
 		db.ministry.findUnique({
 			where: { id },
 			select: {
@@ -139,16 +212,7 @@ export async function getTeam(
 				viewerAccess: true,
 				leaders: {
 					where: { person: { deletedAt: null } },
-					select: {
-						person: {
-							select: {
-								id: true,
-								firstName: true,
-								nickname: true,
-								lastName: true,
-							},
-						},
-					},
+					select: { person: { select: teamPersonSelect } },
 				},
 				teamPositions: {
 					orderBy: [{ isActive: "desc" }, { name: "asc" }],
@@ -161,10 +225,7 @@ export async function getTeam(
 							select: {
 								person: {
 									select: {
-										id: true,
-										firstName: true,
-										nickname: true,
-										lastName: true,
+										...teamPersonSelect,
 										servingPreference: { select: { maxPerMonth: true } },
 									},
 								},
@@ -190,11 +251,19 @@ export async function getTeam(
 					select: { id: true, firstName: true, nickname: true, lastName: true },
 				})
 			: Promise.resolve([]),
+		db.serviceType.findMany({
+			where: {
+				isActive: true,
+				OR: [{ teams: { none: {} } }, { teams: { some: { ministryId: id } } }],
+			},
+			orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+			select: { id: true, name: true },
+		}),
 	]);
 	if (!team) return null;
 	const leaders = team.leaders
-		.map((l) => ({ id: l.person.id, name: nameOf(l.person) }))
-		.sort((a, b) => a.name.localeCompare(b.name));
+		.map((l) => teamPerson(l.person))
+		.sort(byFirstName);
 	const leading = new Set(leaders.map((l) => l.id));
 	return {
 		id: team.id,
@@ -217,26 +286,44 @@ export async function getTeam(
 			name: p.name,
 			isActive: p.isActive,
 			volunteers: p.volunteers
-				.map((v) => ({ id: v.person.id, name: nameOf(v.person) }))
-				.sort((a, b) => a.name.localeCompare(b.name)),
+				.map((v) => teamPerson(v.person))
+				.sort(byFirstName),
 		})),
 		people: people.map((p) => ({ id: p.id, name: nameOf(p) })),
-		members: [
-			...new Map(
-				team.teamPositions
-					.filter((p) => p.isActive)
-					.flatMap((p) => p.volunteers)
-					.map((v) => [
-						v.person.id,
-						{
-							id: v.person.id,
-							name: nameOf(v.person),
-							maxPerMonth: v.person.servingPreference?.maxPerMonth ?? null,
-						},
-					]),
-			).values(),
-		].sort((a, b) => a.name.localeCompare(b.name)),
+		members: teamMembers(team.teamPositions),
+		serviceTypes: types,
 	};
+}
+
+/** Everyone on an active position once, with their positions (by name). */
+function teamMembers(
+	positions: {
+		id: string;
+		name: string;
+		isActive: boolean;
+		volunteers: {
+			person: Parameters<typeof teamPerson>[0] & {
+				servingPreference: { maxPerMonth: number | null } | null;
+			};
+		}[];
+	}[],
+): TeamDetail["members"] {
+	const byId = new Map<string, TeamDetail["members"][number]>();
+	for (const pos of positions.filter((p) => p.isActive)) {
+		for (const { person } of pos.volunteers) {
+			const row = byId.get(person.id) ?? {
+				...teamPerson(person),
+				maxPerMonth: person.servingPreference?.maxPerMonth ?? null,
+				positions: [],
+			};
+			row.positions.push({ id: pos.id, name: pos.name });
+			byId.set(person.id, row);
+		}
+	}
+	for (const row of byId.values()) {
+		row.positions.sort((a, b) => a.name.localeCompare(b.name));
+	}
+	return [...byId.values()].sort(byFirstName);
 }
 
 // ─── Scheduling board (one service) ────────────────────────────────────────

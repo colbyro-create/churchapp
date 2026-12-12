@@ -150,9 +150,9 @@ export function checkPicks(
 	return ok;
 }
 
-/** "Up to 2 times a month" / "No limit". */
+/** "Up to 2 times a month" / "As often as needed". */
 export function frequencyLabel(max: number | null): string {
-	if (max == null) return "No limit";
+	if (max == null) return "As often as needed";
 	return max === 1 ? "Once a month" : `Up to ${max} times a month`;
 }
 

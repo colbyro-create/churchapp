@@ -133,7 +133,7 @@ describe("checkPicks", () => {
 
 describe("frequency", () => {
 	it("labels", () => {
-		expect(frequencyLabel(null)).toBe("No limit");
+		expect(frequencyLabel(null)).toBe("As often as needed");
 		expect(frequencyLabel(1)).toBe("Once a month");
 		expect(frequencyLabel(3)).toBe("Up to 3 times a month");
 	});

@@ -633,8 +633,23 @@ export async function setTeamActiveFormAction(formData: FormData) {
 
 export async function addPositionFormAction(formData: FormData) {
 	const teamId = str(formData, "teamId");
-	return run(formData, `/services/teams/${teamId}`, (u) =>
-		_addPosition(u, { teamId, name: str(formData, "name") }),
+	const user = await getCurrentUser();
+	let id: string | null = null;
+	let msg: string | null = null;
+	try {
+		id = (await _addPosition(user, { teamId, name: str(formData, "name") })).id;
+	} catch (err) {
+		const e = toActionError(err);
+		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+		msg = e.error.issues?.[0]?.message ?? e.error.message;
+	}
+	revalidatePath("/services", "layout");
+	revalidatePath("/my/serving", "layout");
+	// Open the new position so people can be added straight away.
+	if (id) redirect(`/services/teams/${teamId}?view=${id}`);
+	const to = back(formData, `/services/teams/${teamId}`);
+	redirect(
+		`${to}${to.includes("?") ? "&" : "?"}msg=${encodeURIComponent(msg ?? "")}`,
 	);
 }
 

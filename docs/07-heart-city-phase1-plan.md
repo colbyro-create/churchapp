@@ -1389,3 +1389,17 @@ Each person on a workflow has a **card**: which step they're on, who has it, whe
 - `components/` (`due-badge`, `step-inputs`).
 
 Tests: `__tests__/rules.test.ts`, `__tests__/workflows.integration.test.ts`.
+
+## 66. Serve teams layout: team table and a position menu (Dec 12, 2026)
+
+The pastor asked for the serve team screens to follow the Planning Center layout (our own name, colors and icons). No new tables, permissions or settings.
+
+**Manage teams (`/services/teams`)**: "Heart City Church" over the title, **Actions** (Requests to join, Schedule matrix, Plans) and **Add team** (a small pop-up form) top right. One wide table: **Name, Leaders, Members, Positions, Last scheduled, Created**; tap a row to open the team. Members = different people on any active position (children only for people with `people.read_minors`). Last scheduled = the latest service anyone on the team was put on (one grouped query over assignments → positions → plans → events). On a phone the table becomes rows. Archived teams stay below with Restore.
+
+**One team (`/services/teams/[id]`)**: team name, the service types that use it as chips (a type with no teams ticked uses every team), Actions. Tabs **Members** (default) and **Settings**.
+- Members: a left menu — **All team members** (count), **Team leaders** (count), **Positions** each with its count, **Add position** (opens the new position), and archived positions with Restore. The right side shows a people table for what's picked (`?view=leaders` or `?view=<positionId>`; anything else = everyone): round picture or initials, **First name ▲ / Last name** (tap to sort, `?sort=last`), **Positions** (links, `|` between), **Preferences** (how often they serve; tap to change — "As often as needed" replaces "No limit").
+- A position shows "Add someone to …", an × per person, and a ⚙ menu to rename or archive it. Team leaders shows "Add a leader…" and × to remove.
+- Settings: scheduling defaults, "When someone can't serve", rename / archive — the same forms as § 63. Old `?tab=leaders` links open Team leaders.
+- Photos only show for people allowed to read People (`people.read`); everyone else sees initials.
+
+Code: `listTeams` adds `leaderCount`, `memberCount`, `lastScheduledAt`, `createdAt`; `getTeam` adds `serviceTypes` and per-person `firstName`, `lastName`, `photoKey`, and each member's `positions`. Pure helpers in `src/modules/scheduling/team-format.ts` (dates in church time, initials, sort, which view is open) with `__tests__/team-format.test.ts`.

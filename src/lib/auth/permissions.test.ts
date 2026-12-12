@@ -110,6 +110,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.manage": true,
 		"checkin.run": true,
 		"checkin.precheck": "scoped",
+		"medical.read": true,
+		"medical.edit": true,
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -193,6 +195,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.manage": true,
 		"checkin.run": true,
 		"checkin.precheck": "scoped",
+		"medical.read": true,
+		"medical.edit": true,
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -276,6 +280,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.manage": false,
 		"checkin.run": false,
 		"checkin.precheck": "scoped",
+		"medical.read": "scoped",
+		"medical.edit": "scoped",
 		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -359,6 +365,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.manage": "scoped",
 		"checkin.run": "scoped",
 		"checkin.precheck": "scoped",
+		"medical.read": "scoped",
+		"medical.edit": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -442,6 +450,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.manage": false,
 		"checkin.run": "scoped",
 		"checkin.precheck": "scoped",
+		"medical.read": "scoped",
+		"medical.edit": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -525,6 +535,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"attendance.manage": false,
 		"checkin.run": false,
 		"checkin.precheck": "scoped",
+		"medical.read": "scoped",
+		"medical.edit": "scoped",
 		"team.lead": "scoped",
 		"serve.self": "scoped",
 		"prayer.submit": true,
@@ -1415,4 +1427,35 @@ describe("checkin.precheck (parents, members app)", () => {
 		const u = fixtureUser("member", { personId: null });
 		expect(can(u, "checkin.precheck", family)).toBe(false);
 	});
+});
+
+describe("medical.read / medical.edit (allergies, docs/07 § 73)", () => {
+	const family = { householdId: "h1", adultPersonIds: ["person-parent"] };
+	for (const perm of ["medical.read", "medical.edit"] as const) {
+		it(`${perm}: admin + staff any child`, () => {
+			expect(can(fixtureUser("admin"), perm, family)).toBe(true);
+			expect(can(fixtureUser("staff"), perm, family)).toBe(true);
+		});
+		for (const role of ["planner", "leader", "volunteer", "member"] as const) {
+			it(`${perm}: ${role} only for their own household`, () => {
+				expect(
+					can(fixtureUser(role, { personId: "person-parent" }), perm, family),
+				).toBe(true);
+				expect(
+					can(fixtureUser(role, { personId: "person-other" }), perm, family),
+				).toBe(false);
+				// Check-in grants don't open other families' notes.
+				expect(
+					can(
+						fixtureUser(role, {
+							personId: "person-other",
+							grants: { checkins: "manage" },
+						}),
+						perm,
+						family,
+					),
+				).toBe(false);
+			});
+		}
+	}
 });

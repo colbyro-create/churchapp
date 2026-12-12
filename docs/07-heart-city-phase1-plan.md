@@ -1496,3 +1496,31 @@ Event page: left menu **Dates & counts** / **Settings** (kids check-in pieces sh
 - **Attendance page** (`/attendance`): date pills + "Bars by" Day/Week/Month/Year on top, then the **stacked bar chart** (taller, totals over the bars when ≤ 16 bars). Tap a bar → panel with that period's total and a colored bar per group with its number. Then the tiles; events + your own dates in "Choose events or your own dates"; the table is folded into "See every number as a table" (CSV downloads inside).
 
 **Code:** migration `20270207000000_plan_checkins_on`; `attendance/queries.ts` (`eventSessions` filter, `canCountAnyDate`, `checkinEventsForType`, `planCheckins`, `myHeadcountEvents` plan/calendar events only), `core.ts` (`ensureSession` refuses off plans, `_saveHeadcounts` date rule), `checkin.ts` (`todaySession().closed`, `_checkIn` date-key rule); `service-planning/plans-actions.ts` (`_setPlanCheckins`, `setPlanCheckinsFormAction`, `_newPlan` `checkinsOn`); `attendance-chart.tsx`; pages `/attendance`, `/services/new`, `/services/[id]`, `/my/serving/headcounts`, `/station/[eventId]`. Tests in `attendance.integration.test.ts` and `checkin.integration.test.ts`.
+
+## 72. Attendance filters + simpler Check-ins (Dec 12, 2026)
+
+Asked for: the attendance page laid out like Planning Center's (a date drop-down instead of a row of pills, filters on the left), and a much simpler Check-ins page.
+
+- **Attendance** (`/attendance`):
+  - **Date drop-down** (`components/range-select.tsx`): Last 7 days, Last 30 days, Last 8 weeks, This month, Last 6 months (default), This year, Last 12 months, Last 2 years, All time, Custom dates (from/to boxes appear). Ranges of a month or less group by day.
+  - **Day / Week / Month / Year** switch next to it.
+  - **Filters on the left** (iPad and wider; folded "Filters" button above the chart on a phone):
+    - *Events*: tick one or more to chart them; none ticked = every event; "Include archived events".
+    - *Headcounts*: one tick per group (Sanctuary, Kids, Preschool, Nursery, Youth…) with Select all / Clear all — e.g. just kids. Address bar `groups=a,b` (`none` = cleared). The CSV download follows the same filters.
+    - *Colors* (one event): a color per group, or adults / youth / kids.
+  - Chart card shows "Average attendance: N a week"; tiles and the folded table below.
+  - `report.ts`: new presets `7d`, `30d`, `month`; `ReportParams.groups`. `queries.ts` `attendanceData`: `groupChoices` + group filter.
+- **Check-ins** (`/checkins`): big tiles — **Check kids in** (station; only with `checkin.run`), **Enter headcounts** (and, from § 73, Stations, Labels, People) — then "What we count": one card per event (name + last count), **Open**, and a ⚙ for settings (managers). The "Coming next" box is gone.
+- **One event** (`/checkins/[id]`): tabs across the top — **Dates**, **Settings** (managers), **Kids station** (`checkin.run`); the stale "Soon" items are gone. Dates not counted yet show an **Enter count** button. "Add a date by hand" is folded at the bottom and only for people who can count any date (staff).
+- No new permissions, no schema change.
+
+## 73. Check-ins: Stations, Labels, People + allergy notes (Dec 12, 2026)
+
+Asked for: Check-ins tiles for **Stations** (set up the iPads and the label printer), **Labels** (what tags say, like allergies) and **People** (who was checked in and how often), instead of "See attendance" (that's the Attendance tab). Answers: probably a Brother QL printer; allergies seen by staff, the family and the volunteer checking the child in; typed by parents + staff.
+
+- **Check-ins home** tiles: Check kids in · Enter headcounts · Stations · Labels · People (each only for people who can use it).
+- **Stations** (`/checkins/stations`, `/checkins/stations/[id]`): `checkin_stations` (name, event it opens to or "choose each time", printing AirPrint/off, label size, last used). **Launch** marks it used, remembers this iPad (`hc-station` cookie) and opens the station; the tags page prints at that station's size (`@page` from `label-rules.ts`). Sizes: Brother QL 62 × 100 mm (DK-1202, default), Brother QL 29 × 90 mm (DK-1201), regular paper. A setup guide for the Brother printer is on the page. Managers (`attendance.manage`) add/change/remove; `checkin.run` sees + launches.
+- **Labels** (`/checkins/labels`): `checkin_labels` (one row per kind, `child` / `parent`; no row = everything on): last/family name, room, event, date, allergies (child), a short message; live preview at each size. Shared `components/tag.tsx` (ChildTag / ParentTag) prints the real tags too. `attendance.manage`.
+- **People** (`/checkins/people`): `people-report.ts` `checkinPeople` — everyone checked in (not pending) in the last 30 days / 3 / 6 / 12 months, per event, with a name search: times "x of y services", rooms, last here, **New** (first check-in ever is in the range). Admins + staff only (`attendance.view` + `people.read_minors`).
+- **Allergies & medical notes**: `person_medical` (one row per person; `src/modules/medical/`). New perms `medical.read` / `medical.edit`: admin + staff anyone; everyone else only people in a household where they're a grown-up (18+, head/spouse/adult), or themselves with no household. Check-in grants never give these. The station gets notes only for the children of the family on screen (`medicalForCheckin`) — warning on the check-in screen and on the child's tag (when the label has allergies on). Edited on the leader profile ("Allergies & medical" card) and by parents in the members app (My family → Allergies & medical, `/my/family/[id]/medical`). Audit: `medical.updated` on every change (no note text), `medical.viewed` when staff open someone else's family (≤ once per person per 30 min). Merge keeps both records' notes.
+- Migration `20270208000000_checkin_stations_labels_medical` (RLS on all three); `person_medical` is in `merge.ts`.

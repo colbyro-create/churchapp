@@ -1,5 +1,5 @@
-// One check-in event (docs/07 § 68): header + left menu like Planning
-// Center's (Dates, Settings; kids check-in pieces marked "Soon").
+// One check-in event (docs/07 §§ 68, 72): name, a link to its attendance,
+// and three tabs (Dates, Settings, Kids station).
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -23,46 +23,44 @@ export default async function CheckinEventLayout({
 	if (!e) notFound();
 	return (
 		<div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<CheckinsTabs active="checkins" />
+			<CheckinsTabs active="checkins" />
+			<header className="flex flex-wrap items-end justify-between gap-3">
+				<div className="min-w-0">
+					<Link
+						href="/checkins"
+						className="text-muted-foreground text-sm hover:underline"
+					>
+						← Check-ins
+					</Link>
+					<h1 className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">
+						{e.name}
+						{e.archived ? (
+							<span className="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle font-normal font-sans text-muted-foreground text-xs">
+								Archived
+							</span>
+						) : null}
+					</h1>
+					<p className="text-muted-foreground text-sm">
+						{e.serviceTypeName
+							? `Every ${e.serviceTypeName} plan in Services`
+							: e.calendarEventName
+								? `Calendar: ${e.calendarEventName}`
+								: "Dates added when counted"}
+					</p>
+				</div>
 				<Link
 					href={`/attendance?events=${e.id}`}
 					className="text-hc-accent text-sm hover:underline"
 				>
-					See {e.name} attendance →
+					See attendance →
 				</Link>
-			</div>
-			<header>
-				<Link
-					href="/checkins"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← Check-ins
-				</Link>
-				<h1 className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">
-					{e.name}
-					{e.archived ? (
-						<span className="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle font-normal font-sans text-muted-foreground text-xs">
-							Archived
-						</span>
-					) : null}
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					{e.serviceTypeName
-						? `Every ${e.serviceTypeName} plan in Services`
-						: e.calendarEventName
-							? `Calendar: ${e.calendarEventName}`
-							: "Dates added when counted"}
-				</p>
 			</header>
-			<div className="grid gap-4 md:grid-cols-[12rem_minmax(0,1fr)]">
-				<EventNav
-					id={e.id}
-					canManage={can(user, "attendance.manage")}
-					canRun={can(user, "checkin.run")}
-				/>
-				<div className="min-w-0">{children}</div>
-			</div>
+			<EventNav
+				id={e.id}
+				canManage={can(user, "attendance.manage")}
+				canRun={can(user, "checkin.run")}
+			/>
+			<div className="min-w-0">{children}</div>
 		</div>
 	);
 }

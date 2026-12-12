@@ -629,6 +629,13 @@ export type AttendanceData = {
 	events: ReportEventChoice[];
 	series: Series[];
 	report: ReturnType<typeof buildReport>;
+	/** Headcount groups of the events in view, for the Groups filter. */
+	groupChoices: {
+		id: string;
+		name: string;
+		color: number;
+		eventName: string;
+	}[];
 	/** Every counted session in range (for the "every session" download). */
 	sessionRows: {
 		day: string;
@@ -715,6 +722,23 @@ export async function attendanceData(
 	const catById = new Map(
 		allEvents.flatMap((e) => e.categories).map((c) => [c.id, c]),
 	);
+	// Groups filter (null = every group).
+	const keep = (categoryId: string) =>
+		p.groups === null || p.groups.includes(categoryId);
+	for (const s of sessions)
+		s.headcounts = s.headcounts.filter((h) => keep(h.categoryId));
+	const groupChoices = allEvents
+		.filter((e) => eventIds.includes(e.id))
+		.flatMap((e) =>
+			e.categories
+				.filter((c) => c.isActive)
+				.map((c) => ({
+					id: c.id,
+					name: c.name,
+					color: c.color,
+					eventName: e.name,
+				})),
+		);
 	let series: Series[];
 	if (p.mode === "group") {
 		const ev = allEvents.find((e) => e.id === chosen[0]);
@@ -722,7 +746,7 @@ export async function attendanceData(
 			sessions.flatMap((s) => s.headcounts.map((h) => h.categoryId)),
 		);
 		series = (ev?.categories ?? [])
-			.filter((c) => c.isActive || used.has(c.id))
+			.filter((c) => (c.isActive || used.has(c.id)) && keep(c.id))
 			.map((c) => ({ key: c.id, label: c.name, color: c.color }));
 	} else {
 		const used = new Set(
@@ -739,6 +763,7 @@ export async function attendanceData(
 	for (const s of sessions) {
 		const day = dayKeyIn(s.startsAt, timezone);
 		if (day < p.from || day > p.to) continue;
+		if (!s.headcounts.length) continue; // only filtered-out groups
 		const counts: Record<string, number> = {};
 		const byGroup: Record<string, number> = {};
 		for (const h of s.headcounts) {
@@ -770,6 +795,7 @@ export async function attendanceData(
 		series,
 		report: buildReport(counted, series, p),
 		sessionRows,
+		groupChoices,
 	};
 }
 

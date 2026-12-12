@@ -8,6 +8,8 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { getMyFamily } from "@/modules/congregation/queries";
+import { MedicalLine } from "@/modules/medical/components/medical-form";
+import { getMedical, type MedicalNotes } from "@/modules/medical/queries";
 import { PersonAvatar } from "@/modules/people/components/person-avatar";
 import { displayName, initials } from "@/modules/people/display";
 
@@ -34,6 +36,16 @@ export default async function MyFamilyPage() {
 			</p>
 		);
 	}
+
+	// Allergies + medical notes (docs/07 § 73): grown-ups see and edit their
+	// household's.
+	const medical = new Map(
+		await Promise.all(
+			family.members.map(
+				async (m) => [m.id, await getMedical(user, m.id)] as const,
+			),
+		),
+	);
 
 	return (
 		<main className="flex flex-col gap-5">
@@ -99,6 +111,17 @@ export default async function MyFamilyPage() {
 								</Button>
 							) : null}
 						</div>
+						{medical.get(m.id) ? (
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<MedicalLine notes={medical.get(m.id) as MedicalNotes} />
+								<Link
+									href={`/my/family/${m.id}/medical`}
+									className="text-hc-accent text-sm hover:underline"
+								>
+									Allergies &amp; medical
+								</Link>
+							</div>
+						) : null}
 						{!m.isChild && (m.email || m.phone) ? (
 							<div className="flex flex-col gap-1 text-sm">
 								{m.email ? (

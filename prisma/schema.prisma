@@ -315,6 +315,7 @@ model Person {
   workflowCards          WorkflowCard[]
   prayerRequests         PrayerRequest[]
   checkins               Checkin[]
+  medical                PersonMedical?
 
   @@index([campusId])
   @@index([householdId])
@@ -2436,6 +2437,7 @@ model CheckinEvent {
   sessions      CheckinSession[]
   counterTeams  CheckinCounterTeam[]
   rooms         CheckinRoom[]
+  stations      CheckinStation[]
 
   @@index([archivedAt, sortOrder])
   @@index([serviceTypeId])
@@ -2581,4 +2583,62 @@ model Checkin {
   @@index([personId])
   @@index([roomId])
   @@map("checkins")
+}
+
+/// A kids check-in station (an iPad at a desk) and how it prints
+/// (docs/07 § 73). Printing is AirPrint from the iPad; labelStock sets the
+/// tag size (Brother QL rolls, or regular paper).
+model CheckinStation {
+  id             String    @id @default(cuid())
+  name           String
+  /// Event it opens straight into; null = pick each time.
+  checkinEventId String?   @map("checkin_event_id")
+  /// "airprint" | "off"
+  printMode      String    @default("airprint") @map("print_mode")
+  /// "brother_62x100" | "brother_29x90" | "letter" (label-rules.ts)
+  labelStock     String    @default("brother_62x100") @map("label_stock")
+  lastUsedAt     DateTime? @map("last_used_at")
+  isActive       Boolean   @default(true) @map("is_active")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  checkinEvent CheckinEvent? @relation(fields: [checkinEventId], references: [id], onDelete: SetNull)
+
+  @@index([isActive, name])
+  @@map("checkin_stations")
+}
+
+/// What the printed tags show (docs/07 § 73). One row per kind ("child",
+/// "parent"); no row = the defaults in label-rules.ts.
+model CheckinLabel {
+  id            String   @id @default(cuid())
+  kind          String   @unique
+  showLastName  Boolean  @default(true) @map("show_last_name")
+  showRoom      Boolean  @default(true) @map("show_room")
+  showEvent     Boolean  @default(true) @map("show_event")
+  showDate      Boolean  @default(true) @map("show_date")
+  /// Child tags only: print allergies / medical notes.
+  showAllergies Boolean  @default(true) @map("show_allergies")
+  /// A short line, e.g. "Welcome to Heart City Kids!"
+  message       String?
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("checkin_labels")
+}
+
+/// Allergies + medical notes (docs/07 § 73). Extra protection: admins,
+/// staff and the person's own household grown-ups (medical.read/edit);
+/// check-in volunteers only see them for a child they're checking in, and
+/// on that child's tag. Every change and every staff view is audited.
+model PersonMedical {
+  personId        String   @id @map("person_id")
+  allergies       String?
+  medicalNotes    String?  @map("medical_notes")
+  updatedByUserId String?  @map("updated_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@map("person_medical")
 }

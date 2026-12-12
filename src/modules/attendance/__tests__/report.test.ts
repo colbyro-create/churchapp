@@ -71,6 +71,9 @@ describe("ranges", () => {
 		expect(presetRange("2y", TODAY).from).toBe("2024-12-12");
 		expect(presetRange("ytd", TODAY).from).toBe("2026-01-01");
 		expect(presetRange("8w", TODAY).from).toBe("2026-10-18");
+		expect(presetRange("7d", TODAY).from).toBe("2026-12-06");
+		expect(presetRange("30d", TODAY).from).toBe("2026-11-13");
+		expect(presetRange("month", TODAY).from).toBe("2026-12-01");
 		expect(presetRange("all", TODAY, "2023-03-05").from).toBe("2023-03-05");
 	});
 	it("month math keeps the end of the month", () => {
@@ -115,6 +118,16 @@ describe("ranges", () => {
 		expect(
 			parseReportParams({ group: "day", value: "weekly" }, TODAY).value,
 		).toBe("total");
+	});
+	it("short ranges count by day; groups filter is read safely", () => {
+		expect(parseReportParams({ range: "7d" }, TODAY).group).toBe("day");
+		expect(parseReportParams({ range: "month" }, TODAY).group).toBe("day");
+		expect(parseReportParams({}, TODAY).groups).toBeNull();
+		expect(parseReportParams({ groups: "none" }, TODAY).groups).toEqual([]);
+		expect(parseReportParams({ groups: "a,b" }, TODAY).groups).toEqual([
+			"a",
+			"b",
+		]);
 	});
 	it("caps very long custom ranges", () => {
 		const p = parseReportParams(

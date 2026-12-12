@@ -135,6 +135,7 @@ export async function _createService(
 				createdByUserId: user.id,
 				serviceTypeId: type?.id ?? null,
 				seriesTitle: parsed.seriesTitle || null,
+				checkinsOn: parsed.checkinsOn ?? true,
 			},
 			select: { id: true },
 		});

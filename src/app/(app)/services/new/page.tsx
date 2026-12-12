@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { checkinEventsForType } from "@/modules/attendance/queries";
 import { addDays, weekday } from "@/modules/calendar/grid";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import {
@@ -42,10 +43,11 @@ export default async function NewPlanPage({
 	}
 	const type = types.find((t) => t.id === sp.type) ?? types[0];
 	if (!type) redirect("/services");
-	const [templates, { timezone }, series] = await Promise.all([
+	const [templates, { timezone }, series, checkinEvents] = await Promise.all([
 		listTemplatesFor(user, type.id),
 		getChurchPlace(),
 		seriesChoices(user),
+		checkinEventsForType(user, type.id),
 	]);
 	const today = formatInCampusTz(
 		new Date(),
@@ -176,6 +178,25 @@ export default async function NewPlanPage({
 						className={fieldCls}
 					/>
 				</Field>
+				{checkinEvents.length ? (
+					<label className="flex items-start gap-3 rounded-xl border p-3">
+						<input type="hidden" name="checkinsShown" value="1" />
+						<input
+							type="checkbox"
+							name="checkinsOn"
+							defaultChecked
+							className="mt-1 size-4 accent-[var(--color-hc-teal)]"
+						/>
+						<span className="flex flex-col">
+							<span className="font-medium">Take check-ins & headcounts</span>
+							<span className="text-muted-foreground text-xs">
+								Kids check-in, parent pre-check and usher headcounts for{" "}
+								{checkinEvents.map((e) => e.name).join(", ")}. Untick for a
+								service you don't want counted.
+							</span>
+						</span>
+					</label>
+				) : null}
 				<Button type="submit" className="self-start">
 					Create plan
 				</Button>

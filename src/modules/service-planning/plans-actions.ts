@@ -10,6 +10,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
 import { NotFoundError, ValidationError } from "@/lib/auth/errors";
@@ -408,6 +409,8 @@ export async function _newPlan(
 		seriesTitle: string | null;
 		title: string | null;
 		templateId: string | null;
+		/** Check-ins & headcounts (docs/07 § 71). Default on. */
+		checkinsOn?: boolean;
 	},
 ) {
 	requirePermission(user, "serviceplan.create");
@@ -442,6 +445,32 @@ export async function _newPlan(
 		serviceTypeId: type.id,
 		seriesTitle: input.seriesTitle,
 		templateId: input.templateId,
+		checkinsOn: input.checkinsOn ?? true,
+	});
+}
+
+/** Turn check-ins & headcounts on or off for one plan (docs/07 § 71). */
+export async function _setPlanCheckins(user: AppUser, input: unknown) {
+	requirePermission(user, "serviceplan.update");
+	const v = z
+		.object({ planId: z.string().min(1).max(40), on: z.boolean() })
+		.parse(input);
+	const plan = await db.servicePlan.findFirst({
+		where: { id: v.planId, deletedAt: null },
+		select: { id: true },
+	});
+	if (!plan) throw new NotFoundError("ServicePlan", v.planId);
+	await db.$transaction(async (tx) => {
+		await tx.servicePlan.update({
+			where: { id: plan.id },
+			data: { checkinsOn: v.on },
+		});
+		// Turning off cancels parents' pre-checks that the desk hasn't confirmed.
+		if (!v.on) {
+			await tx.checkin.deleteMany({
+				where: { pending: true, session: { servicePlanId: plan.id } },
+			});
+		}
 	});
 }
 
@@ -669,6 +698,10 @@ export async function newPlanFormAction(formData: FormData) {
 			seriesTitle: opt(formData, "seriesTitle"),
 			title: opt(formData, "title"),
 			templateId: opt(formData, "templateId"),
+			// The form always sends checkinsShown with the box (docs/07 § 71).
+			checkinsOn: str(formData, "checkinsShown")
+				? formData.get("checkinsOn") === "on"
+				: true,
 		});
 		// Series from the library + this week's topic (docs/07 § 62).
 		const seriesId = opt(formData, "seriesId");
@@ -677,6 +710,17 @@ export async function newPlanFormAction(formData: FormData) {
 			await _setPlanSeries(user, { planId, seriesId, topic });
 		}
 		return `/services/${planId}`;
+	});
+}
+
+export async function setPlanCheckinsFormAction(formData: FormData) {
+	const planId = str(formData, "planId");
+	const on = str(formData, "on") === "1";
+	await run(formData, `/services/${planId}`, async (user) => {
+		await _setPlanCheckins(user, { planId, on });
+		revalidatePath("/checkins", "layout");
+		revalidatePath("/my/serving", "layout");
+		return `/services/${planId}?done=${encodeURIComponent(on ? "Check-ins on for this service." : "Check-ins off for this service.")}`;
 	});
 }
 

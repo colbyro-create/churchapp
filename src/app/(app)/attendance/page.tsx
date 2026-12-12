@@ -1,6 +1,7 @@
 // Attendance (docs/07 § 68): the numbers side of Check-ins. Pick a range
 // (last 8 weeks … 2 years, or your own dates), group by day / week / month
-// / year, pick events, and see a colored chart + table. Download CSV or print.
+// / year, pick events. The colored bar chart comes first — tap a bar for
+// that week's numbers; the full table is tucked below. CSV or print.
 
 import { ClipboardList, Printer } from "lucide-react";
 import type { Metadata } from "next";
@@ -152,12 +153,101 @@ export default async function AttendancePage({
 				</p>
 			</header>
 
-			<div className="grid gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
-				{/* Left: events + range (like Planning Center's left panel) */}
-				<aside className="flex flex-col gap-4 print:hidden">
-					<section className="rounded-2xl border bg-card p-3">
+			{/* Quick choices: dates, then how to group the bars. */}
+			<div className="flex flex-col gap-2 print:hidden">
+				<div className="flex flex-wrap gap-1.5">
+					{PRESETS.filter((x) => x.value !== "custom").map((x) => (
+						<Pill
+							key={x.value}
+							to={href(p, { range: x.value, group: null })}
+							on={p.preset === x.value}
+						>
+							{x.label}
+						</Pill>
+					))}
+				</div>
+				<div className="flex flex-wrap items-center gap-1.5">
+					<span className="mr-1 text-muted-foreground text-sm">Bars by</span>
+					{GROUPINGS.map((g) => (
+						<Pill
+							key={g.value}
+							to={href(p, { group: g.value })}
+							on={p.group === g.value}
+						>
+							{g.label}
+						</Pill>
+					))}
+					{p.group === "month" || p.group === "year" ? (
+						<span className="flex gap-1.5 sm:ml-2">
+							<Pill to={href(p, { value: null })} on={weekly}>
+								Weekly average
+							</Pill>
+							<Pill to={href(p, { value: "total" })} on={!weekly}>
+								Total
+							</Pill>
+						</span>
+					) : null}
+				</div>
+			</div>
+
+			{/* The chart comes first. Tap a bar to see that week's numbers. */}
+			<section className="rounded-2xl border bg-card p-4 sm:p-5">
+				<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+					<h2 className="font-bold font-heading text-lg">
+						{weekly ? "Average per week" : "Attendance"} by{" "}
+						{GROUPINGS.find((g) => g.value === p.group)?.label.toLowerCase()}
+					</h2>
+					{p.events.length === 1 ? (
+						<span className="flex gap-1.5 print:hidden">
+							<Pill to={href(p, { by: null })} on={p.mode === "group"}>
+								Each group
+							</Pill>
+							<Pill to={href(p, { by: "age" })} on={p.mode === "age"}>
+								Adults / youth / kids
+							</Pill>
+						</span>
+					) : null}
+				</div>
+				{report.sessions ? (
+					<AttendanceChart rows={report.rows} series={series} weekly={weekly} />
+				) : (
+					<p className="py-16 text-center text-muted-foreground text-sm">
+						Nothing counted in these dates yet. Ushers enter counts from the
+						members app (Serving → Headcounts), or tap “Enter counts”.
+					</p>
+				)}
+			</section>
+
+			<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+				<Tile value={fmt(report.weeklyAverage)} label="Average per week" />
+				<Tile value={fmt(report.grandTotal)} label="Total counted" />
+				<Tile
+					value={report.best ? fmt(report.best.total) : "—"}
+					label={
+						report.best
+							? `Biggest week (${periodLabel(report.best.key, "week").replace("Week of ", "")})`
+							: "Biggest week"
+					}
+				/>
+				<Tile
+					value={
+						change === null
+							? "—"
+							: `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${Math.abs(change)}%`
+					}
+					label="Second half vs first half"
+				/>
+			</div>
+
+			{/* Which events + your own dates. */}
+			<details className="rounded-2xl border bg-card print:hidden">
+				<summary className="cursor-pointer p-4 font-semibold text-sm">
+					Choose events or your own dates
+				</summary>
+				<div className="grid gap-4 border-t p-4 sm:grid-cols-2">
+					<section>
 						<div className="mb-2 flex items-center justify-between">
-							<h2 className="font-semibold text-sm">Events</h2>
+							<h3 className="font-semibold text-sm">Events</h3>
 							{p.events.length ? (
 								<Link
 									href={href(p, { events: null, by: null })}
@@ -167,59 +257,27 @@ export default async function AttendancePage({
 								</Link>
 							) : null}
 						</div>
-						<ul className="flex flex-col">
-							{events.map((e) => {
-								const on = selected.has(e.id);
-								return (
-									<li key={e.id}>
-										<Link
-											href={toggleEvent(e.id)}
-											className="-mx-1 flex items-center gap-2 rounded-lg px-1 py-1.5 text-sm hover:bg-muted"
-										>
-											<span
-												className={`flex size-4 shrink-0 items-center justify-center rounded border text-[10px] ${on ? "border-hc-teal bg-hc-teal text-hc-deep" : ""}`}
-												aria-hidden="true"
-											>
-												{on ? "✓" : ""}
-											</span>
-											<span className="min-w-0 flex-1 truncate">
-												{e.name}
-												{e.archived ? (
-													<span className="text-muted-foreground">
-														{" "}
-														(archived)
-													</span>
-												) : null}
-											</span>
-										</Link>
-									</li>
-								);
-							})}
-						</ul>
-						<p className="mt-2 text-muted-foreground text-xs">
-							None ticked = every event that isn't archived.
-						</p>
-					</section>
-					<section className="rounded-2xl border bg-card p-3">
-						<h2 className="mb-2 font-semibold text-sm">Dates</h2>
 						<div className="flex flex-wrap gap-1.5">
-							{PRESETS.filter((x) => x.value !== "custom").map((x) => (
-								<Pill
-									key={x.value}
-									to={href(p, { range: x.value, group: null })}
-									on={p.preset === x.value}
-								>
-									{x.label}
+							{events.map((e) => (
+								<Pill key={e.id} to={toggleEvent(e.id)} on={selected.has(e.id)}>
+									{e.name}
+									{e.archived ? " (archived)" : ""}
 								</Pill>
 							))}
 						</div>
-						<form action="/attendance" className="mt-3 flex flex-col gap-2">
-							{Object.entries(toQuery(p))
-								.filter(([k]) => !["range", "from", "to"].includes(k))
-								.map(([k, v]) => (
-									<input key={k} type="hidden" name={k} value={v} />
-								))}
-							<input type="hidden" name="range" value="custom" />
+						<p className="mt-2 text-muted-foreground text-xs">
+							None picked = every event that isn't archived.
+						</p>
+					</section>
+					<form action="/attendance" className="flex flex-col gap-2">
+						<h3 className="font-semibold text-sm">Your own dates</h3>
+						{Object.entries(toQuery(p))
+							.filter(([k]) => !["range", "from", "to"].includes(k))
+							.map(([k, v]) => (
+								<input key={k} type="hidden" name={k} value={v} />
+							))}
+						<input type="hidden" name="range" value="custom" />
+						<div className="grid grid-cols-2 gap-2">
 							<label className="flex flex-col gap-1 text-xs">
 								From
 								<input
@@ -240,154 +298,83 @@ export default async function AttendancePage({
 									required
 								/>
 							</label>
-							<Button type="submit" size="sm" variant="outline">
-								Use these dates
-							</Button>
-						</form>
-					</section>
-				</aside>
-
-				<div className="flex min-w-0 flex-col gap-4">
-					<div className="flex flex-wrap items-center gap-2 print:hidden">
-						<span className="text-muted-foreground text-sm">Show by</span>
-						{GROUPINGS.map((g) => (
-							<Pill
-								key={g.value}
-								to={href(p, { group: g.value })}
-								on={p.group === g.value}
-							>
-								{g.label}
-							</Pill>
-						))}
-						{p.events.length === 1 ? (
-							<span className="ml-auto flex gap-1.5">
-								<Pill to={href(p, { by: null })} on={p.mode === "group"}>
-									Each group
-								</Pill>
-								<Pill to={href(p, { by: "age" })} on={p.mode === "age"}>
-									Adults / youth / kids
-								</Pill>
-							</span>
-						) : null}
-					</div>
-
-					<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-						<Tile value={fmt(report.weeklyAverage)} label="Average per week" />
-						<Tile value={fmt(report.grandTotal)} label="Total counted" />
-						<Tile
-							value={report.best ? fmt(report.best.total) : "—"}
-							label={
-								report.best
-									? `Biggest week (${periodLabel(report.best.key, "week").replace("Week of ", "")})`
-									: "Biggest week"
-							}
-						/>
-						<Tile
-							value={
-								change === null
-									? "—"
-									: `${change > 0 ? "▲" : change < 0 ? "▼" : ""} ${Math.abs(change)}%`
-							}
-							label="Second half vs first half"
-						/>
-					</div>
-
-					<section className="rounded-2xl border bg-card p-4 sm:p-5">
-						<h2 className="mb-3 font-semibold text-sm">
-							{weekly ? "Average per week" : "Attendance"} by{" "}
-							{GROUPINGS.find((g) => g.value === p.group)?.label.toLowerCase()}
-						</h2>
-						{report.sessions ? (
-							<AttendanceChart
-								rows={report.rows}
-								series={series}
-								weekly={weekly}
-							/>
-						) : (
-							<p className="py-10 text-center text-muted-foreground text-sm">
-								Nothing counted in these dates yet. Ushers enter counts from the
-								members app (Serving → Headcounts), or tap “Enter counts”.
-							</p>
-						)}
-					</section>
-
-					<section className="rounded-2xl border bg-card p-4 sm:p-5">
-						<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-							<h2 className="font-semibold text-sm">Table</h2>
-							<div className="flex flex-wrap items-center gap-2 print:hidden">
-								{p.group === "month" || p.group === "year" ? (
-									<span className="flex gap-1.5">
-										<Pill to={href(p, { value: null })} on={weekly}>
-											Weekly average
-										</Pill>
-										<Pill to={href(p, { value: "total" })} on={!weekly}>
-											Total
-										</Pill>
-									</span>
-								) : null}
-								<DownloadButtons query={toQuery(p)} />
-							</div>
 						</div>
-						<div className="overflow-x-auto">
-							<table className="w-full min-w-max text-sm">
-								<thead>
-									<tr className="border-b text-left text-muted-foreground text-xs">
-										<th className="py-2 pr-3 font-medium">
-											{GROUPINGS.find((g) => g.value === p.group)?.label}
-										</th>
-										{series.map((s) => (
-											<th
-												key={s.key}
-												className="px-2 py-2 text-right font-medium"
-											>
-												<span className="inline-flex items-center gap-1.5">
-													<span
-														className="size-2.5 rounded-sm"
-														style={{ background: `var(--viz-${s.color})` }}
-														aria-hidden="true"
-													/>
-													{s.label}
-												</span>
-											</th>
-										))}
-										<th className="px-2 py-2 text-right font-semibold text-foreground">
-											{weekly ? "Avg / week" : "Total"}
-										</th>
-										<th className="py-2 pl-2 text-right font-medium">
-											Sessions
-										</th>
-									</tr>
-								</thead>
-								<tbody>
-									{tableRows.map((r) => (
-										<tr key={r.key} className="border-b last:border-0">
-											<td className="py-2 pr-3">{r.label}</td>
-											{series.map((s) => (
-												<td
-													key={s.key}
-													className="px-2 py-2 text-right tabular-nums"
-												>
-													{r.sessions ? fmt(r.values[s.key] ?? 0) : "—"}
-												</td>
-											))}
-											<td className="px-2 py-2 text-right font-semibold tabular-nums">
-												{r.sessions ? fmt(r.total) : "—"}
-											</td>
-											<td className="py-2 pl-2 text-right text-muted-foreground tabular-nums">
-												{r.sessions}
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						</div>
-					</section>
-					<p className="hidden items-center gap-2 text-muted-foreground text-xs print:flex">
-						<Printer className="size-3" aria-hidden="true" />
-						Heart City Church · printed {periodLabel(today, "day")}
-					</p>
+						<Button type="submit" size="sm" variant="outline">
+							Use these dates
+						</Button>
+					</form>
 				</div>
-			</div>
+			</details>
+
+			{/* The full table, tucked away. */}
+			<details className="rounded-2xl border bg-card">
+				<summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 p-4 font-semibold text-sm">
+					See every number as a table
+					<span className="font-normal text-muted-foreground text-xs">
+						Download for Excel below
+					</span>
+				</summary>
+				<div className="border-t p-4">
+					<div className="mb-3 flex justify-end print:hidden">
+						<DownloadButtons query={toQuery(p)} />
+					</div>
+					<div className="overflow-x-auto">
+						<table className="w-full min-w-max text-sm">
+							<thead>
+								<tr className="border-b text-left text-muted-foreground text-xs">
+									<th className="py-2 pr-3 font-medium">
+										{GROUPINGS.find((g) => g.value === p.group)?.label}
+									</th>
+									{series.map((s) => (
+										<th
+											key={s.key}
+											className="px-2 py-2 text-right font-medium"
+										>
+											<span className="inline-flex items-center gap-1.5">
+												<span
+													className="size-2.5 rounded-sm"
+													style={{ background: `var(--viz-${s.color})` }}
+													aria-hidden="true"
+												/>
+												{s.label}
+											</span>
+										</th>
+									))}
+									<th className="px-2 py-2 text-right font-semibold text-foreground">
+										{weekly ? "Avg / week" : "Total"}
+									</th>
+									<th className="py-2 pl-2 text-right font-medium">Sessions</th>
+								</tr>
+							</thead>
+							<tbody>
+								{tableRows.map((r) => (
+									<tr key={r.key} className="border-b last:border-0">
+										<td className="py-2 pr-3">{r.label}</td>
+										{series.map((s) => (
+											<td
+												key={s.key}
+												className="px-2 py-2 text-right tabular-nums"
+											>
+												{r.sessions ? fmt(r.values[s.key] ?? 0) : "—"}
+											</td>
+										))}
+										<td className="px-2 py-2 text-right font-semibold tabular-nums">
+											{r.sessions ? fmt(r.total) : "—"}
+										</td>
+										<td className="py-2 pl-2 text-right text-muted-foreground tabular-nums">
+											{r.sessions}
+										</td>
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
+				</div>
+			</details>
+			<p className="hidden items-center gap-2 text-muted-foreground text-xs print:flex">
+				<Printer className="size-3" aria-hidden="true" />
+				Heart City Church · printed {periodLabel(today, "day")}
+			</p>
 		</main>
 	);
 }

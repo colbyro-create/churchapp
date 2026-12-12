@@ -7,13 +7,17 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { audit } from "@/lib/audit/log";
-import { NotFoundError, ValidationError } from "@/lib/auth/errors";
+import {
+	ForbiddenError,
+	NotFoundError,
+	ValidationError,
+} from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
-import { headcountResource } from "./queries";
+import { canCountAnyDate, headcountResource } from "./queries";
 import { COLOR_SLOTS } from "./report";
 import { cleanCounts, isTime, parseSessionKey } from "./sessions";
 
@@ -309,7 +313,7 @@ export async function ensureSession(
 				serviceTypeId: event.serviceTypeId ?? "__none__",
 				event: { deletedAt: null },
 			},
-			select: { event: { select: { startsAt: true } } },
+			select: { checkinsOn: true, event: { select: { startsAt: true } } },
 		});
 		if (!p) throw new NotFoundError("That service isn't here.");
 		const existing = await tx.checkinSession.findFirst({
@@ -317,6 +321,10 @@ export async function ensureSession(
 			select: { id: true },
 		});
 		if (existing) return existing.id;
+		if (!p.checkinsOn)
+			throw new ValidationError(
+				"Check-ins are turned off for this service. Turn them on from the plan in Services.",
+			);
 		startsAt = p.event.startsAt;
 		link = { servicePlanId: key.id };
 	} else if (key.kind === "event") {
@@ -386,6 +394,10 @@ export async function _saveHeadcounts(
 		"attendance.count",
 		await headcountResource(event.id),
 	);
+	if (parseSessionKey(v.key)?.kind === "date" && !canCountAnyDate(user))
+		throw new ForbiddenError(
+			"Headcounts are only for services set up for check-ins.",
+		);
 	const cleaned = cleanCounts(
 		v.counts,
 		new Set(event.categories.map((c) => c.id)),

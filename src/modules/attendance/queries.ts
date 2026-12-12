@@ -6,7 +6,7 @@
 
 import "server-only";
 import type { AttendanceGroup } from "@prisma/client";
-import { NotFoundError } from "@/lib/auth/errors";
+import { ForbiddenError, NotFoundError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import {
 	can,
@@ -76,6 +76,15 @@ export async function headcountResource(
 	return { counterPersonIds: await counterPersonIds(checkinEventId) };
 }
 
+/**
+ * Admins, staff and leaders with Check-ins edit may count a date added by
+ * hand. Counting-team members (ushers) only count services that are set up
+ * for check-ins — a plan or calendar date (docs/07 § 71).
+ */
+export function canCountAnyDate(user: AppUser): boolean {
+	return can(user, "attendance.count", { counterPersonIds: [] });
+}
+
 /** Events this person may count (all of them for admins / staff / Check-ins edit). */
 async function countableEventIds(user: AppUser): Promise<string[]> {
 	const active = await db.checkinEvent.findMany({
@@ -85,7 +94,7 @@ async function countableEventIds(user: AppUser): Promise<string[]> {
 	});
 	const everyone = active.map((e) => e.id);
 	// Admin / staff / Check-ins edit: true for any resource.
-	if (can(user, "attendance.count", { counterPersonIds: [] })) return everyone;
+	if (canCountAnyDate(user)) return everyone;
 	if (!user.personId) return [];
 	const out: string[] = [];
 	for (const id of everyone) {
@@ -290,6 +299,7 @@ export async function eventSessions(
 			where: {
 				serviceTypeId: e.serviceTypeId,
 				deletedAt: null,
+				checkinsOn: true,
 				event: { deletedAt: null, startsAt: { gte: from, lte: to } },
 			},
 			select: {
@@ -336,21 +346,31 @@ export async function eventSessions(
 			eventId: true,
 			note: true,
 			headcounts: { select: { total: true } },
+			servicePlan: { select: { checkinsOn: true } },
+			_count: { select: { checkins: { where: { pending: false } } } },
 		},
 	});
 	return mergeSessions(
 		occurrences,
-		stored.map(
-			(s): StoredSession => ({
-				id: s.id,
-				startsAt: s.startsAt,
-				servicePlanId: s.servicePlanId,
-				eventId: s.eventId,
-				note: s.note,
-				total: s.headcounts.reduce((n, h) => n + h.total, 0),
-				counted: s.headcounts.length,
-			}),
-		),
+		stored
+			// A plan with check-ins turned off drops out unless it was already counted.
+			.filter(
+				(s) =>
+					s.servicePlan?.checkinsOn !== false ||
+					s.headcounts.length > 0 ||
+					s._count.checkins > 0,
+			)
+			.map(
+				(s): StoredSession => ({
+					id: s.id,
+					startsAt: s.startsAt,
+					servicePlanId: s.servicePlanId,
+					eventId: s.eventId,
+					note: s.note,
+					total: s.headcounts.reduce((n, h) => n + h.total, 0),
+					counted: s.headcounts.length,
+				}),
+			),
 	);
 }
 
@@ -418,6 +438,10 @@ export async function getCountScreen(
 	);
 	const key = parseSessionKey(rawKey);
 	if (!key) throw new NotFoundError("That date isn't here.");
+	if (key.kind === "date" && !canCountAnyDate(user))
+		throw new ForbiddenError(
+			"Headcounts are only for services set up for check-ins.",
+		);
 	const { timezone } = await getChurchPlace();
 	let startsAt: Date;
 	let title: string | null = null;
@@ -467,7 +491,11 @@ export async function getCountScreen(
 				serviceTypeId: event.serviceTypeId ?? "__none__",
 				event: { deletedAt: null },
 			},
-			select: { title: true, event: { select: { startsAt: true } } },
+			select: {
+				title: true,
+				checkinsOn: true,
+				event: { select: { startsAt: true } },
+			},
 		});
 		if (!p) throw new NotFoundError("That service isn't here.");
 		startsAt = p.event.startsAt;
@@ -476,6 +504,8 @@ export async function getCountScreen(
 			where: { checkinEventId: event.id, servicePlanId: key.id },
 			select: sessionSelect,
 		});
+		if (!p.checkinsOn && !session)
+			throw new NotFoundError("Check-ins are turned off for this service.");
 	} else if (key.kind === "event") {
 		const ev = await db.event.findFirst({
 			where: {
@@ -537,8 +567,6 @@ export type MyCountEvent = {
 	id: string;
 	name: string;
 	sessions: SessionRow[];
-	defaultTime: string | null;
-	addByDate: boolean;
 };
 
 /**
@@ -550,16 +578,18 @@ export async function myHeadcountEvents(
 ): Promise<MyCountEvent[]> {
 	const ids = await countableEventIds(user);
 	if (!ids.length) return [];
+	// Only events that follow Services plans (or calendar dates): ushers count
+	// services set up for check-ins, never a date typed in by hand.
 	const events = await db.checkinEvent.findMany({
-		where: { id: { in: ids } },
-		orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-		select: {
-			id: true,
-			name: true,
-			defaultTime: true,
-			serviceTypeId: true,
-			calendarEventId: true,
+		where: {
+			id: { in: ids },
+			OR: [
+				{ serviceTypeId: { not: null } },
+				{ calendarEventId: { not: null } },
+			],
 		},
+		orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+		select: { id: true, name: true },
 	});
 	const now = Date.now();
 	const from = new Date(now - 8 * 86_400_000);
@@ -568,8 +598,6 @@ export async function myHeadcountEvents(
 		events.map(async (e) => ({
 			id: e.id,
 			name: e.name,
-			defaultTime: e.defaultTime,
-			addByDate: !e.serviceTypeId && !e.calendarEventId,
 			sessions: await eventSessions(e.id, from, to),
 		})),
 	);
@@ -577,7 +605,19 @@ export async function myHeadcountEvents(
 
 /** Does this person count for any event? (Shows the Headcounts card.) */
 export async function canCountAnything(user: AppUser): Promise<boolean> {
-	return (await countableEventIds(user)).length > 0;
+	const ids = await countableEventIds(user);
+	if (!ids.length) return false;
+	return (
+		(await db.checkinEvent.count({
+			where: {
+				id: { in: ids },
+				OR: [
+					{ serviceTypeId: { not: null } },
+					{ calendarEventId: { not: null } },
+				],
+			},
+		})) > 0
+	);
 }
 
 // ─── Reports ────────────────────────────────────────────────────────────────
@@ -741,7 +781,7 @@ export async function planAttendance(
 	if (!can(user, "attendance.view")) return [];
 	const plan = await db.servicePlan.findUnique({
 		where: { id: servicePlanId },
-		select: { serviceTypeId: true },
+		select: { serviceTypeId: true, checkinsOn: true },
 	});
 	if (!plan?.serviceTypeId) return [];
 	const events = await db.checkinEvent.findMany({
@@ -754,8 +794,9 @@ export async function planAttendance(
 			},
 		},
 	});
-	return events.map((e) => {
+	return events.flatMap((e) => {
 		const s = e.sessions[0];
+		if (!plan.checkinsOn && !s?.headcounts.length) return [];
 		return {
 			eventId: e.id,
 			key: s ? `s_${s.id}` : `p_${servicePlanId}`,
@@ -764,4 +805,42 @@ export async function planAttendance(
 				: null,
 		};
 	});
+}
+
+// ─── Services ↔ check-ins (docs/07 § 71) ───────────────────────────────────
+
+export type PlanCheckins = {
+	/** Check-in events that follow this plan's service type. */
+	events: { id: string; name: string }[];
+	on: boolean;
+};
+
+/** Check-in events following a service type (for the New plan form). */
+export async function checkinEventsForType(
+	user: AppUser,
+	serviceTypeId: string,
+): Promise<{ id: string; name: string }[]> {
+	requirePermission(user, "serviceplan.read");
+	return db.checkinEvent.findMany({
+		where: { serviceTypeId, archivedAt: null },
+		orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+		select: { id: true, name: true },
+	});
+}
+
+/** The plan page's Check-ins card. */
+export async function planCheckins(
+	user: AppUser,
+	servicePlanId: string,
+): Promise<PlanCheckins | null> {
+	requirePermission(user, "serviceplan.read");
+	const plan = await db.servicePlan.findUnique({
+		where: { id: servicePlanId },
+		select: { serviceTypeId: true, checkinsOn: true },
+	});
+	if (!plan?.serviceTypeId) return null;
+	return {
+		events: await checkinEventsForType(user, plan.serviceTypeId),
+		on: plan.checkinsOn,
+	};
 }

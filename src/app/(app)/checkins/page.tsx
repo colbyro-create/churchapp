@@ -149,7 +149,7 @@ export default async function CheckinsPage({
 					</li>
 					<li className="flex items-start gap-2">
 						<Tablet className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-						Parents check in ahead from the members app
+						Volunteers check in when they serve
 					</li>
 				</ul>
 			</section>

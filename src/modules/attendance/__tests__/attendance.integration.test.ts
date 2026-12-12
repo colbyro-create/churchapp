@@ -1,9 +1,18 @@
 // Attendance against a real database (docs/07 § 68).
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { ForbiddenError, ValidationError } from "@/lib/auth/errors";
+import {
+	ForbiddenError,
+	NotFoundError,
+	ValidationError,
+} from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
+import {
+	_newPlan,
+	_setPlanCheckins,
+} from "@/modules/service-planning/plans-actions";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
+import { todaySession } from "../checkin";
 import {
 	_addCategory,
 	_createCheckinEvent,
@@ -21,6 +30,7 @@ import {
 	listCheckinEvents,
 	myHeadcountEvents,
 	planAttendance,
+	planCheckins,
 } from "../queries";
 import { parseReportParams } from "../report";
 
@@ -392,5 +402,147 @@ describe("settings", () => {
 				defaultTime: "",
 			}),
 		).rejects.toBeInstanceOf(ForbiddenError);
+	});
+});
+
+describe("only services set up for check-ins (docs/07 § 71)", () => {
+	const PLAN = "plan-checkins-switch";
+	async function makePlan(hours: number) {
+		await db.event.create({
+			data: {
+				id: `event-${PLAN}`,
+				name: "Sunday Service",
+				eventType: "service",
+				campusId: "seed-campus-main",
+				startsAt: new Date(Date.now() + hours * 3_600_000),
+				createdByUserId: "seed-user-admin",
+			},
+		});
+		await db.servicePlan.create({
+			data: {
+				id: PLAN,
+				eventId: `event-${PLAN}`,
+				title: "Sunday Service",
+				serviceTypeId: "service-type-sunday",
+				createdByUserId: "seed-user-admin",
+			},
+		});
+	}
+	const myKeys = async (u: AppUser) =>
+		(await myHeadcountEvents(u)).flatMap((e) => e.sessions.map((s) => s.key));
+
+	it("ushers only see events that follow plans, and can't count a date typed by hand", async () => {
+		await makeUsher("seed-person-member");
+		// Give ushers Heart City Youth too (dates by hand only).
+		await _setCounterTeams(admin, {
+			eventId: "checkin-youth",
+			ministryIds: ["seed-ministry-ushers"],
+		});
+		expect((await myHeadcountEvents(member)).map((e) => e.id)).toEqual([
+			SUNDAY,
+		]);
+		await expect(
+			_saveHeadcounts(member, {
+				eventId: SUNDAY,
+				key: "d_2026-11-29_1000",
+				counts: counts({ "att-sanctuary": 70 }),
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			getCountScreen(member, SUNDAY, "d_2026-11-29_1000"),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		// Staff still can.
+		await _saveHeadcounts(admin, {
+			eventId: SUNDAY,
+			key: "d_2026-11-29_1000",
+			counts: counts({ "att-sanctuary": 70 }),
+		});
+	});
+
+	it("a plan with check-ins turned off can't be counted and drops out", async () => {
+		await makeUsher("seed-person-member");
+		await makePlan(2);
+		expect(await myKeys(member)).toContain(`p_${PLAN}`);
+		expect((await planCheckins(admin, PLAN))?.on).toBe(true);
+
+		await expect(
+			_setPlanCheckins(member, { planId: PLAN, on: false }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _setPlanCheckins(admin, { planId: PLAN, on: false });
+		expect((await planCheckins(admin, PLAN))?.on).toBe(false);
+		expect(await myKeys(member)).not.toContain(`p_${PLAN}`);
+		expect(await planAttendance(admin, PLAN)).toEqual([]);
+		await expect(
+			_saveHeadcounts(admin, {
+				eventId: SUNDAY,
+				key: `p_${PLAN}`,
+				counts: counts({ "att-sanctuary": 40 }),
+			}),
+		).rejects.toBeInstanceOf(ValidationError);
+		await expect(
+			getCountScreen(member, SUNDAY, `p_${PLAN}`),
+		).rejects.toBeInstanceOf(NotFoundError);
+		const today = await todaySession(SUNDAY);
+		expect(today.key).not.toBe(`p_${PLAN}`);
+
+		await _setPlanCheckins(admin, { planId: PLAN, on: true });
+		expect(await myKeys(member)).toContain(`p_${PLAN}`);
+
+		// Turning off cancels unconfirmed pre-checks.
+		const session = await db.checkinSession.create({
+			data: {
+				checkinEventId: SUNDAY,
+				servicePlanId: PLAN,
+				startsAt: new Date(Date.now() + 2 * 3_600_000),
+			},
+		});
+		await db.checkin.create({
+			data: {
+				sessionId: session.id,
+				personId: "seed-person-member",
+				securityCode: "ABCD",
+				pending: true,
+			},
+		});
+		await _setPlanCheckins(admin, { planId: PLAN, on: false });
+		expect(await db.checkin.count({ where: { sessionId: session.id } })).toBe(
+			0,
+		);
+		expect(await myKeys(member)).not.toContain(`p_${PLAN}`);
+	});
+
+	it("numbers already counted stay when check-ins are turned off later", async () => {
+		await makePlan(2);
+		const r = await _saveHeadcounts(admin, {
+			eventId: SUNDAY,
+			key: `p_${PLAN}`,
+			counts: counts({ "att-sanctuary": 40 }),
+		});
+		await _setPlanCheckins(admin, { planId: PLAN, on: false });
+		expect(await planAttendance(admin, PLAN)).toEqual([
+			{ eventId: SUNDAY, key: `s_${r.sessionId}`, total: 40 },
+		]);
+	});
+
+	it("new plans have check-ins on unless unticked", async () => {
+		const on = await _newPlan(admin, {
+			serviceTypeId: "service-type-sunday",
+			day: "2027-01-03",
+			time: null,
+			seriesTitle: null,
+			title: null,
+			templateId: null,
+		});
+		const off = await _newPlan(admin, {
+			serviceTypeId: "service-type-sunday",
+			day: "2027-01-10",
+			time: null,
+			seriesTitle: null,
+			title: null,
+			templateId: null,
+			checkinsOn: false,
+		});
+		expect((await planCheckins(admin, on.planId))?.on).toBe(true);
+		expect((await planCheckins(admin, off.planId))?.on).toBe(false);
 	});
 });

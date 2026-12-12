@@ -34,6 +34,8 @@ export const createServiceSchema = z.object({
 	...serviceFields,
 	/** Copy this template's order and team needs (must be the same type). */
 	templateId: z.string().min(1).nullable().optional(),
+	/** Check-ins & headcounts for this service (docs/07 § 71). Default on. */
+	checkinsOn: z.boolean().optional(),
 });
 export type CreateServiceInput = z.infer<typeof createServiceSchema>;
 

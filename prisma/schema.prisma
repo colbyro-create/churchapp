@@ -618,6 +618,8 @@ model ServicePlan {
   seriesId      String? @map("series_id")
   /// What this week is about ("Bread for the journey").
   topic         String? @map("topic")
+  /// Check-ins & headcounts for this service (docs/07 § 71). On by default.
+  checkinsOn    Boolean @default(true) @map("checkins_on")
 
   event           Event                   @relation(fields: [eventId], references: [id])
   createdBy       User                    @relation("ServicePlanCreator", fields: [createdByUserId], references: [id])

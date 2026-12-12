@@ -22,6 +22,13 @@ export default async function StationSearchPage({
 	return (
 		<div className="flex flex-col gap-5">
 			<Msg msg={sp.msg} />
+			{station.session.closed ? (
+				<p className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4">
+					<span className="font-semibold">No check-in today.</span> There's no{" "}
+					{station.event.name} service with check-ins on today. To check kids
+					in, open today's plan in Services and turn check-ins on.
+				</p>
+			) : null}
 			<form method="get" className="flex gap-2">
 				<label htmlFor="q" className="sr-only">
 					Phone number or last name

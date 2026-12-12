@@ -1,9 +1,9 @@
-// Members app — Headcounts (docs/07 § 68). Ushers (or whoever is on an
-// event's counting team) pick today's service and enter the numbers.
+// Members app — Headcounts (docs/07 §§ 68, 71). Ushers (or whoever is on an
+// event's counting team) pick a planned service with check-ins on and enter
+// the numbers. No dates typed in by hand here.
 import { ChevronRight, ClipboardList } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { myHeadcountEvents } from "@/modules/attendance/queries";
@@ -25,7 +25,6 @@ export default async function MyHeadcountsPage({
 		getChurchPlace(),
 	]);
 	const now = Date.now();
-	const today = new Date().toLocaleDateString("en-CA", { timeZone: timezone });
 	return (
 		<main className="flex flex-col gap-5">
 			<Link
@@ -98,40 +97,10 @@ export default async function MyHeadcountsPage({
 							</ul>
 						) : (
 							<p className="hc-card p-4 text-muted-foreground text-sm">
-								No {e.name} this week yet.
+								No {e.name} set up for check-ins this week yet. Services show
+								here once they're planned with check-ins on.
 							</p>
 						)}
-						{e.addByDate ? (
-							<form
-								action={`/my/serving/headcounts/${e.id}/new`}
-								className="hc-card flex flex-wrap items-end gap-2 p-3"
-							>
-								<label className="flex flex-col gap-1 text-xs">
-									Date
-									<input
-										type="date"
-										name="day"
-										max={today}
-										defaultValue={today}
-										required
-										className="h-10 rounded-xl border bg-background px-2"
-									/>
-								</label>
-								<label className="flex flex-col gap-1 text-xs">
-									Time
-									<input
-										type="time"
-										name="time"
-										defaultValue={e.defaultTime ?? "19:00"}
-										required
-										className="h-10 rounded-xl border bg-background px-2"
-									/>
-								</label>
-								<Button type="submit" variant="outline" className="rounded-xl">
-									Count this date
-								</Button>
-							</form>
-						) : null}
 					</section>
 				);
 			})}

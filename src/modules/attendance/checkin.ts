@@ -73,11 +73,16 @@ export type TodaySession = {
 	startsAt: Date;
 	title: string | null;
 	day: string;
+	/**
+	 * No service set up for check-ins today (the event follows Services plans
+	 * or calendar dates and none today has check-ins on). docs/07 § 71.
+	 */
+	closed: boolean;
 };
 
 /**
  * Today's time for this event: today's plan or calendar date nearest to now,
- * or (no plan) today at the event's usual time.
+ * or (an event with dates by hand only) today at the event's usual time.
  */
 export async function todaySession(
 	checkinEventId: string,
@@ -104,12 +109,14 @@ export async function todaySession(
 			startsAt: nearest.startsAt,
 			title: nearest.title,
 			day,
+			closed: false,
 		};
 	}
 	const e = await db.checkinEvent.findUnique({
 		where: { id: checkinEventId },
-		select: { defaultTime: true },
+		select: { defaultTime: true, serviceTypeId: true, calendarEventId: true },
 	});
+	const linked = Boolean(e?.serviceTypeId || e?.calendarEventId);
 	const time = e?.defaultTime ?? "09:00";
 	const startsAt = fromCampusLocal(`${day}T${time}`, timezone);
 	const stored = await db.checkinSession.findUnique({
@@ -122,6 +129,7 @@ export async function todaySession(
 		startsAt,
 		title: null,
 		day,
+		closed: linked && !stored,
 	};
 }
 
@@ -584,6 +592,10 @@ export async function _checkIn(
 	const key = parseSessionKey(v.key);
 	if (key?.kind === "date" && key.day !== today)
 		throw new ValidationError("Check-in is only open for today.");
+	if (key?.kind === "date" && (event.serviceTypeId || event.calendarEventId))
+		throw new ValidationError(
+			"There's no service with check-ins on today. Turn check-ins on from the plan in Services.",
+		);
 
 	return db.$transaction(async (tx) => {
 		const sessionId = await ensureSession(tx, event, v.key, timezone);

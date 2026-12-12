@@ -124,8 +124,35 @@ const autoCounts = async (sessionId: string) =>
 		).map((h) => [h.categoryId, `${h.total}${h.fromCheckins ? "a" : ""}`]),
 	);
 
+/** Today's Sunday Service plan (check-ins on unless told otherwise). */
+async function todayPlan(checkinsOn = true) {
+	await db.event.create({
+		data: {
+			id: "event-plan-today",
+			name: "Sunday Service",
+			eventType: "service",
+			campusId: "seed-campus-main",
+			startsAt: new Date(),
+			createdByUserId: "seed-user-admin",
+		},
+	});
+	await db.servicePlan.create({
+		data: {
+			id: "plan-today",
+			eventId: "event-plan-today",
+			title: "Sunday Service",
+			serviceTypeId: "service-type-sunday",
+			createdByUserId: "seed-user-admin",
+			checkinsOn,
+		},
+	});
+}
+
 beforeEach(async () => {
 	await resetTestDb();
+	// Check-in only opens for a planned service with check-ins on (§ 71).
+	await db.servicePlan.updateMany({ data: { checkinsOn: false } });
+	await todayPlan();
 });
 afterAll(async () => {
 	await disconnectTestDb();
@@ -362,5 +389,32 @@ describe("kids check-in", () => {
 		expect(
 			await db.auditLog.count({ where: { action: "checkin.room_added" } }),
 		).toBe(1);
+	});
+});
+
+describe("no planned service today (docs/07 § 71)", () => {
+	it("the station is closed and check-in is refused when today's plan has check-ins off", async () => {
+		await db.servicePlan.update({
+			where: { id: "plan-today" },
+			data: { checkinsOn: false },
+		});
+		const f = await makeFamily("Rivera", "9795550142");
+		const s = await todaySession(SUNDAY);
+		expect(s.closed).toBe(true);
+		await expect(
+			_checkIn(volunteer, {
+				eventId: SUNDAY,
+				householdId: f.householdId,
+				key: s.key,
+				picks: [{ personId: f.baby, roomId: "room-nursery" }],
+			}),
+		).rejects.toBeInstanceOf(ValidationError);
+		await db.servicePlan.update({
+			where: { id: "plan-today" },
+			data: { checkinsOn: true },
+		});
+		const open = await todaySession(SUNDAY);
+		expect(open.closed).toBe(false);
+		expect(open.key).toBe("p_plan-today");
 	});
 });

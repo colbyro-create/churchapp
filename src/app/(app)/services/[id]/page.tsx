@@ -5,6 +5,7 @@
 import {
 	ChevronLeft,
 	ChevronRight,
+	ClipboardCheck,
 	Clock,
 	FileText,
 	Images,
@@ -25,7 +26,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { signedImageUrl } from "@/lib/storage/image-url";
-import { planAttendance } from "@/modules/attendance/queries";
+import { planAttendance, planCheckins } from "@/modules/attendance/queries";
 import { SchedulingBoardView } from "@/modules/scheduling/components/board";
 import { matrixQuery } from "@/modules/scheduling/matrix-params";
 import { getSchedulingBoard } from "@/modules/scheduling/queries";
@@ -50,6 +51,7 @@ import {
 import {
 	quickAddItemFormAction,
 	saveTemplateFromPlanFormAction,
+	setPlanCheckinsFormAction,
 } from "@/modules/service-planning/plans-actions";
 import { getPlanHeader } from "@/modules/service-planning/plans-queries";
 import type { PlanAssignmentRow } from "@/modules/service-planning/queries";
@@ -100,11 +102,12 @@ export default async function ServicePlanDetailPage({
 	const canAssign = can(user, "serviceplan.assign");
 	const tz = plan.event.campus.timezone;
 	const tab = sp.tab === "teams" ? "teams" : "order";
-	const [header, board, series, attendance] = await Promise.all([
+	const [header, board, series, attendance, checkins] = await Promise.all([
 		getPlanHeader(plan.id),
 		canAssign && tab === "teams" ? getSchedulingBoard(user, plan.id) : null,
 		getPlanSeries(plan.id),
 		planAttendance(user, plan.id),
+		planCheckins(user, plan.id),
 	]);
 	const [artUrl, choices] = await Promise.all([
 		signedImageUrl(series.imageKey),
@@ -280,6 +283,52 @@ export default async function ServicePlanDetailPage({
 
 			<div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
 				<aside className="flex flex-col gap-4 text-sm">
+					{checkins?.events.length ? (
+						<section className="rounded-2xl border bg-card p-3">
+							<p className="flex items-center gap-2 font-semibold">
+								<ClipboardCheck className="size-4" aria-hidden="true" />
+								Check-ins
+								<span
+									className={`ml-auto rounded-full px-2 py-0.5 font-semibold text-xs ${checkins.on ? "bg-hc-teal/15 text-hc-accent" : "bg-muted text-muted-foreground"}`}
+								>
+									{checkins.on ? "On" : "Off"}
+								</span>
+							</p>
+							<p className="mt-1 text-muted-foreground text-xs">
+								{checkins.on
+									? `Kids check-in, parent pre-check and usher headcounts are open for this service (${checkins.events.map((e) => e.name).join(", ")}).`
+									: "No kids check-in or usher headcounts for this service."}
+							</p>
+							{canEdit ? (
+								<form action={setPlanCheckinsFormAction} className="mt-2">
+									<input type="hidden" name="planId" value={plan.id} />
+									<input
+										type="hidden"
+										name="on"
+										value={checkins.on ? "0" : "1"}
+									/>
+									<Button
+										type="submit"
+										size="sm"
+										variant="outline"
+										className="w-full"
+									>
+										{checkins.on ? "Turn check-ins off" : "Turn check-ins on"}
+									</Button>
+								</form>
+							) : null}
+						</section>
+					) : canEdit &&
+						can(user, "attendance.manage") &&
+						header?.serviceType ? (
+						<Link
+							href="/checkins/new"
+							className="flex items-center gap-2 rounded-2xl border border-dashed p-3 text-muted-foreground hover:bg-muted/40"
+						>
+							<ClipboardCheck className="size-4" aria-hidden="true" />
+							Set up check-ins for {header.serviceType.name}
+						</Link>
+					) : null}
 					{attendance.map((a) => (
 						<Link
 							key={a.eventId}

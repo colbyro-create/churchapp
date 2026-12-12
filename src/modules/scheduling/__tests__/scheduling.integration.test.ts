@@ -28,7 +28,12 @@ import {
 	sendDeclineAlert,
 	sendScheduled,
 } from "../notify";
-import { getSchedulingBoard, getTeam, listMyBlockouts } from "../queries";
+import {
+	getSchedulingBoard,
+	getTeam,
+	listMyBlockouts,
+	listTeams,
+} from "../queries";
 
 process.env.NEXT_PUBLIC_SITE_URL = "https://my.heartcitychurch.net";
 
@@ -141,6 +146,25 @@ describe("teams and rosters", () => {
 		expect(detail?.positions[0]?.volunteers.map((v) => v.name)).toEqual([
 			"Mike Thompson",
 		]);
+		expect(detail?.members).toMatchObject([
+			{
+				firstName: "Mike",
+				lastName: "Thompson",
+				positions: [{ id: pos.id, name: "Door" }],
+			},
+		]);
+		const row = (await listTeams(admin)).find((t) => t.id === team.id);
+		expect(row).toMatchObject({
+			leaderCount: 0,
+			memberCount: 1,
+			lastScheduledAt: null,
+		});
+		expect(row?.positions).toHaveLength(1);
+		// The seeded Worship team has a scheduled service.
+		const worship = (await listTeams(admin)).find(
+			(t) => t.id === "seed-ministry-worship",
+		);
+		expect(worship?.lastScheduledAt).toBeInstanceOf(Date);
 		await expect(
 			_addPosition(admin, { teamId: team.id, name: "door" }),
 		).rejects.toBeInstanceOf(ValidationError);

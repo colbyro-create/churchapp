@@ -19,6 +19,7 @@ import { HcMark } from "@/components/brand/hc-mark";
 import { signOutAction } from "@/modules/auth/actions";
 import { CongregationMenu } from "./congregation-menu";
 import { titleForPath } from "./nav-config";
+import { SectionBar } from "./section-bar";
 
 export type ShellUser = {
 	initials: string;
@@ -40,8 +41,11 @@ function setTheme(theme: "light" | "dark") {
 export function ShellHeader({
 	user,
 	app,
+	sections = [],
 }: {
 	user: ShellUser;
+	/** Leader app: section keys this person may open (top-bar buttons). */
+	sections?: string[];
 	/** Leader app (/) or congregation app (/my) — changes home and links. */
 	app: "leader" | "congregation";
 }) {
@@ -104,7 +108,7 @@ export function ShellHeader({
 							<HcMark className="h-6 w-auto text-hc-teal" title="" />
 						</Link>
 						<span className="h-6 w-px bg-border" aria-hidden="true" />
-						<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl">
+						<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl lg:hidden">
 							<span
 								className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${chip}`}
 							>
@@ -112,6 +116,8 @@ export function ShellHeader({
 							</span>
 							<span className="truncate">{title}</span>
 						</h1>
+						{/* Wide screens: the section buttons sit right in the bar. */}
+						<SectionBar allowed={sections} className="hidden flex-1 lg:block" />
 					</>
 				)}
 
@@ -241,6 +247,13 @@ export function ShellHeader({
 					</div>
 				)}
 			</div>
+			{congregation ? null : (
+				// Phones and iPad upright: the section buttons get their own row.
+				<SectionBar
+					allowed={sections}
+					className="border-t px-4 py-2 sm:px-6 lg:hidden"
+				/>
+			)}
 		</header>
 	);
 }

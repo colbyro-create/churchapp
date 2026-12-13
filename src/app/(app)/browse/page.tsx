@@ -1,25 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { allowedModules } from "@/components/shell/module-access";
 import { MODULE_TILES, type ModuleTile } from "@/components/shell/nav-config";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { can } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = { title: "Browse" };
 
 export default async function BrowsePage() {
 	const user = await getCurrentUser();
 	// A tile links only when its module exists AND this person may open it.
-	const allowed: Record<string, boolean> = {
-		// No resource → true only with directory-wide / module-wide access.
-		people: can(user, "people.read"),
-		calendar: can(user, "calendar.view"),
-		services: can(user, "serviceplan.read"),
-		// Everyone with a person record can see open sign-ups.
-		registrations: can(user, "registration.view") || Boolean(user.personId),
-		groups: can(user, "group.view"),
-		"check-ins": can(user, "attendance.view"),
-		account: user.role === "admin",
-	};
+	const allowed = allowedModules(user);
 	return (
 		<ul className="grid grid-cols-3 gap-2.5 sm:gap-4">
 			{MODULE_TILES.map((tile) => (

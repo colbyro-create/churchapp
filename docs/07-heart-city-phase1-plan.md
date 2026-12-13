@@ -1561,3 +1561,13 @@ Asked for: no small print with arrows; every button big and easy to tap, like th
 - **No more "text →" links.** The plan page's "Matrix →" / "Serve teams →" are gone (the big Matrix and Manage teams buttons at the top do the same). "See attendance", "Open the check-in station", "Manage in the leader app" and the team-requests banner are big buttons now. `pillLink` (`src/components/big-tabs.ts`) turns other small text links (Edit, Manage, Add a child, Done, Email everyone, Show archived …) into 44 px pill buttons.
 - Plan page Teams board: "Change number" / "Add someone extra" are pill buttons, remove is a round ✕ button, and the board no longer spills sideways on a phone.
 - Checked at phone and iPad width: no page scrolls sideways. No data or permission changes.
+
+## 77. Section buttons in the top bar; Browse leaves the bottom bar (Dec 13, 2026)
+
+Asked for: switch between Calendar, People, Services, Groups … from buttons along the top instead of Browse at the bottom; remove the three buttons under the name on Home.
+
+- `src/components/shell/section-bar.tsx` `SectionBar`: one 44 px pill per section, in `SECTIONS` order (`nav-config.ts`: Calendar, People, Services, Groups, Check-ins, Registrations, Settings), the current one filled teal (`activeSection`). Only sections the person may open (`allowedModules` in `src/components/shell/module-access.ts`, shared with `/browse`).
+- Wide screens (`lg`, iPad sideways): the buttons sit in the top bar in place of the page title. Narrower (iPad upright, phones): their own swipeable row under the top bar.
+- Bottom bar is Home · Tasks · Notifications · Search (Browse removed; `/browse` still works).
+- Home: the Calendar / People / Services quick links under the greeting are gone.
+- No data or permission changes.

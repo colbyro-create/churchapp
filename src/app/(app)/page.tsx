@@ -3,14 +3,12 @@ import {
 	Cake,
 	CalendarCheck,
 	CalendarClock,
-	CalendarDays,
 	ClipboardList,
 	HandHeart,
 	Music,
 	Ticket,
 	UserPlus,
 	UserRound,
-	Users,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -126,41 +124,6 @@ export default async function HomePage() {
 		timeZone: "America/Chicago",
 	})}`;
 
-	const quickLinks = [
-		can(user, "calendar.view")
-			? {
-					href: "/calendar",
-					label: "Calendar",
-					icon: CalendarDays,
-					cls: "bg-hc-teal text-hc-deep",
-				}
-			: null,
-		can(user, "people.read")
-			? {
-					href: "/people",
-					label: "People",
-					icon: Users,
-					cls: "bg-hc-coral text-hc-deep",
-				}
-			: null,
-		can(user, "serviceplan.read")
-			? {
-					href: "/services",
-					label: "Services",
-					icon: Music,
-					cls: "bg-hc-sun text-hc-deep",
-				}
-			: null,
-		user.personId
-			? {
-					href: `/people/${user.personId}`,
-					label: "My profile",
-					icon: UserRound,
-					cls: "bg-white/15 text-white ring-1 ring-white/25",
-				}
-			: null,
-	].filter((q) => q !== null);
-
 	return (
 		<div className="flex flex-col gap-6">
 			<section className="hc-hero relative overflow-hidden rounded-3xl px-5 py-6 text-white shadow-lg sm:px-8 sm:py-8">
@@ -178,20 +141,6 @@ export default async function HomePage() {
 						timeZone: "America/Chicago",
 					})}
 				</p>
-				{quickLinks.length > 0 ? (
-					<nav aria-label="Quick links" className="mt-5 flex flex-wrap gap-2">
-						{quickLinks.map((q) => (
-							<Link
-								key={q.href}
-								href={q.href}
-								className={`inline-flex h-12 items-center gap-2 rounded-full px-5 font-bold font-heading text-base shadow-sm transition hover:brightness-105 ${q.cls}`}
-							>
-								<q.icon className="size-5" aria-hidden="true" />
-								{q.label}
-							</Link>
-						))}
-					</nav>
-				) : null}
 			</section>
 
 			<div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">

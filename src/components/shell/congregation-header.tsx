@@ -18,7 +18,7 @@ export function CongregationHeader({
 }) {
 	return (
 		<header className="sticky top-0 z-30 bg-gradient-to-b from-background via-background/70 to-transparent">
-			<div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top)] sm:px-6">
+			<div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top)] sm:px-6 md:max-w-6xl md:px-8">
 				<CongregationMenu user={user} />
 				<div className="hc-glass flex items-center gap-1 rounded-full p-1">
 					<Link

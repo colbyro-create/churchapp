@@ -23,7 +23,7 @@ export default function MyGivingPage() {
 	const url = churchGivingUrl();
 	const modal = isChurchCenter(url);
 	return (
-		<main className="flex min-h-[70dvh] flex-col justify-center gap-5 py-4">
+		<main className="mx-auto flex min-h-[70dvh] w-full max-w-2xl flex-col justify-center gap-5 py-4">
 			{modal ? (
 				<Script src={CHURCH_CENTER_MODAL_SCRIPT} strategy="afterInteractive" />
 			) : null}

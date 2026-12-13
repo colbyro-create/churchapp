@@ -32,7 +32,7 @@ export function CongregationNav() {
 			aria-label="Main"
 			className="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)]"
 		>
-			<ul className="hc-glass pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-full p-1.5">
+			<ul className="hc-glass pointer-events-auto mx-auto flex max-w-md items-center md:max-w-xl justify-between rounded-full p-1.5">
 				{CONGREGATION_NAV.map(({ href, label, icon: Icon }) => {
 					const active = isCongregationTabActive(href, pathname);
 					const Solid = SOLID_ICONS[href];

@@ -1,7 +1,8 @@
 // Congregation app shell (docs/07 § 33, § 35, § 49): warm and light, or
 // near-black when the phone is in dark mode (.hc-warm follows the phone);
 // header + tabs Home, Groups, Serving, Giving. Installs as its own
-// home-screen app ("Heart City", teal icon).
+// home-screen app ("Heart City", teal icon). On iPad and computer screens
+// (§ 84) the page widens and globals.css scales the whole app up a size.
 
 import type { Metadata, Viewport } from "next";
 import { CongregationHeader } from "@/components/shell/congregation-header";
@@ -58,7 +59,7 @@ export default async function CongregationLayout({
 					showTwoStep: isMfaEnforced(),
 				}}
 			/>
-			<div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-32 sm:px-6">
+			<div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-32 sm:px-6 md:max-w-6xl md:px-8 md:pb-36">
 				{children}
 			</div>
 			<CongregationNav />

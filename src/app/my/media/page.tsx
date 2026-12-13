@@ -75,9 +75,9 @@ export default async function MyMediaPage() {
 
 			{groups.map((g) => (
 				<Section key={g.series ?? "other"} title={g.series ?? "More messages"}>
-					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-4">
 						{g.videos.map((v) => (
-							<li key={v.id} className="w-56 shrink-0">
+							<li key={v.id} className="w-56 shrink-0 md:w-auto">
 								<Link
 									href={`/my/media/${v.id}`}
 									className="flex flex-col gap-2 hover:opacity-90"

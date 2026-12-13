@@ -318,7 +318,8 @@ export async function _joinChurchChat(
 export async function joinChurchChatFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	const groupId = str(formData, "groupId");
-	const to = `/my/groups/${encodeURIComponent(groupId)}/chat`;
+	// Joined (or not): land on the group's own page (docs/07 § 84).
+	const to = `/my/groups/${encodeURIComponent(groupId)}`;
 	let msg: string | null = null;
 	try {
 		await _joinChurchChat(

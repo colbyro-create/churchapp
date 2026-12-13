@@ -38,7 +38,7 @@ export function calendarHref(p: {
 }
 
 const pill =
-	"inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-3 font-medium text-sm transition hover:bg-muted";
+	"inline-flex h-11 items-center justify-center gap-1.5 rounded-full border border-border bg-card px-4 font-medium text-base transition hover:bg-muted";
 
 /** Link to `view`, keeping the day being looked at. */
 export function viewHref(view: CalendarView, anchor: Ymd, cal?: string) {
@@ -114,11 +114,10 @@ export function CalendarToolbar(p: {
 			? `/calendar/new?date=${p.anchor}`
 			: `/calendar/new?month=${key}`;
 	return (
-		<div className="flex flex-wrap items-center gap-2">
-			<h1 className="mr-auto font-bold font-heading text-2xl tracking-tight sm:text-4xl">
-				{title}
-			</h1>
-			<div className="flex w-full items-center gap-1.5 sm:w-auto">
+		<div className="flex flex-col gap-3">
+			{/* Arrows first, title after: they stay put whatever the month's
+			    name is (docs/07 § 78). */}
+			<div className="flex flex-wrap items-center gap-2">
 				<Link
 					href={calendarHref({ view: p.view, cal: p.cal })}
 					className={pill}
@@ -127,35 +126,39 @@ export function CalendarToolbar(p: {
 				</Link>
 				<Link
 					href={prevHref}
-					className={`${pill} w-9 px-0`}
+					className={`${pill} w-11 shrink-0 px-0`}
 					aria-label={`Previous ${unit}`}
 				>
-					<ChevronLeft className="size-4" />
+					<ChevronLeft className="size-5" />
 				</Link>
 				<Link
 					href={nextHref}
-					className={`${pill} w-9 px-0`}
+					className={`${pill} w-11 shrink-0 px-0`}
 					aria-label={`Next ${unit}`}
 				>
-					<ChevronRight className="size-4" />
+					<ChevronRight className="size-5" />
 				</Link>
+				<h1 className="min-w-0 font-bold max-sm:order-first max-sm:w-full sm:ml-1 sm:truncate font-heading text-2xl tracking-tight sm:text-4xl">
+					{title}
+				</h1>
 				{p.canCreate ? (
 					<Link
 						href={createHref}
-						className="ml-auto inline-flex h-11 sm:hidden items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-base text-hc-deep shadow-md transition hover:brightness-105"
+						className="ml-auto inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-base text-hc-deep shadow-md transition hover:brightness-105 sm:h-12 sm:px-5"
 					>
-						<Plus className="size-4" aria-hidden="true" /> Create
+						<Plus className="size-5" aria-hidden="true" />{" "}
+						<span className="max-sm:sr-only">Create</span>
 					</Link>
 				) : null}
 			</div>
-			<div className="flex w-full flex-wrap items-center gap-1.5 sm:w-auto">
-				<div className="inline-flex rounded-full border border-border bg-card p-0.5 text-sm">
+			<div className="flex flex-wrap items-center gap-2">
+				<div className="inline-flex rounded-full border border-border bg-card p-1 text-base">
 					{VIEWS.map((v) => (
 						<Link
 							key={v}
 							href={viewHref(v, p.anchor, p.cal)}
 							aria-current={p.view === v ? "page" : undefined}
-							className={`rounded-full px-2.5 py-1.5 font-medium capitalize sm:px-3 ${p.view === v ? "bg-hc-teal text-hc-deep" : "text-muted-foreground hover:text-foreground"}`}
+							className={`inline-flex h-9 items-center rounded-full px-3 font-medium capitalize sm:px-4 ${p.view === v ? "bg-hc-teal text-hc-deep" : "text-muted-foreground hover:text-foreground"}`}
 						>
 							{v}
 						</Link>
@@ -163,7 +166,7 @@ export function CalendarToolbar(p: {
 				</div>
 				<Link
 					href={`/calendar/share?month=${key}`}
-					className={`${pill} max-sm:w-9 max-sm:px-0`}
+					className={`${pill} max-sm:w-11 max-sm:px-0`}
 					aria-label="Share"
 				>
 					<Share2 className="size-4" aria-hidden="true" />
@@ -171,7 +174,7 @@ export function CalendarToolbar(p: {
 				</Link>
 				<Link
 					href="/calendar/rooms"
-					className={`${pill} max-sm:w-9 max-sm:px-0`}
+					className={`${pill} max-sm:w-11 max-sm:px-0`}
 					aria-label="Rooms & equipment"
 				>
 					<DoorOpen className="size-4" aria-hidden="true" />
@@ -193,7 +196,7 @@ export function CalendarToolbar(p: {
 				{p.requestCount != null ? (
 					<Link
 						href="/calendar/requests"
-						className={`${pill} max-sm:w-9 max-sm:px-0 ${p.requestCount ? "border-hc-coral" : ""}`}
+						className={`${pill} max-sm:w-11 max-sm:px-0 ${p.requestCount ? "border-hc-coral" : ""}`}
 						aria-label={
 							p.requestCount
 								? `Facility requests: ${p.requestCount} waiting`
@@ -212,18 +215,10 @@ export function CalendarToolbar(p: {
 				{p.canManage ? (
 					<Link
 						href="/calendar/calendars"
-						className={`${pill} w-9 px-0`}
+						className={`${pill} w-11 px-0`}
 						aria-label="Manage calendars"
 					>
 						<Settings2 className="size-4" />
-					</Link>
-				) : null}
-				{p.canCreate ? (
-					<Link
-						href={createHref}
-						className="inline-flex h-10 max-sm:hidden items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-sm text-hc-deep shadow-md transition hover:brightness-105"
-					>
-						<Plus className="size-4" aria-hidden="true" /> Create
 					</Link>
 				) : null}
 			</div>

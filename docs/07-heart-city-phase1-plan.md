@@ -1571,3 +1571,11 @@ Asked for: switch between Calendar, People, Services, Groups … from buttons al
 - Bottom bar is Home · Tasks · Notifications · Search (Browse removed; `/browse` still works).
 - Home: the Calendar / People / Services quick links under the greeting are gone.
 - No data or permission changes.
+
+## 78. Calendar arrows stay put (Dec 13, 2026)
+
+Asked for: the month arrows jumped from the right (December) to the left (January) because they sat after the month's name.
+
+- `src/modules/calendar/components/toolbar.tsx`: first row is Today · ‹ · › then the title, Create on the right — the arrows no longer move with the length of the month's name. On phones the title sits on its own line above them.
+- Toolbar buttons are 44 px (Today, arrows, Share, Rooms, Approvals, Requests, views) to match § 76.
+- No data or permission changes.

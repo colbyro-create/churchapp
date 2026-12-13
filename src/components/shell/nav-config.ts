@@ -20,8 +20,18 @@ import {
 	Users,
 	UsersRound,
 } from "lucide-react";
+import type { ComponentType } from "react";
+import {
+	GivingIcon,
+	GroupsIcon,
+	ServingIcon,
+} from "@/components/brand/tab-icons";
 
-export type NavItem = { href: string; label: string; icon: LucideIcon };
+export type NavItem = {
+	href: string;
+	label: string;
+	icon: LucideIcon | typeof GroupsIcon;
+};
 
 /** Floating pill / bottom tab bar. */
 export const PRIMARY_NAV: NavItem[] = [
@@ -188,7 +198,7 @@ export const MODULE_TILES: ModuleTile[] = [
 export const PAGE_TITLES: {
 	prefix: string;
 	title: string;
-	icon: LucideIcon;
+	icon: ComponentType<{ className?: string; "aria-hidden"?: "true" | boolean }>;
 	/** Icon chip colors in the header. */
 	chip: string;
 }[] = [
@@ -214,7 +224,7 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/my/groups",
 		title: "Groups",
-		icon: Users,
+		icon: GroupsIcon,
 		chip: "bg-hc-coral text-hc-deep",
 	},
 	{
@@ -226,7 +236,7 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/my/giving",
 		title: "Giving",
-		icon: HandCoins,
+		icon: GivingIcon,
 		chip: "bg-hc-sun text-hc-deep",
 	},
 	{
@@ -238,7 +248,7 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/my/serving",
 		title: "Serving",
-		icon: HandHeart,
+		icon: ServingIcon,
 		chip: "bg-hc-teal-dark text-white",
 	},
 	{
@@ -349,9 +359,9 @@ export function titleForPath(pathname: string) {
  * prayer open from Home, so Home stays lit on those pages. */
 export const CONGREGATION_NAV: NavItem[] = [
 	{ href: "/my", label: "Home", icon: House },
-	{ href: "/my/groups", label: "Groups", icon: UsersRound },
-	{ href: "/my/serving", label: "Serving", icon: HandHeart },
-	{ href: "/my/giving", label: "Giving", icon: HandCoins },
+	{ href: "/my/groups", label: "Groups", icon: GroupsIcon },
+	{ href: "/my/serving", label: "Serving", icon: ServingIcon },
+	{ href: "/my/giving", label: "Giving", icon: GivingIcon },
 ];
 
 const HOME_PAGES = [

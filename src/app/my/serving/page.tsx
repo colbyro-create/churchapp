@@ -7,12 +7,12 @@ import {
 	CalendarOff,
 	ChevronRight,
 	ClipboardList,
-	HandHeart,
 	Repeat,
 	UsersRound,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ServingIcon } from "@/components/brand/tab-icons";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -81,7 +81,7 @@ export default async function MyServingPage({
 				</section>
 			) : (
 				<div className="hc-card flex flex-col items-center gap-3 px-6 py-12 text-center">
-					<HandHeart className="size-8 text-hc-teal" aria-hidden="true" />
+					<ServingIcon className="size-8 text-hc-teal" />
 					<p className="font-bold font-heading">Nothing scheduled yet</p>
 					<p className="max-w-sm text-muted-foreground text-sm">
 						When a team leader schedules you, it shows up here so you can accept
@@ -117,7 +117,7 @@ export default async function MyServingPage({
 					href="/my/serving/open"
 					className="hc-card flex items-center gap-3 border-hc-teal/40 p-4"
 				>
-					<HandHeart className="size-5 text-hc-teal" aria-hidden="true" />
+					<ServingIcon className="size-5 text-hc-teal" />
 					<span className="min-w-0 flex-1">
 						<span className="block font-semibold">
 							{open.length} open {open.length === 1 ? "spot" : "spots"} on your

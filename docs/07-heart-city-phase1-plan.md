@@ -1524,3 +1524,13 @@ Asked for: Check-ins tiles for **Stations** (set up the iPads and the label prin
 - **People** (`/checkins/people`): `people-report.ts` `checkinPeople` — everyone checked in (not pending) in the last 30 days / 3 / 6 / 12 months, per event, with a name search: times "x of y services", rooms, last here, **New** (first check-in ever is in the range). Admins + staff only (`attendance.view` + `people.read_minors`).
 - **Allergies & medical notes**: `person_medical` (one row per person; `src/modules/medical/`). New perms `medical.read` / `medical.edit`: admin + staff anyone; everyone else only people in a household where they're a grown-up (18+, head/spouse/adult), or themselves with no household. Check-in grants never give these. The station gets notes only for the children of the family on screen (`medicalForCheckin`) — warning on the check-in screen and on the child's tag (when the label has allergies on). Edited on the leader profile ("Allergies & medical" card) and by parents in the members app (My family → Allergies & medical, `/my/family/[id]/medical`). Audit: `medical.updated` on every change (no note text), `medical.viewed` when staff open someone else's family (≤ once per person per 30 min). Merge keeps both records' notes.
 - Migration `20270208000000_checkin_stations_labels_medical` (RLS on all three); `person_medical` is in `merge.ts`.
+
+## 74. Bigger Home dashboard cards (Dec 13, 2026)
+
+Asked for: Home cards as big as Planning Center's — easier to see and tap.
+
+- `DashboardCard` (`src/components/shell/dashboard-card.tsx`): taller cards (min 19–22rem), bigger padding, 48 px icon, title `text-xl`/`text-2xl`, body `text-base`, a big **View more** link at the bottom (44 px tap height), thicker color band. Container queries (`@container`) let lists use two columns when the card is wide.
+- New `PersonGrid` + `PersonRow`: people (birthdays & anniversaries, new profiles) shown with a 48 px round initials badge, name, and "Dec 15 · Birthday".
+- Bigger numbers (stats `text-4xl`, counts `text-5xl`), schedule Accept / Decline buttons 44 px tall, rows at least 48 px tall, bigger quick-link pills in the greeting.
+- Grid: one column on phones, two on iPad (portrait and landscape), three on wide screens.
+- No data or permission changes.

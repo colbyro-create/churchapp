@@ -2,13 +2,14 @@
 // group (staff included) sees only the picture, title, description, when &
 // where, and Join. People in it (or whose family is) also get events, chat,
 // resources and the roster; the group's own leaders get requests, remove
-// people and edit details. Staff manage everything else in the leader app.
+// people and edit details. The church-wide prayer group (§ 84) uses the
+// same page with its own adults-only Join. Staff manage everything else in the leader app.
 // Pictures are changed only in the leader app.
 
 import { CalendarClock, Mail, MapPin, UserRound, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,8 +23,10 @@ import {
 	leaveGroupFormAction,
 } from "@/modules/groups/actions";
 import { loadChatAccess } from "@/modules/groups/chat-access";
+import { leaveChurchChatFormAction } from "@/modules/groups/chat-actions";
 import { isChurchWideGroup } from "@/modules/groups/chat-queries";
 import { AutomationsForm } from "@/modules/groups/components/automation-forms";
+import { ChurchJoinPanel } from "@/modules/groups/components/church-join-panel";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { EventList } from "@/modules/groups/components/event-views";
 import { LeaderGroupForm } from "@/modules/groups/components/group-form";
@@ -49,8 +52,9 @@ export default async function MyGroupPage({
 	const { id } = await params;
 	const { msg } = await searchParams;
 	const user = await getCurrentUser();
-	// The church-wide prayer group is just its chat (docs/07 § 49).
-	if (await isChurchWideGroup(id)) redirect(`/my/groups/${id}/chat`);
+	// The church-wide prayer group is a full group too (docs/07 § 84): its
+	// own Join (adults only) instead of the family join below.
+	const churchWide = await isChurchWideGroup(id);
 	const g = await getGroupForMember(user, id);
 	if (!g) notFound();
 	const imageUrl = await signedImageUrl(g.imageKey);
@@ -85,10 +89,10 @@ export default async function MyGroupPage({
 
 			{staffLink ? (
 				<Link
-					href={`/groups/${g.id}`}
+					href={churchWide ? `/groups/${g.id}/settings` : `/groups/${g.id}`}
 					className="inline-flex h-12 items-center self-start rounded-full border border-border bg-card px-5 font-semibold text-base hover:bg-muted"
 				>
-					Manage in the leader app
+					{churchWide ? "Group settings" : "Manage in the leader app"}
 				</Link>
 			) : null}
 
@@ -224,7 +228,26 @@ export default async function MyGroupPage({
 				</div>
 			</article>
 
-			{user.personId ? (
+			{churchWide ? (
+				g.myStatus === "member" || g.myStatus === "leader" ? (
+					<section className="hc-card flex flex-wrap items-center justify-between gap-3 p-5">
+						<span className="flex items-center gap-2 font-semibold">
+							You&rsquo;re in this group
+							<StatusBadge status={g.myStatus} />
+						</span>
+						<form action={leaveChurchChatFormAction}>
+							<input type="hidden" name="groupId" value={g.id} />
+							<ConfirmSubmit message={`Leave ${g.name}?`}>Leave</ConfirmSubmit>
+						</form>
+					</section>
+				) : (
+					<ChurchJoinPanel
+						groupId={g.id}
+						needsRecord={!user.personId}
+						msg={null}
+					/>
+				)
+			) : user.personId ? (
 				<section className="hc-card flex flex-col gap-3 p-5">
 					{joined.length > 0 ? (
 						<ul className="flex flex-col divide-y divide-border">

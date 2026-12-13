@@ -57,9 +57,9 @@ export default async function MyEventsPage() {
 
 			{registrations.length > 0 ? (
 				<Section title="Sign up">
-					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2">
+					<ul className="hc-scroll-row -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 lg:grid-cols-4">
 						{registrations.map((r) => (
-							<li key={r.id} className="w-64 shrink-0">
+							<li key={r.id} className="w-64 shrink-0 md:w-auto">
 								<EventCard
 									href={`/my/signups/${r.id}`}
 									imageUrl={pic(r.imageKey)}

@@ -140,6 +140,22 @@ describe("the church prayer group", () => {
 		expect(c && "messages" in c).toBe(false);
 	});
 
+	it("is a full group page: adults see it to join, children never do (§ 84)", async () => {
+		const { getGroupForMember } = await import("../queries");
+		// Not joined yet: the page shows so they can tap Join.
+		const outside = await getGroupForMember(mike, groupId, today);
+		expect(outside).toMatchObject({ id: groupId, myStatus: null });
+		expect(await getGroupForMember(unlinked, groupId, today)).not.toBeNull();
+		// Children: no page, joined family or not.
+		await joinAll();
+		expect(await getGroupForMember(ellie, groupId, today)).toBeNull();
+		// Joined adults and staff see it as members / overseers.
+		expect(await getGroupForMember(mike, groupId, today)).toMatchObject({
+			myStatus: "member",
+		});
+		expect(await getGroupForMember(admin, groupId, today)).not.toBeNull();
+	});
+
 	it("someone with no record types their name and joins", async () => {
 		const [card] = await listChurchChats(unlinked, today);
 		expect(card).toMatchObject({ joined: false, needsRecord: true });

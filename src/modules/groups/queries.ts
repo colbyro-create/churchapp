@@ -19,6 +19,7 @@ import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { displayName } from "@/modules/people/display";
 import { familyFor } from "@/modules/registrations/family";
+import { isAdultWithRecord } from "./chat-access";
 import {
 	canSeeGroup,
 	type Enrollment,
@@ -579,7 +580,18 @@ export async function getGroupForMember(
 	});
 	const { family, ids } = await viewerFamily(user, today);
 	const familyInGroup = row.members.some((m) => ids.has(m.personId));
-	if (
+	if (loaded.group.everyone) {
+		// The church-wide prayer group (docs/07 § 84): adults (and accounts
+		// with no record yet, who join by typing their name) see its page so
+		// they can join; children never do. Staff always may.
+		if (
+			!can(user, "group.view") &&
+			user.personId &&
+			!(await isAdultWithRecord(user.personId, today))
+		) {
+			return null;
+		}
+	} else if (
 		!canSeeGroup(row.visibility, {
 			familyInGroup,
 			leaderViewer: can(user, "group.view"),

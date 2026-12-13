@@ -507,3 +507,17 @@
 		opacity: 0;
 	}
 }
+
+/* Members app on iPad and computer screens (§ 84): the whole app (text,
+   buttons, spacing — all in rem) one size bigger, so it fills the screen
+   instead of looking tiny. Breakpoints are in the browser's 16px rem. */
+@media (min-width: 768px) {
+	html:has(.hc-warm) {
+		font-size: 112.5%;
+	}
+}
+@media (min-width: 1280px) {
+	html:has(.hc-warm) {
+		font-size: 118.75%;
+	}
+}

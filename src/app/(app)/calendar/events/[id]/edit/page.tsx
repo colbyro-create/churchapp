@@ -66,6 +66,7 @@ export default async function EditEventPage({
 					seriesRule: e.seriesId ? (e.seriesRule ?? undefined) : undefined,
 					resourceIds: e.resources.map((r) => r.id),
 					hideFromPublic: e.hideFromPublic,
+					featured: e.featured,
 				}}
 			/>
 		</main>

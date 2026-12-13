@@ -34,6 +34,7 @@ export default async function NewRegistrationPage() {
 						endTime: "",
 						showInApp: true,
 						guestsAllowed: false,
+						featured: false,
 					}}
 				/>
 			</section>

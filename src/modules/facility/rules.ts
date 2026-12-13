@@ -104,6 +104,7 @@ export function toEventForm(
 		resourceIds: choice.resourceIds,
 		allowConflicts: choice.allowConflicts,
 		hideFromPublic: !choice.isPublic,
+		featured: false,
 	};
 }
 

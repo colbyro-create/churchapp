@@ -62,6 +62,7 @@ export async function _createStandaloneRegistration(
 				...when,
 				showInApp: f.showInApp,
 				guestsAllowed: f.guestsAllowed,
+				featured: f.featured,
 				createdByUserId: user.id,
 			},
 			select: { id: true },
@@ -108,6 +109,7 @@ export async function _updateRegistrationAbout(
 				name: f.name || null,
 				description: f.description ?? null,
 				location: f.location ?? null,
+				featured: f.featured,
 				...own,
 			},
 		});
@@ -148,6 +150,7 @@ function aboutFields(formData: FormData) {
 		endTime: str(formData, "endTime"),
 		showInApp: formData.get("showInApp") === "on",
 		guestsAllowed: formData.get("guestsAllowed") === "on",
+		featured: formData.get("featured") === "on",
 	};
 }
 

@@ -51,13 +51,14 @@ function Visibility({ isPublic }: { isPublic: boolean }) {
 export default async function RegistrationsPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ q?: string; status?: string }>;
+	searchParams: Promise<{ q?: string; status?: string; deleted?: string }>;
 }) {
 	const user = await getCurrentUser();
 	if (!can(user, "registration.view")) redirect("/my/events");
-	const { q = "", status = "" } = await searchParams;
+	const { q = "", status = "", deleted } = await searchParams;
+	const archived = status === "archived";
 	const [all, { timezone }] = await Promise.all([
-		listRegistrations(user),
+		listRegistrations(user, new Date(), { archived }),
 		getChurchPlace(),
 	]);
 	const needle = q.trim().toLowerCase();
@@ -93,6 +94,18 @@ export default async function RegistrationsPage({
 				) : null}
 			</div>
 
+			{deleted ? (
+				<p className="rounded-2xl bg-muted p-3 font-medium">
+					Registration deleted.
+				</p>
+			) : null}
+			{archived ? (
+				<p className="text-muted-foreground">
+					Archived registrations are kept for the records. Open one and tap{" "}
+					<strong>Bring back</strong> to put it back on the list.
+				</p>
+			) : null}
+
 			<section className="overflow-hidden rounded-3xl border border-border bg-card">
 				<form
 					action="/registrations"
@@ -108,6 +121,7 @@ export default async function RegistrationsPage({
 							<option value="">All upcoming</option>
 							<option value="open">Open</option>
 							<option value="closed">Closed</option>
+							<option value="archived">Archived</option>
 						</select>
 					</label>
 					<label className="flex flex-1 items-center gap-2 rounded-xl border border-border px-3 py-1.5">
@@ -133,7 +147,7 @@ export default async function RegistrationsPage({
 				</form>
 
 				<div className="border-border border-b px-4 py-3 font-bold font-heading text-lg">
-					{rows.length} active{" "}
+					{rows.length} {archived ? "archived" : "active"}{" "}
 					{rows.length === 1 ? "registration" : "registrations"}
 				</div>
 
@@ -141,12 +155,17 @@ export default async function RegistrationsPage({
 					<div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
 						<Ticket className="size-8 text-hc-coral" aria-hidden />
 						<p className="font-medium">
-							{filtered ? "Nothing matches." : "No registrations right now."}
+							{archived && !needle
+								? "Nothing archived yet."
+								: filtered
+									? "Nothing matches."
+									: "No registrations right now."}
 						</p>
 						{!filtered && can(user, "registration.manage") ? (
 							<p className="max-w-sm text-muted-foreground text-sm">
-								Tap <strong>New registration</strong>, or open any event on the
-								calendar and tap <strong>Take sign-ups</strong>.
+								Tap <strong>New registration</strong>. You can connect it to a
+								calendar event afterwards from its <strong>Connections</strong>{" "}
+								tab.
 							</p>
 						) : null}
 					</div>

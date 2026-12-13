@@ -1206,6 +1206,9 @@ model Registration {
   /// Not connected to an event: people without an account can sign up
   /// with the link (connected ones follow the event's public setting).
   guestsAllowed       Boolean          @default(false) @map("guests_allowed")
+  /// Archived (docs/07 § 80): kept for the records, hidden from the lists,
+  /// sign-ups closed. Leaders find it under Show → Archived.
+  archivedAt          DateTime?        @map("archived_at")
   /// Connected check-in (docs/07 § 79).
   checkinEventId      String?          @map("checkin_event_id")
   /// Spots, counted in people. Null = no limit.

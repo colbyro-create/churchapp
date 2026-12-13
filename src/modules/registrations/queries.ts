@@ -541,6 +541,8 @@ export type RegistrationRow = {
 	isPublic: boolean;
 	/** Latest sign-up. */
 	lastSignupAt: Date | null;
+	/** Set when archived (docs/07 § 80). */
+	archivedAt: Date | null;
 };
 
 /**
@@ -551,36 +553,42 @@ export type RegistrationRow = {
 export async function listRegistrations(
 	user: AppUser,
 	now = new Date(),
+	opts: { archived?: boolean } = {},
 ): Promise<RegistrationRow[]> {
 	const leader = can(user, "registration.view");
 	if (!leader && !user.personId) return [];
+	const archived = leader && opts.archived === true;
 	const since = new Date(now.getTime() - 24 * 3600 * 1000);
 	// Connected: upcoming events (approved for members). On their own:
 	// undated or upcoming, and listed in the app for members (docs/07 § 79).
+	// Archived ones (docs/07 § 80) only on the leaders' Archived list, any date.
 	const regs = await db.registration.findMany({
-		where: {
-			deletedAt: null,
-			OR: [
-				{
-					event: {
-						deletedAt: null,
-						startsAt: { gte: since },
-						...(leader
-							? { approvalStatus: { not: "rejected" } }
-							: { approvalStatus: "approved" }),
-					},
-				},
-				{
-					eventId: null,
-					...(leader ? {} : { showInApp: true }),
+		where: archived
+			? { ...liveRegistration, archivedAt: { not: null } }
+			: {
+					deletedAt: null,
+					archivedAt: null,
 					OR: [
-						{ startsAt: null, closesAt: null },
-						{ startsAt: null, closesAt: { gte: since } },
-						{ startsAt: { gte: since } },
+						{
+							event: {
+								deletedAt: null,
+								startsAt: { gte: since },
+								...(leader
+									? { approvalStatus: { not: "rejected" } }
+									: { approvalStatus: "approved" }),
+							},
+						},
+						{
+							eventId: null,
+							...(leader ? {} : { showInApp: true }),
+							OR: [
+								{ startsAt: null, closesAt: null },
+								{ startsAt: null, closesAt: { gte: since } },
+								{ startsAt: { gte: since } },
+							],
+						},
 					],
 				},
-			],
-		},
 		orderBy: { createdAt: "asc" },
 		take: 200,
 		select: {
@@ -590,6 +598,7 @@ export async function listRegistrations(
 			opensAt: true,
 			closesAt: true,
 			guestsAllowed: true,
+			archivedAt: true,
 			...ownSelect,
 			event: { select: eventPick },
 		},
@@ -655,10 +664,15 @@ export async function listRegistrations(
 				mineCount: mineBy.get(r.id) ?? 0,
 				isPublic: r.eventId ? publicIds.has(r.eventId) : r.guestsAllowed,
 				lastSignupAt: latestBy.get(r.id) ?? null,
+				archivedAt: r.archivedAt,
 			};
 		})
 		.filter((r) => leader || r.window.open || r.mineCount > 0)
-		.sort((a, b) => sortKey(a) - sortKey(b));
+		.sort((a, b) =>
+			archived
+				? (b.archivedAt?.getTime() ?? 0) - (a.archivedAt?.getTime() ?? 0)
+				: sortKey(a) - sortKey(b),
+		);
 }
 
 // ─── Roster ────────────────────────────────────────────────────────────────
@@ -846,6 +860,8 @@ export type RegistrationHeader = {
 	isClosed: boolean;
 	window: WindowState;
 	imageKey: string | null;
+	/** Archived (docs/07 § 80). */
+	archivedAt: Date | null;
 };
 
 /** Title bar on every leader registration page. */
@@ -863,6 +879,7 @@ export async function getRegistrationHeader(
 			opensAt: true,
 			closesAt: true,
 			guestsAllowed: true,
+			archivedAt: true,
 			...ownSelect,
 			event: { select: eventPick },
 		},
@@ -888,6 +905,7 @@ export async function getRegistrationHeader(
 		isClosed: r.isClosed,
 		window: windowOf(r, info, now),
 		imageKey: info.imageKey,
+		archivedAt: r.archivedAt,
 	};
 }
 

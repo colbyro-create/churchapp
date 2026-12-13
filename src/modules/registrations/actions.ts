@@ -61,6 +61,7 @@ import {
 } from "./rules";
 import {
 	addRegistrantsSchema,
+	archiveRegistrationSchema,
 	changeSelectionSchema,
 	confirmationMessageSchema,
 	createRegistrationSchema,
@@ -246,6 +247,38 @@ export async function _deleteRegistration(
 		);
 	});
 	return { eventId: r.eventId };
+}
+
+/**
+ * Archive (or bring back) a registration (docs/07 § 80). Archiving closes
+ * sign-ups and hides it from the lists; everything is kept. Bringing it back
+ * leaves it closed — reopen it from Settings.
+ */
+export async function _archiveRegistration(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, archived } = archiveRegistrationSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const r = await loadRegistration(id);
+	await db.$transaction(async (tx) => {
+		await tx.registration.update({
+			where: { id },
+			data: archived
+				? { archivedAt: new Date(), isClosed: true }
+				: { archivedAt: null },
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: archived ? "registration.archived" : "registration.unarchived",
+				entityType: "Registration",
+				entityId: id,
+				metadata: { name: r.info.name },
+			},
+			tx,
+		);
+	});
 }
 
 // ─── Questions ─────────────────────────────────────────────────────────────
@@ -1624,6 +1657,21 @@ export async function setRegistrationClosedFormAction(
 	);
 }
 
+export async function archiveRegistrationFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	const archived = str(formData, "archived") === "true";
+	await _archiveRegistration(user, { id, archived });
+	revalidatePath("/registrations");
+	revalidatePath("/calendar");
+	revalidatePath("/my");
+	redirect(
+		archived ? "/registrations?status=archived" : `/registrations/${id}`,
+	);
+}
+
 export async function deleteRegistrationFormAction(
 	formData: FormData,
 ): Promise<void> {
@@ -1633,7 +1681,10 @@ export async function deleteRegistrationFormAction(
 	});
 	revalidatePath("/registrations");
 	revalidatePath("/calendar");
-	redirect(eventId ? `/calendar/events/${eventId}` : "/registrations");
+	revalidatePath("/my");
+	redirect(
+		eventId ? `/calendar/events/${eventId}` : "/registrations?deleted=1",
+	);
 }
 
 export async function addQuestionFormAction(

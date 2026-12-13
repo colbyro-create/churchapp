@@ -1591,3 +1591,12 @@ Asked for: make a registration without making a calendar event first, then tie a
 - Deleting a calendar event keeps its registration (it becomes standalone with the event's dates). Services can take registrations now.
 - One registration per event (unchanged). No new tables, no new permissions — reuses `registration.manage`, `attendance.manage`, `serviceplan.create`.
 - Known limits: a standalone registration has no picture (pictures come from the calendar event); editing a repeating event replaces its rows, so a registration on a replaced date is hidden (as before).
+
+## 80. Delete and archive registrations (Dec 13, 2026)
+
+Asked for: deleting a test registration "wouldn't work", and a way to archive one with a place to see everything archived.
+
+- Delete worked on the server, but the Actions menu item only jumped to the bottom of a long Settings page, so on the iPad it looked like nothing happened. It now opens its own page, `/registrations/[id]/delete`, which offers **Archive** first (keeps everything) and **Delete registration** (or **Turn off sign-ups** when connected to a calendar event) below. After deleting you land on the list with "Registration deleted."
+- **Archive:** `registrations.archived_at` (migration `20270216000000_registration_archive`, additive). Archiving also closes sign-ups; it drops off the leaders' list, the members app and the Connections pickers. Leaders see archived ones at **Registrations → Show → Archived** (newest first). An archived registration shows a yellow banner with **Bring back**; bringing it back leaves it closed (reopen from Settings).
+- `_archiveRegistration` (perm `registration.manage`, audit `registration.archived` / `registration.unarchived`); `listRegistrations(user, now, { archived })` — the archived list is leaders only.
+- No new permissions.

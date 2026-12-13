@@ -4,6 +4,8 @@
 // Automations (docs/07 § 58).
 
 import {
+	Archive,
+	ArchiveRestore,
 	CalendarDays,
 	Check,
 	ChevronDown,
@@ -15,6 +17,7 @@ import {
 	Settings,
 	Share2,
 	Ticket,
+	Trash2,
 	X,
 } from "lucide-react";
 import Link from "next/link";
@@ -27,7 +30,10 @@ import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
-import { setRegistrationClosedFormAction } from "@/modules/registrations/actions";
+import {
+	archiveRegistrationFormAction,
+	setRegistrationClosedFormAction,
+} from "@/modules/registrations/actions";
 import {
 	type RegTab,
 	RegTabs,
@@ -79,7 +85,13 @@ export default async function RegistrationLayout({
 
 	return (
 		<div className="flex w-full flex-col gap-4">
-			<BackLink href="/registrations">Registrations</BackLink>
+			<BackLink
+				href={
+					h.archivedAt ? "/registrations?status=archived" : "/registrations"
+				}
+			>
+				Registrations
+			</BackLink>
 			<header className="flex flex-wrap items-center gap-4">
 				{imageUrl ? (
 					// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
@@ -201,17 +213,60 @@ export default async function RegistrationLayout({
 							</Link>
 						) : null}
 						{manage ? (
+							<form action={archiveRegistrationFormAction}>
+								<input type="hidden" name="id" value={h.id} />
+								<input
+									type="hidden"
+									name="archived"
+									value={h.archivedAt ? "false" : "true"}
+								/>
+								<button type="submit" className={menuItem}>
+									{h.archivedAt ? (
+										<>
+											<ArchiveRestore className="size-4" aria-hidden /> Bring
+											back from archive
+										</>
+									) : (
+										<>
+											<Archive className="size-4" aria-hidden /> Archive
+										</>
+									)}
+								</button>
+							</form>
+						) : null}
+						{manage ? (
 							<Link
-								href={`${base}/configuration/settings#delete`}
+								href={`${base}/delete`}
 								className={`${menuItem} text-destructive`}
 							>
-								<X className="size-4" aria-hidden />{" "}
+								<Trash2 className="size-4" aria-hidden />{" "}
 								{h.eventId ? "Turn off sign-ups" : "Delete registration"}
 							</Link>
 						) : null}
 					</Menu>
 				</div>
 			</header>
+			{h.archivedAt ? (
+				<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hc-sun p-3 text-hc-deep">
+					<p className="flex items-center gap-2 font-medium">
+						<Archive className="size-5" aria-hidden />
+						Archived {formatInCampusTz(h.archivedAt, timezone, "date")}. It's
+						hidden from the lists and nobody can sign up.
+					</p>
+					{manage ? (
+						<form action={archiveRegistrationFormAction}>
+							<input type="hidden" name="id" value={h.id} />
+							<input type="hidden" name="archived" value="false" />
+							<button
+								type="submit"
+								className="flex h-11 items-center gap-1.5 rounded-full bg-hc-deep px-4 font-semibold text-white"
+							>
+								<ArchiveRestore className="size-4" aria-hidden /> Bring back
+							</button>
+						</form>
+					) : null}
+				</div>
+			) : null}
 			<RegTabs tabs={tabs} />
 			<div className="min-w-0">{children}</div>
 		</div>

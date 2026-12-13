@@ -38,6 +38,11 @@ export const setRegistrationClosedSchema = z.object({
 
 export const deleteRegistrationSchema = z.object({ id });
 
+export const archiveRegistrationSchema = z.object({
+	id,
+	archived: z.boolean(),
+});
+
 export const questionSchema = z.object({
 	registrationId: id,
 	label: z.string().trim().min(1, "Write the question.").max(200),

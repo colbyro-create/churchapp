@@ -1,0 +1,236 @@
+"use client";
+
+// A registration's own details (docs/07 § 79): name, description, place,
+// and — when it isn't on the calendar — its dates and who can see it.
+
+import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+	type AboutFormState,
+	createStandaloneRegistrationFormAction,
+	updateRegistrationAboutFormAction,
+} from "../about-actions";
+
+const areaClass =
+	"min-h-32 rounded-xl border border-input bg-transparent px-3.5 py-2.5 text-base focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
+export type AboutValues = {
+	id?: string;
+	name: string;
+	description: string;
+	location: string;
+	startDate: string;
+	startTime: string;
+	endDate: string;
+	endTime: string;
+	showInApp: boolean;
+	guestsAllowed: boolean;
+};
+
+function Field(p: {
+	id: string;
+	label: string;
+	hint?: string;
+	children: React.ReactNode;
+}) {
+	return (
+		<div className="flex min-w-0 flex-col gap-1.5">
+			<label htmlFor={p.id} className="font-semibold text-base">
+				{p.label}
+			</label>
+			{p.children}
+			{p.hint ? (
+				<p className="text-muted-foreground text-sm">{p.hint}</p>
+			) : null}
+		</div>
+	);
+}
+
+function Check(p: {
+	name: string;
+	defaultChecked: boolean;
+	label: string;
+	hint: string;
+}) {
+	return (
+		<label className="flex items-start gap-3 rounded-2xl bg-muted/60 p-3">
+			<input
+				type="checkbox"
+				name={p.name}
+				defaultChecked={p.defaultChecked}
+				className="mt-1 size-5 accent-hc-teal"
+			/>
+			<span>
+				<span className="block font-semibold">{p.label}</span>
+				<span className="block text-muted-foreground text-sm">{p.hint}</span>
+			</span>
+		</label>
+	);
+}
+
+export function AboutForm({
+	initial,
+	connectedEvent,
+}: {
+	initial: AboutValues;
+	/** Connected calendar event's name: dates + visibility come from it. */
+	connectedEvent?: string | null;
+}) {
+	const isNew = !initial.id;
+	const [state, action, pending] = useActionState<AboutFormState, FormData>(
+		isNew
+			? createStandaloneRegistrationFormAction
+			: updateRegistrationAboutFormAction,
+		{ attempt: 0 },
+	);
+	const kept = state.values;
+	const text = (k: keyof AboutValues) =>
+		kept ? (kept[k] ?? "") : String(initial[k] ?? "");
+	const box = (k: "showInApp" | "guestsAllowed") =>
+		kept ? kept[k] === "on" : initial[k];
+	const bad = (f: string) => state.field === f || undefined;
+
+	return (
+		<form key={state.attempt} action={action} className="flex flex-col gap-5">
+			{initial.id ? <input type="hidden" name="id" value={initial.id} /> : null}
+			{state.error ? (
+				<p
+					role="alert"
+					className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
+				>
+					{state.error}
+				</p>
+			) : null}
+
+			<Field
+				id="ra-name"
+				label="Name"
+				hint={
+					connectedEvent
+						? `Leave blank to use the event's name (${connectedEvent}).`
+						: undefined
+				}
+			>
+				<Input
+					id="ra-name"
+					name="name"
+					defaultValue={text("name")}
+					placeholder={connectedEvent ?? "Summer Camp 2027"}
+					maxLength={160}
+					required={!connectedEvent}
+					aria-invalid={bad("name")}
+				/>
+			</Field>
+
+			<Field
+				id="ra-desc"
+				label="Description"
+				hint="Shown on the sign-up page. What is it, who is it for, what to bring."
+			>
+				<textarea
+					id="ra-desc"
+					name="description"
+					defaultValue={text("description")}
+					maxLength={5000}
+					className={areaClass}
+				/>
+			</Field>
+
+			<Field id="ra-loc" label="Location">
+				<Input
+					id="ra-loc"
+					name="location"
+					defaultValue={text("location")}
+					placeholder="Heart City Church"
+					maxLength={300}
+				/>
+			</Field>
+
+			{connectedEvent ? (
+				<p className="rounded-2xl bg-hc-teal/10 p-3 text-sm">
+					Dates, the picture and who can see it come from the calendar event{" "}
+					<strong>{connectedEvent}</strong>. Change those on the event, or
+					disconnect it on the Connections tab.
+				</p>
+			) : (
+				<>
+					<fieldset className="flex min-w-0 flex-col gap-3">
+						<legend className="mb-1 font-semibold text-base">
+							Dates and times{" "}
+							<span className="font-normal text-muted-foreground">
+								(optional)
+							</span>
+						</legend>
+						<div className="grid gap-3 sm:grid-cols-2">
+							<Field id="ra-sd" label="First day">
+								<Input
+									id="ra-sd"
+									type="date"
+									name="startDate"
+									defaultValue={text("startDate")}
+									aria-invalid={bad("startDate")}
+								/>
+							</Field>
+							<Field id="ra-st" label="Start time" hint="Blank = all day.">
+								<Input
+									id="ra-st"
+									type="time"
+									name="startTime"
+									defaultValue={text("startTime")}
+									aria-invalid={bad("startTime")}
+								/>
+							</Field>
+							<Field id="ra-ed" label="Last day" hint="Blank = same day.">
+								<Input
+									id="ra-ed"
+									type="date"
+									name="endDate"
+									defaultValue={text("endDate")}
+									aria-invalid={bad("endDate")}
+								/>
+							</Field>
+							<Field id="ra-et" label="End time">
+								<Input
+									id="ra-et"
+									type="time"
+									name="endTime"
+									defaultValue={text("endTime")}
+									aria-invalid={bad("endTime")}
+								/>
+							</Field>
+						</div>
+						<p className="text-muted-foreground text-sm">
+							Not on the calendar. To put it there, connect a calendar event on
+							the Connections tab.
+						</p>
+					</fieldset>
+
+					<fieldset className="flex min-w-0 flex-col gap-3">
+						<legend className="mb-1 font-semibold text-base">
+							Who can see it
+						</legend>
+						<Check
+							name="showInApp"
+							defaultChecked={box("showInApp")}
+							label="Show it in the members app"
+							hint="Listed under sign-ups in my.heartcitychurch. Off = only people with the link."
+						/>
+						<Check
+							name="guestsAllowed"
+							defaultChecked={box("guestsAllowed")}
+							label="Guests can sign up"
+							hint="People without an account can register with the link (adults only)."
+						/>
+					</fieldset>
+				</>
+			)}
+
+			<div>
+				<Button type="submit" size="lg" disabled={pending}>
+					{pending ? "Saving…" : isNew ? "Create registration" : "Save"}
+				</Button>
+			</div>
+		</form>
+	);
+}

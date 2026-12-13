@@ -29,7 +29,9 @@ export default async function PublicSignupPage({
 	]);
 	return (
 		<main className="flex flex-col gap-4">
-			<BackLink href={`/events/${s.event.id}`}>Event details</BackLink>
+			{s.event.id ? (
+				<BackLink href={`/events/${s.event.id}`}>Event details</BackLink>
+			) : null}
 			<RegistrationOverview
 				d={{
 					...s,

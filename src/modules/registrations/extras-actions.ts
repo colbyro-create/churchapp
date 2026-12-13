@@ -516,6 +516,7 @@ export async function _exportRoster(
 		where: { id: f.registrationId, deletedAt: null },
 		select: {
 			id: true,
+			name: true,
 			event: { select: { name: true } },
 			questions: {
 				where: { isActive: true },
@@ -655,7 +656,7 @@ export async function _exportRoster(
 		money: seeMoney,
 	});
 	const slug =
-		r.event.name
+		(r.name?.trim() || r.event?.name || "registration")
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, "-")
 			.replace(/^-|-$/g, "")

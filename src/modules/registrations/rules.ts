@@ -6,8 +6,11 @@ export type SignupWindow = {
 	isClosed: boolean;
 	opensAt: Date | null;
 	closesAt: Date | null;
-	/** The event: sign-ups close when it starts unless closesAt says otherwise. */
-	eventStartsAt: Date;
+	/**
+	 * When it starts: sign-ups close then unless closesAt says otherwise.
+	 * Null (a registration with no date, docs/07 § 79): open until closed.
+	 */
+	eventStartsAt: Date | null;
 	/** Only approved, live events take sign-ups. */
 	eventApproved: boolean;
 };
@@ -21,7 +24,7 @@ export function signupWindow(w: SignupWindow, now: Date): WindowState {
 	if (w.isClosed) return { open: false, reason: "closed" };
 	if (w.opensAt && now < w.opensAt) return { open: false, reason: "not_yet" };
 	const closes = w.closesAt ?? w.eventStartsAt;
-	if (now >= closes) return { open: false, reason: "ended" };
+	if (closes && now >= closes) return { open: false, reason: "ended" };
 	return { open: true };
 }
 

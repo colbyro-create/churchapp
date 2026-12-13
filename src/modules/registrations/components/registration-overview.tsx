@@ -14,7 +14,8 @@ import { formatCost, WINDOW_MESSAGES, type WindowState } from "../rules";
 export type OverviewData = {
 	event: {
 		name: string;
-		startsAt: Date;
+		/** Null: a registration on its own with no date (docs/07 § 79). */
+		startsAt: Date | null;
 		endsAt: Date | null;
 		allDay: boolean;
 		location: string | null;
@@ -61,11 +62,7 @@ export function RegistrationOverview(p: {
 }) {
 	const { d, timezone } = p;
 	const e = d.event;
-	const sameDay =
-		!e.endsAt ||
-		formatInCampusTz(e.startsAt, timezone, "date") ===
-			formatInCampusTz(e.endsAt, timezone, "date");
-	const startDay = formatInCampusTz(e.startsAt, timezone, "date");
+	const startsAt = e.startsAt;
 	const allFull =
 		d.selections.length > 0 && d.selections.every((s) => s.spotsLeft === 0);
 	const status = !d.window.open
@@ -101,33 +98,9 @@ export function RegistrationOverview(p: {
 				{e.name}
 			</h1>
 
-			<section className="flex flex-col gap-3">
-				<Label>Dates and times</Label>
-				<p className="flex flex-wrap items-center gap-2 text-sm">
-					{sameDay ? (
-						<span>
-							{formatInCampusTz(e.startsAt, timezone, "long").replace(
-								/ at .*/,
-								"",
-							)}
-						</span>
-					) : (
-						<>
-							<span>{startDay}</span>
-							<ArrowRight
-								className="size-4 text-muted-foreground"
-								aria-label="to"
-							/>
-							<span>
-								{formatInCampusTz(e.endsAt as Date, timezone, "date")}
-							</span>
-						</>
-					)}
-				</p>
-				<p className="text-muted-foreground text-sm">
-					{describeTiming(e, timezone)}
-				</p>
-			</section>
+			{startsAt ? (
+				<DatesAndTimes e={{ ...e, startsAt }} timezone={timezone} />
+			) : null}
 
 			{e.location ? (
 				<section className="flex flex-col gap-3">
@@ -193,5 +166,46 @@ export function RegistrationOverview(p: {
 				) : null}
 			</div>
 		</article>
+	);
+}
+
+function DatesAndTimes({
+	e,
+	timezone,
+}: {
+	e: { startsAt: Date; endsAt: Date | null; allDay: boolean };
+	timezone: string;
+}) {
+	const sameDay =
+		!e.endsAt ||
+		formatInCampusTz(e.startsAt, timezone, "date") ===
+			formatInCampusTz(e.endsAt, timezone, "date");
+	const startDay = formatInCampusTz(e.startsAt, timezone, "date");
+	return (
+		<section className="flex flex-col gap-3">
+			<Label>Dates and times</Label>
+			<p className="flex flex-wrap items-center gap-2 text-sm">
+				{sameDay ? (
+					<span>
+						{formatInCampusTz(e.startsAt, timezone, "long").replace(
+							/ at .*/,
+							"",
+						)}
+					</span>
+				) : (
+					<>
+						<span>{startDay}</span>
+						<ArrowRight
+							className="size-4 text-muted-foreground"
+							aria-label="to"
+						/>
+						<span>{formatInCampusTz(e.endsAt as Date, timezone, "date")}</span>
+					</>
+				)}
+			</p>
+			<p className="text-muted-foreground text-sm">
+				{describeTiming(e, timezone)}
+			</p>
+		</section>
 	);
 }

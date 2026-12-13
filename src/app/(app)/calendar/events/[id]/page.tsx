@@ -3,6 +3,7 @@ import {
 	Clock,
 	DoorOpen,
 	Hourglass,
+	Link2,
 	MapPin,
 	Pencil,
 	Repeat,
@@ -31,7 +32,10 @@ import { dayOf } from "@/modules/calendar/grid";
 import { getChurchPlace, getEvent } from "@/modules/calendar/queries";
 import { describeRule, parseRule } from "@/modules/calendar/recurrence";
 import { describeTiming } from "@/modules/calendar/timing";
-import { createRegistrationFormAction } from "@/modules/registrations/actions";
+import {
+	ConnectionsIntro,
+	EventConnections,
+} from "@/modules/connections/components/panels";
 import { getEventSignups } from "@/modules/registrations/queries";
 import { WINDOW_MESSAGES } from "@/modules/registrations/rules";
 
@@ -245,7 +249,7 @@ export default async function EventPage({
 				<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
 					<h2 className="flex items-center gap-2 font-bold font-heading">
 						<Ticket className="size-5 text-hc-coral" aria-hidden="true" />
-						Sign-ups
+						Sign-ups · {signups.name}
 					</h2>
 					<p className="text-sm">
 						{signups.capacity === null
@@ -280,15 +284,13 @@ export default async function EventPage({
 						) : null}
 					</div>
 				</section>
-			) : canManageSignups && e.approvalStatus !== "rejected" ? (
-				<form action={createRegistrationFormAction}>
-					<input type="hidden" name="eventId" value={e.id} />
-					<Button type="submit" variant="outline">
-						<Ticket className="size-4" aria-hidden="true" /> Take sign-ups
-					</Button>
-				</form>
 			) : null}
 			<div className="flex flex-wrap gap-2">
+				<Button asChild variant="outline">
+					<a href="#connections">
+						<Link2 aria-hidden="true" /> Connections
+					</a>
+				</Button>
 				{e.approvalStatus !== "rejected" ? (
 					<Button asChild variant="outline">
 						<Link href={`/calendar/events/${e.id}/share`}>
@@ -356,6 +358,26 @@ export default async function EventPage({
 						</Button>
 					</form>
 				</details>
+			) : null}
+			{e.approvalStatus !== "rejected" ? (
+				<section
+					id="connections"
+					className="flex scroll-mt-24 flex-col gap-4"
+					aria-labelledby="connections-title"
+				>
+					<h2
+						id="connections-title"
+						className="flex items-center gap-2 font-bold font-heading text-2xl"
+					>
+						<Link2 className="size-6" aria-hidden="true" /> Connections
+					</h2>
+					<ConnectionsIntro what="event" />
+					<EventConnections
+						user={user}
+						eventId={e.id}
+						back={`/calendar/events/${e.id}#connections`}
+					/>
+				</section>
 			) : null}
 		</main>
 	);

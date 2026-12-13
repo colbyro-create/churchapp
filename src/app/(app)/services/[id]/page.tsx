@@ -29,6 +29,10 @@ import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { planAttendance, planCheckins } from "@/modules/attendance/queries";
+import {
+	ConnectionsIntro,
+	EventConnections,
+} from "@/modules/connections/components/panels";
 import { SchedulingBoardView } from "@/modules/scheduling/components/board";
 import { matrixQuery } from "@/modules/scheduling/matrix-params";
 import { getSchedulingBoard } from "@/modules/scheduling/queries";
@@ -103,7 +107,7 @@ export default async function ServicePlanDetailPage({
 	const canDelete = can(user, "serviceplan.delete");
 	const canAssign = can(user, "serviceplan.assign");
 	const tz = plan.event.campus.timezone;
-	const tab = sp.tab === "teams" ? "teams" : "order";
+	const tab = sp.tab === "teams" || sp.tab === "connections" ? sp.tab : "order";
 	const [header, board, series, attendance, checkins] = await Promise.all([
 		getPlanHeader(plan.id),
 		canAssign && tab === "teams" ? getSchedulingBoard(user, plan.id) : null,
@@ -450,6 +454,7 @@ export default async function ServicePlanDetailPage({
 							[
 								["order", "Order", here],
 								["teams", "Teams", `${here}?tab=teams`],
+								["connections", "Connections", `${here}?tab=connections`],
 							] as const
 						).map(([key, label, href]) => (
 							<Link
@@ -646,6 +651,15 @@ export default async function ServicePlanDetailPage({
 								</span>
 							</div>
 						</section>
+					) : tab === "connections" ? (
+						<div className="flex flex-col gap-4">
+							<ConnectionsIntro what="service" />
+							<EventConnections
+								user={user}
+								eventId={plan.event.id}
+								back={`${here}?tab=connections`}
+							/>
+						</div>
 					) : board ? (
 						<SchedulingBoardView planId={plan.id} board={board} />
 					) : (

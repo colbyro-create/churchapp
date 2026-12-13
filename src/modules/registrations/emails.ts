@@ -2,8 +2,8 @@
 
 export type EmailEvent = {
 	name: string;
-	/** e.g. "Saturday, January 16, 2027 · 9:00 – 10:30 AM" */
-	when: string;
+	/** e.g. "Saturday, January 16, 2027 · 9:00 – 10:30 AM"; null = no date. */
+	when: string | null;
 	location: string | null;
 	costLabel: string | null;
 	instructions: string | null;
@@ -22,7 +22,7 @@ function list(names: string[]): string {
 
 function details(e: EmailEvent): string {
 	return [
-		`When: ${e.when}`,
+		e.when ? `When: ${e.when}` : null,
 		e.location ? `Where: ${e.location}` : null,
 		e.costLabel ? `Cost: ${e.costLabel}` : null,
 		e.instructions ? `\n${e.instructions}` : null,

@@ -66,8 +66,10 @@ export function EventForm(p: {
 	canApprove?: boolean;
 	/** Can turn on sign-ups (registration.manage) — new events only. */
 	canTakeSignups?: boolean;
-	/** Tick "Take sign-ups" to start with (New registration, docs/07 § 56). */
-	takeSignups?: boolean;
+	/** Registration picked to start with: "", "new" or a registration id. */
+	registration?: string;
+	/** Registrations not on the calendar, to connect (docs/07 § 79). */
+	registrations?: { id: string; label: string }[];
 	cancelHref: string;
 }) {
 	const [state, action, pending] = useActionState<EventFormState, FormData>(
@@ -99,7 +101,8 @@ export function EventForm(p: {
 			resources={p.resources ?? []}
 			canApprove={p.canApprove ?? false}
 			canTakeSignups={p.canTakeSignups ?? false}
-			takeSignups={p.takeSignups ?? false}
+			registration={p.registration ?? ""}
+			registrations={p.registrations ?? []}
 			cancelHref={p.cancelHref}
 		/>
 	);
@@ -114,7 +117,8 @@ function Fields(p: {
 	resources: FormResource[];
 	canApprove: boolean;
 	canTakeSignups: boolean;
-	takeSignups: boolean;
+	registration: string;
+	registrations: { id: string; label: string }[];
 	cancelHref: string;
 }) {
 	const { v, state } = p;
@@ -520,24 +524,33 @@ function Fields(p: {
 			</div>
 
 			{p.canTakeSignups && !v.id ? (
-				<label className="flex items-start gap-3 rounded-2xl border border-border bg-card p-3 text-sm">
-					<input
-						type="checkbox"
-						name="takeSignups"
-						defaultChecked={
-							state.values ? state.values.takeSignups === "on" : p.takeSignups
-						}
-						className="mt-0.5 size-5 accent-[var(--color-hc-teal)]"
-					/>
-					<span className="flex flex-col gap-0.5">
-						<span className="font-medium">Take sign-ups</span>
-						<span className="text-muted-foreground">
-							{repeat !== "none"
-								? "People sign up for the first date. You'll set spots and questions next."
-								: "You'll set spots, a waitlist and questions next."}
-						</span>
+				<div className="flex flex-col gap-1.5 rounded-2xl border border-border bg-card p-3">
+					<label htmlFor="ev-registration" className="font-semibold text-base">
+						Registration
+					</label>
+					<select
+						id="ev-registration"
+						name="registration"
+						defaultValue={state.values?.registration ?? p.registration}
+						className="h-11 w-full min-w-0 rounded-xl border border-input bg-transparent px-3 text-base"
+					>
+						<option value="">None</option>
+						<option value="new">Make a new registration</option>
+						{p.registrations.length ? (
+							<optgroup label="Connect one you've made">
+								{p.registrations.map((r) => (
+									<option key={r.id} value={r.id}>
+										{r.label}
+									</option>
+								))}
+							</optgroup>
+						) : null}
+					</select>
+					<span className="text-muted-foreground text-sm">
+						{repeat !== "none" ? "People sign up for the first date. " : ""}
+						You can also connect one later from the event&rsquo;s Connections.
 					</span>
-				</label>
+				</div>
 			) : null}
 
 			<div className="flex gap-2">

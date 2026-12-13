@@ -21,6 +21,8 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
+import { _connectEventRegistration } from "@/modules/connections/actions";
+import { detachRegistrationsFrom } from "@/modules/connections/core";
 import { _createRegistration } from "@/modules/registrations/actions";
 import { type ApprovalStatus, approvalColumns, statusOnSave } from "./approval";
 import { addDays, dayOf, daysCovered, startOfDay, type Ymd } from "./grid";
@@ -395,6 +397,8 @@ export async function _deleteEvent(
 		if (e.seriesId && scope === "following" && e.seriesId !== id) {
 			await endSeriesBefore(tx, e.seriesId, dayOf(e.startsAt, place.timezone));
 		}
+		// Registrations on these dates carry on, on their own (docs/07 § 79).
+		const detached = await detachRegistrationsFrom(tx, where);
 		const { count } = await tx.event.updateMany({
 			where,
 			data: { deletedAt: new Date() },
@@ -405,7 +409,12 @@ export async function _deleteEvent(
 				action: "event.deleted",
 				entityType: "Event",
 				entityId: id,
-				metadata: { name: e.name, scope: e.seriesId ? scope : "one", count },
+				metadata: {
+					name: e.name,
+					scope: e.seriesId ? scope : "one",
+					count,
+					registrationsKept: detached,
+				},
 			},
 			tx,
 		);
@@ -699,7 +708,9 @@ function readEventForm(formData: FormData) {
 	const values: Record<string, string> = {};
 	for (const k of EVENT_FIELDS) values[k] = str(formData, k);
 	values.allDay = formData.get("allDay") ? "on" : "";
-	values.takeSignups = formData.get("takeSignups") ? "on" : "";
+	// Registration for a new event (docs/07 § 79): "", "new" or an id.
+	values.registration =
+		str(formData, "registration") || (formData.get("takeSignups") ? "new" : "");
 	values.hideFromPublic = formData.get("hideFromPublic") ? "on" : "";
 	const days = formData
 		.getAll("days")
@@ -784,10 +795,17 @@ export async function saveEventFormAction(
 		return formFailure(err, prev, values);
 	}
 	revalidatePath("/calendar");
-	// "Take sign-ups" ticked on a new event → straight to its sign-up settings.
-	if (!id && values.takeSignups === "on" && can(user, "registration.manage")) {
-		const reg = await _createRegistration(user, { eventId: savedId });
-		redirect(`/registrations/${reg.id}/configuration/settings?new=1`);
+	// New event with a registration: make one, or connect one already made.
+	if (!id && values.registration && can(user, "registration.manage")) {
+		if (values.registration === "new") {
+			const reg = await _createRegistration(user, { eventId: savedId });
+			redirect(`/registrations/${reg.id}/configuration/settings?new=1`);
+		}
+		await _connectEventRegistration(user, {
+			eventId: savedId,
+			registrationId: values.registration,
+		});
+		redirect(`/registrations/${values.registration}/connections`);
 	}
 	redirect(`/calendar/events/${savedId}`);
 }

@@ -6,6 +6,11 @@ import { EventForm } from "@/modules/calendar/components/event-form";
 import { dayOf, isYmd, parseMonth, ymd } from "@/modules/calendar/grid";
 import { getChurchPlace, listCalendars } from "@/modules/calendar/queries";
 import { listResources } from "@/modules/calendar/rooms/queries";
+import {
+	registrationForNewEvent,
+	registrationsOnTheirOwn,
+} from "@/modules/connections/queries";
+import { whenFields } from "@/modules/registrations/when";
 
 export const dynamic = "force-dynamic";
 
@@ -17,21 +22,43 @@ export default async function NewEventPage({
 		month?: string;
 		time?: string;
 		signups?: string;
+		/** Make an event for this registration (docs/07 § 79). */
+		registration?: string;
 	}>;
 }) {
 	const user = await getCurrentUser();
 	if (!can(user, "event.create")) notFound();
 	const sp = await searchParams;
 	const { timezone } = await getChurchPlace();
+	const registrations = can(user, "registration.manage")
+		? await registrationsOnTheirOwn(user)
+		: [];
+	// From a registration's Connections: start with its name, place and day.
+	const fromReg =
+		sp.registration && registrations.length
+			? await registrationForNewEvent(user, sp.registration)
+			: null;
+	const regWhen = fromReg
+		? whenFields(
+				{
+					startsAt: fromReg.startsAt,
+					endsAt: fromReg.endsAt,
+					allDay: fromReg.allDay,
+				},
+				timezone,
+			)
+		: null;
 	const today = dayOf(new Date(), timezone);
 	const m = parseMonth(sp.month);
 	// Default day: the one asked for, else today if we're looking at this
 	// month, else the 1st of the month being viewed.
-	const date = isYmd(sp.date)
-		? sp.date
-		: m && today.slice(0, 7) !== sp.month
-			? ymd(m.year, m.month, 1)
-			: today;
+	const date = regWhen?.startDate
+		? regWhen.startDate
+		: isYmd(sp.date)
+			? sp.date
+			: m && today.slice(0, 7) !== sp.month
+				? ymd(m.year, m.month, 1)
+				: today;
 	// A time picked on the week/day grid: one hour long.
 	const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(sp.time ?? "")
 		? (sp.time as string)
@@ -53,8 +80,9 @@ export default async function NewEventPage({
 	const resources = (await listResources(user)).map(
 		({ id, name, kind, capacity }) => ({ id, name, kind, capacity }),
 	);
-	const back =
-		sp.signups === "1"
+	const back = fromReg
+		? `/registrations/${fromReg.id}/connections`
+		: sp.signups === "1"
 			? "/registrations"
 			: time
 				? `/calendar?view=day&date=${date}`
@@ -63,7 +91,11 @@ export default async function NewEventPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<BackLink href={back}>
-				{sp.signups === "1" ? "Registrations" : "Calendar"}
+				{fromReg
+					? "Connections"
+					: sp.signups === "1"
+						? "Registrations"
+						: "Calendar"}
 			</BackLink>
 			<h1 className="sr-only">New event</h1>
 			{calendars.length === 0 ? (
@@ -74,19 +106,20 @@ export default async function NewEventPage({
 					resources={resources}
 					canApprove={can(user, "event.approve")}
 					canTakeSignups={can(user, "registration.manage")}
-					takeSignups={sp.signups === "1"}
+					registration={fromReg ? fromReg.id : sp.signups === "1" ? "new" : ""}
+					registrations={registrations}
 					cancelHref={back}
 					initial={{
-						name: "",
+						name: fromReg?.name ?? "",
 						calendarId:
 							calendars.find((c) => c.name === "Church-wide")?.id ??
 							calendars[0].id,
-						allDay: false,
 						startDate: date,
-						startTime: time ?? "18:00",
-						endDate: "",
-						endTime,
-						location: "",
+						allDay: fromReg?.allDay ?? false,
+						startTime: regWhen?.startTime || (time ?? "18:00"),
+						endDate: regWhen?.endDate ?? "",
+						endTime: regWhen?.endTime || endTime,
+						location: fromReg?.location ?? "",
 						description: "",
 						repeat: "none",
 						days: [],

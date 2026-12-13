@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -29,12 +30,7 @@ export default async function MyAddChildPage() {
 	return (
 		<main className="mx-auto flex w-full max-w-lg flex-col gap-5">
 			<div>
-				<Link
-					href={back}
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← Family
-				</Link>
+				<BackLink href={back}>Family</BackLink>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">Add a child</h1>
 				<p className="text-muted-foreground text-sm">
 					They&rsquo;ll be added to {household.name}. Only your household and

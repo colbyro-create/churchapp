@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
@@ -54,13 +54,8 @@ export default async function PeopleStatsPage() {
 	const canList = can(user, "people.read");
 
 	return (
-		<main className="mx-auto flex w-full max-w-4xl flex-col gap-4">
-			<Link
-				href="/people"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← People
-			</Link>
+		<main className="flex w-full flex-col gap-4">
+			<BackLink href="/people">People</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">People stats</h1>
 				<p className="text-muted-foreground text-sm">

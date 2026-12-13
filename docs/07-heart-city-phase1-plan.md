@@ -1524,3 +1524,29 @@ Asked for: Check-ins tiles for **Stations** (set up the iPads and the label prin
 - **People** (`/checkins/people`): `people-report.ts` `checkinPeople` — everyone checked in (not pending) in the last 30 days / 3 / 6 / 12 months, per event, with a name search: times "x of y services", rooms, last here, **New** (first check-in ever is in the range). Admins + staff only (`attendance.view` + `people.read_minors`).
 - **Allergies & medical notes**: `person_medical` (one row per person; `src/modules/medical/`). New perms `medical.read` / `medical.edit`: admin + staff anyone; everyone else only people in a household where they're a grown-up (18+, head/spouse/adult), or themselves with no household. Check-in grants never give these. The station gets notes only for the children of the family on screen (`medicalForCheckin`) — warning on the check-in screen and on the child's tag (when the label has allergies on). Edited on the leader profile ("Allergies & medical" card) and by parents in the members app (My family → Allergies & medical, `/my/family/[id]/medical`). Audit: `medical.updated` on every change (no note text), `medical.viewed` when staff open someone else's family (≤ once per person per 30 min). Merge keeps both records' notes.
 - Migration `20270208000000_checkin_stations_labels_medical` (RLS on all three); `person_medical` is in `merge.ts`.
+
+## 74. Bigger Home dashboard cards (Dec 13, 2026)
+
+Asked for: Home cards as big as Planning Center's — easier to see and tap.
+
+- `DashboardCard` (`src/components/shell/dashboard-card.tsx`): taller cards (min 19–22rem), bigger padding, 48 px icon, title `text-xl`/`text-2xl`, body `text-base`, a big **View more** link at the bottom (44 px tap height), thicker color band. Container queries (`@container`) let lists use two columns when the card is wide.
+- New `PersonGrid` + `PersonRow`: people (birthdays & anniversaries, new profiles) shown with a 48 px round initials badge, name, and "Dec 15 · Birthday".
+- Bigger numbers (stats `text-4xl`, counts `text-5xl`), schedule Accept / Decline buttons 44 px tall, rows at least 48 px tall, bigger quick-link pills in the greeting.
+- Grid: one column on phones, two on iPad (portrait and landscape), three on wide screens.
+- No data or permission changes.
+
+## 75. Full-width leader app, big tabs, round back button, People overview (Dec 13, 2026)
+
+Asked for: the leader app should use the whole screen like Planning Center (not a narrow middle column on the iPad); big tabs instead of small ones; a big round back button everywhere; People should open on a dashboard with bar graphs.
+
+- **Full width.** The leader shell (`src/app/(app)/layout.tsx`, `shell-header.tsx`) no longer caps width (`px-4 sm:px-6 lg:px-8`). Page roots under `src/app/(app)` dropped their `mx-auto max-w-*` wrappers (the print page keeps its width). The profile page puts its cards in two columns on `lg`.
+- **Round back button.** `src/components/back-link.tsx` `BackLink` — 48 px circle with an arrow, then the label; the whole thing is one tap target, hidden when printing. Every old "← …" link in the app (leader app, members app, station) now uses it.
+- **Big tabs.** `src/components/big-tabs.ts` (`bigTab(on)`, `bigTabsRow`, `bigTabSoon`): 48 px rounded tabs, the current one filled teal. Used by Registrations, Check-ins (Check-ins / Attendance and an event's Dates / Settings / Kids station), Services (plan Order / Teams, service type tabs, team Members / Settings). Group and Configuration left tabs (`GroupTabs`) are 48 px too. `src/components/section-tabs.tsx` `SectionTabs`: a row of big tabs plus a **More** menu (on phones the extra tabs just continue the swipeable row); best-matching link lights up, else the `fallback` tab.
+- **People tabs.** `src/app/(app)/people/layout.tsx`: Overview · People · Lists · Workflows · Forms, **More**: Stats, Tags, Email, Fields, Duplicates, Import, Export — each only when the viewer has its permission. The old row of small tool buttons on the People list is gone.
+- **People overview** `/people/overview` (the Browse → People tile goes here): 
+  - **Ages** — stacked columns per age group (0–5 … 65+) split Female / Male / Not set, with a legend of totals and a screen-reader table (`ageByGender`, `genderTotals` added to `computePeopleStats`; `gender` added to `StatsPerson`).
+  - **Membership types** — donut of statuses with a legend that links to the filtered People list (`statusSlices`: first four statuses get the chart colors in order, extras fold into "Other", "No status" is gray).
+  - **Recently created profiles** (6, "about 8 hours ago"), **My workflow cards** (your task cards, "You're all caught up!" when none), **Potential duplicates** (links straight to the merge page).
+  - Code: `src/modules/people/overview.ts` (`getPeopleOverview`), pure `overview-rules.ts` (`timeAgo`, `niceScale`, `statusSlices`, `arcPath`, `CHART_COLORS`), `components/overview-charts.tsx`.
+  - Chart colors teal `#0197B2`, gold `#E0A023`, plum `#8A5A9E`, coral `#F26B4F` (checked for color-blind separation); every number is also printed, so nothing relies on color alone.
+- **Permissions:** no new ones. The page needs `people.read`; charts need `people.stats`; duplicates need `people.merge`; workflow cards need `workflow.work`. Children (18 and under) are counted and listed only for viewers with `people.read_minors`.

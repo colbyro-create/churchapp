@@ -310,7 +310,7 @@ export default async function AttendancePage({
 		</>
 	);
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+		<main className="flex w-full flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<CheckinsTabs active="attendance" />
 				<div className="flex flex-wrap gap-2 print:hidden">

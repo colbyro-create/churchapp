@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -53,72 +54,18 @@ export default async function PeopleListPage({
 		...(tag ? [["tagsAll", tag]] : []),
 		...(status ? [["statusIds", status]] : []),
 	]).toString();
-	const tools = [
-		{ href: "/people/stats", label: "Stats", show: can(user, "people.stats") },
-		{ href: "/people/lists", label: "Lists", show: can(user, "lists.read") },
-		{ href: "/people/tags", label: "Tags", show: seeTags },
-		{
-			href: "/people/workflows",
-			label: "Workflows",
-			show: can(user, "workflow.work"),
-		},
-		{
-			href: "/people/forms",
-			label: "Forms",
-			show: can(user, "forms.manage") || can(user, "forms.submissions"),
-		},
-		{
-			href: "/people/email",
-			label: "Email",
-			show: can(user, "email.send") || can(user, "email.greetings"),
-		},
-		{
-			href: "/people/fields",
-			label: "Fields",
-			show: can(user, "fields.manage"),
-		},
-		{
-			href: "/people/duplicates",
-			label: "Duplicates",
-			show: can(user, "people.merge"),
-		},
-		{
-			href: "/people/import",
-			label: "Import",
-			show: can(user, "people.import"),
-		},
-		{
-			href: "/people/export",
-			label: "Export",
-			show: can(user, "people.export"),
-		},
-	].filter((t) => t.show);
 	const bulk = canApply && tags.length > 0 && people.length > 0;
 
 	return (
-		<main className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<div className="flex items-center gap-6">
-				<Link
-					href="/browse"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← Browse
-				</Link>
+				<BackLink href="/browse">Browse</BackLink>
 				{can(user, "people.create") ? (
 					<Button asChild size="sm" className="ml-auto">
 						<Link href="/people/new">New person</Link>
 					</Button>
 				) : null}
 			</div>
-			{tools.length > 0 ? (
-				<nav aria-label="People tools" className="-mt-2 flex flex-wrap gap-2">
-					{tools.map((t) => (
-						<Button key={t.href} asChild size="sm" variant="outline">
-							<Link href={t.href}>{t.label}</Link>
-						</Button>
-					))}
-				</nav>
-			) : null}
 
 			<form method="get" className="flex flex-wrap gap-2">
 				{missing ? (

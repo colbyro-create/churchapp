@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
@@ -138,15 +139,10 @@ export default async function PlansHomePage({
 	]);
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+		<main className="flex w-full flex-col gap-6">
 			<div className="flex flex-wrap items-center gap-3">
 				<div className="min-w-0">
-					<Link
-						href="/browse"
-						className="text-muted-foreground text-sm hover:underline"
-					>
-						← Browse
-					</Link>
+					<BackLink href="/browse">Browse</BackLink>
 					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
 						Services
 					</h1>

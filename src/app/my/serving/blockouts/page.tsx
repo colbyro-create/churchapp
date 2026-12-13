@@ -2,7 +2,7 @@
 // a warning next to your name for these days.
 import { CalendarOff } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -33,12 +33,7 @@ export default async function MyBlockoutsPage({
 	]);
 	return (
 		<main className="flex flex-col gap-5">
-			<Link
-				href="/my/serving"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Serving
-			</Link>
+			<BackLink href="/my/serving">Serving</BackLink>
 			<header>
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
 					Dates I can't serve

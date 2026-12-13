@@ -22,7 +22,7 @@ export default async function AdminLayout({
 	}
 
 	return (
-		<div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+		<div className="flex w-full flex-col gap-6">
 			<nav
 				aria-label="Account settings"
 				className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 text-sm"

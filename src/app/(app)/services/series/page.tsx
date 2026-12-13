@@ -4,6 +4,7 @@ import { Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -66,13 +67,8 @@ export default async function SeriesListPage({
 	const archived = rows.filter((r) => !r.isActive);
 	const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4";
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-			<Link
-				href="/services"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Services
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/services">Services</BackLink>
 			<div className="flex flex-wrap items-end gap-3">
 				<div className="min-w-0 flex-1">
 					<h1 className="font-extrabold font-heading text-2xl tracking-tight">

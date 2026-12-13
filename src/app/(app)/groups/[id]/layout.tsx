@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuItem } from "@/components/menu-item";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -63,14 +64,9 @@ export default async function GroupLayout({
 	];
 
 	return (
-		<div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+		<div className="flex w-full flex-col gap-5">
 			{can(user, "group.view") ? (
-				<Link
-					href="/groups"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← Groups
-				</Link>
+				<BackLink href="/groups">Groups</BackLink>
 			) : null}
 			<header className="flex flex-wrap items-center gap-4">
 				{imageUrl ? (

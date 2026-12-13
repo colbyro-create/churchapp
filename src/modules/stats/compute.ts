@@ -13,7 +13,11 @@ export type StatsPerson = {
 	addressLine1: string | null;
 	householdId: string | null;
 	canSignIn: boolean;
+	/** For the People overview's age chart; missing = "not set". */
+	gender?: "male" | "female" | "unspecified" | null;
 };
+
+export type GenderCounts = { female: number; male: number; unset: number };
 
 export const AGE_BUCKETS = [
 	{ key: "0-5", label: "0–5", min: 0, max: 5, child: true },
@@ -56,7 +60,15 @@ export type PeopleStats = {
 	/** Last 6 months, oldest first, by "first connected" (or created). */
 	newByMonth: Bar[];
 	missing: Record<MissingField, number>;
+	/** Age groups (people with a birthday) split by gender. */
+	ageByGender: ({ key: string; label: string } & GenderCounts)[];
+	/** Everyone counted, by gender. */
+	genderTotals: GenderCounts;
 };
+
+function genderKey(g: StatsPerson["gender"]): keyof GenderCounts {
+	return g === "female" ? "female" : g === "male" ? "male" : "unset";
+}
 
 function isMissing(p: StatsPerson, f: MissingField): boolean {
 	switch (f) {
@@ -89,6 +101,10 @@ export function computePeopleStats(
 	const byStatus = new Map<string, number>(statusOrder.map((s) => [s, 0]));
 	let noStatus = 0;
 	const ages = new Map<string, number>(AGE_BUCKETS.map((b) => [b.key, 0]));
+	const agesByGender = new Map<string, GenderCounts>(
+		AGE_BUCKETS.map((b) => [b.key, { female: 0, male: 0, unset: 0 }]),
+	);
+	const genderTotals: GenderCounts = { female: 0, male: 0, unset: 0 };
 	let unknownAge = 0;
 	const missing = Object.fromEntries(
 		MISSING_FIELDS.map((f) => [f, 0]),
@@ -117,9 +133,13 @@ export function computePeopleStats(
 		if (p.birthdate) {
 			const age = ageOn(p.birthdate, today);
 			const b = AGE_BUCKETS.find((x) => age >= x.min && age <= x.max);
-			if (b) ages.set(b.key, (ages.get(b.key) ?? 0) + 1);
-			else unknownAge++;
+			if (b) {
+				ages.set(b.key, (ages.get(b.key) ?? 0) + 1);
+				const g = agesByGender.get(b.key);
+				if (g) g[genderKey(p.gender)]++;
+			} else unknownAge++;
 		} else unknownAge++;
+		genderTotals[genderKey(p.gender)]++;
 		for (const f of MISSING_FIELDS) if (isMissing(p, f)) missing[f]++;
 		if (p.householdId) households.add(p.householdId);
 		if (p.canSignIn) canSignIn++;
@@ -153,6 +173,14 @@ export function computePeopleStats(
 		],
 		newByMonth: months,
 		missing,
+		ageByGender: AGE_BUCKETS.filter((b) => includeChildren || !b.child).map(
+			(b) => ({
+				key: b.key,
+				label: b.label,
+				...(agesByGender.get(b.key) ?? { female: 0, male: 0, unset: 0 }),
+			}),
+		),
+		genderTotals,
 	};
 }
 

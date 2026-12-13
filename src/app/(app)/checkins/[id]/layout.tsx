@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { CheckinsTabs } from "@/modules/attendance/components/checkins-tabs";
@@ -22,16 +23,11 @@ export default async function CheckinEventLayout({
 	const e = await getCheckinEvent(user, id).catch(() => null);
 	if (!e) notFound();
 	return (
-		<div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+		<div className="flex w-full flex-col gap-4">
 			<CheckinsTabs active="checkins" />
 			<header className="flex flex-wrap items-end justify-between gap-3">
 				<div className="min-w-0">
-					<Link
-						href="/checkins"
-						className="text-muted-foreground text-sm hover:underline"
-					>
-						← Check-ins
-					</Link>
+					<BackLink href="/checkins">Check-ins</BackLink>
 					<h1 className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">
 						{e.name}
 						{e.archived ? (

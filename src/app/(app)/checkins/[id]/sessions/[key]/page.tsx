@@ -1,7 +1,7 @@
 // Enter or fix the numbers for one date (docs/07 § 68).
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { deleteSessionFormAction } from "@/modules/attendance/actions";
@@ -27,13 +27,8 @@ export default async function CountSessionPage({
 	if (!screen) notFound();
 	const { timezone } = await getChurchPlace();
 	return (
-		<div className="flex max-w-xl flex-col gap-4">
-			<Link
-				href={`/checkins/${id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← All dates
-			</Link>
+		<div className="flex w-full flex-col gap-4">
+			<BackLink href={`/checkins/${id}`}>All dates</BackLink>
 			<div>
 				<h2 className="font-bold font-heading text-xl">
 					{formatInCampusTz(screen.startsAt, timezone, "long")}

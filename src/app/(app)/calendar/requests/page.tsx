@@ -6,6 +6,7 @@ import { KeyRound, Link2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { listFacilityRequests } from "@/modules/facility/queries";
@@ -34,13 +35,8 @@ export default async function FacilityRequestsPage({
 	const rows = await listFacilityRequests(user, view);
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href="/calendar"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Calendar
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/calendar">Calendar</BackLink>
 			<div className="flex flex-col gap-1">
 				<h1 className="font-bold font-heading text-2xl">Facility requests</h1>
 				<p className="text-muted-foreground text-sm">

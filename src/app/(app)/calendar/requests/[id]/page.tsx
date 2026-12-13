@@ -5,6 +5,7 @@ import { AlertTriangle, CalendarCheck, Mail, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -73,13 +74,8 @@ export default async function FacilityRequestPage({
 		: null;
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href="/calendar/requests"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Facility requests
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/calendar/requests">Facility requests</BackLink>
 			<div className="flex flex-col gap-1">
 				<p className="font-bold font-heading text-muted-foreground text-xs uppercase tracking-widest">
 					{r.status === "pending"

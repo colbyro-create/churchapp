@@ -9,6 +9,7 @@ import { CalendarClock, Mail, MapPin, UserRound, Video } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -80,12 +81,7 @@ export default async function MyGroupPage({
 
 	return (
 		<main className="flex flex-col gap-6">
-			<Link
-				href="/my/groups"
-				className="font-semibold text-hc-accent text-sm hover:underline"
-			>
-				← Groups
-			</Link>
+			<BackLink href="/my/groups">Groups</BackLink>
 
 			{staffLink ? (
 				<Link

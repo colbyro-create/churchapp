@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { listCampuses } from "@/modules/campuses/queries";
@@ -53,14 +53,9 @@ export default async function EditPersonPage({
 		: [[], []];
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<div>
-				<Link
-					href={`/people/${person.id}`}
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← {displayName(person)}
-				</Link>
+				<BackLink href={`/people/${person.id}`}>{displayName(person)}</BackLink>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">
 					{full
 						? "Edit profile"

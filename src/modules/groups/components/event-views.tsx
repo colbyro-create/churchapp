@@ -4,6 +4,7 @@
 
 import { CalendarClock, MapPin, Users } from "lucide-react";
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import {
@@ -240,12 +241,7 @@ export function EventDetailView({
 		});
 	return (
 		<div className="flex flex-col gap-5">
-			<Link
-				href={`${base}/events`}
-				className="font-semibold text-hc-teal-dark text-sm hover:underline dark:text-hc-teal"
-			>
-				← {e.groupName} events
-			</Link>
+			<BackLink href={`${base}/events`}>{e.groupName} events</BackLink>
 			{msg ? (
 				<p
 					role="alert"

@@ -4,6 +4,7 @@
 import { ChevronRight, ClipboardList } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { myHeadcountEvents } from "@/modules/attendance/queries";
@@ -27,12 +28,7 @@ export default async function MyHeadcountsPage({
 	const now = Date.now();
 	return (
 		<main className="flex flex-col gap-5">
-			<Link
-				href="/my/serving"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Serving
-			</Link>
+			<BackLink href="/my/serving">Serving</BackLink>
 			<header>
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
 					Headcounts

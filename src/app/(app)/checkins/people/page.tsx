@@ -53,7 +53,7 @@ export default async function CheckinPeoplePage({
 		`rounded-full border px-3 py-1 text-sm ${on ? "border-hc-teal bg-hc-teal/15 font-semibold" : "hover:bg-muted"}`;
 
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<CheckinsSubHeader
 				title="People"
 				text="Kids and youth who were checked in, and how often they come."

@@ -42,7 +42,7 @@ export default async function PrayerInboxPage({
 	]);
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<div>
 				<h1 className="font-bold font-heading text-2xl">Prayer requests</h1>
 				<p className="text-muted-foreground text-sm">

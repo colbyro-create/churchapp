@@ -131,7 +131,7 @@ export default async function GroupsPage({
 	const filtered = Boolean(type || needle);
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+		<main className="flex w-full flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h1 className="font-bold font-heading text-3xl">Groups</h1>
 				{canManage ? (

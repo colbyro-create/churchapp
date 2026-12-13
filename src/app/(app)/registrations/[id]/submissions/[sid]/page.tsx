@@ -8,6 +8,7 @@ import { Lock } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -73,13 +74,8 @@ export default async function SubmissionPage({
 	).slice(0, 10);
 
 	return (
-		<div className="flex w-full max-w-3xl flex-col gap-4">
-			<Link
-				href={`/registrations/${id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← All registrations
-			</Link>
+		<div className="flex w-full flex-col gap-4">
+			<BackLink href={`/registrations/${id}`}>All registrations</BackLink>
 			<header className="flex flex-wrap items-end justify-between gap-2">
 				<div>
 					<h2 className="font-extrabold font-heading text-2xl">

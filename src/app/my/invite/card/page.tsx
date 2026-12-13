@@ -3,7 +3,7 @@
 
 import { Clock, MapPin } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { HcMark } from "@/components/brand/hc-mark";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { inviteQr } from "@/modules/congregation/invite-qr";
@@ -17,12 +17,7 @@ export default function InviteCardPage() {
 	const box = qr.size + QUIET * 2;
 	return (
 		<main className="flex flex-col gap-5">
-			<Link
-				href="/my/invite"
-				className="font-semibold text-hc-accent text-sm hover:underline"
-			>
-				← Invite
-			</Link>
+			<BackLink href="/my/invite">Invite</BackLink>
 			<section className="mx-auto flex w-full max-w-sm flex-col items-center gap-5 rounded-[2rem] bg-hc-deep p-6 text-center text-white shadow-xl">
 				<HcMark className="h-9 w-auto text-hc-teal" title="" />
 				<p className="font-extrabold font-heading text-2xl leading-tight">

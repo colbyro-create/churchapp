@@ -13,7 +13,12 @@ import {
 	Users,
 } from "lucide-react";
 import Link from "next/link";
-import { DashboardCard, EmptyState } from "@/components/shell/dashboard-card";
+import {
+	DashboardCard,
+	EmptyState,
+	PersonGrid,
+	PersonRow,
+} from "@/components/shell/dashboard-card";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -165,7 +170,7 @@ export default async function HomePage() {
 				<p className="font-extrabold font-heading text-3xl tracking-tight sm:text-5xl">
 					{user.firstName || "friend"}
 				</p>
-				<p className="mt-1 text-sm text-white/75">
+				<p className="mt-1 text-base text-white/75">
 					{now.toLocaleDateString("en-US", {
 						weekday: "long",
 						month: "long",
@@ -179,9 +184,9 @@ export default async function HomePage() {
 							<Link
 								key={q.href}
 								href={q.href}
-								className={`inline-flex h-10 items-center gap-2 rounded-full px-4 font-bold font-heading text-sm shadow-sm transition hover:brightness-105 ${q.cls}`}
+								className={`inline-flex h-12 items-center gap-2 rounded-full px-5 font-bold font-heading text-base shadow-sm transition hover:brightness-105 ${q.cls}`}
 							>
-								<q.icon className="size-4" aria-hidden="true" />
+								<q.icon className="size-5" aria-hidden="true" />
 								{q.label}
 							</Link>
 						))}
@@ -189,7 +194,7 @@ export default async function HomePage() {
 				) : null}
 			</section>
 
-			<div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+			<div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
 				<DashboardCard
 					title="My schedule"
 					icon={CalendarClock}
@@ -204,16 +209,16 @@ export default async function HomePage() {
 					) : (
 						<ul className="flex flex-col divide-y">
 							{myAssignments.slice(0, 4).map((a) => (
-								<li key={a.id} className="flex flex-col gap-2 py-3 first:pt-0">
+								<li key={a.id} className="flex flex-col gap-3 py-4 first:pt-0">
 									<div className="flex items-start gap-2">
 										<Link
 											href={`/services/${a.plan.id}`}
 											className="min-w-0 flex-1 hover:underline"
 										>
-											<span className="block truncate font-semibold">
+											<span className="block truncate font-semibold text-lg">
 												{a.plan.title}
 											</span>
-											<span className="text-muted-foreground text-xs">
+											<span className="text-muted-foreground text-sm">
 												{formatInCampusTz(
 													a.plan.event.startsAt,
 													a.plan.event.campus.timezone,
@@ -223,7 +228,7 @@ export default async function HomePage() {
 											</span>
 										</Link>
 										<span
-											className={`shrink-0 rounded-full px-2 py-0.5 font-medium text-xs ${STATUS[a.status].cls}`}
+											className={`shrink-0 rounded-full px-3 py-1 font-semibold text-sm ${STATUS[a.status].cls}`}
 										>
 											{STATUS[a.status].label}
 										</span>
@@ -245,9 +250,8 @@ export default async function HomePage() {
 													<input type="hidden" name="response" value={r} />
 													<Button
 														type="submit"
-														size="sm"
 														variant={r === "confirmed" ? "default" : "outline"}
-														className="rounded-full"
+														className="h-11 rounded-full px-5 text-base"
 													>
 														{r === "confirmed" ? "Accept" : "Decline"}
 													</Button>
@@ -269,7 +273,7 @@ export default async function HomePage() {
 						href="/people/stats"
 						updatedLabel={updated}
 					>
-						<dl className="grid grid-cols-2 gap-3">
+						<dl className="grid grid-cols-2 gap-x-4 gap-y-6">
 							{[
 								{ label: "People", value: stats.total },
 								{ label: "Households", value: stats.households },
@@ -277,15 +281,15 @@ export default async function HomePage() {
 								{ label: "No email on file", value: stats.missing.email },
 							].map((t) => (
 								<div key={t.label}>
-									<dd className="font-extrabold font-heading text-2xl tabular-nums">
+									<dd className="font-extrabold font-heading text-4xl tabular-nums">
 										{t.value}
 									</dd>
-									<dt className="text-muted-foreground text-xs">{t.label}</dt>
+									<dt className="text-base text-muted-foreground">{t.label}</dt>
 								</div>
 							))}
 						</dl>
 						{stats.includesChildren ? null : (
-							<p className="mt-3 text-muted-foreground text-xs">Adults only.</p>
+							<p className="mt-4 text-muted-foreground text-sm">Adults only.</p>
 						)}
 					</DashboardCard>
 				) : null}
@@ -302,29 +306,16 @@ export default async function HomePage() {
 								No birthdays or anniversaries in the next 30 days.
 							</EmptyState>
 						) : (
-							<ul className="flex flex-col gap-2.5">
+							<PersonGrid>
 								{celebrations.map((c) => (
-									<li
+									<PersonRow
 										key={`${c.kind}-${c.personId}`}
-										className="flex items-center gap-2"
-									>
-										<Link
-											href={`/people/${c.personId}`}
-											className="min-w-0 flex-1 hover:underline"
-										>
-											<span className="block truncate font-medium">
-												{c.name}
-											</span>
-											<span className="block text-muted-foreground text-xs">
-												{c.kind}
-											</span>
-										</Link>
-										<span className="shrink-0 text-muted-foreground text-xs">
-											{formatUpcomingDay(c.daysAway, now)}
-										</span>
-									</li>
+										href={`/people/${c.personId}`}
+										name={c.name}
+										sub={`${formatUpcomingDay(c.daysAway, now)} · ${c.kind}`}
+									/>
 								))}
-							</ul>
+							</PersonGrid>
 						)}
 					</DashboardCard>
 				) : null}
@@ -337,27 +328,24 @@ export default async function HomePage() {
 						href="/people"
 						updatedLabel={updated}
 					>
-						<p className="font-extrabold font-heading text-3xl">
-							{newProfiles.total}
-						</p>
-						<p className="mb-3 text-muted-foreground text-xs">
+						<p className="mb-4 text-base text-muted-foreground">
+							<span className="mr-2 font-extrabold font-heading text-4xl text-foreground">
+								{newProfiles.total}
+							</span>
 							in the last 30 days
 						</p>
 						{newProfiles.recent.length === 0 ? (
 							<EmptyState>No new people yet this month.</EmptyState>
 						) : (
-							<ul className="flex flex-col gap-2">
+							<PersonGrid>
 								{newProfiles.recent.map((p) => (
-									<li key={p.personId}>
-										<Link
-											href={`/people/${p.personId}`}
-											className="font-medium hover:underline"
-										>
-											{p.name}
-										</Link>
-									</li>
+									<PersonRow
+										key={p.personId}
+										href={`/people/${p.personId}`}
+										name={p.name}
+									/>
 								))}
-							</ul>
+							</PersonGrid>
 						)}
 					</DashboardCard>
 				) : null}
@@ -373,19 +361,21 @@ export default async function HomePage() {
 						{forecast.length === 0 ? (
 							<EmptyState>No upcoming services planned yet.</EmptyState>
 						) : (
-							<ul className="flex flex-col gap-3">
+							<ul className="flex flex-col gap-2">
 								{forecast.map((p) => (
 									<li key={p.id}>
 										<Link
 											href={`/services/${p.id}`}
-											className="block font-semibold hover:underline"
+											className="-mx-2 block rounded-2xl px-2 py-2 hover:bg-muted/60"
 										>
-											{p.title}
+											<span className="block font-semibold text-lg">
+												{p.title}
+											</span>
+											<span className="text-muted-foreground text-sm">
+												{formatInCampusTz(p.startsAt, p.timezone, "datetime")} ·{" "}
+												{p.assignmentCount} scheduled
+											</span>
 										</Link>
-										<span className="text-muted-foreground text-xs">
-											{formatInCampusTz(p.startsAt, p.timezone, "datetime")} ·{" "}
-											{p.assignmentCount} scheduled
-										</span>
 									</li>
 								))}
 							</ul>
@@ -401,21 +391,24 @@ export default async function HomePage() {
 						href="/registrations"
 						updatedLabel={updated}
 					>
-						<ul className="flex flex-col gap-2">
+						<ul className="flex flex-col gap-1">
 							{homeSignups.slice(0, 4).map((r) => (
-								<li key={r.id} className="flex items-center gap-2 text-sm">
+								<li
+									key={r.id}
+									className="flex min-h-12 items-center gap-3 text-base"
+								>
 									<span
 										aria-hidden="true"
-										className="size-2.5 shrink-0 rounded-full"
+										className="size-3.5 shrink-0 rounded-full"
 										style={{ background: r.color }}
 									/>
 									<Link
 										href={`/registrations/${r.id}`}
-										className="min-w-0 flex-1 truncate font-medium hover:underline"
+										className="min-w-0 flex-1 truncate font-semibold hover:underline"
 									>
 										{r.eventName}
 									</Link>
-									<span className="shrink-0 text-muted-foreground text-xs">
+									<span className="shrink-0 text-muted-foreground text-sm">
 										{r.mineCount
 											? "Signed up"
 											: r.spotsLeft === null
@@ -428,7 +421,7 @@ export default async function HomePage() {
 							))}
 						</ul>
 						{homeSignups.length > 4 ? (
-							<p className="mt-2 text-muted-foreground text-xs">
+							<p className="mt-2 text-muted-foreground text-sm">
 								+{homeSignups.length - 4} more
 							</p>
 						) : null}
@@ -447,7 +440,7 @@ export default async function HomePage() {
 							<EmptyState>No new prayer requests.</EmptyState>
 						) : (
 							<p>
-								<span className="font-bold font-heading text-3xl">
+								<span className="mr-1 font-extrabold font-heading text-5xl">
 									{newPrayers}
 								</span>{" "}
 								new {newPrayers === 1 ? "request" : "requests"} from the members
@@ -466,7 +459,7 @@ export default async function HomePage() {
 						updatedLabel={updated}
 					>
 						<p>
-							<span className="font-bold font-heading text-3xl">
+							<span className="mr-1 font-extrabold font-heading text-5xl">
 								{newResponses}
 							</span>{" "}
 							new {newResponses === 1 ? "response" : "responses"} to read.
@@ -482,18 +475,21 @@ export default async function HomePage() {
 						href="/calendar/approvals"
 						updatedLabel={updated}
 					>
-						<ul className="flex flex-col gap-2">
+						<ul className="flex flex-col gap-1">
 							{pendingApprovals.slice(0, 4).map((r) => (
-								<li key={r.id} className="flex items-center gap-2 text-sm">
+								<li
+									key={r.id}
+									className="flex min-h-12 items-center gap-3 text-base"
+								>
 									<span
 										aria-hidden="true"
-										className="size-2.5 shrink-0 rounded-full"
+										className="size-3.5 shrink-0 rounded-full"
 										style={{ background: r.color }}
 									/>
-									<span className="min-w-0 flex-1 truncate font-medium">
+									<span className="min-w-0 flex-1 truncate font-semibold">
 										{r.name}
 									</span>
-									<span className="shrink-0 text-muted-foreground text-xs">
+									<span className="shrink-0 text-muted-foreground text-sm">
 										{r.startsAt.toLocaleDateString("en-US", {
 											month: "short",
 											day: "numeric",
@@ -504,7 +500,7 @@ export default async function HomePage() {
 							))}
 						</ul>
 						{pendingApprovals.length > 4 ? (
-							<p className="mt-2 text-muted-foreground text-xs">
+							<p className="mt-2 text-muted-foreground text-sm">
 								+{pendingApprovals.length - 4} more
 							</p>
 						) : null}
@@ -523,7 +519,7 @@ export default async function HomePage() {
 							<EmptyState>No follow-up tasks right now.</EmptyState>
 						) : (
 							<p>
-								<span className="font-bold font-heading text-3xl">
+								<span className="mr-1 font-extrabold font-heading text-5xl">
 									{myTasks.total}
 								</span>{" "}
 								{myTasks.total === 1 ? "task" : "tasks"}

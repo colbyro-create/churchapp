@@ -2,6 +2,7 @@ import { Combine, Mail, MessageSquare, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -142,13 +143,8 @@ export default async function PersonDetailPage({
 	const tel = person.phone?.replace(/[^\d+]/g, "");
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-			<Link
-				href={back.href}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {back.label}
-			</Link>
+		<main className="flex w-full flex-col gap-4">
+			<BackLink href={back.href}>{back.label}</BackLink>
 
 			{merged ? (
 				<p
@@ -225,294 +221,301 @@ export default async function PersonDetailPage({
 				</div>
 			</header>
 
-			{!isSelf && (tel || person.email) ? (
-				<div className="grid grid-cols-3 gap-2">
-					{tel ? (
-						<a
-							href={`tel:${tel}`}
-							className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
-						>
-							<Phone className="size-5 text-primary" /> Call
-						</a>
-					) : null}
-					{tel ? (
-						<a
-							href={`sms:${tel}`}
-							className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
-						>
-							<MessageSquare className="size-5 text-primary" /> Text
-						</a>
-					) : null}
-					{person.email ? (
-						<a
-							href={`mailto:${person.email}`}
-							className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
-						>
-							<Mail className="size-5 text-primary" /> Email
-						</a>
-					) : null}
-				</div>
-			) : null}
-
-			<Card title="Contact">
-				<Row label="Email">
-					{person.email ? (
-						<>
-							{person.email}
-							{person.emailOptOutAt ? (
-								<span className="block text-muted-foreground text-xs">
-									Turned off church emails (list emails and birthday wishes)
-								</span>
-							) : null}
-						</>
-					) : null}
-				</Row>
-				<Row label="Mobile phone">{person.phone}</Row>
-				<Row label="Address">
-					{address.length
-						? address.map((l) => (
-								<span key={l} className="block">
-									{l}
-								</span>
-							))
-						: null}
-				</Row>
-			</Card>
-
-			<Card title="Personal">
-				<Row label="Birthday">
-					{birthday && person.birthdate
-						? `${birthday} (age ${yearsSince(person.birthdate)})`
-						: null}
-				</Row>
-				<Row label="Anniversary">
-					{anniversary && person.anniversary
-						? `${anniversary} (${yearsSince(person.anniversary)} years)`
-						: null}
-				</Row>
-				<Row label="Gender">
-					{person.gender ? GENDER_LABEL[person.gender] : null}
-				</Row>
-				<Row label="Marital status">
-					{person.maritalStatus ? MARITAL_LABEL[person.maritalStatus] : null}
-				</Row>
-			</Card>
-
-			<Card title="Church">
-				<Row label="Status">{status}</Row>
-				<Row label="First connected">{formatLongDate(person.joinDate)}</Row>
-				<Row label="Profile created">{formatLongDate(person.createdAt)}</Row>
-				<Row label="Can sign in">{person.userId ? "Yes" : "No"}</Row>
-			</Card>
-
-			{medical ? (
-				<section
-					id="medical"
-					className="scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5"
-				>
-					<h2 className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
-						Allergies &amp; medical
-					</h2>
-					<Done msg={done} />
-					<Msg msg={msg} />
-					<MedicalLine notes={medical} />
-					{canEditMed ? (
-						<details className="mt-3">
-							<summary className="cursor-pointer text-hc-accent text-sm">
-								{medical.allergies || medical.medicalNotes ? "Change" : "Add"}
-							</summary>
-							<div className="mt-3">
-								<MedicalForm
-									personId={person.id}
-									notes={medical}
-									returnTo={`/people/${person.id}#medical`}
-									firstName={person.nickname || person.firstName}
-								/>
-							</div>
-						</details>
-					) : null}
-				</section>
-			) : null}
-
-			{person.household ? (
-				<section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-					<div className="mb-2 flex items-center gap-2">
-						<h2 className="flex-1 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
-							Household · {person.household.name}
-						</h2>
-						{canManageHousehold ? (
-							<Link
-								href={`/households/${person.household.id}`}
-								className="font-medium text-primary text-sm hover:underline"
+			{/* Two columns of cards on an iPad / computer (docs/07 § 75). */}
+			<div className="grid items-start gap-4 lg:grid-cols-2 [&>*]:min-w-0">
+				{!isSelf && (tel || person.email) ? (
+					<div className="grid grid-cols-3 gap-2">
+						{tel ? (
+							<a
+								href={`tel:${tel}`}
+								className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
 							>
-								Manage
-							</Link>
-						) : canFamilyEdit ? (
-							<Link
-								href={`/households/${person.household.id}/add-child`}
-								className="font-medium text-primary text-sm hover:underline"
+								<Phone className="size-5 text-primary" /> Call
+							</a>
+						) : null}
+						{tel ? (
+							<a
+								href={`sms:${tel}`}
+								className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
 							>
-								Add a child
-							</Link>
+								<MessageSquare className="size-5 text-primary" /> Text
+							</a>
+						) : null}
+						{person.email ? (
+							<a
+								href={`mailto:${person.email}`}
+								className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-card py-3 font-medium text-xs hover:bg-muted/50"
+							>
+								<Mail className="size-5 text-primary" /> Email
+							</a>
 						) : null}
 					</div>
-					<ul className="divide-y divide-border">
-						{person.household.members.map((m) => {
-							const avatar = (
-								<span
-									aria-hidden
-									className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
+				) : null}
+
+				<Card title="Contact">
+					<Row label="Email">
+						{person.email ? (
+							<>
+								{person.email}
+								{person.emailOptOutAt ? (
+									<span className="block text-muted-foreground text-xs">
+										Turned off church emails (list emails and birthday wishes)
+									</span>
+								) : null}
+							</>
+						) : null}
+					</Row>
+					<Row label="Mobile phone">{person.phone}</Row>
+					<Row label="Address">
+						{address.length
+							? address.map((l) => (
+									<span key={l} className="block">
+										{l}
+									</span>
+								))
+							: null}
+					</Row>
+				</Card>
+
+				<Card title="Personal">
+					<Row label="Birthday">
+						{birthday && person.birthdate
+							? `${birthday} (age ${yearsSince(person.birthdate)})`
+							: null}
+					</Row>
+					<Row label="Anniversary">
+						{anniversary && person.anniversary
+							? `${anniversary} (${yearsSince(person.anniversary)} years)`
+							: null}
+					</Row>
+					<Row label="Gender">
+						{person.gender ? GENDER_LABEL[person.gender] : null}
+					</Row>
+					<Row label="Marital status">
+						{person.maritalStatus ? MARITAL_LABEL[person.maritalStatus] : null}
+					</Row>
+				</Card>
+
+				<Card title="Church">
+					<Row label="Status">{status}</Row>
+					<Row label="First connected">{formatLongDate(person.joinDate)}</Row>
+					<Row label="Profile created">{formatLongDate(person.createdAt)}</Row>
+					<Row label="Can sign in">{person.userId ? "Yes" : "No"}</Row>
+				</Card>
+
+				{medical ? (
+					<section
+						id="medical"
+						className="scroll-mt-24 rounded-2xl border border-border bg-card p-4 sm:p-5"
+					>
+						<h2 className="mb-2 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
+							Allergies &amp; medical
+						</h2>
+						<Done msg={done} />
+						<Msg msg={msg} />
+						<MedicalLine notes={medical} />
+						{canEditMed ? (
+							<details className="mt-3">
+								<summary className="cursor-pointer text-hc-accent text-sm">
+									{medical.allergies || medical.medicalNotes ? "Change" : "Add"}
+								</summary>
+								<div className="mt-3">
+									<MedicalForm
+										personId={person.id}
+										notes={medical}
+										returnTo={`/people/${person.id}#medical`}
+										firstName={person.nickname || person.firstName}
+									/>
+								</div>
+							</details>
+						) : null}
+					</section>
+				) : null}
+
+				{person.household ? (
+					<section className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+						<div className="mb-2 flex items-center gap-2">
+							<h2 className="flex-1 font-semibold text-muted-foreground text-xs uppercase tracking-wide">
+								Household · {person.household.name}
+							</h2>
+							{canManageHousehold ? (
+								<Link
+									href={`/households/${person.household.id}`}
+									className="font-medium text-primary text-sm hover:underline"
 								>
-									{initials(m)}
-								</span>
-							);
-							const role = m.role ? (
-								<span className="ml-auto text-muted-foreground text-xs">
-									{HOUSEHOLD_ROLE_LABEL[m.role]}
-								</span>
-							) : null;
-							return (
-								<li key={m.id}>
-									{m.id === person.id ? (
-										<span className="flex items-center gap-3 py-2 font-medium text-sm">
-											{avatar}
-											{displayName(m)}{" "}
-											<span className="text-muted-foreground">
-												(this profile)
+									Manage
+								</Link>
+							) : canFamilyEdit ? (
+								<Link
+									href={`/households/${person.household.id}/add-child`}
+									className="font-medium text-primary text-sm hover:underline"
+								>
+									Add a child
+								</Link>
+							) : null}
+						</div>
+						<ul className="divide-y divide-border">
+							{person.household.members.map((m) => {
+								const avatar = (
+									<span
+										aria-hidden
+										className="grid size-8 shrink-0 place-items-center rounded-full bg-primary/15 font-semibold text-primary text-xs"
+									>
+										{initials(m)}
+									</span>
+								);
+								const role = m.role ? (
+									<span className="ml-auto text-muted-foreground text-xs">
+										{HOUSEHOLD_ROLE_LABEL[m.role]}
+									</span>
+								) : null;
+								return (
+									<li key={m.id}>
+										{m.id === person.id ? (
+											<span className="flex items-center gap-3 py-2 font-medium text-sm">
+												{avatar}
+												{displayName(m)}{" "}
+												<span className="text-muted-foreground">
+													(this profile)
+												</span>
+												{role}
 											</span>
-											{role}
-										</span>
-									) : (
+										) : (
+											<Link
+												href={`/people/${m.id}`}
+												className="flex items-center gap-3 py-2 text-sm hover:underline"
+											>
+												{avatar}
+												{displayName(m)}
+												{role}
+											</Link>
+										)}
+									</li>
+								);
+							})}
+						</ul>
+					</section>
+				) : canManageHousehold ? (
+					<section className="flex items-center gap-3 rounded-2xl border border-border border-dashed p-4 sm:p-5">
+						<p className="flex-1 text-muted-foreground text-sm">
+							Not in a household yet.
+						</p>
+						<form action={createHouseholdFormAction}>
+							<input type="hidden" name="personId" value={person.id} />
+							<Button
+								type="submit"
+								size="sm"
+								variant="outline"
+								className="rounded-full"
+							>
+								Start a household
+							</Button>
+						</form>
+					</section>
+				) : null}
+				{custom.fields.length > 0 ? (
+					<MoreCard
+						personId={person.id}
+						fields={custom.fields}
+						canEdit={custom.editableIds.length > 0}
+					/>
+				) : null}
+				{tags ? (
+					<TagsCard
+						personId={person.id}
+						tags={tags}
+						available={allTags.filter((t) => !tags.some((x) => x.id === t.id))}
+						canApply={canApplyTags}
+					/>
+				) : null}
+				{cards ? (
+					<Card title="Workflows">
+						{cards.length > 0 ? (
+							<ul className="flex flex-col gap-1 text-sm">
+								{cards.map((c) => (
+									<li key={c.id}>
 										<Link
-											href={`/people/${m.id}`}
-											className="flex items-center gap-3 py-2 text-sm hover:underline"
+											href={`/people/workflows/cards/${c.id}`}
+											className="hover:underline"
 										>
-											{avatar}
-											{displayName(m)}
-											{role}
+											{c.workflowName}
 										</Link>
-									)}
-								</li>
-							);
-						})}
-					</ul>
-				</section>
-			) : canManageHousehold ? (
-				<section className="flex items-center gap-3 rounded-2xl border border-border border-dashed p-4 sm:p-5">
-					<p className="flex-1 text-muted-foreground text-sm">
-						Not in a household yet.
-					</p>
-					<form action={createHouseholdFormAction}>
-						<input type="hidden" name="personId" value={person.id} />
-						<Button
-							type="submit"
-							size="sm"
-							variant="outline"
-							className="rounded-full"
-						>
-							Start a household
-						</Button>
-					</form>
-				</section>
-			) : null}
-			{custom.fields.length > 0 ? (
-				<MoreCard
-					personId={person.id}
-					fields={custom.fields}
-					canEdit={custom.editableIds.length > 0}
-				/>
-			) : null}
-			{tags ? (
-				<TagsCard
-					personId={person.id}
-					tags={tags}
-					available={allTags.filter((t) => !tags.some((x) => x.id === t.id))}
-					canApply={canApplyTags}
-				/>
-			) : null}
-			{cards ? (
-				<Card title="Workflows">
-					{cards.length > 0 ? (
+										<span className="text-muted-foreground">
+											{" "}
+											·{" "}
+											{c.status === "active"
+												? (c.stepName ?? "")
+												: c.status === "completed"
+													? "Finished"
+													: "Removed"}
+											{c.status === "active" && c.due === "overdue"
+												? " · overdue"
+												: ""}
+										</span>
+									</li>
+								))}
+							</ul>
+						) : null}
+						{wfs.length > 0 ? (
+							<form
+								action={addToWorkflowFormAction}
+								className="mt-3 flex flex-wrap gap-2"
+							>
+								<input type="hidden" name="personId" value={person.id} />
+								<input
+									type="hidden"
+									name="back"
+									value={`/people/${person.id}`}
+								/>
+								<select
+									name="workflowId"
+									aria-label="Workflow"
+									className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+								>
+									{wfs.map((w) => (
+										<option key={w.id} value={w.id}>
+											{w.name}
+										</option>
+									))}
+								</select>
+								<Button type="submit" size="sm" variant="outline">
+									Add to workflow
+								</Button>
+							</form>
+						) : cards.length === 0 ? (
+							<p className="text-muted-foreground text-sm">No workflows yet.</p>
+						) : null}
+					</Card>
+				) : null}
+				{forms.length > 0 ? (
+					<Card title="Forms">
 						<ul className="flex flex-col gap-1 text-sm">
-							{cards.map((c) => (
-								<li key={c.id}>
+							{forms.map((f) => (
+								<li key={f.id}>
 									<Link
-										href={`/people/workflows/cards/${c.id}`}
+										href={`/people/forms/${f.formId}/responses/${f.id}`}
 										className="hover:underline"
 									>
-										{c.workflowName}
+										{f.title}
 									</Link>
 									<span className="text-muted-foreground">
 										{" "}
 										·{" "}
-										{c.status === "active"
-											? (c.stepName ?? "")
-											: c.status === "completed"
-												? "Finished"
-												: "Removed"}
-										{c.status === "active" && c.due === "overdue"
-											? " · overdue"
-											: ""}
+										{f.createdAt.toLocaleDateString("en-US", {
+											month: "short",
+											day: "numeric",
+											year: "numeric",
+											timeZone: "America/Chicago",
+										})}
+										{f.status === "new" ? " · New" : ""}
 									</span>
 								</li>
 							))}
 						</ul>
-					) : null}
-					{wfs.length > 0 ? (
-						<form
-							action={addToWorkflowFormAction}
-							className="mt-3 flex flex-wrap gap-2"
-						>
-							<input type="hidden" name="personId" value={person.id} />
-							<input type="hidden" name="back" value={`/people/${person.id}`} />
-							<select
-								name="workflowId"
-								aria-label="Workflow"
-								className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-							>
-								{wfs.map((w) => (
-									<option key={w.id} value={w.id}>
-										{w.name}
-									</option>
-								))}
-							</select>
-							<Button type="submit" size="sm" variant="outline">
-								Add to workflow
-							</Button>
-						</form>
-					) : cards.length === 0 ? (
-						<p className="text-muted-foreground text-sm">No workflows yet.</p>
-					) : null}
-				</Card>
-			) : null}
-			{forms.length > 0 ? (
-				<Card title="Forms">
-					<ul className="flex flex-col gap-1 text-sm">
-						{forms.map((f) => (
-							<li key={f.id}>
-								<Link
-									href={`/people/forms/${f.formId}/responses/${f.id}`}
-									className="hover:underline"
-								>
-									{f.title}
-								</Link>
-								<span className="text-muted-foreground">
-									{" "}
-									·{" "}
-									{f.createdAt.toLocaleDateString("en-US", {
-										month: "short",
-										day: "numeric",
-										year: "numeric",
-										timeZone: "America/Chicago",
-									})}
-									{f.status === "new" ? " · New" : ""}
-								</span>
-							</li>
-						))}
-					</ul>
-				</Card>
-			) : null}
-			{notes ? <NotesCard personId={person.id} view={notes} /> : null}
+					</Card>
+				) : null}
+				{notes ? <NotesCard personId={person.id} view={notes} /> : null}
+			</div>
 		</main>
 	);
 }

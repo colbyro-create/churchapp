@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -21,12 +22,7 @@ export default async function EditCampusPage({
 	return (
 		<main className="flex flex-col gap-6">
 			<div>
-				<Link
-					href="/admin/campuses"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← All campuses
-				</Link>
+				<BackLink href="/admin/campuses">All campuses</BackLink>
 				<h2 className="mt-2 font-medium text-lg">Edit {campus.name}</h2>
 			</div>
 

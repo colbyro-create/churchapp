@@ -82,7 +82,7 @@ export function ShellHeader({
 		<header
 			className={`sticky top-0 z-30 border-b backdrop-blur ${congregation ? "bg-card/90" : "bg-background/85"}`}
 		>
-			<div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
+			<div className="flex h-16 w-full items-center gap-3 px-4 sm:px-6 lg:px-8">
 				{congregation ? (
 					<Link
 						href={home}

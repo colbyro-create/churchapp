@@ -24,7 +24,7 @@ export default async function EmailEveryonePage({
 	const roster = await getRoster(user, id);
 	if (!roster) notFound();
 	return (
-		<div className="flex max-w-2xl flex-col gap-4 rounded-3xl border border-border bg-card p-5">
+		<div className="flex w-full flex-col gap-4 rounded-3xl border border-border bg-card p-5">
 			<div>
 				<h2 className="font-bold font-heading text-xl">Email everyone</h2>
 				<p className="text-muted-foreground text-sm">

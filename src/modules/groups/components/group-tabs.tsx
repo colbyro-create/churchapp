@@ -29,20 +29,20 @@ export function GroupTabs({
 	const reports = tabs.filter((t) => t.section === "reports");
 	const item = (t: GroupTab) => {
 		const on = pathname === t.href;
-		const cls = `flex shrink-0 items-center justify-between gap-3 rounded-xl px-3 py-2 text-sm ${
+		const cls = `flex min-h-12 shrink-0 items-center justify-between gap-3 whitespace-nowrap rounded-2xl px-4 py-2.5 font-medium text-base ${
 			on
-				? "bg-hc-teal/15 font-semibold text-hc-teal-dark dark:text-hc-teal"
+				? "bg-hc-teal-dark font-semibold text-white dark:bg-hc-teal dark:text-hc-deep"
 				: t.soon
 					? "text-muted-foreground"
-					: "hover:bg-accent"
+					: "border border-border bg-card hover:bg-muted md:border-transparent md:bg-transparent"
 		}`;
 		const body = (
 			<>
 				<span>{t.label}</span>
 				{t.soon ? (
-					<span className="text-[10px] uppercase tracking-wide">Soon</span>
+					<span className="text-xs uppercase tracking-wide">Soon</span>
 				) : t.badge ? (
-					<span className="rounded-full bg-hc-teal/20 px-2 text-hc-teal-dark text-xs dark:text-hc-teal">
+					<span className="rounded-full bg-hc-teal/20 px-2.5 py-0.5 font-semibold text-sm">
 						{t.badge}
 					</span>
 				) : null}
@@ -67,8 +67,8 @@ export function GroupTabs({
 		);
 	};
 	return (
-		<nav aria-label={label} className="md:w-40 md:shrink-0 lg:w-48">
-			<ul className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:overflow-visible md:px-0">
+		<nav aria-label={label} className="md:w-48 md:shrink-0 lg:w-56">
+			<ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-col md:gap-1 md:overflow-visible md:px-0">
 				{main.map(item)}
 				{reports.length ? (
 					<li className="hidden px-3 pt-4 pb-1 font-semibold text-muted-foreground text-xs uppercase tracking-wide md:block">

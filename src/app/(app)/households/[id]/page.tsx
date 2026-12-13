@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -71,13 +72,10 @@ export default async function ManageHouseholdPage({
 	);
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-			<Link
-				href={head ? `/people/${head.id}` : "/people"}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {head ? displayName(head) : "People"}
-			</Link>
+		<main className="flex w-full flex-col gap-4">
+			<BackLink href={head ? `/people/${head.id}` : "/people"}>
+				{head ? displayName(head) : "People"}
+			</BackLink>
 
 			<h1 className="font-bold text-2xl tracking-tight">{household.name}</h1>
 

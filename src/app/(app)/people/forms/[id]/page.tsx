@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -87,13 +88,8 @@ export default async function FormBuilderPage({
 		PERSON_FIELDS.find((p) => p.value === m)?.label;
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href="/people/forms"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Forms
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/people/forms">Forms</BackLink>
 			<div className="flex flex-wrap items-start gap-3">
 				<div className="min-w-0 flex-1">
 					<h1 className="font-bold font-heading text-2xl">{form.title}</h1>

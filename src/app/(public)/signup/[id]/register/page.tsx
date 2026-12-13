@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { isSignedIn } from "@/lib/auth/signed-in";
 import { GuestChoice } from "@/modules/guests/components/guest-choice";
 import { RegisterFlow } from "@/modules/registrations/components/register-flow";
@@ -30,12 +31,7 @@ export default async function PublicRegisterPage({
 
 	return (
 		<main className="flex flex-col gap-4">
-			<Link
-				href={back}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {s.event.name}
-			</Link>
+			<BackLink href={back}>{s.event.name}</BackLink>
 			{guest === "1" ? (
 				<>
 					<div className="flex flex-wrap items-baseline justify-between gap-2 rounded-2xl bg-muted/40 px-4 py-3">

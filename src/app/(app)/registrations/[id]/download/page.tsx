@@ -23,7 +23,7 @@ export default async function DownloadPage({
 	const seeMinors = can(user, "people.read_minors");
 	const seeMoney = can(user, "registration.payments");
 	return (
-		<div className="flex max-w-2xl flex-col gap-4 rounded-3xl border border-border bg-card p-5">
+		<div className="flex w-full flex-col gap-4 rounded-3xl border border-border bg-card p-5">
 			<div>
 				<h2 className="font-bold font-heading text-xl">Download spreadsheet</h2>
 				<p className="text-muted-foreground text-sm">

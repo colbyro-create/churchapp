@@ -2,8 +2,8 @@
 // and email fill in for you; pick family members for each spot.
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { RegisterFlow } from "@/modules/registrations/components/register-flow";
 import { getSignupPage } from "@/modules/registrations/queries";
@@ -27,12 +27,7 @@ export default async function MyRegisterPage({
 
 	return (
 		<div className="flex flex-col gap-4">
-			<Link
-				href={back}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {s.event.name}
-			</Link>
+			<BackLink href={back}>{s.event.name}</BackLink>
 			<div className="-mx-4 border-border border-b bg-muted/40 px-4 py-3 sm:mx-0 sm:rounded-2xl">
 				<p className="font-medium text-sm">{s.event.name}</p>
 			</div>

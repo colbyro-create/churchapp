@@ -19,6 +19,8 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
+import { bigTab, bigTabsRow } from "@/components/big-tabs";
 import { Menu } from "@/components/menu";
 import { menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
@@ -127,7 +129,7 @@ export default async function ServicePlanDetailPage({
 	const here = `/services/${plan.id}`;
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<div className="flex flex-wrap items-start gap-3">
 				{series.seriesTitle || artUrl ? (
 					<SeriesArt
@@ -137,16 +139,15 @@ export default async function ServicePlanDetailPage({
 					/>
 				) : null}
 				<div className="min-w-0 flex-1">
-					<Link
+					<BackLink
 						href={
 							header?.serviceType
 								? `/services/types/${header.serviceType.id}?tab=plans`
 								: "/services"
 						}
-						className="text-muted-foreground text-sm hover:underline"
 					>
-						← {header?.serviceType?.name ?? "Services"}
-					</Link>
+						{header?.serviceType?.name ?? "Services"}
+					</BackLink>
 					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
 						{plan.title}
 					</h1>
@@ -444,7 +445,7 @@ export default async function ServicePlanDetailPage({
 				</aside>
 
 				<div className="flex min-w-0 flex-col gap-4">
-					<nav className="flex gap-1 border-b" aria-label="Plan">
+					<nav className={bigTabsRow} aria-label="Plan">
 						{(
 							[
 								["order", "Order", here],
@@ -455,7 +456,7 @@ export default async function ServicePlanDetailPage({
 								key={key}
 								href={href}
 								aria-current={tab === key ? "page" : undefined}
-								className={`-mb-px border-b-2 px-4 py-2 text-sm ${tab === key ? "border-hc-teal font-semibold" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+								className={bigTab(tab === key)}
 							>
 								{label}
 							</Link>

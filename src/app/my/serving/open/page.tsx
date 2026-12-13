@@ -3,7 +3,7 @@
 // gave up on an "open to the team" team), on days you're free.
 import { HandHeart } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -26,12 +26,7 @@ export default async function OpenSpotsPage({
 		byPlan.set(s.planId, [...(byPlan.get(s.planId) ?? []), s]);
 	return (
 		<main className="flex flex-col gap-5">
-			<Link
-				href="/my/serving"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Serving
-			</Link>
+			<BackLink href="/my/serving">Serving</BackLink>
 			<header>
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
 					Open spots

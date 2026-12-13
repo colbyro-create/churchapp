@@ -6,6 +6,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { bigTab, bigTabSoon, bigTabsRow } from "@/components/big-tabs";
 
 export type RegTab = {
 	href: string;
@@ -25,29 +26,17 @@ export function RegTabs({ tabs }: { tabs: RegTab[] }) {
 		(!t.exact && pathname.startsWith(`${t.href}/`)) ||
 		(t.also ?? []).some((a) => pathname === a || pathname.startsWith(`${a}/`));
 	return (
-		<nav
-			aria-label="Registration"
-			className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0"
-		>
-			<ul className="flex min-w-max gap-1 border-border border-b">
+		<nav aria-label="Registration" className={bigTabsRow}>
+			<ul className="contents">
 				{tabs.map((t) => {
 					const active = on(t);
-					const cls = `-mb-px flex items-center gap-1.5 rounded-t-xl border px-4 py-2 text-sm ${
-						active
-							? "border-border border-b-background bg-background font-semibold"
-							: "border-transparent bg-muted/60 text-muted-foreground hover:text-foreground"
-					}`;
+					const cls = t.soon ? bigTabSoon : bigTab(active);
 					return (
 						<li key={t.href}>
 							{t.soon ? (
-								<span
-									className={`${cls} cursor-default opacity-70`}
-									aria-disabled="true"
-								>
+								<span className={cls} aria-disabled="true">
 									{t.label}
-									<span className="text-[10px] uppercase tracking-wide">
-										Soon
-									</span>
+									<span className="text-xs uppercase tracking-wide">Soon</span>
 								</span>
 							) : (
 								<Link

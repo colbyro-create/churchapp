@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Mail } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -49,13 +50,8 @@ export default async function WorkflowSettingsPage({
 		workers.find((w) => w.id === uid)?.name;
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href={`/people/workflows/${wf.id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {wf.name}
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href={`/people/workflows/${wf.id}`}>{wf.name}</BackLink>
 			<h1 className="font-bold font-heading text-2xl">Steps &amp; settings</h1>
 			<Msg msg={msg} />
 			<Done msg={done} />

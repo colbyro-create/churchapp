@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -44,13 +45,8 @@ export default async function GreetingsPage({
 	);
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href="/people/email"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Email
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/people/email">Email</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">
 					Birthday &amp; anniversary emails

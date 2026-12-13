@@ -2,8 +2,8 @@
 // leaders add and change them here too.
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { AddResource } from "@/modules/groups/components/resource-forms";
 import { ResourceList } from "@/modules/groups/components/resource-views";
@@ -26,12 +26,7 @@ export default async function MyGroupResourcesPage({
 	if (!res) notFound();
 	return (
 		<main className="flex flex-col gap-6">
-			<Link
-				href={`/my/groups/${g.id}`}
-				className="font-semibold text-hc-accent text-sm hover:underline"
-			>
-				← {g.name}
-			</Link>
+			<BackLink href={`/my/groups/${g.id}`}>{g.name}</BackLink>
 			<h1 className="font-extrabold font-heading text-3xl tracking-tight">
 				Resources
 			</h1>

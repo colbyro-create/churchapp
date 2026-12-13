@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -56,13 +57,8 @@ export default async function EventPage({
 	const canPicture = can(user, "event.update");
 
 	return (
-		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
-			<Link
-				href={`/calendar?month=${month}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Calendar
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href={`/calendar?month=${month}`}>Calendar</BackLink>
 			{e.approvalStatus === "pending" ? (
 				<div className="flex flex-col gap-3 rounded-3xl bg-hc-sun p-4 text-hc-deep">
 					<p className="flex items-center gap-2 font-semibold">

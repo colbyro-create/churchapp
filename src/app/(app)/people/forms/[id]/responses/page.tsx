@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { getForm, listResponses } from "@/modules/forms/queries";
@@ -38,17 +39,16 @@ export default async function FormResponsesPage({
 	});
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
+		<main className="flex w-full flex-col gap-5">
+			<BackLink
 				href={
 					can(user, "forms.manage")
 						? `/people/forms/${form.id}`
 						: "/people/forms"
 				}
-				className="text-muted-foreground text-sm hover:underline"
 			>
-				← {can(user, "forms.manage") ? form.title : "Forms"}
-			</Link>
+				{can(user, "forms.manage") ? form.title : "Forms"}
+			</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">Responses</h1>
 				<p className="text-muted-foreground text-sm">

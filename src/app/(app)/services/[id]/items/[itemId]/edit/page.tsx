@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -63,14 +64,9 @@ export default async function EditPlanItemPage({
 		: null;
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-6">
+		<main className="flex w-full flex-col gap-6">
 			<div>
-				<Link
-					href={`/services/${planId}`}
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← {plan.title}
-				</Link>
+				<BackLink href={`/services/${planId}`}>{plan.title}</BackLink>
 				<h1 className="mt-2 font-semibold text-2xl tracking-tight">
 					Edit item
 				</h1>

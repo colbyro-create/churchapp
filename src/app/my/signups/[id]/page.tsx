@@ -3,8 +3,8 @@
 // is already registered (with Cancel) sits above the description.
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { signedImageUrl } from "@/lib/storage/image-url";
@@ -36,12 +36,7 @@ export default async function MySignupPage({
 
 	return (
 		<div className="flex flex-col gap-4">
-			<Link
-				href="/my/events"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Events
-			</Link>
+			<BackLink href="/my/events">Events</BackLink>
 			<RegistrationOverview
 				d={s}
 				timezone={timezone}

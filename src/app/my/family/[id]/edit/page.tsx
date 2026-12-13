@@ -1,8 +1,8 @@
 // Congregation app — a parent edits their child (household.family_edit).
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { updateFamilyMemberFormAction } from "@/modules/households/family-actions";
@@ -41,12 +41,7 @@ export default async function EditChildPage({
 	return (
 		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
 			<div>
-				<Link
-					href="/my/family"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← Family
-				</Link>
+				<BackLink href="/my/family">Family</BackLink>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">
 					Edit {displayName(person)}
 				</h1>

@@ -4,6 +4,7 @@
 import { CalendarDays, MonitorSmartphone, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { bigTab, bigTabsRow } from "@/components/big-tabs";
 
 export function EventNav({
 	id,
@@ -46,22 +47,15 @@ export function EventNav({
 			: []),
 	];
 	return (
-		<nav
-			aria-label="Event"
-			className="flex w-full gap-1 overflow-x-auto border-b"
-		>
+		<nav aria-label="Event" className={bigTabsRow}>
 			{items.map((i) => (
 				<Link
 					key={i.href}
 					href={i.href}
 					aria-current={i.on ? "page" : undefined}
-					className={`-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm ${
-						i.on
-							? "border-hc-teal font-semibold text-foreground"
-							: "border-transparent text-muted-foreground hover:text-foreground"
-					}`}
+					className={bigTab(i.on)}
 				>
-					<i.icon className="size-4" aria-hidden="true" />
+					<i.icon className="size-5" aria-hidden="true" />
 					{i.label}
 				</Link>
 			))}

@@ -5,6 +5,7 @@ import { Search, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -74,13 +75,10 @@ export default async function DuplicatesPage({
 			: [];
 
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-			<Link
-				href={person ? `/people/${person.id}` : "/people"}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {person ? displayName(person) : "People"}
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href={person ? `/people/${person.id}` : "/people"}>
+				{person ? displayName(person) : "People"}
+			</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">
 					{person ? `Merge ${displayName(person)} with…` : "Duplicates"}

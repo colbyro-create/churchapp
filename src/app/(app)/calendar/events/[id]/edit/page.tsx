@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { EventForm } from "@/modules/calendar/components/event-form";
@@ -43,13 +43,8 @@ export default async function EditEventPage({
 	const r = rule ? formFromRule(rule, t.startDate) : null;
 
 	return (
-		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
-			<Link
-				href={`/calendar/events/${e.id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {e.name}
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href={`/calendar/events/${e.id}`}>{e.name}</BackLink>
 			<h1 className="sr-only">Edit event</h1>
 			<EventForm
 				calendars={calendars}

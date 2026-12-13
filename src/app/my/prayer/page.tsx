@@ -2,7 +2,7 @@
 // and staff only. You see your own, and when someone has prayed for it.
 import { Check, HandHeart } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -27,12 +27,7 @@ export default async function AskForPrayerPage({
 	]);
 	return (
 		<main className="flex flex-col gap-5">
-			<Link
-				href="/my"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Home
-			</Link>
+			<BackLink href="/my">Home</BackLink>
 			<header className="flex items-start gap-4">
 				<span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-hc-sun text-hc-deep">
 					<HandHeart className="size-7" aria-hidden="true" />

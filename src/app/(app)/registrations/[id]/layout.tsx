@@ -21,7 +21,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
-import { menuItem } from "@/components/menu-item";
+import { menuButton, menuItem } from "@/components/menu-item";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -129,7 +129,7 @@ export default async function RegistrationLayout({
 				<div className="flex flex-wrap items-center gap-2">
 					<Link
 						href={`/my/signups/${h.id}`}
-						className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:bg-accent"
+						className="flex h-11 items-center gap-1.5 rounded-full border border-border px-4 text-base hover:bg-accent"
 					>
 						<ExternalLink className="size-4" aria-hidden />
 						Sign-up page
@@ -140,7 +140,7 @@ export default async function RegistrationLayout({
 								Actions <ChevronDown className="size-4" aria-hidden />
 							</>
 						}
-						summaryClassName="h-9 rounded-xl border border-border px-3 text-sm hover:bg-accent"
+						summaryClassName={menuButton}
 					>
 						{manage ? (
 							<form action={setRegistrationClosedFormAction}>

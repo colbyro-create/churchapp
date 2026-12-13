@@ -23,7 +23,7 @@ import { listPeople } from "@/modules/people/queries";
 export const dynamic = "force-dynamic";
 
 const selectClass =
-	"h-9 rounded-xl border border-input bg-transparent px-2.5 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"h-11 rounded-xl border border-input bg-transparent px-2.5 text-base focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function RoleSelect({
 	name,

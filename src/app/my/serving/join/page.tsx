@@ -114,7 +114,7 @@ export default async function JoinServeTeamPage({
 									) : null}
 									{p.state === "can_ask" && o.canAsk ? (
 										<details className="group">
-											<summary className="inline-flex h-9 cursor-pointer list-none items-center rounded-xl border px-3 font-medium text-sm group-open:hidden [&::-webkit-details-marker]:hidden">
+											<summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-full border px-4 font-medium text-base group-open:hidden [&::-webkit-details-marker]:hidden">
 												I'd like to serve here
 											</summary>
 											<form

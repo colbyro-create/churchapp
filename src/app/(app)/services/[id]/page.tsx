@@ -22,7 +22,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { bigTab, bigTabsRow } from "@/components/big-tabs";
 import { Menu } from "@/components/menu";
-import { menuItem } from "@/components/menu-item";
+import { menuButton, menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -204,7 +204,7 @@ export default async function ServicePlanDetailPage({
 				</div>
 				<div className="flex flex-wrap items-center gap-2">
 					{canAssign ? (
-						<Button asChild size="sm" variant="outline">
+						<Button asChild size="lg" variant="outline">
 							<Link href={matrixHref}>
 								<LayoutGrid className="size-4" aria-hidden="true" />
 								Matrix
@@ -212,14 +212,14 @@ export default async function ServicePlanDetailPage({
 						</Button>
 					) : null}
 					{canTeams ? (
-						<Button asChild size="sm" variant="outline">
+						<Button asChild size="lg" variant="outline">
 							<Link href="/services/teams">
 								<Users className="size-4" aria-hidden="true" />
 								Manage teams
 							</Link>
 						</Button>
 					) : null}
-					<Button asChild size="sm" variant="outline">
+					<Button asChild size="lg" variant="outline">
 						<Link href={`${here}/print`}>
 							<Printer className="size-4" aria-hidden="true" />
 							Print
@@ -233,7 +233,7 @@ export default async function ServicePlanDetailPage({
 									<MoreHorizontal className="size-4" aria-hidden="true" />
 								</>
 							}
-							summaryClassName="h-8 rounded-md border border-input bg-background px-3 text-sm shadow-xs hover:bg-accent"
+							summaryClassName={menuButton}
 						>
 							{canEdit ? (
 								<Link href={`${here}/edit`} className={menuItem}>

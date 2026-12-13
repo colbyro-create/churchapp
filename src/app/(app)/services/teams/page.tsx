@@ -17,7 +17,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
-import { menuItem } from "@/components/menu-item";
+import {
+	menuButton,
+	menuButtonPrimary,
+	menuItem,
+} from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -67,7 +71,7 @@ export default async function TeamsPage({
 								Actions <MoreHorizontal className="size-4" aria-hidden />
 							</>
 						}
-						summaryClassName="h-9 rounded-xl border border-border px-3 font-medium text-sm hover:bg-accent"
+						summaryClassName={menuButton}
 					>
 						<Link href="/services/teams/requests" className={menuItem}>
 							<Inbox className="size-4" aria-hidden /> Requests to join
@@ -91,7 +95,7 @@ export default async function TeamsPage({
 									<Plus className="size-4" aria-hidden /> Add team
 								</>
 							}
-							summaryClassName="h-9 rounded-xl bg-primary px-3 font-medium text-primary-foreground text-sm hover:bg-primary/90"
+							summaryClassName={menuButtonPrimary}
 						>
 							<form
 								action={createTeamFormAction}
@@ -119,14 +123,16 @@ export default async function TeamsPage({
 			{pending ? (
 				<Link
 					href="/services/teams/requests"
-					className="flex items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-4 py-2.5 font-medium text-sm hover:bg-primary/10"
+					className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-5 py-3 font-semibold text-base hover:bg-primary/10"
 				>
 					<span>
 						{pending === 1
 							? "1 person is asking to join a team"
 							: `${pending} people are asking to join a team`}
 					</span>
-					<span aria-hidden="true">→</span>
+					<span className="inline-flex h-10 shrink-0 items-center rounded-full bg-primary px-4 text-primary-foreground">
+						Review
+					</span>
 				</Link>
 			) : null}
 			{msg ? (

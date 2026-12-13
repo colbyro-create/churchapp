@@ -17,3 +17,7 @@ export function bigTab(on: boolean, extra = ""): string {
 /** A tab that isn't built yet. */
 export const bigTabSoon =
 	"inline-flex h-12 shrink-0 cursor-default items-center gap-2 whitespace-nowrap rounded-full border border-border border-dashed px-5 font-semibold text-base text-muted-foreground";
+
+/** A link that should look like a big button (no more small "text →" links). */
+export const pillLink =
+	"inline-flex h-11 w-fit shrink-0 items-center gap-2 rounded-full border border-border bg-card px-5 font-semibold text-base text-foreground hover:bg-muted [&_svg]:size-5";

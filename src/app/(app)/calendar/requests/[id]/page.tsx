@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
+import { pillLink } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -26,7 +27,7 @@ export const dynamic = "force-dynamic";
 const textarea =
 	"min-h-20 w-full rounded-xl border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 const select =
-	"h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm shadow-xs";
+	"h-11 w-full rounded-xl border border-input bg-transparent px-3 text-base shadow-xs";
 
 function Row({
 	label,
@@ -145,7 +146,7 @@ export default async function FacilityRequestPage({
 				{r.event && !r.event.deletedAt ? (
 					<Link
 						href={`/calendar/events/${r.event.id}`}
-						className="inline-flex w-fit items-center gap-1.5 font-semibold text-hc-teal-dark text-sm underline dark:text-hc-teal"
+						className={`${pillLink}`}
 					>
 						<CalendarCheck className="size-4" aria-hidden="true" />
 						Open the calendar event

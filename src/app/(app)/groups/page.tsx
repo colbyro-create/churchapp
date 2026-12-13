@@ -16,7 +16,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Menu } from "@/components/menu";
-import { menuItem } from "@/components/menu-item";
+import { menuButton, menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -143,7 +143,7 @@ export default async function GroupsPage({
 									<span className="sr-only">Group settings</span>
 								</>
 							}
-							summaryClassName="h-9 rounded-xl border border-border px-3 hover:bg-accent"
+							summaryClassName={menuButton}
 						>
 							<Link href="/groups/types" className={menuItem}>
 								<Users className="size-4" aria-hidden /> Group types

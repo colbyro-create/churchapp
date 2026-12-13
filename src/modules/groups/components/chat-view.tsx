@@ -130,7 +130,7 @@ export function ChatView({
 														<input
 															name="reason"
 															maxLength={500}
-															className="h-9 rounded-xl border border-input bg-transparent px-2"
+															className="h-11 rounded-xl border border-input bg-transparent px-2"
 														/>
 													</label>
 													<div>

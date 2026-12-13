@@ -15,6 +15,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { pillLink } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -191,7 +192,7 @@ export default async function CheckinsPage({
 				)}
 				<Link
 					href={showArchived ? "/checkins" : "/checkins?archived=1"}
-					className="w-fit text-muted-foreground text-xs hover:underline"
+					className={`${pillLink}`}
 				>
 					{showArchived ? "Hide archived" : "Show archived"}
 				</Link>

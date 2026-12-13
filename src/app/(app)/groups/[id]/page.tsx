@@ -6,6 +6,7 @@ import { Mail, Search, UserPlus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { pillLink } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -151,10 +152,7 @@ export default async function GroupMembersPage({
 				>
 					<div className="flex items-center justify-between gap-2">
 						<h2 className="font-bold font-heading">Add member</h2>
-						<Link
-							href={back}
-							className="text-muted-foreground text-sm hover:underline"
-						>
+						<Link href={back} className={`${pillLink}`}>
 							Done
 						</Link>
 					</div>

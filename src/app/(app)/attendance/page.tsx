@@ -7,6 +7,7 @@ import { Check, ClipboardList, Printer, SlidersHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { pillLink } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -246,7 +247,7 @@ export default async function AttendancePage({
 				{events.some((e) => e.archived) ? (
 					<Link
 						href={href({ archived: archived ? null : "1" })}
-						className="mt-2 block text-muted-foreground text-xs hover:underline"
+						className={`${pillLink} mt-2`}
 					>
 						{archived ? "Hide archived events" : "Include archived events"}
 					</Link>

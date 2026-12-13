@@ -202,7 +202,7 @@ export default async function SubmissionPage({
 											id={`sel-${x.id}`}
 											name="selectionTypeId"
 											defaultValue={x.selectionTypeId ?? ""}
-											className="h-9 rounded-xl border border-input bg-transparent px-2 text-sm"
+											className="h-11 rounded-xl border border-input bg-transparent px-2 text-base"
 										>
 											{x.selectionTypeId === null ? (
 												<option value="">Standard</option>

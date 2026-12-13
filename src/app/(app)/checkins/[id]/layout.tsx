@@ -46,9 +46,9 @@ export default async function CheckinEventLayout({
 				</div>
 				<Link
 					href={`/attendance?events=${e.id}`}
-					className="text-hc-accent text-sm hover:underline"
+					className="inline-flex h-12 shrink-0 items-center rounded-full border border-border bg-card px-5 font-semibold text-base hover:bg-muted"
 				>
-					See attendance →
+					See attendance
 				</Link>
 			</header>
 			<EventNav

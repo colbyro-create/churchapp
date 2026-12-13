@@ -69,7 +69,7 @@ export function TagsCard({
 						required
 						defaultValue=""
 						aria-label="Add a tag"
-						className="h-9 min-w-0 flex-1 rounded-xl border border-input bg-transparent px-2.5 text-sm"
+						className="h-11 min-w-0 flex-1 rounded-xl border border-input bg-transparent px-2.5 text-base"
 					>
 						<option value="" disabled>
 							Add a tag…

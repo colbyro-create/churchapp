@@ -16,7 +16,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { bigTab, bigTabsRow } from "@/components/big-tabs";
 import { Menu } from "@/components/menu";
-import { menuItem } from "@/components/menu-item";
+import { menuButton, menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -65,7 +65,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Serve team" };
 
 const selectCls =
-	"h-9 min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"h-11 min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 type Ctx = {
 	team: TeamDetail;
@@ -173,7 +173,7 @@ export default async function TeamPage({
 							Actions <MoreHorizontal className="size-4" aria-hidden />
 						</>
 					}
-					summaryClassName="h-9 rounded-xl border border-border px-3 font-medium text-sm hover:bg-accent"
+					summaryClassName={menuButton}
 				>
 					<Link href="/services/schedule" className={menuItem}>
 						<CalendarRange className="size-4" aria-hidden /> Schedule matrix
@@ -475,7 +475,7 @@ function PositionPane({ ctx, positionId }: { ctx: Ctx; positionId: string }) {
 									<span className="sr-only">{p.name} options</span>
 								</>
 							}
-							summaryClassName="h-9 rounded-xl border border-border px-3 hover:bg-accent"
+							summaryClassName={menuButton}
 						>
 							<form
 								action={renamePositionFormAction}

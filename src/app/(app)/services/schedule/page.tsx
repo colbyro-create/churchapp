@@ -7,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { BackLink } from "@/components/back-link";
+import { pillLink } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -251,10 +252,7 @@ function SeriesCell({
 				<Button type="submit" size="sm">
 					Save
 				</Button>
-				<Link
-					href="/services/series"
-					className="text-muted-foreground text-xs underline"
-				>
+				<Link href="/services/series" className={`${pillLink}`}>
 					Series library (art, new series)
 				</Link>
 			</form>

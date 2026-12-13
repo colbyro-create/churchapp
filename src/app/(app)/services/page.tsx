@@ -17,7 +17,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
-import { menuItem } from "@/components/menu-item";
+import { menuButton, menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -180,7 +180,7 @@ export default async function PlansHomePage({
 									<span className="sr-only">More</span>
 								</>
 							}
-							summaryClassName="h-8 rounded-md border border-input bg-background px-2.5 text-sm shadow-xs hover:bg-accent"
+							summaryClassName={menuButton}
 						>
 							{canTeams ? (
 								<Link href="/services/teams" className={menuItem}>

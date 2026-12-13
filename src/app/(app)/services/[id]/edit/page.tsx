@@ -75,7 +75,7 @@ export default async function EditServicePage({
 						id="svc-type"
 						name="serviceTypeId"
 						defaultValue={header?.serviceType?.id ?? ""}
-						className="h-9 rounded-md border border-input bg-background px-3 text-sm shadow-xs"
+						className="h-11 rounded-md border border-input bg-background px-3 text-base shadow-xs"
 					>
 						<option value="">None</option>
 						{types
@@ -122,7 +122,7 @@ export default async function EditServicePage({
 							name="campusId"
 							required
 							defaultValue={plan.event.campus.id}
-							className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+							className="h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
 						>
 							{campuses.map((c) => (
 								<option key={c.id} value={c.id}>
@@ -186,7 +186,7 @@ export default async function EditServicePage({
 						name="status"
 						required
 						defaultValue={plan.status}
-						className="h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+						className="h-11 w-full rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
 					>
 						<option value="draft">Draft</option>
 						<option value="scheduled">Scheduled</option>

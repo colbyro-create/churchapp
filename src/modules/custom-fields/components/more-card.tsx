@@ -1,6 +1,7 @@
 // "More about" section of a profile: the church's custom fields.
 import { ListPlus, Pencil } from "lucide-react";
 import Link from "next/link";
+import { pillLink } from "@/components/big-tabs";
 import type { ProfileField } from "@/modules/custom-fields/queries";
 
 export function MoreCard({
@@ -23,10 +24,7 @@ export function MoreCard({
 					More
 				</h2>
 				{canEdit ? (
-					<Link
-						href={`/people/${personId}/fields`}
-						className="inline-flex items-center gap-1 font-medium text-primary text-sm hover:underline"
-					>
+					<Link href={`/people/${personId}/fields`} className={`${pillLink}`}>
 						<Pencil className="size-3.5" aria-hidden /> Edit
 					</Link>
 				) : null}

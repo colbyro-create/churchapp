@@ -98,7 +98,7 @@ export default async function ApprovalsPage() {
 										</Button>
 									</form>
 									<details className="flex-1">
-										<summary className="inline-flex h-9 cursor-pointer items-center rounded-full border border-border px-4 font-medium text-sm">
+										<summary className="inline-flex h-11 cursor-pointer items-center rounded-full border border-border px-4 font-medium text-base">
 											Turn down…
 										</summary>
 										<form

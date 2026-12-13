@@ -3,16 +3,28 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HcMark } from "@/components/brand/hc-mark";
+import {
+	GivingIcon,
+	GroupsIcon,
+	ServingIcon,
+} from "@/components/brand/tab-icons";
 import { CONGREGATION_NAV, isCongregationTabActive } from "./nav-config";
 
 /**
  * Congregation app tabs: Home, Groups, Serving, Giving (docs/07 § 49–50).
  * A floating frosted-glass bar (`.hc-glass`); Home wears the HC mark
  * instead of a house, and the active tab sits in a lighter glass capsule.
- * Each tab has its own shape (Dec 13 2026): people for Groups, a checked
- * calendar for Serving, a heart for Giving (fills softly when active).
+ * Each tab has its own solid icon (pastor, Dec 13 2026): three people for
+ * Groups, a handshake for Serving, a hand holding a heart for Giving
+ * (`@/components/brand/tab-icons`).
  * Everything else lives in the header's Menu.
  */
+const SOLID_ICONS: Record<string, typeof GroupsIcon> = {
+	"/my/groups": GroupsIcon,
+	"/my/serving": ServingIcon,
+	"/my/giving": GivingIcon,
+};
+
 export function CongregationNav() {
 	const pathname = usePathname();
 	return (
@@ -23,6 +35,7 @@ export function CongregationNav() {
 			<ul className="hc-glass pointer-events-auto mx-auto flex max-w-md items-center justify-between rounded-full p-1.5">
 				{CONGREGATION_NAV.map(({ href, label, icon: Icon }) => {
 					const active = isCongregationTabActive(href, pathname);
+					const Solid = SOLID_ICONS[href];
 					return (
 						<li key={href} className="flex-1">
 							<Link
@@ -39,11 +52,13 @@ export function CongregationNav() {
 										className={`h-[18px] w-auto my-[3px] ${active ? "text-hc-teal" : ""}`}
 										title=""
 									/>
+								) : Solid ? (
+									<Solid
+										className={`-my-px size-[26px] ${active ? "text-hc-teal" : ""}`}
+									/>
 								) : (
 									<Icon
-										className={`size-6 ${active ? "text-hc-teal" : ""} ${
-											active && href === "/my/giving" ? "fill-hc-teal/25" : ""
-										}`}
+										className={`size-6 ${active ? "text-hc-teal" : ""}`}
 										strokeWidth={active ? 2.25 : 1.9}
 										aria-hidden="true"
 									/>

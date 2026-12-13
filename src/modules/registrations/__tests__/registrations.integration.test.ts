@@ -161,10 +161,11 @@ describe("connected to the calendar", () => {
 		expect(await statusOf("seed-person-mike")).toBe("confirmed");
 	});
 
-	it("services don't take sign-ups", async () => {
-		await expect(
-			_createRegistration(admin, { eventId: "seed-event-sunday" }),
-		).rejects.toBeInstanceOf(ValidationError);
+	it("services can take sign-ups now (docs/07 § 79)", async () => {
+		const r = await _createRegistration(admin, {
+			eventId: "seed-event-sunday",
+		});
+		expect(r.id).toBeTruthy();
 	});
 
 	it("sign-ups wait for approval on a pending event", async () => {

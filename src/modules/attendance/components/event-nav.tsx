@@ -1,7 +1,7 @@
 "use client";
 // Tabs across the top of one check-in event (docs/07 § 72): kept to the
-// three things people do there.
-import { CalendarDays, MonitorSmartphone, Settings } from "lucide-react";
+// things people do there (Connections: docs/07 § 79).
+import { CalendarDays, Link2, MonitorSmartphone, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { bigTab, bigTabsRow } from "@/components/big-tabs";
@@ -18,12 +18,13 @@ export function EventNav({
 	const path = usePathname();
 	const base = `/checkins/${id}`;
 	const onSettings = path.startsWith(`${base}/settings`);
+	const onConnections = path.startsWith(`${base}/connections`);
 	const items = [
 		{
 			href: base,
 			label: "Dates",
 			icon: CalendarDays,
-			on: !onSettings,
+			on: !onSettings && !onConnections,
 		},
 		...(canManage
 			? [
@@ -35,6 +36,12 @@ export function EventNav({
 					},
 				]
 			: []),
+		{
+			href: `${base}/connections`,
+			label: "Connections",
+			icon: Link2,
+			on: onConnections,
+		},
 		...(canRun
 			? [
 					{

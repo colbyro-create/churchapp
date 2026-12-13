@@ -17,6 +17,14 @@ import {
 import { myAssignments, type SignupForm, signupForms } from "./extras-queries";
 import { type FamilyMember, familyFor } from "./family";
 import {
+	infoEventSelect,
+	liveRegistration,
+	ownSelect,
+	type RegInfo,
+	regInfo,
+	sortKey,
+} from "./info";
+import {
 	type MyBalance,
 	myBalances,
 	type SignupMoney,
@@ -39,19 +47,7 @@ const personName = (p: {
 	lastName: string;
 }) => `${p.nickname || p.firstName} ${p.lastName}`.trim();
 
-const eventPick = {
-	id: true,
-	name: true,
-	startsAt: true,
-	endsAt: true,
-	allDay: true,
-	location: true,
-	description: true,
-	approvalStatus: true,
-	deletedAt: true,
-	imageKey: true,
-	calendar: { select: { name: true, color: true } },
-} as const;
+const eventPick = infoEventSelect;
 
 type Counted = { confirmed: number; waitlisted: number };
 
@@ -81,7 +77,7 @@ function windowOf(
 		opensAt: Date | null;
 		closesAt: Date | null;
 	},
-	e: { startsAt: Date; approvalStatus: string },
+	i: Pick<RegInfo, "startsAt" | "approved">,
 	now: Date,
 ): WindowState {
 	return signupWindow(
@@ -89,8 +85,8 @@ function windowOf(
 			isClosed: r.isClosed,
 			opensAt: r.opensAt,
 			closesAt: r.closesAt,
-			eventStartsAt: e.startsAt,
-			eventApproved: e.approvalStatus === "approved",
+			eventStartsAt: i.startsAt,
+			eventApproved: i.approved,
 		},
 		now,
 	);
@@ -220,9 +216,10 @@ export type MySignup = {
 export type SignupPage = {
 	id: string;
 	event: {
-		id: string;
+		/** Connected calendar event; null for a registration on its own. */
+		id: string | null;
 		name: string;
-		startsAt: Date;
+		startsAt: Date | null;
 		endsAt: Date | null;
 		allDay: boolean;
 		location: string | null;
@@ -276,7 +273,7 @@ export async function getSignupPage(
 	const leader = can(user, "registration.view");
 	if (!leader && !user.personId) return null;
 	const r = await db.registration.findFirst({
-		where: { id, deletedAt: null },
+		where: { id, ...liveRegistration },
 		include: {
 			event: { select: eventPick },
 			questions: {
@@ -286,9 +283,10 @@ export async function getSignupPage(
 			},
 		},
 	});
-	if (!r || r.event.deletedAt) return null;
+	if (!r) return null;
+	const info = regInfo(r);
 	// Not-yet-approved / turned-down events stay with leaders.
-	if (!leader && r.event.approvalStatus !== "approved") return null;
+	if (!leader && !info.approved) return null;
 	const c = (await countsFor([r.id])).get(r.id) ?? {
 		confirmed: 0,
 		waitlisted: 0,
@@ -325,20 +323,19 @@ export async function getSignupPage(
 		? await lineFor(r.id)
 		: new Map<string, number>();
 	const names = new Map(family.map((m) => [m.id, m.name]));
-	const cal = r.event.calendar ?? FALLBACK;
 	return {
 		id: r.id,
 		event: {
-			id: r.event.id,
-			name: r.event.name,
-			startsAt: r.event.startsAt,
-			endsAt: r.event.endsAt,
-			allDay: r.event.allDay,
-			location: r.event.location,
-			description: r.event.description,
-			calendarName: cal.name,
-			color: cal.color,
-			imageKey: r.event.imageKey,
+			id: info.eventId,
+			name: info.name,
+			startsAt: info.startsAt,
+			endsAt: info.endsAt,
+			allDay: info.allDay,
+			location: info.location,
+			description: info.description,
+			calendarName: info.calendarName ?? "Registrations",
+			color: info.color ?? FALLBACK.color,
+			imageKey: info.imageKey,
 		},
 		capacity: r.capacity,
 		spotsLeft: spotsLeft(r.capacity, c.confirmed),
@@ -351,7 +348,7 @@ export async function getSignupPage(
 		opensAt: r.opensAt,
 		closesAt: r.closesAt,
 		isClosed: r.isClosed,
-		window: windowOf(r, r.event, now),
+		window: windowOf(r, info, now),
 		questions: r.questions.filter((q) => q.scope === "attendee"),
 		registrationQuestions: r.questions.filter(
 			(q) => q.scope === "registration",
@@ -388,6 +385,8 @@ export async function getSignupPage(
 
 export type EventSignups = {
 	id: string;
+	/** The registration's own name (may differ from the event's). */
+	name: string;
 	capacity: number | null;
 	confirmed: number;
 	waitlisted: number;
@@ -408,7 +407,8 @@ export async function getEventSignups(
 			isClosed: true,
 			opensAt: true,
 			closesAt: true,
-			event: { select: { startsAt: true, approvalStatus: true } },
+			...ownSelect,
+			event: { select: eventPick },
 		},
 	});
 	if (!r) return null;
@@ -416,19 +416,30 @@ export async function getEventSignups(
 		confirmed: 0,
 		waitlisted: 0,
 	};
+	const info = regInfo(r);
 	return {
 		id: r.id,
+		name: info.name,
 		capacity: r.capacity,
 		...c,
 		spotsLeft: spotsLeft(r.capacity, c.confirmed),
-		window: windowOf(r, r.event, now),
+		window: windowOf(r, info, now),
 	};
 }
 
-/** A sign-up as a guest sees it (/signup/[id]): only on public events. */
+/** What a guest sees of the registration's event (or its own details). */
+export type GuestEvent = Omit<
+	PublicEvent,
+	"id" | "startsAt" | "updatedAt" | "registrationId"
+> & { id: string | null; startsAt: Date | null };
+
+/**
+ * A sign-up as a guest sees it (/signup/[id]): on public events, or a
+ * registration on its own that lets guests in (docs/07 § 79).
+ */
 export type GuestSignupPage = {
 	id: string;
-	event: PublicEvent;
+	event: GuestEvent;
 	spotsLeft: number | null;
 	waitlistEnabled: boolean;
 	costCents: number | null;
@@ -447,9 +458,9 @@ export async function getGuestSignupPage(
 	now = new Date(),
 ): Promise<GuestSignupPage | null> {
 	const r = await db.registration.findFirst({
-		where: { id, deletedAt: null },
+		where: { id, ...liveRegistration },
 		include: {
-			event: { select: { id: true, startsAt: true, approvalStatus: true } },
+			event: { select: eventPick },
 			questions: {
 				where: { isActive: true },
 				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -458,8 +469,32 @@ export async function getGuestSignupPage(
 		},
 	});
 	if (!r) return null;
-	const event = await getPublicEvent(r.event.id);
-	if (!event) return null;
+	const info = regInfo(r);
+	let event: GuestEvent;
+	if (r.eventId) {
+		const pub = await getPublicEvent(r.eventId);
+		if (!pub) return null;
+		event = {
+			...pub,
+			name: info.name,
+			description: info.description,
+			location: info.location,
+		};
+	} else {
+		if (!r.guestsAllowed) return null;
+		event = {
+			id: null,
+			name: info.name,
+			startsAt: info.startsAt,
+			endsAt: info.endsAt,
+			allDay: info.allDay,
+			location: info.location,
+			description: info.description,
+			calendarName: "Registrations",
+			color: FALLBACK.color,
+			imageKey: null,
+		};
+	}
 	const c = (await countsFor([r.id])).get(r.id) ?? {
 		confirmed: 0,
 		waitlisted: 0,
@@ -471,7 +506,7 @@ export async function getGuestSignupPage(
 		waitlistEnabled: r.waitlistEnabled,
 		costCents: r.costCents,
 		instructions: r.instructions,
-		window: windowOf(r, r.event, now),
+		window: windowOf(r, info, now),
 		questions: r.questions.filter((q) => q.scope === "attendee"),
 		registrationQuestions: r.questions.filter(
 			(q) => q.scope === "registration",
@@ -487,9 +522,10 @@ export async function getGuestSignupPage(
 
 export type RegistrationRow = {
 	id: string;
-	eventId: string;
+	/** Connected calendar event; null for a registration on its own. */
+	eventId: string | null;
 	eventName: string;
-	startsAt: Date;
+	startsAt: Date | null;
 	allDay: boolean;
 	color: string;
 	/** Event graphic object key (docs/07 § 36). */
@@ -519,18 +555,33 @@ export async function listRegistrations(
 	const leader = can(user, "registration.view");
 	if (!leader && !user.personId) return [];
 	const since = new Date(now.getTime() - 24 * 3600 * 1000);
+	// Connected: upcoming events (approved for members). On their own:
+	// undated or upcoming, and listed in the app for members (docs/07 § 79).
 	const regs = await db.registration.findMany({
 		where: {
 			deletedAt: null,
-			event: {
-				deletedAt: null,
-				startsAt: { gte: since },
-				...(leader
-					? { approvalStatus: { not: "rejected" } }
-					: { approvalStatus: "approved" }),
-			},
+			OR: [
+				{
+					event: {
+						deletedAt: null,
+						startsAt: { gte: since },
+						...(leader
+							? { approvalStatus: { not: "rejected" } }
+							: { approvalStatus: "approved" }),
+					},
+				},
+				{
+					eventId: null,
+					...(leader ? {} : { showInApp: true }),
+					OR: [
+						{ startsAt: null, closesAt: null },
+						{ startsAt: null, closesAt: { gte: since } },
+						{ startsAt: { gte: since } },
+					],
+				},
+			],
 		},
-		orderBy: { event: { startsAt: "asc" } },
+		orderBy: { createdAt: "asc" },
 		take: 200,
 		select: {
 			id: true,
@@ -538,17 +589,9 @@ export async function listRegistrations(
 			isClosed: true,
 			opensAt: true,
 			closesAt: true,
-			event: {
-				select: {
-					id: true,
-					name: true,
-					startsAt: true,
-					allDay: true,
-					approvalStatus: true,
-					imageKey: true,
-					calendar: { select: { color: true } },
-				},
-			},
+			guestsAllowed: true,
+			...ownSelect,
+			event: { select: eventPick },
 		},
 	});
 	const counts = await countsFor(regs.map((r) => r.id));
@@ -571,7 +614,11 @@ export async function listRegistrations(
 			await db.event.findMany({
 				where: {
 					AND: [
-						{ id: { in: regs.map((r) => r.event.id) } },
+						{
+							id: {
+								in: regs.flatMap((r) => (r.eventId ? [r.eventId] : [])),
+							},
+						},
 						await publicEventWhere(),
 					],
 				},
@@ -592,24 +639,26 @@ export async function listRegistrations(
 	return regs
 		.map((r) => {
 			const c = counts.get(r.id) ?? { confirmed: 0, waitlisted: 0 };
+			const info = regInfo(r);
 			return {
 				id: r.id,
-				eventId: r.event.id,
-				eventName: r.event.name,
-				startsAt: r.event.startsAt,
-				allDay: r.event.allDay,
-				color: r.event.calendar?.color ?? FALLBACK.color,
-				imageKey: r.event.imageKey,
+				eventId: info.eventId,
+				eventName: info.name,
+				startsAt: info.startsAt,
+				allDay: info.allDay,
+				color: info.color ?? FALLBACK.color,
+				imageKey: info.imageKey,
 				capacity: r.capacity,
 				...c,
 				spotsLeft: spotsLeft(r.capacity, c.confirmed),
-				window: windowOf(r, r.event, now),
+				window: windowOf(r, info, now),
 				mineCount: mineBy.get(r.id) ?? 0,
-				isPublic: publicIds.has(r.event.id),
+				isPublic: r.eventId ? publicIds.has(r.eventId) : r.guestsAllowed,
 				lastSignupAt: latestBy.get(r.id) ?? null,
 			};
 		})
-		.filter((r) => leader || r.window.open || r.mineCount > 0);
+		.filter((r) => leader || r.window.open || r.mineCount > 0)
+		.sort((a, b) => sortKey(a) - sortKey(b));
 }
 
 // ─── Roster ────────────────────────────────────────────────────────────────
@@ -641,9 +690,9 @@ export type RosterRow = {
 
 export type Roster = {
 	id: string;
-	eventId: string;
+	eventId: string | null;
 	eventName: string;
-	startsAt: Date;
+	startsAt: Date | null;
 	capacity: number | null;
 	confirmed: number;
 	waitlisted: number;
@@ -662,12 +711,13 @@ export async function getRoster(
 ): Promise<Roster | null> {
 	requirePermission(user, "registration.view");
 	const r = await db.registration.findFirst({
-		where: { id, deletedAt: null, event: { deletedAt: null } },
+		where: { id, ...liveRegistration },
 		select: {
 			id: true,
 			capacity: true,
 			costCents: true,
-			event: { select: { id: true, name: true, startsAt: true } },
+			...ownSelect,
+			event: { select: eventPick },
 			questions: {
 				where: { isActive: true, scope: "attendee" },
 				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -762,11 +812,12 @@ export async function getRoster(
 			(a.position ?? 0) - (b.position ?? 0) ||
 			a.signedUpAt.getTime() - b.signedUpAt.getTime(),
 	);
+	const info = regInfo(r);
 	return {
 		id: r.id,
-		eventId: r.event.id,
-		eventName: r.event.name,
-		startsAt: r.event.startsAt,
+		eventId: info.eventId,
+		eventName: info.name,
+		startsAt: info.startsAt,
 		capacity: r.capacity,
 		confirmed: out.filter((x) => x.status === "confirmed").length,
 		waitlisted: out.filter((x) => x.status === "waitlisted").length,
@@ -786,9 +837,9 @@ export async function getRoster(
 
 export type RegistrationHeader = {
 	id: string;
-	eventId: string;
+	eventId: string | null;
 	eventName: string;
-	startsAt: Date;
+	startsAt: Date | null;
 	endsAt: Date | null;
 	allDay: boolean;
 	isPublic: boolean;
@@ -805,43 +856,38 @@ export async function getRegistrationHeader(
 ): Promise<RegistrationHeader | null> {
 	requirePermission(user, "registration.view");
 	const r = await db.registration.findFirst({
-		where: { id, deletedAt: null, event: { deletedAt: null } },
+		where: { id, ...liveRegistration },
 		select: {
 			id: true,
 			isClosed: true,
 			opensAt: true,
 			closesAt: true,
-			event: {
-				select: {
-					id: true,
-					name: true,
-					startsAt: true,
-					endsAt: true,
-					allDay: true,
-					approvalStatus: true,
-					imageKey: true,
-				},
-			},
+			guestsAllowed: true,
+			...ownSelect,
+			event: { select: eventPick },
 		},
 	});
 	if (!r) return null;
-	const isPublic = Boolean(
-		await db.event.findFirst({
-			where: { AND: [{ id: r.event.id }, await publicEventWhere()] },
-			select: { id: true },
-		}),
-	);
+	const info = regInfo(r);
+	const isPublic = r.eventId
+		? Boolean(
+				await db.event.findFirst({
+					where: { AND: [{ id: r.eventId }, await publicEventWhere()] },
+					select: { id: true },
+				}),
+			)
+		: r.guestsAllowed;
 	return {
 		id: r.id,
-		eventId: r.event.id,
-		eventName: r.event.name,
-		startsAt: r.event.startsAt,
-		endsAt: r.event.endsAt,
-		allDay: r.event.allDay,
+		eventId: info.eventId,
+		eventName: info.name,
+		startsAt: info.startsAt,
+		endsAt: info.endsAt,
+		allDay: info.allDay,
 		isPublic,
 		isClosed: r.isClosed,
-		window: windowOf(r, r.event, now),
-		imageKey: r.event.imageKey,
+		window: windowOf(r, info, now),
+		imageKey: info.imageKey,
 	};
 }
 
@@ -945,22 +991,9 @@ export async function getSubmission(
 export async function getRegistrationConfig(user: AppUser, id: string) {
 	requirePermission(user, "registration.manage");
 	const r = await db.registration.findFirst({
-		where: { id, deletedAt: null, event: { deletedAt: null } },
+		where: { id, ...liveRegistration },
 		include: {
-			event: {
-				select: {
-					id: true,
-					name: true,
-					startsAt: true,
-					endsAt: true,
-					allDay: true,
-					location: true,
-					description: true,
-					approvalStatus: true,
-					imageKey: true,
-					calendar: { select: { name: true } },
-				},
-			},
+			event: { select: eventPick },
 			questions: {
 				where: { isActive: true },
 				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -977,6 +1010,7 @@ export async function getRegistrationConfig(user: AppUser, id: string) {
 	});
 	return {
 		...r,
+		info: regInfo(r),
 		hasSelectionTypes: types > 0,
 		selections: types
 			? await selectionOptions(r, c.confirmed, { withLeadersOnly: true })
@@ -988,11 +1022,9 @@ export async function getRegistrationConfig(user: AppUser, id: string) {
 export async function getRegistrationSettings(user: AppUser, id: string) {
 	requirePermission(user, "registration.manage");
 	return db.registration.findFirst({
-		where: { id, deletedAt: null, event: { deletedAt: null } },
+		where: { id, ...liveRegistration },
 		include: {
-			event: {
-				select: { id: true, name: true, startsAt: true, approvalStatus: true },
-			},
+			event: { select: eventPick },
 			questions: {
 				where: { isActive: true },
 				orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],

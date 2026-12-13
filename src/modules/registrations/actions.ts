@@ -36,6 +36,7 @@ import { type EmailEvent, promotedEmail, signupEmail } from "./emails";
 import { type AgreementInput, checkAgreements } from "./extras-rules";
 import { familyFor } from "./family";
 import { failure, type RegFormState, str } from "./form-helpers";
+import { infoEventSelect, liveRegistration, regInfo } from "./info";
 import {
 	addOnLeft,
 	checkCode,
@@ -95,14 +96,10 @@ export async function _createRegistration(
 		select: {
 			id: true,
 			name: true,
-			servicePlan: { select: { id: true } },
 			registration: { select: { id: true, deletedAt: true } },
 		},
 	});
 	if (!e) throw new NotFoundError("Event", eventId);
-	if (e.servicePlan) {
-		throw new ValidationError("Services don't take sign-ups.", []);
-	}
 	return db.$transaction(async (tx) => {
 		let regId: string;
 		if (e.registration && !e.registration.deletedAt) {
@@ -139,23 +136,11 @@ export async function _createRegistration(
 
 async function loadRegistration(id: string) {
 	const r = await db.registration.findFirst({
-		where: { id, deletedAt: null, event: { deletedAt: null } },
-		include: {
-			event: {
-				select: {
-					id: true,
-					name: true,
-					startsAt: true,
-					endsAt: true,
-					allDay: true,
-					location: true,
-					approvalStatus: true,
-				},
-			},
-		},
+		where: { id, ...liveRegistration },
+		include: { event: { select: infoEventSelect } },
 	});
 	if (!r) throw new NotFoundError("Registration", id);
-	return r;
+	return { ...r, info: regInfo(r) };
 }
 
 export async function _updateRegistration(
@@ -240,7 +225,7 @@ export async function _setRegistrationClosed(
 export async function _deleteRegistration(
 	user: AppUser,
 	input: unknown,
-): Promise<{ eventId: string }> {
+): Promise<{ eventId: string | null }> {
 	const { id } = deleteRegistrationSchema.parse(input);
 	requirePermission(user, "registration.manage");
 	const r = await loadRegistration(id);
@@ -255,12 +240,12 @@ export async function _deleteRegistration(
 				action: "registration.deleted",
 				entityType: "Registration",
 				entityId: id,
-				metadata: { event: r.event.name },
+				metadata: { name: r.info.name, eventId: r.eventId },
 			},
 			tx,
 		);
 	});
-	return { eventId: r.event.id };
+	return { eventId: r.eventId };
 }
 
 // ─── Questions ─────────────────────────────────────────────────────────────
@@ -1174,8 +1159,8 @@ export async function _signUp(
 			isClosed: r.isClosed,
 			opensAt: r.opensAt,
 			closesAt: r.closesAt,
-			eventStartsAt: r.event.startsAt,
-			eventApproved: r.event.approvalStatus === "approved",
+			eventStartsAt: r.info.startsAt,
+			eventApproved: r.info.approved,
 		},
 		new Date(),
 	);
@@ -1263,7 +1248,8 @@ export async function _guestSignUp(
 	const f = guestSignUpSchema.parse(input);
 	const guest = parseGuest(f.guest);
 	const r = await loadRegistration(f.registrationId);
-	if (!(await getPublicEvent(r.event.id))) {
+	// Guests: public events, or a registration on its own that lets them in.
+	if (r.eventId ? !(await getPublicEvent(r.eventId)) : !r.guestsAllowed) {
 		throw new NotFoundError("Registration", f.registrationId);
 	}
 	const w = signupWindow(
@@ -1271,8 +1257,8 @@ export async function _guestSignUp(
 			isClosed: r.isClosed,
 			opensAt: r.opensAt,
 			closesAt: r.closesAt,
-			eventStartsAt: r.event.startsAt,
-			eventApproved: r.event.approvalStatus === "approved",
+			eventStartsAt: r.info.startsAt,
+			eventApproved: r.info.approved,
 		},
 		now,
 	);
@@ -1509,28 +1495,23 @@ export async function _confirmRegistrant(
 async function emailEvent(registrationId: string): Promise<EmailEvent | null> {
 	const r = await db.registration.findUnique({
 		where: { id: registrationId },
-		include: {
-			event: {
-				select: {
-					name: true,
-					startsAt: true,
-					endsAt: true,
-					allDay: true,
-					location: true,
-				},
-			},
-		},
+		include: { event: { select: infoEventSelect } },
 	});
 	if (!r) return null;
+	const info = regInfo(r);
 	const { timezone } = await getChurchPlace();
-	const day = formatInCampusTz(r.event.startsAt, timezone, "long").replace(
-		/ at .*/,
-		"",
-	);
+	let when: string | null = null;
+	if (info.startsAt) {
+		const day = formatInCampusTz(info.startsAt, timezone, "long").replace(
+			/ at .*/,
+			"",
+		);
+		when = `${day} · ${describeTiming({ ...info, startsAt: info.startsAt }, timezone)}`;
+	}
 	return {
-		name: r.event.name,
-		when: `${day} · ${describeTiming(r.event, timezone)}`,
-		location: r.event.location,
+		name: info.name,
+		when,
+		location: info.location,
 		costLabel: null,
 		instructions: r.instructions,
 		confirmationMessage: r.confirmationMessage,
@@ -1652,7 +1633,7 @@ export async function deleteRegistrationFormAction(
 	});
 	revalidatePath("/registrations");
 	revalidatePath("/calendar");
-	redirect(`/calendar/events/${eventId}`);
+	redirect(eventId ? `/calendar/events/${eventId}` : "/registrations");
 }
 
 export async function addQuestionFormAction(

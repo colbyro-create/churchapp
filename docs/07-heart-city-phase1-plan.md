@@ -1571,3 +1571,23 @@ Asked for: switch between Calendar, People, Services, Groups … from buttons al
 - Bottom bar is Home · Tasks · Notifications · Search (Browse removed; `/browse` still works).
 - Home: the Calendar / People / Services quick links under the greeting are gone.
 - No data or permission changes.
+
+## 78. Calendar arrows stay put (Dec 13, 2026)
+
+Asked for: the month arrows jumped from the right (December) to the left (January) because they sat after the month's name.
+
+- `src/modules/calendar/components/toolbar.tsx`: first row is Today · ‹ · › then the title, Create on the right — the arrows no longer move with the length of the month's name. On phones the title sits on its own line above them.
+- Toolbar buttons are 44 px (Today, arrows, Share, Rooms, Approvals, Requests, views) to match § 76.
+- No data or permission changes.
+
+## 79. Registrations stand on their own + Connections (Dec 13, 2026)
+
+Asked for: make a registration without making a calendar event first, then tie a calendar event, registration, service plan and check-in together from a "Connections" tab on each.
+
+- **Registrations stand alone.** `registrations.event_id` is now optional; a registration has its own `name`, `description`, `location`, `starts_at`/`ends_at`/`all_day`, `show_in_app` and `guests_allowed` (migration `20270215000000_registration_connections`, additive). `/registrations/new` asks only for the registration's own details; Configuration's first page is "About". When connected, the calendar event supplies dates, picture and approval; the registration's own name/description/location win when filled in. Pure `when.ts` (dates form ↔ stored times), `info.ts` (`regInfo`, `liveRegistration`).
+- Guests can sign up for a standalone registration only when "Guests can sign up" is ticked; members see it in the app only when "Show in the members app" is ticked.
+- **Connections** (`src/modules/connections/`): `actions.ts` (connect/disconnect event ↔ registration, registration ↔ check-in, check-in ↔ calendar event, make a check-in or a service plan for an event), `queries.ts`, `core.ts` (`detachRegistration` copies the event's name/dates into the registration before letting go). Screens: event page Connections section + button, registration Connections tab, plan page Connections tab, check-in event Connections tab.
+- New calendar event: the "Take sign-ups" box became a Registration choice — None / Make a new registration / connect one already made. "Make a calendar event" from a registration prefills the event form.
+- Deleting a calendar event keeps its registration (it becomes standalone with the event's dates). Services can take registrations now.
+- One registration per event (unchanged). No new tables, no new permissions — reuses `registration.manage`, `attendance.manage`, `serviceplan.create`.
+- Known limits: a standalone registration has no picture (pictures come from the calendar event); editing a repeating event replaces its rows, so a registration on a replaced date is hidden (as before).

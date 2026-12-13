@@ -169,3 +169,19 @@ export const changeSelectionSchema = z.object({
 	/** Empty = Standard (only when the registration has no types). */
 	selectionTypeId: z.string().max(64).default(""),
 });
+
+/** A registration's own details (docs/07 § 79). */
+export const registrationAboutSchema = z.object({
+	name: z.string().trim().max(160).default(""),
+	description: optional(z.string().trim().max(5000)),
+	location: optional(z.string().trim().max(300)),
+	startDate: z.string().trim().max(10).default(""),
+	startTime: z.string().trim().max(5).default(""),
+	endDate: z.string().trim().max(10).default(""),
+	endTime: z.string().trim().max(5).default(""),
+	showInApp: z.boolean().default(true),
+	guestsAllowed: z.boolean().default(false),
+});
+export const updateRegistrationAboutSchema = registrationAboutSchema.extend({
+	id,
+});

@@ -3,7 +3,7 @@
 // not circles; white cards on Sand.
 
 import type { LucideIcon } from "lucide-react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Ticket } from "lucide-react";
 import Link from "next/link";
 import { pillLink } from "@/components/big-tabs";
 import { EventPicture } from "@/modules/calendar/components/event-picture";
@@ -44,11 +44,22 @@ export function DateBlock({
 	color,
 	size = "md",
 }: {
-	date: Date;
+	/** Null: a registration with no date — a ticket instead (docs/07 § 79). */
+	date: Date | null;
 	timezone: string;
 	color: string;
 	size?: "md" | "lg";
 }) {
+	if (!date) {
+		return (
+			<span
+				className={`flex shrink-0 items-center justify-center rounded-xl ${size === "lg" ? "size-16" : "size-13"}`}
+				style={{ background: `${color}26`, color }}
+			>
+				<Ticket className="size-6" aria-hidden="true" />
+			</span>
+		);
+	}
 	const month = date
 		.toLocaleString("en-US", { month: "short", timeZone: timezone })
 		.toUpperCase();
@@ -153,7 +164,8 @@ type EventCardProps = {
 	imageUrl: string | null | undefined;
 	color: string;
 	name: string;
-	date: Date;
+	/** Null: a registration with no date (docs/07 § 79). */
+	date: Date | null;
 	timezone: string;
 	meta?: string;
 	badge?: React.ReactNode;
@@ -202,20 +214,24 @@ export function EventCard({
 			</Link>
 		);
 	}
-	const { month, day } = monthDay(date, timezone);
+	const md = date ? monthDay(date, timezone) : null;
 	return (
 		<Link href={href} className={cls}>
 			<span className="relative block">
 				<EventPicture src={imageUrl} />
-				<span className="absolute top-2.5 left-2.5 flex flex-col items-center rounded-lg bg-white/95 px-2 py-1 leading-none text-hc-deep shadow-sm">
-					<span
-						className="font-bold font-heading text-[9px] tracking-widest"
-						style={{ color }}
-					>
-						{month}
+				{md ? (
+					<span className="absolute top-2.5 left-2.5 flex flex-col items-center rounded-lg bg-white/95 px-2 py-1 leading-none text-hc-deep shadow-sm">
+						<span
+							className="font-bold font-heading text-[9px] tracking-widest"
+							style={{ color }}
+						>
+							{md.month}
+						</span>
+						<span className="font-extrabold font-heading text-base">
+							{md.day}
+						</span>
 					</span>
-					<span className="font-extrabold font-heading text-base">{day}</span>
-				</span>
+				) : null}
 			</span>
 			<span className="flex flex-1 flex-col gap-1 p-3">{text}</span>
 		</Link>

@@ -175,7 +175,7 @@ export function SettingsForm({
 						aria-invalid={state.field === "closesAt"}
 					/>
 					<p className="text-muted-foreground text-xs">
-						Blank = when the event starts.
+						Blank = when it starts (or never, with no date).
 					</p>
 				</div>
 			</div>

@@ -304,11 +304,15 @@ export default async function CongregationHome() {
 									name={r.eventName}
 									date={r.startsAt}
 									timezone={timezone}
-									meta={formatInCampusTz(
-										r.startsAt,
-										timezone,
-										r.allDay ? "date" : "datetime",
-									).replace(/, \d{4}/, "")}
+									meta={
+										r.startsAt
+											? formatInCampusTz(
+													r.startsAt,
+													timezone,
+													r.allDay ? "date" : "datetime",
+												).replace(/, \d{4}/, "")
+											: undefined
+									}
 									badge={
 										<Badge tone="teal">
 											{r.mineCount === 1 ? "You're in" : `${r.mineCount} in`}

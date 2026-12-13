@@ -1188,7 +1188,26 @@ model EventResource {
 /// repeating event, each date can have its own.
 model Registration {
   id                  String           @id @default(cuid())
-  eventId             String           @unique @map("event_id")
+  /// Connected calendar event (docs/07 § 79). Null = a registration on its
+  /// own. When connected, the event's dates, place, picture and approval
+  /// are used.
+  eventId             String?          @unique @map("event_id")
+  /// Its own name. Null = use the connected event's name.
+  name                String?
+  /// Shown on the sign-up page. Null = use the connected event's.
+  description         String?
+  /// When it happens, for a registration with no calendar event (optional).
+  startsAt            DateTime?        @map("starts_at")
+  endsAt              DateTime?        @map("ends_at")
+  allDay              Boolean          @default(false) @map("all_day")
+  location            String?
+  /// Not connected to an event: list it in the members app.
+  showInApp           Boolean          @default(true) @map("show_in_app")
+  /// Not connected to an event: people without an account can sign up
+  /// with the link (connected ones follow the event's public setting).
+  guestsAllowed       Boolean          @default(false) @map("guests_allowed")
+  /// Connected check-in (docs/07 § 79).
+  checkinEventId      String?          @map("checkin_event_id")
   /// Spots, counted in people. Null = no limit.
   capacity            Int?
   waitlistEnabled     Boolean          @default(true) @map("waitlist_enabled")
@@ -1222,7 +1241,8 @@ model Registration {
   updatedAt           DateTime         @updatedAt @map("updated_at")
   deletedAt           DateTime?        @map("deleted_at")
 
-  event           Event                        @relation(fields: [eventId], references: [id])
+  event           Event?                       @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  checkinEvent    CheckinEvent?                @relation(fields: [checkinEventId], references: [id], onDelete: SetNull)
   createdBy       User                         @relation("RegistrationCreator", fields: [createdByUserId], references: [id])
   questions       RegistrationQuestion[]
   registrants     Registrant[]
@@ -1237,6 +1257,7 @@ model Registration {
   reminders       RegistrationReminder[]
   messages        RegistrationMessage[]
 
+  @@index([checkinEventId])
   @@index([deletedAt])
   @@map("registrations")
 }
@@ -2438,6 +2459,7 @@ model CheckinEvent {
   counterTeams  CheckinCounterTeam[]
   rooms         CheckinRoom[]
   stations      CheckinStation[]
+  registrations Registration[]
 
   @@index([archivedAt, sortOrder])
   @@index([serviceTypeId])

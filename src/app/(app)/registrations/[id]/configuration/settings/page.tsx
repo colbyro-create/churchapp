@@ -46,9 +46,8 @@ export default async function RegistrationSettingsPage({
 			<h2 className="font-bold font-heading text-xl">Settings</h2>
 			{isNew ? (
 				<p className="rounded-2xl bg-hc-teal/15 p-3 text-sm">
-					Sign-ups are on for this event. Set the details below, add selection
-					types (like Student and Leader) and questions, then share the sign-up
-					page.
+					Your registration is ready. Set the details below, add selection types
+					(like Student and Leader) and questions, then share the sign-up page.
 				</p>
 			) : null}
 			{saved ? (
@@ -59,7 +58,7 @@ export default async function RegistrationSettingsPage({
 					<CheckCircle2 className="size-4" aria-hidden /> Saved.
 				</p>
 			) : null}
-			{r.event.approvalStatus === "pending" ? (
+			{r.event?.approvalStatus === "pending" ? (
 				<p className="rounded-2xl bg-hc-sun p-3 text-hc-deep text-sm">
 					This event is waiting for approval. Sign-ups open once it's approved.
 				</p>
@@ -107,16 +106,17 @@ export default async function RegistrationSettingsPage({
 				className="flex flex-col gap-3 rounded-3xl border border-destructive/40 bg-card p-4"
 			>
 				<h3 className="font-bold font-heading text-destructive">
-					Turn off sign-ups
+					{r.eventId ? "Turn off sign-ups" : "Delete registration"}
 				</h3>
 				<p className="text-sm">
-					The sign-up page goes away. If you turn sign-ups back on later,
-					everyone who signed up is still there.
+					{r.eventId
+						? "The sign-up page goes away. If you turn sign-ups back on later, everyone who signed up is still there."
+						: "The registration and its sign-up page go away. Who signed up is kept in the records."}
 				</p>
 				<form action={deleteRegistrationFormAction}>
 					<input type="hidden" name="id" value={r.id} />
 					<Button type="submit" variant="outline" className="text-destructive">
-						Turn off sign-ups
+						{r.eventId ? "Turn off sign-ups" : "Delete registration"}
 					</Button>
 				</form>
 			</section>

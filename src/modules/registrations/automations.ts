@@ -23,6 +23,7 @@ import {
 	staffAlertEmail,
 	uniqueEmails,
 } from "./extras-rules";
+import { infoEventSelect, ownSelect, regInfo } from "./info";
 
 type Tx = Prisma.TransactionClient;
 
@@ -79,7 +80,11 @@ export async function alertStaff(
 	if (!emailEnabled()) return;
 	const r = await db.registration.findUnique({
 		where: { id: registrationId },
-		select: { alertEmails: true, event: { select: { name: true } } },
+		select: {
+			alertEmails: true,
+			name: true,
+			event: { select: { name: true } },
+		},
 	});
 	const parsed = parseAlertEmails(r?.alertEmails ?? "");
 	if (!r || !parsed.ok || !parsed.emails.length) return;
@@ -106,7 +111,7 @@ export async function alertStaff(
 	).length;
 	const c = s.contactPerson;
 	const m = staffAlertEmail({
-		eventName: r.event.name,
+		eventName: r.name?.trim() || r.event?.name || "Registration",
 		number: s.number,
 		contactName:
 			c && !isProtectedMinor(c.birthdate, now)
@@ -160,15 +165,18 @@ export async function runRegistrationReminders(now = new Date()) {
 	const origin = await siteOrigin();
 	const keyOf = (d: Date) =>
 		d.toLocaleDateString("en-CA", { timeZone: timezone });
+	const soon = { gt: now, lte: new Date(now.getTime() + 32 * 86400000) };
 	const due = await db.registrationReminder.findMany({
 		where: {
 			sentAt: null,
 			registration: {
 				deletedAt: null,
-				event: {
-					deletedAt: null,
-					startsAt: { gt: now, lte: new Date(now.getTime() + 32 * 86400000) },
-				},
+				// Connected: the event's date. On its own: its own date
+				// (docs/07 § 79); no date → no reminders.
+				OR: [
+					{ event: { deletedAt: null, startsAt: soon } },
+					{ eventId: null, startsAt: soon },
+				],
 			},
 		},
 		select: {
@@ -180,15 +188,8 @@ export async function runRegistrationReminders(now = new Date()) {
 			registration: {
 				select: {
 					instructions: true,
-					event: {
-						select: {
-							name: true,
-							startsAt: true,
-							endsAt: true,
-							allDay: true,
-							location: true,
-						},
-					},
+					...ownSelect,
+					event: { select: infoEventSelect },
 				},
 			},
 		},
@@ -196,7 +197,10 @@ export async function runRegistrationReminders(now = new Date()) {
 	let reminders = 0;
 	let emails = 0;
 	for (const r of due) {
-		const e = r.registration.event;
+		const info = regInfo(r.registration);
+		const startsAt = info.startsAt;
+		if (!startsAt) continue;
+		const e = { ...info, startsAt };
 		if (
 			!registrationReminderDue(
 				r,

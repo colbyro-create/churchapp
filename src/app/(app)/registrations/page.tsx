@@ -74,10 +74,9 @@ export default async function RegistrationsPage({
 	const pic = (r: RegistrationRow) =>
 		r.imageKey ? (pictures.get(r.imageKey) ?? null) : null;
 	const filtered = Boolean(needle || status);
-	const canCreate =
-		can(user, "registration.manage") && can(user, "event.create");
+	const canCreate = can(user, "registration.manage");
 	const when = (r: RegistrationRow) =>
-		formatInCampusTz(r.startsAt, timezone, "date");
+		r.startsAt ? formatInCampusTz(r.startsAt, timezone, "date") : "No date";
 	const attendees = (r: RegistrationRow) =>
 		`${r.confirmed}${r.capacity !== null ? ` / ${r.capacity}` : ""}`;
 
@@ -87,7 +86,7 @@ export default async function RegistrationsPage({
 				<h1 className="font-bold font-heading text-3xl">Registrations</h1>
 				{canCreate ? (
 					<Button asChild>
-						<Link href="/calendar/new?signups=1">
+						<Link href="/registrations/new">
 							<Plus className="size-4" aria-hidden /> New registration
 						</Link>
 					</Button>

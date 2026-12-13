@@ -74,6 +74,7 @@ export default async function RegistrationLayout({
 			? [{ href: `${base}/configuration`, label: "Configuration" }]
 			: []),
 		...(manage ? [{ href: `${base}/automations`, label: "Automations" }] : []),
+		{ href: `${base}/connections`, label: "Connections" },
 	];
 
 	return (
@@ -99,11 +100,13 @@ export default async function RegistrationLayout({
 					<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-sm">
 						<span className="flex items-center gap-1">
 							<CalendarDays className="size-4" aria-hidden />
-							{formatInCampusTz(
-								h.startsAt,
-								timezone,
-								h.allDay ? "date" : "datetime",
-							)}
+							{h.startsAt
+								? formatInCampusTz(
+										h.startsAt,
+										timezone,
+										h.allDay ? "date" : "datetime",
+									)
+								: "No date"}
 						</span>
 						<span className="flex items-center gap-1">
 							{h.isPublic ? (
@@ -183,13 +186,13 @@ export default async function RegistrationLayout({
 								<Settings className="size-4" aria-hidden /> Settings
 							</Link>
 						) : null}
-						{can(user, "calendar.view") ? (
+						{h.eventId && can(user, "calendar.view") ? (
 							<Link href={`/calendar/events/${h.eventId}`} className={menuItem}>
 								<CalendarDays className="size-4" aria-hidden /> Event on the
 								calendar
 							</Link>
 						) : null}
-						{can(user, "calendar.view") ? (
+						{h.eventId && can(user, "calendar.view") ? (
 							<Link
 								href={`/calendar/events/${h.eventId}/share`}
 								className={menuItem}
@@ -202,7 +205,8 @@ export default async function RegistrationLayout({
 								href={`${base}/configuration/settings#delete`}
 								className={`${menuItem} text-destructive`}
 							>
-								<X className="size-4" aria-hidden /> Turn off sign-ups
+								<X className="size-4" aria-hidden />{" "}
+								{h.eventId ? "Turn off sign-ups" : "Delete registration"}
 							</Link>
 						) : null}
 					</Menu>

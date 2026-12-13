@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { EventForm } from "@/modules/calendar/components/event-form";
@@ -61,13 +61,10 @@ export default async function NewEventPage({
 				: `/calendar?month=${date.slice(0, 7)}`;
 
 	return (
-		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
-			<Link
-				href={back}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {sp.signups === "1" ? "Registrations" : "Calendar"}
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href={back}>
+				{sp.signups === "1" ? "Registrations" : "Calendar"}
+			</BackLink>
 			<h1 className="sr-only">New event</h1>
 			{calendars.length === 0 ? (
 				<p className="text-muted-foreground text-sm">Add a calendar first.</p>

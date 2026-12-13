@@ -1,8 +1,8 @@
 // Congregation app — a team leader schedules one service for their team
 // (docs/07 § 63). Only people on that position's roster, adults only.
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { Notices } from "@/modules/congregation/components/notices";
@@ -48,12 +48,9 @@ export default async function LeadPlanPage({
 	const here = `/my/serving/team/${planId}?team=${head.team.id}`;
 	return (
 		<main className="flex flex-col gap-5">
-			<Link
-				href={`/my/serving/team?team=${head.team.id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {head.team.name}
-			</Link>
+			<BackLink href={`/my/serving/team?team=${head.team.id}`}>
+				{head.team.name}
+			</BackLink>
 			<header>
 				<h1 className="font-extrabold font-heading text-2xl tracking-tight">
 					{head.plan.title}

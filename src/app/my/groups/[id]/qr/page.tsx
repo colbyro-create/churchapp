@@ -1,8 +1,8 @@
 // QR code for a group's own leaders (members app, docs/07 § 45).
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { GroupQrCode } from "@/modules/groups/components/group-qr";
 import { groupQr } from "@/modules/groups/qr";
@@ -22,12 +22,7 @@ export default async function MyGroupQrPage({
 	if (!g?.canLead || g.visibility === "private") notFound();
 	return (
 		<main className="flex flex-col gap-6">
-			<Link
-				href={`/my/groups/${g.id}`}
-				className="font-semibold text-hc-accent text-sm hover:underline"
-			>
-				← {g.name}
-			</Link>
+			<BackLink href={`/my/groups/${g.id}`}>{g.name}</BackLink>
 			<header>
 				<h1 className="font-extrabold font-heading text-3xl">QR code</h1>
 				<p className="text-muted-foreground text-sm">

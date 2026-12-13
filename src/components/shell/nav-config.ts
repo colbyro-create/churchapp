@@ -81,7 +81,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		description: "Profiles, households and lists",
 		icon: Users,
 		chip: "bg-hc-coral text-hc-deep",
-		href: "/people",
+		href: "/people/overview",
 	},
 	{
 		key: "publishing",

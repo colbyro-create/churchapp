@@ -1,6 +1,7 @@
 import { Mail, Phone } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -63,13 +64,10 @@ export default async function WorkflowCardPage({
 	const active = card.status === "active";
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href={`/people/workflows/${card.workflow.id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {card.workflow.name}
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href={`/people/workflows/${card.workflow.id}`}>
+				{card.workflow.name}
+			</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">
 					<Link href={`/people/${card.person.id}`} className="hover:underline">

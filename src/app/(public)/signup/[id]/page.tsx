@@ -3,8 +3,8 @@
 // or "Continue as guest". Only events the public can see.
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { isSignedIn } from "@/lib/auth/signed-in";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
@@ -29,12 +29,7 @@ export default async function PublicSignupPage({
 	]);
 	return (
 		<main className="flex flex-col gap-4">
-			<Link
-				href={`/events/${s.event.id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Event details
-			</Link>
+			<BackLink href={`/events/${s.event.id}`}>Event details</BackLink>
 			<RegistrationOverview
 				d={{
 					...s,

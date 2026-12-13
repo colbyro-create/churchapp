@@ -13,6 +13,8 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
+import { bigTab, bigTabsRow } from "@/components/big-tabs";
 import { Menu } from "@/components/menu";
 import { menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
@@ -138,13 +140,8 @@ export default async function TeamPage({
 	};
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-			<Link
-				href="/services/teams"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Serve teams
-			</Link>
+		<main className="flex w-full flex-col gap-4">
+			<BackLink href="/services/teams">Serve teams</BackLink>
 			<div className="flex flex-wrap items-start justify-between gap-3">
 				<div className="flex min-w-0 flex-col gap-2">
 					<div className="flex flex-wrap items-center gap-3">
@@ -190,10 +187,7 @@ export default async function TeamPage({
 				</Menu>
 			</div>
 
-			<nav
-				aria-label="Team sections"
-				className="flex gap-6 border-border border-b text-sm"
-			>
+			<nav aria-label="Team sections" className={bigTabsRow}>
 				{[
 					{ href: base, label: "Members", on: !settings },
 					{ href: `${base}?tab=settings`, label: "Settings", on: settings },
@@ -202,11 +196,7 @@ export default async function TeamPage({
 						key={t.label}
 						href={t.href}
 						aria-current={t.on ? "page" : undefined}
-						className={`-mb-px border-b-2 px-1 pb-2 font-medium ${
-							t.on
-								? "border-primary text-foreground"
-								: "border-transparent text-muted-foreground hover:text-foreground"
-						}`}
+						className={bigTab(t.on)}
 					>
 						{t.label}
 					</Link>
@@ -756,7 +746,7 @@ function SettingsTab({
 		);
 	}
 	return (
-		<div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+		<div className="flex w-full flex-col gap-4">
 			{team.isActive ? <OptionsCard team={team} here={here} /> : null}
 			{team.isActive ? <DeclineCard team={team} here={here} /> : null}
 			<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">

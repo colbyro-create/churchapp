@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -45,13 +45,8 @@ export default async function CustomFieldsPage() {
 	const fields = await listCustomFields(user, { includeArchived: true });
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href="/people"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← People
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/people">People</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">Profile fields</h1>
 				<p className="text-muted-foreground text-sm">

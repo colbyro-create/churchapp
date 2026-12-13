@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { ValuesForm } from "@/modules/custom-fields/components/values-form";
 import { getProfileFields } from "@/modules/custom-fields/queries";
@@ -22,13 +22,10 @@ export default async function EditPersonFieldsPage({
 	if (editable.length === 0) notFound();
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-			<Link
-				href={`/people/${person.id}#more`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {displayName(person)}
-			</Link>
+		<main className="flex w-full flex-col gap-4">
+			<BackLink href={`/people/${person.id}#more`}>
+				{displayName(person)}
+			</BackLink>
 			<h1 className="font-bold font-heading text-2xl">
 				More about {displayName(person)}
 			</h1>

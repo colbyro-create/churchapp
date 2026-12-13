@@ -1,6 +1,7 @@
 // Pick which check-in this iPad runs (docs/07 § 69).
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { HcMark } from "@/components/brand/hc-mark";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -40,12 +41,7 @@ export default async function StationPickPage() {
 					))}
 				</ul>
 			)}
-			<Link
-				href="/checkins"
-				className="text-muted-foreground text-sm underline"
-			>
-				← Back to the leader app
-			</Link>
+			<BackLink href="/checkins">Back to the leader app</BackLink>
 		</main>
 	);
 }

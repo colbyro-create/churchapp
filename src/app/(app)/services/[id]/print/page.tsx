@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { HcLogo } from "@/components/brand/hc-mark";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -58,12 +59,7 @@ export default async function PrintPlanPage({
 	return (
 		<main className="mx-auto flex w-full max-w-3xl flex-col gap-4">
 			<div className="flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3 text-sm print:hidden">
-				<Link
-					href={`/services/${plan.id}`}
-					className="text-muted-foreground hover:underline"
-				>
-					← Back to plan
-				</Link>
+				<BackLink href={`/services/${plan.id}`}>Back to plan</BackLink>
 				<span className="ml-auto flex flex-wrap items-center gap-3">
 					<Link
 						href={q("times", !showTimes)}

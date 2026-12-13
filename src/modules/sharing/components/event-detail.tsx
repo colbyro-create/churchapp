@@ -10,6 +10,7 @@ import {
 	Ticket,
 } from "lucide-react";
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { inkOn } from "@/modules/calendar/colors";
@@ -40,12 +41,7 @@ export function EventDetail(p: {
 
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
-			<Link
-				href={p.backHref}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← All events
-			</Link>
+			<BackLink href={p.backHref}>All events</BackLink>
 			<article className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg">
 				{p.imageUrl ? (
 					// biome-ignore lint/performance/noImgElement: short-lived signed storage link.

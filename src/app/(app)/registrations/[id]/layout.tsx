@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuItem } from "@/components/menu-item";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -76,13 +77,8 @@ export default async function RegistrationLayout({
 	];
 
 	return (
-		<div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-			<Link
-				href="/registrations"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Registrations
-			</Link>
+		<div className="flex w-full flex-col gap-4">
+			<BackLink href="/registrations">Registrations</BackLink>
 			<header className="flex flex-wrap items-center gap-4">
 				{imageUrl ? (
 					// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
@@ -96,7 +92,7 @@ export default async function RegistrationLayout({
 						<Ticket className="size-7" aria-hidden />
 					</span>
 				)}
-				<div className="min-w-0 flex-1">
+				<div className="min-w-[min(100%,14rem)] flex-1">
 					<h1 className="font-extrabold font-heading text-2xl leading-tight">
 						{h.eventName}
 					</h1>

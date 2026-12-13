@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -66,14 +67,11 @@ export default async function TemplatePage({
 	const here = `/services/templates/${t.id}`;
 
 	return (
-		<main className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+		<main className="flex w-full flex-col gap-6">
 			<div>
-				<Link
-					href={`/services/types/${t.serviceType.id}?tab=templates`}
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← {t.serviceType.name}
-				</Link>
+				<BackLink href={`/services/types/${t.serviceType.id}?tab=templates`}>
+					{t.serviceType.name}
+				</BackLink>
 				<h1 className="font-heading font-extrabold text-2xl tracking-tight">
 					{t.name}
 				</h1>

@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { getListEmail } from "@/modules/church-email/queries";
@@ -32,13 +33,8 @@ export default async function SentEmailPage({
 	const total = e.sent + e.failed + e.pending;
 
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-			<Link
-				href="/people/email"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Email
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/people/email">Email</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">{e.subject}</h1>
 				<p className="text-muted-foreground text-sm">

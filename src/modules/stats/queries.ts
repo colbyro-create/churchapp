@@ -22,6 +22,7 @@ export async function getPeopleStats(
 			},
 			select: {
 				birthdate: true,
+				gender: true,
 				joinDate: true,
 				createdAt: true,
 				membershipStatus: { select: { name: true } },

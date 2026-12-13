@@ -5,6 +5,7 @@ import { ArrowLeftRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
@@ -119,13 +120,8 @@ export default async function MergePage({
 	);
 
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-			<Link
-				href="/people/duplicates"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Duplicates
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/people/duplicates">Duplicates</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">Merge two records</h1>
 				<p className="text-muted-foreground text-sm">

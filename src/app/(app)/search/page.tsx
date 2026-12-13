@@ -20,7 +20,7 @@ export default async function SearchPage({
 		redirect(`/people?q=${encodeURIComponent(q.trim())}`);
 	}
 	return (
-		<div className="mx-auto flex max-w-xl flex-col gap-4">
+		<div className="w-full flex flex-col gap-4">
 			<form method="get" className="relative">
 				<Search
 					className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"

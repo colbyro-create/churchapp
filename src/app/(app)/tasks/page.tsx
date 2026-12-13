@@ -72,7 +72,7 @@ export default async function TasksPage({
 	const { mine, unassigned } = await listMyTasks(user, now);
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<div className="flex items-center">
 				<h1 className="font-bold font-heading text-2xl">My tasks</h1>
 				<Button asChild size="sm" variant="outline" className="ml-auto">

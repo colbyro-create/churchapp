@@ -4,7 +4,7 @@
 
 import { Baby, ShieldCheck, Sticker } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import {
@@ -48,12 +48,7 @@ export default async function CheckInPage({
 	const { timezone } = await getChurchPlace();
 	return (
 		<main className="flex flex-col gap-6">
-			<Link
-				href="/my"
-				className="font-semibold text-hc-accent text-sm hover:underline"
-			>
-				← Home
-			</Link>
+			<BackLink href="/my">Home</BackLink>
 			<header className="flex flex-col gap-2">
 				<h1 className="font-extrabold font-heading text-4xl tracking-tight">
 					Kids <span className="text-hc-coral">check-in</span>

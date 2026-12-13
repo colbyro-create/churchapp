@@ -2,8 +2,8 @@
 
 import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { VideoPlayer } from "@/modules/media/components/video-player";
@@ -30,12 +30,7 @@ export default async function MySermonPage({ params }: Props) {
 	const watch = `https://www.youtube.com/watch?v=${v.id}`;
 	return (
 		<main className="flex flex-col gap-4">
-			<Link
-				href="/my/media"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Media
-			</Link>
+			<BackLink href="/my/media">Media</BackLink>
 			<VideoPlayer id={v.id} title={v.title} />
 			<div>
 				{v.series ? (

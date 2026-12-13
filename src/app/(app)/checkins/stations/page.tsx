@@ -42,7 +42,7 @@ export default async function StationsPage({
 	const kidsEvents = events.map((e) => ({ id: e.id, name: e.name }));
 
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<CheckinsSubHeader
 				title="Stations"
 				text="The iPads that check kids in. Tap Launch on the iPad you're holding."

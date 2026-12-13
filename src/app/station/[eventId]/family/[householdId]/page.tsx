@@ -1,6 +1,7 @@
 // Station: tick children, check rooms, check in (docs/07 § 69).
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { getFamily } from "@/modules/attendance/checkin";
 import { CheckinForm } from "@/modules/attendance/components/checkin-form";
@@ -22,12 +23,7 @@ export default async function StationFamilyPage({
 	if (!family) notFound();
 	return (
 		<div className="flex flex-col gap-4">
-			<Link
-				href={`/station/${eventId}`}
-				className="text-muted-foreground text-sm underline"
-			>
-				← Find another family
-			</Link>
+			<BackLink href={`/station/${eventId}`}>Find another family</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">{family.name}</h1>
 				{family.adults.length ? (

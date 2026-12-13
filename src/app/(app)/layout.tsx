@@ -47,7 +47,7 @@ export default async function AppLayout({
 				}}
 				app="leader"
 			/>
-			<div className="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:px-6">
+			<div className="w-full flex-1 px-4 pt-6 pb-32 sm:px-6 lg:px-8">
 				{children}
 			</div>
 			<LeaderNav />

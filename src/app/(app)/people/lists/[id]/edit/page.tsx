@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { updateListFormAction } from "@/modules/lists/actions";
 import { ListPreview, PREVIEW_ROWS } from "@/modules/lists/components/preview";
@@ -29,13 +29,8 @@ export default async function EditListPage({
 		: null;
 
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href={`/people/lists/${id}`}
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← {list.name}
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href={`/people/lists/${id}`}>{list.name}</BackLink>
 			<h1 className="font-bold font-heading text-2xl">Edit list</h1>
 			<RulesForm
 				previewHref={`/people/lists/${id}/edit`}

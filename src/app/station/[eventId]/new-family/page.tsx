@@ -1,6 +1,7 @@
 // Station: first-time family (docs/07 § 69). Makes Visitor records for a
 // grown-up and their children, then goes straight to check-in.
-import Link from "next/link";
+
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { getStation } from "@/modules/attendance/checkin";
 import { addFamilyFormAction } from "@/modules/attendance/checkin-actions";
@@ -21,12 +22,7 @@ export default async function StationNewFamilyPage({
 	await getStation(user, eventId);
 	return (
 		<div className="flex max-w-2xl flex-col gap-4">
-			<Link
-				href={`/station/${eventId}`}
-				className="text-muted-foreground text-sm underline"
-			>
-				← Back
-			</Link>
+			<BackLink href={`/station/${eventId}`}>Back</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">Welcome! New family</h1>
 				<p className="text-muted-foreground text-sm">

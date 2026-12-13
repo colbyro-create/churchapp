@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { createCheckinEventFormAction } from "@/modules/attendance/actions";
@@ -23,13 +23,8 @@ export default async function NewCheckinEventPage({
 		checkinEventChoices(user),
 	]);
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-4">
-			<Link
-				href="/checkins"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Check-ins
-			</Link>
+		<main className="flex w-full flex-col gap-4">
+			<BackLink href="/checkins">Check-ins</BackLink>
 			<h1 className="font-extrabold font-heading text-2xl tracking-tight">
 				Add an event to count
 			</h1>

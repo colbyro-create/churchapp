@@ -31,7 +31,7 @@ export default async function StationPage({
 	]);
 	if (!station) notFound();
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<CheckinsSubHeader title={station.name} text="Change this station." />
 			<form
 				action={saveStationFormAction}

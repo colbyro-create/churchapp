@@ -92,7 +92,7 @@ export default async function CheckinsPage({
 	];
 
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<CheckinsTabs active="checkins" />
 			<header>
 				<h1 className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">

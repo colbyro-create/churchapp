@@ -82,7 +82,7 @@ export default async function RegistrationsPage({
 		`${r.confirmed}${r.capacity !== null ? ` / ${r.capacity}` : ""}`;
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+		<main className="flex w-full flex-col gap-4">
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h1 className="font-bold font-heading text-3xl">Registrations</h1>
 				{canCreate ? (

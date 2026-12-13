@@ -3,6 +3,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -16,15 +17,10 @@ export default async function ServiceTypesPage() {
 	if (!can(user, "serviceplan.read")) redirect("/");
 	const types = await listServiceTypes(user, { includeArchived: true });
 	return (
-		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+		<main className="flex w-full flex-col gap-6">
 			<div className="flex items-end gap-3">
 				<div>
-					<Link
-						href="/services"
-						className="text-muted-foreground text-sm hover:underline"
-					>
-						← Services
-					</Link>
+					<BackLink href="/services">Services</BackLink>
 					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
 						Service types
 					</h1>

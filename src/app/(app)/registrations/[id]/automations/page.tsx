@@ -30,7 +30,7 @@ export default async function AutomationsPage({
 	]);
 	if (!a) notFound();
 	return (
-		<div className="flex max-w-3xl flex-col gap-5">
+		<div className="flex w-full flex-col gap-5">
 			<div>
 				<h2 className="font-bold font-heading text-xl">Automations</h2>
 				<p className="text-muted-foreground text-sm">

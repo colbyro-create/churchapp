@@ -15,6 +15,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
@@ -52,13 +53,8 @@ export default async function TeamsPage({
 	const archived = teams.filter((t) => !t.isActive);
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
-			<Link
-				href="/services"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Services
-			</Link>
+		<main className="flex w-full flex-col gap-4">
+			<BackLink href="/services">Services</BackLink>
 			<div className="flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<p className="text-muted-foreground text-sm">Heart City Church</p>

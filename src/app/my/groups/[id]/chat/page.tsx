@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import {
@@ -110,12 +111,9 @@ export default async function MyGroupChatPage({
 	const { timezone } = await getChurchPlace();
 	return (
 		<main className="flex flex-col gap-4">
-			<Link
-				href={chat.churchWide ? "/my" : `/my/groups/${id}`}
-				className="font-semibold text-hc-accent text-sm hover:underline"
-			>
-				← {chat.churchWide ? "Home" : chat.groupName}
-			</Link>
+			<BackLink href={chat.churchWide ? "/my" : `/my/groups/${id}`}>
+				{chat.churchWide ? "Home" : chat.groupName}
+			</BackLink>
 			<h1 className="font-extrabold font-heading text-3xl tracking-tight">
 				{chat.churchWide ? chat.groupName : "Chat"}
 			</h1>

@@ -5,6 +5,8 @@ import { FileText, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
+import { bigTab, bigTabsRow } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -52,15 +54,10 @@ export default async function ServiceTypePage({
 	const typeTeams = tab === "teams" ? await listTypeTeams(user, t.id) : null;
 
 	return (
-		<main className="mx-auto flex w-full max-w-4xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<div className="flex flex-wrap items-end gap-3">
 				<div className="min-w-0">
-					<Link
-						href="/services"
-						className="text-muted-foreground text-sm hover:underline"
-					>
-						← Services
-					</Link>
+					<BackLink href="/services">Services</BackLink>
 					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
 						{t.name}
 					</h1>
@@ -85,13 +82,13 @@ export default async function ServiceTypePage({
 				) : null}
 			</div>
 
-			<nav className="flex gap-1 border-b" aria-label="Service type">
+			<nav className={bigTabsRow} aria-label="Service type">
 				{TABS.map((x) => (
 					<Link
 						key={x.key}
 						href={`${here}?tab=${x.key}`}
 						aria-current={tab === x.key ? "page" : undefined}
-						className={`-mb-px rounded-t-lg border px-3 py-2 text-sm ${tab === x.key ? "border-b-background bg-background font-medium" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+						className={bigTab(tab === x.key)}
 					>
 						{x.label}
 					</Link>

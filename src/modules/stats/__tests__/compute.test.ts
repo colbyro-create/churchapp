@@ -62,6 +62,33 @@ describe("computePeopleStats", () => {
 		]);
 	});
 
+	it("splits age groups by gender for the overview chart", () => {
+		const s = computePeopleStats(
+			[
+				p({ birthdate: new Date("1990-01-01T00:00:00Z"), gender: "female" }),
+				p({ birthdate: new Date("1985-01-01T00:00:00Z"), gender: "male" }),
+				p({ birthdate: new Date("1980-01-01T00:00:00Z") }),
+				p({ gender: "female" }), // no birthday: totals only
+				p({ birthdate: new Date("2015-01-01T00:00:00Z"), gender: "male" }),
+			],
+			opts,
+		);
+		const g = (k: string) => s.ageByGender.find((b) => b.key === k);
+		expect(g("30-49")).toMatchObject({ female: 1, male: 1, unset: 1 });
+		expect(g("6-12")).toMatchObject({ female: 0, male: 1, unset: 0 });
+		expect(s.genderTotals).toEqual({ female: 2, male: 2, unset: 1 });
+		const adults = computePeopleStats([p({ gender: "male" })], {
+			...opts,
+			includeChildren: false,
+		});
+		expect(adults.ageByGender.map((b) => b.key)).toEqual([
+			"19-29",
+			"30-49",
+			"50-64",
+			"65+",
+		]);
+	});
+
 	it("new by month uses first-connected, falling back to created", () => {
 		const s = computePeopleStats(
 			[

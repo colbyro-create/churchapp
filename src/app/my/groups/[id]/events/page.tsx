@@ -2,8 +2,8 @@
 // meetings here too (members who lead a group only use this app).
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { EventForm } from "@/modules/groups/components/event-forms";
@@ -36,12 +36,7 @@ export default async function MyGroupEventsPage({
 	const base = `/my/groups/${g.id}`;
 	return (
 		<main className="flex flex-col gap-6">
-			<Link
-				href={base}
-				className="font-semibold text-hc-accent text-sm hover:underline"
-			>
-				← {g.name}
-			</Link>
+			<BackLink href={base}>{g.name}</BackLink>
 			<h1 className="font-extrabold font-heading text-3xl tracking-tight">
 				Events
 			</h1>

@@ -1,8 +1,8 @@
 // Congregation app — edit your own info (people.update on your own record).
 
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { updatePersonFormAction } from "@/modules/people/actions";
@@ -24,12 +24,7 @@ export default async function EditMyProfilePage() {
 	return (
 		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
 			<div>
-				<Link
-					href="/my/profile"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← Profile
-				</Link>
+				<BackLink href="/my/profile">Profile</BackLink>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">Edit my info</h1>
 			</div>
 			<PersonForm

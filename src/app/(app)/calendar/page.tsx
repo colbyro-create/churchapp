@@ -96,7 +96,7 @@ export default async function CalendarPage({
 	});
 
 	return (
-		<main className="mx-auto flex w-full max-w-6xl flex-col gap-4">
+		<main className="flex w-full flex-col gap-4">
 			<CalendarToolbar
 				year={m.year}
 				month={m.month}

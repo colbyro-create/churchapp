@@ -1,6 +1,7 @@
 import { Mail, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -41,13 +42,8 @@ export default async function SavedListPage({
 		can(user, "tags.apply") && options.tags.length > 0 && rows.length > 0;
 
 	return (
-		<main className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-			<Link
-				href="/people/lists"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Lists
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/people/lists">Lists</BackLink>
 			<header className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 sm:p-5">
 				<div className="flex items-start gap-3">
 					<div className="min-w-0 flex-1">

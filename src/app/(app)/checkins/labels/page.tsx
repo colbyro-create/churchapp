@@ -158,7 +158,7 @@ export default async function LabelsPage({
 	};
 
 	return (
-		<main className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+		<main className="flex w-full flex-col gap-5">
 			<CheckinsSubHeader
 				title="Labels"
 				text="Choose what the name tags show. Every station uses these."

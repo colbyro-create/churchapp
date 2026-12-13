@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { ImportWizard } from "@/modules/people-import/components/import-wizard";
@@ -12,14 +12,9 @@ export default async function ImportPeoplePage() {
 	const user = await getCurrentUser();
 	if (!can(user, "people.import")) redirect("/people");
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+		<main className="flex w-full flex-col gap-4">
 			<div>
-				<Link
-					href="/people"
-					className="text-muted-foreground text-sm hover:underline"
-				>
-					← People
-				</Link>
+				<BackLink href="/people">People</BackLink>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">
 					Import from Planning Center
 				</h1>

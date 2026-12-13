@@ -1,7 +1,7 @@
 // Members app — enter the numbers for one service (docs/07 § 68).
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { CountForm } from "@/modules/attendance/components/count-form";
@@ -26,12 +26,7 @@ export default async function MyCountPage({
 	const { timezone } = await getChurchPlace();
 	return (
 		<main className="flex flex-col gap-4">
-			<Link
-				href="/my/serving/headcounts"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Headcounts
-			</Link>
+			<BackLink href="/my/serving/headcounts">Headcounts</BackLink>
 			<header>
 				<h1 className="font-extrabold font-heading text-2xl tracking-tight">
 					{screen.event.name}

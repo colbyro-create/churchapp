@@ -4,6 +4,7 @@ import { Cake, Mail, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -37,13 +38,8 @@ export default async function EmailPage({
 	const sent = send ? await listListEmails(user) : [];
 
 	return (
-		<main className="mx-auto flex w-full max-w-4xl flex-col gap-5">
-			<Link
-				href="/people"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← People
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/people">People</BackLink>
 			<div className="flex flex-wrap items-end justify-between gap-3">
 				<div>
 					<h1 className="font-bold font-heading text-2xl">Email</h1>

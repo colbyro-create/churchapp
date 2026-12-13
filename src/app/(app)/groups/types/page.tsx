@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -24,13 +24,8 @@ export default async function GroupTypesPage({
 	const { msg } = await searchParams;
 	const types = await listAllGroupTypes(user);
 	return (
-		<main className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-			<Link
-				href="/groups"
-				className="text-muted-foreground text-sm hover:underline"
-			>
-				← Groups
-			</Link>
+		<main className="flex w-full flex-col gap-5">
+			<BackLink href="/groups">Groups</BackLink>
 			<div>
 				<h1 className="font-bold font-heading text-2xl">Group types</h1>
 				<p className="text-muted-foreground text-sm">

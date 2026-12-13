@@ -28,9 +28,77 @@ export const PRIMARY_NAV: NavItem[] = [
 	{ href: "/", label: "Home", icon: House },
 	{ href: "/tasks", label: "Tasks", icon: ListChecks },
 	{ href: "/notifications", label: "Notifications", icon: Bell },
-	{ href: "/browse", label: "Browse", icon: LayoutGrid },
 	{ href: "/search", label: "Search", icon: Search },
 ];
+
+/**
+ * Section buttons in the leader app's top bar (docs/07 § 77), in order.
+ * `key` matches MODULE_TILES / allowedModules; `match` = paths that light it.
+ */
+export const SECTIONS: {
+	key: string;
+	label: string;
+	href: string;
+	icon: LucideIcon;
+	match: string[];
+}[] = [
+	{
+		key: "calendar",
+		label: "Calendar",
+		href: "/calendar",
+		icon: CalendarDays,
+		match: ["/calendar"],
+	},
+	{
+		key: "people",
+		label: "People",
+		href: "/people/overview",
+		icon: Users,
+		match: ["/people", "/households"],
+	},
+	{
+		key: "services",
+		label: "Services",
+		href: "/services",
+		icon: Music,
+		match: ["/services"],
+	},
+	{
+		key: "groups",
+		label: "Groups",
+		href: "/groups",
+		icon: UsersRound,
+		match: ["/groups"],
+	},
+	{
+		key: "check-ins",
+		label: "Check-ins",
+		href: "/checkins",
+		icon: QrCode,
+		match: ["/checkins", "/attendance"],
+	},
+	{
+		key: "registrations",
+		label: "Registrations",
+		href: "/registrations",
+		icon: Ticket,
+		match: ["/registrations"],
+	},
+	{
+		key: "account",
+		label: "Settings",
+		href: "/admin",
+		icon: Settings,
+		match: ["/admin"],
+	},
+];
+
+export function activeSection(pathname: string): string | null {
+	for (const s of SECTIONS)
+		if (s.match.some((m) => pathname === m || pathname.startsWith(`${m}/`)))
+			return s.key;
+	return null;
+}
 
 export type ModuleTile = {
 	key: string;

@@ -9,6 +9,13 @@
 export const CHURCH_CENTER_GIVING =
 	"https://heartcitytx.churchcenter.com/giving";
 
+/** Church Center "My giving" pages (sign in with Planning Center). The giver's
+ * donation history and their year-end tax statements live there. */
+export const CHURCH_CENTER_GIVING_HISTORY =
+	"https://heartcitytx.churchcenter.com/me/giving";
+export const CHURCH_CENTER_STATEMENTS =
+	"https://heartcitytx.churchcenter.com/me/giving/statements";
+
 /** Church Center's script that opens its pages in a window over ours. */
 export const CHURCH_CENTER_MODAL_SCRIPT =
 	"https://js.churchcenter.com/modal/v1";

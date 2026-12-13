@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	CHURCH_CENTER_GIVING,
+	CHURCH_CENTER_GIVING_HISTORY,
+	CHURCH_CENTER_STATEMENTS,
 	churchGivingUrl,
 	givingUrl,
 	isChurchCenter,
@@ -38,6 +40,8 @@ describe("Church Center giving (docs/07 § 82)", () => {
 	});
 	it("knows Church Center links", () => {
 		expect(isChurchCenter(CHURCH_CENTER_GIVING)).toBe(true);
+		expect(isChurchCenter(CHURCH_CENTER_GIVING_HISTORY)).toBe(true);
+		expect(isChurchCenter(CHURCH_CENTER_STATEMENTS)).toBe(true);
 		expect(isChurchCenter("https://evilchurchcenter.com/giving")).toBe(false);
 		expect(isChurchCenter("https://give.example.org")).toBe(false);
 	});

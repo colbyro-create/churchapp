@@ -1,8 +1,17 @@
-// Online giving link (docs/07 § 33–34). The church gives through Planning
-// Center Giving (pastor, Dec 10 2026); giving happens on Church Center's
-// secure page and we only link to it — never store card data. Set
-// GIVING_URL in Vercel (https://heartcitytx.churchcenter.com/giving); until
-// then the Giving tab says online giving is coming soon.
+// Online giving (docs/07 § 33–34, § 82). The church gives through Planning
+// Center Giving (pastor, Dec 10 2026; confirmed Dec 13 2026). Giving happens
+// on Church Center's secure page, opened in a window over our app (Church
+// Center's own "modal" script) — we never see or store card or bank details.
+// GIVING_URL in Vercel can point somewhere else; otherwise we use the
+// church's Church Center giving page.
+
+/** Heart City's Church Center giving page (Planning Center subdomain heartcitytx). */
+export const CHURCH_CENTER_GIVING =
+	"https://heartcitytx.churchcenter.com/giving";
+
+/** Church Center's script that opens its pages in a window over ours. */
+export const CHURCH_CENTER_MODAL_SCRIPT =
+	"https://js.churchcenter.com/modal/v1";
 
 /** The giving link, only if it's a proper https:// address. */
 export function givingUrl(
@@ -14,5 +23,22 @@ export function givingUrl(
 		return url.protocol === "https:" ? url.toString() : null;
 	} catch {
 		return null;
+	}
+}
+
+/** The link the Give button uses: GIVING_URL when set, else Church Center. */
+export function churchGivingUrl(
+	raw: string | undefined = process.env.GIVING_URL,
+): string {
+	return givingUrl(raw) ?? CHURCH_CENTER_GIVING;
+}
+
+/** True for a Church Center page, which can open in the in-app window. */
+export function isChurchCenter(url: string): boolean {
+	try {
+		const host = new URL(url).hostname;
+		return host === "churchcenter.com" || host.endsWith(".churchcenter.com");
+	} catch {
+		return false;
 	}
 }

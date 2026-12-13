@@ -1608,3 +1608,12 @@ Asked for: add about 12 plans at a time, all copying one template (like Planning
 - `/services/new` is now **Add plans**: **How many** (1–52), **How often** (every week, or every 2–4 weeks), **Starting on**, time, template, series and title — all copied into every plan. "This week's topic" only applies when adding one plan.
 - A date that already has a plan of the same service type **at the same time** is skipped (so a 9 AM and an 11 AM service on one day both work, and running it twice doesn't make duplicates). Adding several lands on Services with "Added 12 plans." (plus how many were skipped); adding one still opens the plan.
 - Pure `planDates` in `plan-rules.ts`; `_newPlans` in `plans-actions.ts` (perm `serviceplan.create`, each plan made by the existing `_newPlan`, so audit and calendar rows are unchanged). No schema change, no new permissions.
+
+## 82. Giving through Planning Center, inside the app (Dec 13, 2026)
+
+Decided: stay with **Planning Center Giving** (lower fees than Tithe.ly, "cover the fee" box, givers keep their recurring gifts). Asked for: giving that feels built in — then, simpler: just one big **Give now** button (no verse banner, no fund list, no extra options).
+
+- `/my/giving` = title + one big **Give now** button + "Secure giving through Planning Center." It opens the church's Church Center giving form (`heartcitytx.churchcenter.com/giving`) in a window **over the app** using Planning Center's own Church Center modal script (`js.churchcenter.com/modal/v1`, link with `data-open-in-church-center-modal`). Givers pick fund, amount and "cover the fee" there; card/bank details go straight to Planning Center. If the script can't load, the link opens in a new tab.
+- **No setting needed:** `src/lib/giving.ts` `churchGivingUrl` falls back to the Church Center page; `GIVING_URL` in Vercel still overrides it. `isChurchCenter` decides whether the in-app window is used.
+- App Store note: Apple usually wants donations to open in a browser view; when we wrap the app for the stores the Give button may need to open Church Center in Safari's in-app sheet instead.
+- No schema change, no new permissions.

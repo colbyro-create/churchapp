@@ -235,6 +235,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Add many plans (§ 81):** `/services/new` How many (1–52) + How often (1–4 weeks), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
 
+**Giving (§ 82):** `/my/giving` = one big Give now button opening Planning Center Giving in-app via the Church Center modal script; `src/lib/giving.ts` (`churchGivingUrl` defaults to heartcitytx.churchcenter.com/giving); no new perms.
+
 **Speed (§ 40):** `getCurrentUser()` + `getChurchPlace()` cached per request (React `cache()`); proxy gate uses `getSession()` (not authorization — `getCurrentUser()` still verifies with `getUser()` and redirects unverified sessions to `/sign-in`); `loading.tsx` placeholders (`page-loading.tsx`).
 
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.

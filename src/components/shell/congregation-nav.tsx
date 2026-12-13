@@ -9,6 +9,8 @@ import { CONGREGATION_NAV, isCongregationTabActive } from "./nav-config";
  * Congregation app tabs: Home, Groups, Serving, Giving (docs/07 § 49–50).
  * A floating frosted-glass bar (`.hc-glass`); Home wears the HC mark
  * instead of a house, and the active tab sits in a lighter glass capsule.
+ * Each tab has its own shape (Dec 13 2026): people for Groups, a checked
+ * calendar for Serving, a heart for Giving (fills softly when active).
  * Everything else lives in the header's Menu.
  */
 export function CongregationNav() {
@@ -39,7 +41,9 @@ export function CongregationNav() {
 									/>
 								) : (
 									<Icon
-										className={`size-6 ${active ? "text-hc-teal" : ""}`}
+										className={`size-6 ${active ? "text-hc-teal" : ""} ${
+											active && href === "/my/giving" ? "fill-hc-teal/25" : ""
+										}`}
 										strokeWidth={active ? 2.25 : 1.9}
 										aria-hidden="true"
 									/>

@@ -1,6 +1,6 @@
 // Congregation app — ask to join a serve team (docs/07 § 61). A team leader
 // approves or declines; approved people are added to that team.
-import { Check, Clock, HandHeart } from "lucide-react";
+import { CalendarCheck, Check, Clock } from "lucide-react";
 import type { Metadata } from "next";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -65,7 +65,7 @@ export default async function JoinServeTeamPage({
 			) : null}
 			{o.teams.length === 0 ? (
 				<div className="hc-card flex flex-col items-center gap-3 px-6 py-12 text-center">
-					<HandHeart className="size-8 text-hc-teal" aria-hidden="true" />
+					<CalendarCheck className="size-8 text-hc-teal" aria-hidden="true" />
 					<p className="font-bold font-heading">No teams to join right now</p>
 					<p className="max-w-sm text-muted-foreground text-sm">
 						Check back soon, or let the church office know you'd like to serve.

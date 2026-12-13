@@ -6,7 +6,7 @@
 // app — Church Center's own modal script — so givers never leave. Card and
 // bank details go straight to Planning Center; we never see or store them.
 
-import { HandCoins, Lock } from "lucide-react";
+import { Heart, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import Script from "next/script";
 import { HcMark } from "@/components/brand/hc-mark";
@@ -66,7 +66,10 @@ export default function MyGivingPage() {
 						data-open-in-church-center-modal={modal ? "true" : undefined}
 						className="relative flex h-24 items-center justify-center gap-3 rounded-full bg-white font-extrabold font-heading text-3xl text-hc-teal-dark shadow-xl transition hover:bg-hc-sand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hc-sun active:scale-[0.98]"
 					>
-						<HandCoins className="size-9" aria-hidden="true" />
+						<Heart
+							className="size-9 fill-hc-coral text-hc-coral"
+							aria-hidden="true"
+						/>
 						Give now
 					</a>
 				</div>

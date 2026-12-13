@@ -1,5 +1,6 @@
 import {
 	Bell,
+	CalendarCheck,
 	CalendarDays,
 	HandCoins,
 	HandHeart,
@@ -226,7 +227,7 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/my/giving",
 		title: "Giving",
-		icon: HandCoins,
+		icon: Heart,
 		chip: "bg-hc-sun text-hc-deep",
 	},
 	{
@@ -238,7 +239,7 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/my/serving",
 		title: "Serving",
-		icon: HandHeart,
+		icon: CalendarCheck,
 		chip: "bg-hc-teal-dark text-white",
 	},
 	{
@@ -350,8 +351,8 @@ export function titleForPath(pathname: string) {
 export const CONGREGATION_NAV: NavItem[] = [
 	{ href: "/my", label: "Home", icon: House },
 	{ href: "/my/groups", label: "Groups", icon: UsersRound },
-	{ href: "/my/serving", label: "Serving", icon: HandHeart },
-	{ href: "/my/giving", label: "Giving", icon: HandCoins },
+	{ href: "/my/serving", label: "Serving", icon: CalendarCheck },
+	{ href: "/my/giving", label: "Giving", icon: Heart },
 ];
 
 const HOME_PAGES = [

@@ -1618,3 +1618,7 @@ Decided: stay with **Planning Center Giving** (lower fees than Tithe.ly, "cover 
 - **No setting needed:** `src/lib/giving.ts` `churchGivingUrl` falls back to the Church Center page; `GIVING_URL` in Vercel still overrides it. `isChurchCenter` decides whether the in-app window is used.
 - App Store note: Apple usually wants donations to open in a browser view; when we wrap the app for the stores the Give button may need to open Church Center in Safari's in-app sheet instead.
 - No schema change, no new permissions.
+
+## 83. Members app tab icons (Dec 13, 2026)
+
+Pastor: Giving and Serving looked the same (two hands). Each bottom-bar tab now has its own clean shape: Home = HC mark, Groups = people, **Serving = calendar with a check** (`CalendarCheck`, "you're scheduled"), **Giving = heart** (`Heart`, softly filled teal when active). The same icons are used on the Serving pages' headers, in the Menu, and as a coral heart on the Give now button. Prayer keeps the hand-and-heart. No schema change, no new permissions.

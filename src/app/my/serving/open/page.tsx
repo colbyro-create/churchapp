@@ -1,7 +1,7 @@
 // Congregation app — open spots you can take (docs/07 § 48): positions
 // you're on the team for, on teams with sign-up sheets (or a spot someone
 // gave up on an "open to the team" team), on days you're free.
-import { HandHeart } from "lucide-react";
+import { CalendarCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export default async function OpenSpotsPage({
 			) : null}
 			{byPlan.size === 0 ? (
 				<div className="hc-card flex flex-col items-center gap-3 px-6 py-12 text-center">
-					<HandHeart className="size-8 text-hc-teal" aria-hidden="true" />
+					<CalendarCheck className="size-8 text-hc-teal" aria-hidden="true" />
 					<p className="font-bold font-heading">No open spots right now</p>
 					<p className="max-w-sm text-muted-foreground text-sm">
 						When a spot on your team opens up, it shows here, and you may get a

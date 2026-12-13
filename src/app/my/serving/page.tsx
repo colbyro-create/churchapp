@@ -4,10 +4,10 @@
 // · My team (team leaders, docs/07 § 63).
 
 import {
+	CalendarCheck,
 	CalendarOff,
 	ChevronRight,
 	ClipboardList,
-	HandHeart,
 	Repeat,
 	UsersRound,
 } from "lucide-react";
@@ -81,7 +81,7 @@ export default async function MyServingPage({
 				</section>
 			) : (
 				<div className="hc-card flex flex-col items-center gap-3 px-6 py-12 text-center">
-					<HandHeart className="size-8 text-hc-teal" aria-hidden="true" />
+					<CalendarCheck className="size-8 text-hc-teal" aria-hidden="true" />
 					<p className="font-bold font-heading">Nothing scheduled yet</p>
 					<p className="max-w-sm text-muted-foreground text-sm">
 						When a team leader schedules you, it shows up here so you can accept
@@ -117,7 +117,7 @@ export default async function MyServingPage({
 					href="/my/serving/open"
 					className="hc-card flex items-center gap-3 border-hc-teal/40 p-4"
 				>
-					<HandHeart className="size-5 text-hc-teal" aria-hidden="true" />
+					<CalendarCheck className="size-5 text-hc-teal" aria-hidden="true" />
 					<span className="min-w-0 flex-1">
 						<span className="block font-semibold">
 							{open.length} open {open.length === 1 ? "spot" : "spots"} on your

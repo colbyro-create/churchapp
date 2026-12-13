@@ -76,7 +76,7 @@ export default async function ServiceTypePage({
 					<Button asChild size="sm" className="ml-auto">
 						<Link href={`/services/new?type=${t.id}`}>
 							<Plus className="size-4" aria-hidden="true" />
-							Add plan
+							Add plans
 						</Link>
 					</Button>
 				) : null}

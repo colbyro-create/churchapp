@@ -9,6 +9,7 @@ import {
 	needLabel,
 	openCount,
 	parseLength,
+	planDates,
 	totalLength,
 } from "../plan-rules";
 
@@ -105,5 +106,26 @@ describe("plan rules (docs/07 § 59)", () => {
 			[1, "A"],
 			[2, "B"],
 		]);
+	});
+});
+
+describe("planDates (docs/07 § 81)", () => {
+	it("steps weekly across a new year", () => {
+		expect(planDates("2026-12-27", 3, 1)).toEqual([
+			"2026-12-27",
+			"2027-01-03",
+			"2027-01-10",
+		]);
+	});
+	it("every two weeks, and clamps the count", () => {
+		expect(planDates("2027-03-07", 2, 2)).toEqual(["2027-03-07", "2027-03-21"]);
+		expect(planDates("2027-01-03", 500, 1)).toHaveLength(52);
+		expect(planDates("2027-01-03", 0, 1)).toEqual(["2027-01-03"]);
+	});
+	it("crosses daylight saving without drifting", () => {
+		expect(planDates("2027-03-07", 2, 1)).toEqual(["2027-03-07", "2027-03-14"]);
+	});
+	it("rejects a bad date", () => {
+		expect(planDates("soon", 3, 1)).toEqual([]);
 	});
 });

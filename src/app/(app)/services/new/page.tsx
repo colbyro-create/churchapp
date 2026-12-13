@@ -1,5 +1,6 @@
-// Add a plan (docs/07 § 59): pick the service type, day, time, sermon
-// series and a template. The template's order and team needs are copied.
+// Add plans (docs/07 § 59, § 81): pick the service type, first day, how
+// many (one a week, or every 2–4 weeks), time, sermon series and a template.
+// The template's order and team needs are copied into every plan.
 
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import {
 	fieldCls,
 	Msg,
 } from "@/modules/service-planning/components/plan-ui";
+import { MAX_PLANS_AT_ONCE } from "@/modules/service-planning/plan-rules";
 import { newPlanFormAction } from "@/modules/service-planning/plans-actions";
 import {
 	listServiceTypes,
@@ -25,7 +27,7 @@ import {
 import { seriesChoices } from "@/modules/service-planning/series-queries";
 import { TOPIC_MAX } from "@/modules/service-planning/series-schema";
 
-export const metadata: Metadata = { title: "Add plan" };
+export const metadata: Metadata = { title: "Add plans" };
 export const dynamic = "force-dynamic";
 
 export default async function NewPlanPage({
@@ -65,7 +67,7 @@ export default async function NewPlanPage({
 			<div>
 				<BackLink href="/services">Services</BackLink>
 				<h1 className="font-heading font-extrabold text-2xl tracking-tight">
-					Add plan
+					Add plans
 				</h1>
 			</div>
 
@@ -98,7 +100,36 @@ export default async function NewPlanPage({
 				/>
 				<p className="font-semibold">{type.name}</p>
 				<div className="grid gap-4 sm:grid-cols-2">
-					<Field label="Date" htmlFor="np-day">
+					<Field label="How many" htmlFor="np-count">
+						<select
+							id="np-count"
+							name="count"
+							defaultValue="1"
+							className={fieldCls}
+						>
+							{Array.from({ length: MAX_PLANS_AT_ONCE }, (_, i) => i + 1).map(
+								(n) => (
+									<option key={n} value={n}>
+										{n === 1 ? "1 plan" : `${n} plans`}
+									</option>
+								),
+							)}
+						</select>
+					</Field>
+					<Field label="How often" htmlFor="np-every">
+						<select
+							id="np-every"
+							name="everyWeeks"
+							defaultValue="1"
+							className={fieldCls}
+						>
+							<option value="1">Every week</option>
+							<option value="2">Every 2 weeks</option>
+							<option value="3">Every 3 weeks</option>
+							<option value="4">Every 4 weeks</option>
+						</select>
+					</Field>
+					<Field label="Starting on" htmlFor="np-day">
 						<input
 							id="np-day"
 							name="day"
@@ -122,7 +153,7 @@ export default async function NewPlanPage({
 				<Field
 					label="Template"
 					htmlFor="np-tpl"
-					hint="Copies the order of service and how many people each position needs."
+					hint="Copied into every plan: the order of service and how many people each position needs."
 				>
 					<select
 						id="np-tpl"
@@ -152,7 +183,11 @@ export default async function NewPlanPage({
 						))}
 					</select>
 				</Field>
-				<Field label="This week's topic (optional)" htmlFor="np-topic">
+				<Field
+					label="This week's topic (optional)"
+					htmlFor="np-topic"
+					hint="Only used when adding one plan."
+				>
 					<input
 						id="np-topic"
 						name="topic"
@@ -193,8 +228,12 @@ export default async function NewPlanPage({
 						</span>
 					</label>
 				) : null}
+				<p className="text-muted-foreground text-sm">
+					A date that already has a {type.name} plan at the same time is
+					skipped.
+				</p>
 				<Button type="submit" className="self-start">
-					Create plan
+					Add plans
 				</Button>
 			</form>
 		</main>

@@ -1600,3 +1600,11 @@ Asked for: deleting a test registration "wouldn't work", and a way to archive on
 - **Archive:** `registrations.archived_at` (migration `20270216000000_registration_archive`, additive). Archiving also closes sign-ups; it drops off the leaders' list, the members app and the Connections pickers. Leaders see archived ones at **Registrations → Show → Archived** (newest first). An archived registration shows a yellow banner with **Bring back**; bringing it back leaves it closed (reopen from Settings).
 - `_archiveRegistration` (perm `registration.manage`, audit `registration.archived` / `registration.unarchived`); `listRegistrations(user, now, { archived })` — the archived list is leaders only.
 - No new permissions.
+
+## 81. Add many plans at once (Dec 13, 2026)
+
+Asked for: add about 12 plans at a time, all copying one template (like Planning Center's Add Plans quantity box).
+
+- `/services/new` is now **Add plans**: **How many** (1–52), **How often** (every week, or every 2–4 weeks), **Starting on**, time, template, series and title — all copied into every plan. "This week's topic" only applies when adding one plan.
+- A date that already has a plan of the same service type **at the same time** is skipped (so a 9 AM and an 11 AM service on one day both work, and running it twice doesn't make duplicates). Adding several lands on Services with "Added 12 plans." (plus how many were skipped); adding one still opens the plan.
+- Pure `planDates` in `plan-rules.ts`; `_newPlans` in `plans-actions.ts` (perm `serviceplan.create`, each plan made by the existing `_newPlan`, so audit and calendar rows are unchanged). No schema change, no new permissions.

@@ -15,6 +15,7 @@ import {
 	_createTemplate,
 	_moveTemplateItem,
 	_newPlan,
+	_newPlans,
 	_quickAddItem,
 	_saveTemplateFromPlan,
 	_setPlanNeed,
@@ -425,5 +426,78 @@ describe("several people per position", () => {
 		expect(vocal?.people).toHaveLength(2);
 		expect(vocal?.people.every((n) => n.endsWith("(?)"))).toBe(true);
 		expect(await getPrintTeams(member, "seed-plan-sunday")).toEqual([]);
+	});
+});
+
+describe("adding many plans at once (docs/07 § 81)", () => {
+	it("adds one a week from a template and skips dates already planned", async () => {
+		const { id: templateId } = await _createTemplate(editor, {
+			serviceTypeId: SUNDAY,
+			name: "Batch",
+		});
+		await _addTemplateItem(editor, {
+			templateId,
+			itemType: "song",
+			title: "Opener",
+			length: "4:00",
+		});
+		const input = {
+			serviceTypeId: SUNDAY,
+			day: "2027-02-07",
+			count: 4,
+			everyWeeks: 1,
+			time: "10:00",
+			seriesTitle: null,
+			title: null,
+			templateId,
+		};
+		const r = await _newPlans(editor, input);
+		expect(r.planIds).toHaveLength(4);
+		expect(r.skipped).toEqual([]);
+		const plans = await db.servicePlan.findMany({
+			where: { id: { in: r.planIds } },
+			include: { items: true, event: { select: { startsAt: true } } },
+			orderBy: { event: { startsAt: "asc" } },
+		});
+		expect(plans.map((p) => p.items.map((i) => i.title))).toEqual([
+			["Opener"],
+			["Opener"],
+			["Opener"],
+			["Opener"],
+		]);
+		const gaps = plans
+			.slice(1)
+			.map(
+				(p, i) =>
+					(p.event.startsAt.getTime() -
+						(plans[i]?.event.startsAt.getTime() ?? 0)) /
+					86_400_000,
+			);
+		expect(gaps).toEqual([7, 7, 7]);
+
+		// Again with 6: the first 4 dates are skipped, 2 new.
+		const again = await _newPlans(editor, { ...input, count: 6 });
+		expect(again.planIds).toHaveLength(2);
+		expect(again.skipped).toHaveLength(4);
+		// A different time on the same days is a different service.
+		const late = await _newPlans(editor, { ...input, time: "11:30" });
+		expect(late.planIds).toHaveLength(4);
+	});
+
+	it("needs serviceplan.create and a sensible count", async () => {
+		const base = {
+			serviceTypeId: SUNDAY,
+			day: "2027-02-07",
+			everyWeeks: 1,
+			time: null,
+			seriesTitle: null,
+			title: null,
+			templateId: null,
+		};
+		await expect(
+			_newPlans(member, { ...base, count: 2 }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(_newPlans(admin, { ...base, count: 60 })).rejects.toThrow();
+		await expect(_newPlans(admin, { ...base, count: 0 })).rejects.toThrow();
 	});
 });

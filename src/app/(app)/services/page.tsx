@@ -111,7 +111,7 @@ function PlanRows({
 export default async function PlansHomePage({
 	searchParams,
 }: {
-	searchParams: Promise<{ month?: string; msg?: string }>;
+	searchParams: Promise<{ month?: string; msg?: string; done?: string }>;
 }) {
 	const sp = await searchParams;
 	const user = await getCurrentUser();
@@ -217,6 +217,14 @@ export default async function PlansHomePage({
 					className="rounded-xl bg-rose-50 p-3 text-rose-800 text-sm dark:bg-rose-950 dark:text-rose-200"
 				>
 					{sp.msg}
+				</p>
+			) : null}
+			{sp.done ? (
+				<p
+					role="status"
+					className="rounded-xl bg-emerald-50 p-3 text-emerald-900 text-sm dark:bg-emerald-950 dark:text-emerald-100"
+				>
+					{sp.done}
 				</p>
 			) : null}
 
@@ -381,7 +389,7 @@ export default async function PlansHomePage({
 									<Button asChild size="sm" variant="outline">
 										<Link href={`/services/new?type=${t.id}`}>
 											<Plus className="size-4" aria-hidden="true" />
-											Add plan
+											Add plans
 										</Link>
 									</Button>
 								</div>

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	CHURCH_CENTER_GIVING,
 	churchGivingUrl,
-	fundGivingUrl,
 	givingUrl,
 	isChurchCenter,
 } from "../giving";
@@ -41,16 +40,5 @@ describe("Church Center giving (docs/07 § 82)", () => {
 		expect(isChurchCenter(CHURCH_CENTER_GIVING)).toBe(true);
 		expect(isChurchCenter("https://evilchurchcenter.com/giving")).toBe(false);
 		expect(isChurchCenter("https://give.example.org")).toBe(false);
-	});
-	it("links straight to a fund", () => {
-		expect(fundGivingUrl(CHURCH_CENTER_GIVING, "youth-con-sponsorship")).toBe(
-			"https://heartcitytx.churchcenter.com/giving/to/youth-con-sponsorship",
-		);
-		expect(fundGivingUrl("https://give.example.org/x", "tithe")).toBe(
-			"https://give.example.org/x",
-		);
-		expect(fundGivingUrl(CHURCH_CENTER_GIVING, "../admin")).toBe(
-			CHURCH_CENTER_GIVING,
-		);
 	});
 });

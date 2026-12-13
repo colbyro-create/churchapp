@@ -1611,12 +1611,9 @@ Asked for: add about 12 plans at a time, all copying one template (like Planning
 
 ## 82. Giving through Planning Center, inside the app (Dec 13, 2026)
 
-Decided: stay with **Planning Center Giving** (lower fees than Tithe.ly, "cover the fee" box, givers keep their recurring gifts). Asked for: giving that feels built in, plus the link and a QR code.
+Decided: stay with **Planning Center Giving** (lower fees than Tithe.ly, "cover the fee" box, givers keep their recurring gifts). Asked for: giving that feels built in — then, simpler: just one big **Give now** button (no verse banner, no fund list, no extra options).
 
-- **Seamless giving:** "Give now" opens the church's Church Center giving form (`heartcitytx.churchcenter.com/giving`) in a window **over the app** using Planning Center's own Church Center modal script (`js.churchcenter.com/modal/v1`, links with `data-open-in-church-center-modal`). Card/bank details go straight to Planning Center — never to us. If the script can't load, the link opens in a new tab.
-- **No setting needed:** `src/lib/giving.ts` falls back to the Church Center page; `GIVING_URL` in Vercel still overrides it. `churchGivingUrl`, `isChurchCenter`, `fundGivingUrl` (`…/giving/to/<fund-slug>`), `GIVING_FUNDS`.
-- **Give to:** quick picks for Tithe, Offering, Youth Con Sponsorship, Youth, Children (Merchandise and Market Days left off). Fund list is in code — tell Claude when funds change.
-- **Your giving:** history, recurring gifts and year-end statements open the same Church Center window (sign in there with phone or email).
-- **Share giving:** `/my/giving/qr` (big QR card, screenshot for slides/bulletins) and a Share link button.
+- `/my/giving` = title + one big **Give now** button + "Secure giving through Planning Center." It opens the church's Church Center giving form (`heartcitytx.churchcenter.com/giving`) in a window **over the app** using Planning Center's own Church Center modal script (`js.churchcenter.com/modal/v1`, link with `data-open-in-church-center-modal`). Givers pick fund, amount and "cover the fee" there; card/bank details go straight to Planning Center. If the script can't load, the link opens in a new tab.
+- **No setting needed:** `src/lib/giving.ts` `churchGivingUrl` falls back to the Church Center page; `GIVING_URL` in Vercel still overrides it. `isChurchCenter` decides whether the in-app window is used.
 - App Store note: Apple usually wants donations to open in a browser view; when we wrap the app for the stores the Give button may need to open Church Center in Safari's in-app sheet instead.
 - No schema change, no new permissions.

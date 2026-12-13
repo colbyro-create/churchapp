@@ -42,32 +42,3 @@ export function isChurchCenter(url: string): boolean {
 		return false;
 	}
 }
-
-export type GivingFund = { slug: string; name: string; text: string };
-
-/**
- * Funds shown as quick picks (Planning Center Giving funds open to everyone,
- * Dec 13 2026). Merchandise and Market Days are left off — they're for
- * purchases, not gifts. Church Center's form still lists every fund.
- */
-export const GIVING_FUNDS: GivingFund[] = [
-	{ slug: "tithe", name: "Tithe", text: "Used where it's needed most" },
-	{ slug: "offering", name: "Offering", text: "Above and beyond the tithe" },
-	{
-		slug: "youth-con-sponsorship",
-		name: "Youth Con Sponsorship",
-		text: "Send a student to youth conference ($250 each)",
-	},
-	{ slug: "youth", name: "Youth", text: "Heart City Youth" },
-	{ slug: "children", name: "Children", text: "Kids ministry" },
-];
-
-/**
- * A Church Center link that opens the gift form on one fund:
- * …/giving → …/giving/to/<slug>. Other giving links are returned as they are.
- */
-export function fundGivingUrl(base: string, slug: string): string {
-	if (!isChurchCenter(base) || !/^[a-z0-9-]+$/.test(slug)) return base;
-	const u = new URL(base);
-	return `${u.origin}/giving/to/${slug}`;
-}

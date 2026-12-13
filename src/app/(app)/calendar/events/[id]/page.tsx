@@ -82,7 +82,7 @@ export default async function EventPage({
 								</Button>
 							</form>
 							<details>
-								<summary className="inline-flex h-9 cursor-pointer items-center rounded-full border border-hc-deep/30 px-4 font-medium text-sm">
+								<summary className="inline-flex h-11 cursor-pointer items-center rounded-full border border-hc-deep/30 px-4 font-medium text-base">
 									Turn down…
 								</summary>
 								<form

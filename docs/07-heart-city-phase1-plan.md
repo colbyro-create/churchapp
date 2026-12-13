@@ -1550,3 +1550,14 @@ Asked for: the leader app should use the whole screen like Planning Center (not 
   - Code: `src/modules/people/overview.ts` (`getPeopleOverview`), pure `overview-rules.ts` (`timeAgo`, `niceScale`, `statusSlices`, `arcPath`, `CHART_COLORS`), `components/overview-charts.tsx`.
   - Chart colors teal `#0197B2`, gold `#E0A023`, plum `#8A5A9E`, coral `#F26B4F` (checked for color-blind separation); every number is also printed, so nothing relies on color alone.
 - **Permissions:** no new ones. The page needs `people.read`; charts need `people.stats`; duplicates need `people.merge`; workflow cards need `workflow.work`. Children (18 and under) are counted and listed only for viewers with `people.read_minors`.
+
+## 76. Big buttons everywhere, no small "text →" links (Dec 13, 2026)
+
+Asked for: no small print with arrows; every button big and easy to tap, like the Order / Teams tabs.
+
+- **Buttons** (`src/components/ui/button.tsx`): every size is bigger and pill-shaped — default 44 px, `sm` 40 px, `lg` 48 px, `xs` 36 px, icon buttons 36–48 px; text `text-base` semibold; icons 20 px.
+- **Text boxes and drop-downs** are 44 px tall with `text-base` (`Input`, and the shared select class strings).
+- **Menus:** `menuButton` / `menuButtonPrimary` in `src/components/menu-item.ts` — the 48 px pill that opens Actions / ⚙ / Add menus; menu rows 44 px.
+- **No more "text →" links.** The plan page's "Matrix →" / "Serve teams →" are gone (the big Matrix and Manage teams buttons at the top do the same). "See attendance", "Open the check-in station", "Manage in the leader app" and the team-requests banner are big buttons now. `pillLink` (`src/components/big-tabs.ts`) turns other small text links (Edit, Manage, Add a child, Done, Email everyone, Show archived …) into 44 px pill buttons.
+- Plan page Teams board: "Change number" / "Add someone extra" are pill buttons, remove is a round ✕ button, and the board no longer spills sideways on a phone.
+- Checked at phone and iPad width: no page scrolls sideways. No data or permission changes.

@@ -10,7 +10,7 @@ import {
 import type { ResourceRow } from "../rooms/queries";
 
 const selectClass =
-	"h-10 rounded-xl border border-input bg-transparent px-3 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"h-11 rounded-xl border border-input bg-transparent px-3 text-base focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 /** Add a room/item, or edit one (pass `initial`). */
 export function ResourceForm({ initial }: { initial?: ResourceRow }) {

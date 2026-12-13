@@ -57,7 +57,7 @@ export function ExportForm({
 					id="export-scope"
 					value={listId}
 					onChange={(e) => setListId(e.target.value)}
-					className="h-9 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm"
+					className="h-11 w-full rounded-xl border border-input bg-transparent px-2.5 text-base"
 				>
 					<option value="">Everyone</option>
 					{lists.map((l) => (

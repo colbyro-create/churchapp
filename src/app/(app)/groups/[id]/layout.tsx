@@ -18,7 +18,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
-import { menuItem } from "@/components/menu-item";
+import { menuButton, menuItem } from "@/components/menu-item";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
@@ -114,7 +114,7 @@ export default async function GroupLayout({
 					{g.visibility !== "private" ? (
 						<Link
 							href={`/my/groups/${g.id}`}
-							className="flex h-9 items-center gap-1.5 rounded-xl border border-border px-3 text-sm hover:bg-accent"
+							className="flex h-11 items-center gap-1.5 rounded-full border border-border px-4 text-base hover:bg-accent"
 						>
 							<ExternalLink className="size-4" aria-hidden />
 							View in members app
@@ -127,7 +127,7 @@ export default async function GroupLayout({
 									Actions <ChevronDown className="size-4" aria-hidden />
 								</>
 							}
-							summaryClassName="h-9 rounded-xl border border-border px-3 text-sm hover:bg-accent"
+							summaryClassName={menuButton}
 						>
 							{g.canEdit ? (
 								<Link href={`${base}/settings`} className={menuItem}>

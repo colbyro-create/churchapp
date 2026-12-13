@@ -5,6 +5,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { pillLink } from "@/components/big-tabs";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -67,10 +68,7 @@ export default async function AutomationsPage({
 			<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
 				<div className="flex flex-wrap items-baseline justify-between gap-2">
 					<h3 className="font-bold font-heading">Emails sent</h3>
-					<Link
-						href={`/registrations/${id}/email`}
-						className="text-hc-accent text-sm hover:underline"
-					>
+					<Link href={`/registrations/${id}/email`} className={`${pillLink}`}>
 						Email everyone
 					</Link>
 				</div>

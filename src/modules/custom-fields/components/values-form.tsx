@@ -10,7 +10,7 @@ import {
 import type { ProfileField } from "@/modules/custom-fields/queries";
 
 const selectClass =
-	"h-9 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm";
+	"h-11 w-full rounded-xl border border-input bg-transparent px-2.5 text-base";
 
 function FieldInput({ f, typed }: { f: ProfileField; typed?: string }) {
 	const name = `field:${f.id}`;

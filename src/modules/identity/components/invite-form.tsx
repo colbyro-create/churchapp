@@ -8,7 +8,7 @@ import { createInviteFormAction, type InviteFormState } from "../actions";
 const IDLE: InviteFormState = { status: "idle" };
 
 const selectClass =
-	"h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"h-11 rounded-md border border-input bg-transparent px-2 text-base shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export function inviteMessage(origin: string, email: string): string {
 	return [

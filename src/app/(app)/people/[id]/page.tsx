@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
+import { pillLink } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -341,14 +342,14 @@ export default async function PersonDetailPage({
 							{canManageHousehold ? (
 								<Link
 									href={`/households/${person.household.id}`}
-									className="font-medium text-primary text-sm hover:underline"
+									className={`${pillLink}`}
 								>
 									Manage
 								</Link>
 							) : canFamilyEdit ? (
 								<Link
 									href={`/households/${person.household.id}/add-child`}
-									className="font-medium text-primary text-sm hover:underline"
+									className={`${pillLink}`}
 								>
 									Add a child
 								</Link>
@@ -470,7 +471,7 @@ export default async function PersonDetailPage({
 								<select
 									name="workflowId"
 									aria-label="Workflow"
-									className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
+									className="h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-base"
 								>
 									{wfs.map((w) => (
 										<option key={w.id} value={w.id}>

@@ -13,7 +13,7 @@ import {
 type Option = { id: string; name: string };
 
 const selectClass =
-	"h-9 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm";
+	"h-11 w-full rounded-xl border border-input bg-transparent px-2.5 text-base";
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
 	return (

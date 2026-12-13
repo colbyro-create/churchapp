@@ -86,9 +86,9 @@ export default async function MyGroupPage({
 			{staffLink ? (
 				<Link
 					href={`/groups/${g.id}`}
-					className="self-start rounded-xl border border-border px-3 py-1.5 text-muted-foreground text-xs hover:bg-muted"
+					className="inline-flex h-12 items-center self-start rounded-full border border-border bg-card px-5 font-semibold text-base hover:bg-muted"
 				>
-					Staff: manage this group in the leader app →
+					Manage in the leader app
 				</Link>
 			) : null}
 

@@ -102,7 +102,7 @@ export function WideImagePicker({
 					type="button"
 					onClick={() => input.current?.click()}
 					disabled={pending}
-					className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-4 font-medium text-sm hover:bg-muted/50 disabled:opacity-50"
+					className="inline-flex h-11 items-center gap-1.5 rounded-full border border-border px-4 font-medium text-base hover:bg-muted/50 disabled:opacity-50"
 				>
 					<ImagePlus className="size-4" aria-hidden />
 					{pending ? "Saving…" : hasImage ? "Change picture" : "Add picture"}
@@ -112,7 +112,7 @@ export function WideImagePicker({
 						type="button"
 						onClick={onRemove}
 						disabled={pending}
-						className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-destructive text-sm hover:bg-muted/50 disabled:opacity-50"
+						className="inline-flex h-11 items-center gap-1.5 rounded-full border border-border px-4 text-destructive text-base hover:bg-muted/50 disabled:opacity-50"
 					>
 						<Trash2 className="size-4" aria-hidden />
 						Remove

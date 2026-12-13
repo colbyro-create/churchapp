@@ -9,6 +9,7 @@ import {
 	CalendarOff,
 	CheckCircle2,
 	CircleHelp,
+	X,
 	XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -37,7 +38,7 @@ const STATUS = {
 } as const;
 
 const selectCls =
-	"h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-3 py-1 text-base shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function Picker({
 	planId,
@@ -119,9 +120,9 @@ function NeededForm({
 				min={0}
 				max={50}
 				defaultValue={compact ? 1 : position.needed}
-				className="h-8 w-16 rounded-md border border-input bg-background px-2 text-right text-sm"
+				className="h-11 w-16 rounded-md border border-input bg-background px-2 text-right text-base"
 			/>
-			<Button type="submit" size="sm" variant="outline" className="h-8">
+			<Button type="submit" size="sm" variant="outline">
 				{compact ? "Add" : "Save"}
 			</Button>
 		</form>
@@ -133,14 +134,14 @@ function PositionRow({ planId, p }: { planId: string; p: BoardPosition }) {
 	return (
 		<li className="flex flex-col gap-2 px-1 py-3">
 			<div className="flex flex-wrap items-center gap-2">
-				<span className="font-medium text-sm">{p.name}</span>
+				<span className="font-semibold text-base">{p.name}</span>
 				<span
 					className={`rounded px-1.5 py-0.5 text-xs ${p.open > 0 ? "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-200" : "bg-muted text-muted-foreground"}`}
 				>
 					{needLabel(p.needed, active)}
 				</span>
 				<details className="ml-auto">
-					<summary className="cursor-pointer list-none text-muted-foreground text-xs hover:text-foreground [&::-webkit-details-marker]:hidden">
+					<summary className="inline-flex h-10 cursor-pointer list-none items-center rounded-full border border-border bg-card px-4 font-semibold text-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
 						Change number
 					</summary>
 					<div className="mt-1">
@@ -168,16 +169,16 @@ function PositionRow({ planId, p }: { planId: string; p: BoardPosition }) {
 									<input type="hidden" name="planId" value={planId} />
 									<Button
 										type="submit"
-										variant="ghost"
-										size="sm"
+										variant="outline"
+										size="icon-sm"
 										aria-label={`Take ${a.name} off ${p.name}`}
 									>
-										×
+										<X aria-hidden="true" />
 									</Button>
 								</form>
 							</div>
 							{a.warnings.length && a.status !== "declined" ? (
-								<p className="flex items-center gap-1 text-amber-700 text-xs dark:text-hc-sun">
+								<p className="flex items-center gap-1 text-amber-700 text-sm dark:text-hc-sun">
 									<AlertTriangle className="size-3.5" aria-hidden="true" />
 									{a.warnings.join(" · ")}
 								</p>
@@ -203,8 +204,8 @@ function PositionRow({ planId, p }: { planId: string; p: BoardPosition }) {
 			) : null}
 			{p.open === 0 ? (
 				<details>
-					<summary className="cursor-pointer list-none text-muted-foreground text-xs hover:text-foreground [&::-webkit-details-marker]:hidden">
-						+ Add someone extra
+					<summary className="inline-flex h-10 cursor-pointer list-none items-center rounded-full border border-border bg-card px-4 font-semibold text-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
+						Add someone extra
 					</summary>
 					<div className="mt-1.5">
 						<Picker planId={planId} position={p} label="Add someone" />
@@ -248,20 +249,6 @@ export function SchedulingBoardView({
 				<span className="font-medium">
 					{open ? `${open} still needed` : "All filled"}
 				</span>
-				<span className="ml-auto flex gap-3">
-					<Link
-						href="/services/schedule"
-						className="text-muted-foreground hover:underline"
-					>
-						Matrix →
-					</Link>
-					<Link
-						href="/services/teams"
-						className="text-muted-foreground hover:underline"
-					>
-						Serve teams →
-					</Link>
-				</span>
 			</div>
 
 			{board.blockedOut.length ? (
@@ -284,7 +271,7 @@ export function SchedulingBoardView({
 				</p>
 			) : null}
 
-			<div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+			<div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3 [&>*]:min-w-0">
 				{board.teams.map((team) => {
 					const used = team.positions.filter(
 						(p) => p.needed > 0 || p.assignments.length > 0,
@@ -312,7 +299,7 @@ export function SchedulingBoardView({
 							)}
 							{unused.length ? (
 								<details className="border-t px-1 pt-2">
-									<summary className="cursor-pointer list-none text-muted-foreground text-xs hover:text-foreground [&::-webkit-details-marker]:hidden">
+									<summary className="inline-flex h-10 cursor-pointer list-none items-center rounded-full border border-border bg-card px-4 font-semibold text-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
 										Not needed this time ({unused.length})
 									</summary>
 									<ul className="mt-2 flex flex-col gap-2">
@@ -346,11 +333,11 @@ export function SchedulingBoardView({
 									<input type="hidden" name="planId" value={planId} />
 									<Button
 										type="submit"
-										variant="ghost"
-										size="sm"
+										variant="outline"
+										size="icon-sm"
 										aria-label="Remove"
 									>
-										×
+										<X aria-hidden="true" />
 									</Button>
 								</form>
 							</li>

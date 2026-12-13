@@ -15,7 +15,7 @@ import { FIELD_TYPE_LABEL, FIELD_TYPES } from "@/modules/custom-fields/values";
 export const dynamic = "force-dynamic";
 
 const selectClass =
-	"h-9 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm";
+	"h-11 w-full rounded-xl border border-input bg-transparent px-2.5 text-base";
 const textareaClass =
 	"w-full rounded-xl border border-input bg-transparent px-3 py-2 text-sm";
 

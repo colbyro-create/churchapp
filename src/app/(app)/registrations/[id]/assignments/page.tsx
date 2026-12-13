@@ -5,6 +5,7 @@
 
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pillLink } from "@/components/big-tabs";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import {
@@ -102,7 +103,7 @@ export default async function AssignmentsPage({
 				{manage ? (
 					<Link
 						href={`/registrations/${id}/configuration/assignments`}
-						className="px-3 text-hc-accent text-sm hover:underline"
+						className={`${pillLink}`}
 					>
 						Edit kinds and places
 					</Link>

@@ -94,7 +94,7 @@ export default async function SavedListPage({
 						required
 						defaultValue=""
 						aria-label="Tag to add or remove"
-						className="h-9 min-w-0 rounded-xl border border-input bg-transparent px-2.5 text-sm"
+						className="h-11 min-w-0 rounded-xl border border-input bg-transparent px-2.5 text-base"
 					>
 						<option value="" disabled>
 							Choose a tag…

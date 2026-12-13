@@ -55,7 +55,7 @@ export default async function MySermonPage({ params }: Props) {
 					href={watch}
 					target="_blank"
 					rel="noopener noreferrer"
-					className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 font-medium text-sm hover:bg-accent"
+					className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-4 font-medium text-base hover:bg-accent"
 				>
 					Open in YouTube <ExternalLink className="size-4" aria-hidden="true" />
 				</a>

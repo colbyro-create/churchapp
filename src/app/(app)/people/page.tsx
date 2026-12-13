@@ -15,7 +15,7 @@ import { listTags } from "@/modules/tags/queries";
 export const dynamic = "force-dynamic";
 
 const selectClass =
-	"h-9 min-w-0 rounded-xl border border-input bg-transparent px-2.5 text-sm";
+	"h-11 min-w-0 rounded-xl border border-input bg-transparent px-2.5 text-base";
 
 export default async function PeopleListPage({
 	searchParams,

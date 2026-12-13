@@ -62,7 +62,7 @@ export function NotesCard({
 							name="visibility"
 							defaultValue="staff"
 							aria-label="Who can see this note"
-							className="h-9 rounded-xl border border-input bg-transparent px-2.5 text-sm"
+							className="h-11 rounded-xl border border-input bg-transparent px-2.5 text-base"
 						>
 							{view.levels.map((v) => (
 								<option key={v} value={v}>

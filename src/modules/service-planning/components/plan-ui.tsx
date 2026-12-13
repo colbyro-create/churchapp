@@ -1,7 +1,7 @@
 // Small shared bits for the Plans screens (docs/07 § 59).
 
 export const fieldCls =
-	"h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 py-1 text-base shadow-xs focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 export const areaCls =
 	"min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";

@@ -181,7 +181,7 @@ export function ImportWizard() {
 												return next;
 											})
 										}
-										className="h-9 w-full rounded-xl border border-input bg-transparent px-2.5 text-sm"
+										className="h-11 w-full rounded-xl border border-input bg-transparent px-2.5 text-base"
 									>
 										<option value="">— not used</option>
 										{headers.map((h, i) => (

@@ -223,6 +223,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Full width + big tabs + People overview (§ 75):** leader pages fill the screen (no `max-w` page wrappers); `BackLink` (`src/components/back-link.tsx`, round 48 px back button) everywhere; big tabs via `src/components/big-tabs.ts` + `section-tabs.tsx`; People layout tabs (Overview · People · Lists · Workflows · Forms · More); `/people/overview` charts (ages by gender, membership donut) + recent profiles, my workflow cards, duplicates (`src/modules/people/overview*.ts`). No new perms.
 
+**Big buttons (§ 76):** `Button` sizes are big pills (44 px default); `Input`/selects 44 px; `menuButton` for menu triggers; `pillLink` for action links — never small "text →" links.
+
 **Speed (§ 40):** `getCurrentUser()` + `getChurchPlace()` cached per request (React `cache()`); proxy gate uses `getSession()` (not authorization — `getCurrentUser()` still verifies with `getUser()` and redirects unverified sessions to `/sign-in`); `loading.tsx` placeholders (`page-loading.tsx`).
 
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.

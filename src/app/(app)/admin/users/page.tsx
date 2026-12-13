@@ -67,7 +67,7 @@ const MODULE_LABEL: Record<(typeof APP_MODULES)[number], string> = {
 };
 
 const selectClass =
-	"h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
+	"h-11 rounded-md border border-input bg-transparent px-2 text-base shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function GrantsForm({
 	userId,

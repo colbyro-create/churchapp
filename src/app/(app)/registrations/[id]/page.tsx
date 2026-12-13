@@ -6,6 +6,7 @@ import { Lock, MoreVertical, Plus, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { pillLink } from "@/components/big-tabs";
 import { Menu } from "@/components/menu";
 import { menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
@@ -127,10 +128,7 @@ export default async function RegistrationRosterPage({
 					>
 						<div className="flex items-center justify-between gap-2">
 							<h2 className="font-bold font-heading">New registration</h2>
-							<Link
-								href={here}
-								className="text-muted-foreground text-sm hover:underline"
-							>
+							<Link href={here} className={`${pillLink}`}>
 								Done
 							</Link>
 						</div>

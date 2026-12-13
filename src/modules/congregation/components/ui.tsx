@@ -5,6 +5,7 @@
 import type { LucideIcon } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { pillLink } from "@/components/big-tabs";
 import { EventPicture } from "@/modules/calendar/components/event-picture";
 
 export function Section({
@@ -25,10 +26,7 @@ export function Section({
 					{title}
 				</h2>
 				{href ? (
-					<Link
-						href={href}
-						className="flex items-center font-semibold text-hc-accent text-sm hover:underline"
-					>
+					<Link href={href} className={`${pillLink}`}>
 						{linkLabel}
 						<ChevronRight className="size-4" aria-hidden="true" />
 					</Link>

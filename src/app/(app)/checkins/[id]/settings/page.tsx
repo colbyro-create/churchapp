@@ -327,9 +327,9 @@ export default async function CheckinSettingsPage({
 				{rooms.some((r) => r.isActive) ? (
 					<Link
 						href={`/station/${e.id}`}
-						className="mt-3 inline-block font-semibold text-hc-accent text-sm underline"
+						className="mt-3 inline-flex h-12 w-fit items-center rounded-full bg-primary px-6 font-semibold text-base text-primary-foreground hover:bg-primary/90"
 					>
-						Open the check-in station →
+						Open the check-in station
 					</Link>
 				) : null}
 			</Card>

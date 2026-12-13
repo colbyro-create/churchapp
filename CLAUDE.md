@@ -231,6 +231,10 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Registrations alone + Connections (§ 79):** `registrations.event_id` optional + own name/description/location/dates/`show_in_app`/`guests_allowed` (`info.ts` `regInfo`, `when.ts`); `/registrations/new`; `src/modules/connections/` ties calendar event ↔ registration ↔ check-in ↔ service plan (Connections tab/section on each); event form Registration choice; deleting an event keeps its registration; no new perms.
 
+**Delete + archive registrations (§ 80):** `/registrations/[id]/delete` (Archive offered first); `registrations.archived_at` (archiving closes sign-ups, hides from lists/members/pickers); Show → Archived list; banner with Bring back; `_archiveRegistration` (`registration.manage`); no new perms.
+
+**Add many plans (§ 81):** `/services/new` How many (1–52) + How often (1–4 weeks), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
+
 **Speed (§ 40):** `getCurrentUser()` + `getChurchPlace()` cached per request (React `cache()`); proxy gate uses `getSession()` (not authorization — `getCurrentUser()` still verifies with `getUser()` and redirects unverified sessions to `/sign-in`); `loading.tsx` placeholders (`page-loading.tsx`).
 
 **Two-step (TOTP):** required for admin + staff; gate in `getCurrentUser()` → `/account/two-step`; rules in `src/lib/auth/mfa.ts`; **built but OFF** until `MFA_ENFORCEMENT=on` is set in Vercel (pastor wants it turned on last). See docs/07 § 13.

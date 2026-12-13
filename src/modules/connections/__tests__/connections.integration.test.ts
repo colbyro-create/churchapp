@@ -10,7 +10,12 @@ import {
 	_createStandaloneRegistration,
 	_updateRegistrationAbout,
 } from "@/modules/registrations/about-actions";
-import { _createRegistration, _signUp } from "@/modules/registrations/actions";
+import {
+	_archiveRegistration,
+	_createRegistration,
+	_deleteRegistration,
+	_signUp,
+} from "@/modules/registrations/actions";
 import {
 	getGuestSignupPage,
 	getSignupPage,
@@ -281,5 +286,81 @@ describe("check-ins and services", () => {
 				checkinEventId: null,
 			}),
 		).rejects.toBeInstanceOf(ForbiddenError);
+	});
+});
+
+describe("delete and archive (docs/07 § 80)", () => {
+	it("deletes a registration on its own", async () => {
+		const id = await camp();
+		const r = await _deleteRegistration(admin, { id });
+		expect(r.eventId).toBeNull();
+		expect(
+			(await db.registration.findUniqueOrThrow({ where: { id } })).deletedAt,
+		).not.toBeNull();
+		expect(
+			(await listRegistrations(admin, NOW)).map((x) => x.id),
+		).not.toContain(id);
+		await expect(_deleteRegistration(admin, { id })).rejects.toThrow();
+	});
+
+	it("archives: closed, off the lists, on the Archived list; brought back", async () => {
+		const id = await camp();
+		await _archiveRegistration(admin, { id, archived: true });
+		const row = await db.registration.findUniqueOrThrow({ where: { id } });
+		expect(row.archivedAt).not.toBeNull();
+		expect(row.isClosed).toBe(true);
+		expect(
+			(await listRegistrations(admin, NOW)).map((x) => x.id),
+		).not.toContain(id);
+		expect((await listRegistrations(mike, NOW)).map((x) => x.id)).not.toContain(
+			id,
+		);
+		expect(
+			(await listRegistrations(admin, NOW, { archived: true })).map(
+				(x) => x.id,
+			),
+		).toEqual([id]);
+		// Members never get the archived list.
+		expect(
+			await listRegistrations(mike, NOW, { archived: true }),
+		).not.toContainEqual(expect.objectContaining({ id }));
+		expect((await getSignupPage(mike, id, NOW))?.window.open).toBe(false);
+		await expect(
+			_signUp(mike, {
+				registrationId: id,
+				personIds: ["seed-person-mike"],
+				answers: {},
+			}),
+		).rejects.toThrow();
+
+		await _archiveRegistration(admin, { id, archived: false });
+		expect(
+			(await db.registration.findUniqueOrThrow({ where: { id } })).archivedAt,
+		).toBeNull();
+		expect((await listRegistrations(admin, NOW)).map((x) => x.id)).toContain(
+			id,
+		);
+		const kinds = await db.auditLog.findMany({
+			where: { entityId: id, action: { startsWith: "registration." } },
+			select: { action: true },
+		});
+		expect(kinds.map((k) => k.action)).toEqual(
+			expect.arrayContaining([
+				"registration.archived",
+				"registration.unarchived",
+			]),
+		);
+	});
+
+	it("needs registration.manage", async () => {
+		const id = await camp();
+		for (const u of [leaderView, mike]) {
+			await expect(
+				_archiveRegistration(u, { id, archived: true }),
+			).rejects.toBeInstanceOf(ForbiddenError);
+			await expect(_deleteRegistration(u, { id })).rejects.toBeInstanceOf(
+				ForbiddenError,
+			);
+		}
 	});
 });

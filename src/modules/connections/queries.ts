@@ -336,7 +336,7 @@ export async function registrationsOnTheirOwn(
 ): Promise<Choice[]> {
 	if (!can(user, "registration.manage")) return [];
 	const rows = await db.registration.findMany({
-		where: { deletedAt: null, eventId: null },
+		where: { deletedAt: null, eventId: null, archivedAt: null },
 		orderBy: { createdAt: "desc" },
 		take: 200,
 		select: { id: true, name: true },

@@ -142,3 +142,29 @@ export function copyItems<
 			durationSeconds: i.durationSeconds,
 		}));
 }
+
+/** Most plans added in one go (docs/07 § 81). */
+export const MAX_PLANS_AT_ONCE = 52;
+
+/**
+ * Dates for adding several plans at once (docs/07 § 81): `count` days
+ * starting on `start`, `everyWeeks` apart. "2026-12-27", 3, 1 →
+ * ["2026-12-27", "2027-01-03", "2027-01-10"].
+ */
+export function planDates(
+	start: string,
+	count: number,
+	everyWeeks: number,
+): string[] {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return [];
+	const n = Math.max(1, Math.min(MAX_PLANS_AT_ONCE, Math.floor(count)));
+	const step = Math.max(1, Math.min(4, Math.floor(everyWeeks))) * 7;
+	const base = Date.UTC(
+		Number(start.slice(0, 4)),
+		Number(start.slice(5, 7)) - 1,
+		Number(start.slice(8, 10)),
+	);
+	return Array.from({ length: n }, (_, i) =>
+		new Date(base + i * step * 86_400_000).toISOString().slice(0, 10),
+	);
+}

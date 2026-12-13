@@ -17,11 +17,18 @@ import { NotFoundError, ValidationError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
+import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { _createService } from "./actions";
 import { _addPlanItem } from "./items/actions";
-import { addMinutes, localStart, parseLength } from "./plan-rules";
+import {
+	addMinutes,
+	localStart,
+	MAX_PLANS_AT_ONCE,
+	parseLength,
+	planDates,
+} from "./plan-rules";
 import {
 	createTemplateSchema,
 	idSchema,
@@ -449,6 +456,80 @@ export async function _newPlan(
 	});
 }
 
+/**
+ * Add several plans at once (docs/07 § 81): `count` dates from `day`,
+ * `everyWeeks` apart, each copying the same template. A date that already
+ * has a plan of this service type at the same time is skipped, so running
+ * it twice is safe (a 9 AM and an 11 AM service on one day are both fine).
+ */
+export async function _newPlans(
+	user: AppUser,
+	input: {
+		serviceTypeId: string;
+		day: string;
+		count: number;
+		everyWeeks: number;
+		time: string | null;
+		seriesTitle: string | null;
+		title: string | null;
+		templateId: string | null;
+		checkinsOn?: boolean;
+	},
+): Promise<{ planIds: string[]; skipped: string[] }> {
+	requirePermission(user, "serviceplan.create");
+	const v = z
+		.object({
+			count: z.number().int().min(1).max(MAX_PLANS_AT_ONCE),
+			everyWeeks: z.number().int().min(1).max(4),
+		})
+		.parse({ count: input.count, everyWeeks: input.everyWeeks });
+	const days = planDates(input.day, v.count, v.everyWeeks);
+	if (days.length === 0) {
+		throw new ValidationError("Pick a date.", [
+			{ path: ["day"], message: "Pick a date." },
+		]);
+	}
+	const { timezone } = await getChurchPlace();
+	const first = days[0] as string;
+	const last = days[days.length - 1] as string;
+	const existing = await db.servicePlan.findMany({
+		where: {
+			deletedAt: null,
+			serviceTypeId: input.serviceTypeId,
+			event: {
+				deletedAt: null,
+				startsAt: {
+					gte: fromCampusLocal(`${first}T00:00`, timezone),
+					lt: fromCampusLocal(`${last}T23:59`, timezone),
+				},
+			},
+		},
+		select: { event: { select: { startsAt: true } } },
+	});
+	const time = input.time || "";
+	const taken = new Set(
+		existing.map((p) =>
+			formatInCampusTz(p.event.startsAt, timezone, "inputDatetimeLocal"),
+		),
+	);
+	const planIds: string[] = [];
+	const skipped: string[] = [];
+	const type = await db.serviceType.findFirst({
+		where: { id: input.serviceTypeId },
+		select: { defaultTime: true },
+	});
+	const at = /^\d{2}:\d{2}$/.test(time) ? time : type?.defaultTime || "10:00";
+	for (const day of days) {
+		if (taken.has(`${day}T${at}`)) {
+			skipped.push(day);
+			continue;
+		}
+		const { planId } = await _newPlan(user, { ...input, day });
+		planIds.push(planId);
+	}
+	return { planIds, skipped };
+}
+
 /** Turn check-ins & headcounts on or off for one plan (docs/07 § 71). */
 export async function _setPlanCheckins(user: AppUser, input: unknown) {
 	requirePermission(user, "serviceplan.update");
@@ -691,9 +772,12 @@ export async function setPlanNeedFormAction(formData: FormData) {
 export async function newPlanFormAction(formData: FormData) {
 	const serviceTypeId = str(formData, "serviceTypeId");
 	await run(formData, `/services/new?type=${serviceTypeId}`, async (user) => {
-		const { planId } = await _newPlan(user, {
+		const count = Number(opt(formData, "count") ?? "1") || 1;
+		const { planIds, skipped } = await _newPlans(user, {
 			serviceTypeId,
 			day: str(formData, "day"),
+			count,
+			everyWeeks: Number(opt(formData, "everyWeeks") ?? "1") || 1,
 			time: opt(formData, "time"),
 			seriesTitle: opt(formData, "seriesTitle"),
 			title: opt(formData, "title"),
@@ -703,13 +787,28 @@ export async function newPlanFormAction(formData: FormData) {
 				? formData.get("checkinsOn") === "on"
 				: true,
 		});
-		// Series from the library + this week's topic (docs/07 § 62).
+		// Series from the library (every plan) + this week's topic (only when
+		// adding one plan) (docs/07 § 62).
 		const seriesId = opt(formData, "seriesId");
-		const topic = opt(formData, "topic");
+		const topic =
+			planIds.length === 1 && count === 1 ? opt(formData, "topic") : null;
 		if (seriesId || topic) {
-			await _setPlanSeries(user, { planId, seriesId, topic });
+			for (const planId of planIds) {
+				await _setPlanSeries(user, { planId, seriesId, topic });
+			}
 		}
-		return `/services/${planId}`;
+		if (count === 1 && planIds.length === 1) return `/services/${planIds[0]}`;
+		const made = `Added ${planIds.length} ${planIds.length === 1 ? "plan" : "plans"}.`;
+		const skip = skipped.length
+			? ` Skipped ${skipped.length} ${skipped.length === 1 ? "date that already has" : "dates that already have"} a plan.`
+			: "";
+		if (planIds.length === 0) {
+			throw new ValidationError(
+				"Every one of those dates already has a plan at that time.",
+				[],
+			);
+		}
+		return `/services?done=${encodeURIComponent(made + skip)}`;
 	});
 }
 

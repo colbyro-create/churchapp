@@ -1,16 +1,17 @@
-// Congregation app — Giving (docs/07 § 33–35, § 82). One big "Give now"
-// button (pastor, Dec 13 2026: no verse banner, no fund list). It opens the
+// Congregation app — Giving (docs/07 § 33–35, § 82). Just one big "Give now"
+// button (pastor, Dec 13 2026: no verse banner, no fund list, no history /
+// statement links for now) on a lively brand card: Deep Water → Teal, with
+// soft Coral and Sunshine glows and the HC mark. The button opens the
 // church's Planning Center (Church Center) giving form in a window over the
 // app — Church Center's own modal script — so givers never leave. Card and
 // bank details go straight to Planning Center; we never see or store them.
 
-import { ChevronRight, FileText, HandCoins, History, Lock } from "lucide-react";
+import { HandCoins, Lock } from "lucide-react";
 import type { Metadata } from "next";
 import Script from "next/script";
+import { HcMark } from "@/components/brand/hc-mark";
 import {
-	CHURCH_CENTER_GIVING_HISTORY,
 	CHURCH_CENTER_MODAL_SCRIPT,
-	CHURCH_CENTER_STATEMENTS,
 	churchGivingUrl,
 	isChurchCenter,
 } from "@/lib/giving";
@@ -22,65 +23,64 @@ export default function MyGivingPage() {
 	const url = churchGivingUrl();
 	const modal = isChurchCenter(url);
 	return (
-		<main className="flex min-h-[60dvh] flex-col justify-center gap-6">
-			<Script src={CHURCH_CENTER_MODAL_SCRIPT} strategy="afterInteractive" />
-			<h1 className="text-center font-extrabold font-heading text-3xl tracking-tight">
-				Giving
-			</h1>
-			<a
-				href={url}
-				target="_blank"
-				rel="noopener noreferrer"
-				data-open-in-church-center-modal={modal ? "true" : undefined}
-				className="flex h-20 items-center justify-center gap-3 rounded-3xl bg-hc-teal font-extrabold font-heading text-2xl text-white shadow-xl transition hover:bg-hc-teal/90 active:scale-[0.99]"
-			>
-				<HandCoins className="size-8" aria-hidden="true" />
-				Give now
-			</a>
-			<p className="flex items-center justify-center gap-2 text-center text-muted-foreground text-xs">
-				<Lock className="size-3.5 shrink-0" aria-hidden="true" />
+		<main className="flex min-h-[70dvh] flex-col justify-center gap-5 py-4">
+			{modal ? (
+				<Script src={CHURCH_CENTER_MODAL_SCRIPT} strategy="afterInteractive" />
+			) : null}
+			<section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-hc-deep via-[#07505e] to-hc-teal px-6 pt-10 pb-8 text-white shadow-2xl">
+				{/* Soft brand glows (decoration only). */}
+				<div
+					aria-hidden="true"
+					className="-top-16 -right-16 motion-safe:animate-hc-float absolute -z-10 size-56 rounded-full bg-hc-coral/70 blur-2xl"
+				/>
+				<div
+					aria-hidden="true"
+					className="-bottom-20 -left-12 motion-safe:animate-hc-float absolute -z-10 size-60 rounded-full bg-hc-sun/55 blur-2xl [animation-delay:-4s]"
+				/>
+				<HcMark
+					title=""
+					className="-right-10 -bottom-6 absolute -z-10 h-40 w-auto rotate-[-8deg] text-white/10"
+				/>
+
+				<div className="flex flex-col items-center gap-3 text-center">
+					<span className="grid size-16 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur">
+						<HcMark title="" className="h-7 w-auto text-white" />
+					</span>
+					<h1 className="font-extrabold font-heading text-4xl tracking-tight">
+						Giving
+					</h1>
+					<p className="max-w-xs text-base text-white/85">
+						Thank you for being part of what God is doing in Heart City.
+					</p>
+				</div>
+
+				<div className="relative mt-8">
+					<span
+						aria-hidden="true"
+						className="motion-safe:animate-hc-glow absolute inset-0 rounded-full bg-white/40"
+					/>
+					<a
+						href={url}
+						target="_blank"
+						rel="noopener noreferrer"
+						data-open-in-church-center-modal={modal ? "true" : undefined}
+						className="relative flex h-24 items-center justify-center gap-3 rounded-full bg-white font-extrabold font-heading text-3xl text-hc-teal-dark shadow-xl transition hover:bg-hc-sand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-hc-sun active:scale-[0.98]"
+					>
+						<HandCoins className="size-9" aria-hidden="true" />
+						Give now
+					</a>
+				</div>
+
+				<div className="mt-7 flex justify-center gap-2" aria-hidden="true">
+					<span className="h-1.5 w-8 rounded-full bg-hc-coral" />
+					<span className="h-1.5 w-8 rounded-full bg-hc-sun" />
+					<span className="h-1.5 w-8 rounded-full bg-white/70" />
+				</div>
+			</section>
+			<p className="flex items-center justify-center gap-2 text-center text-muted-foreground text-sm">
+				<Lock className="size-4 shrink-0" aria-hidden="true" />
 				Secure giving through Planning Center.
 			</p>
-			<nav aria-label="My giving" className="flex flex-col gap-3 pt-4">
-				<GivingLink
-					href={CHURCH_CENTER_GIVING_HISTORY}
-					icon={<History className="size-5" aria-hidden="true" />}
-					label="Giving history"
-				/>
-				<GivingLink
-					href={CHURCH_CENTER_STATEMENTS}
-					icon={<FileText className="size-5" aria-hidden="true" />}
-					label="Tax statements"
-				/>
-			</nav>
 		</main>
-	);
-}
-
-// A plain row link to one of the giver's own Church Center pages.
-function GivingLink({
-	href,
-	icon,
-	label,
-}: {
-	href: string;
-	icon: React.ReactNode;
-	label: string;
-}) {
-	return (
-		<a
-			href={href}
-			target="_blank"
-			rel="noopener noreferrer"
-			data-open-in-church-center-modal="true"
-			className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-card px-4 font-semibold text-base transition hover:bg-muted"
-		>
-			<span className="text-hc-accent">{icon}</span>
-			<span className="flex-1">{label}</span>
-			<ChevronRight
-				className="size-5 text-muted-foreground"
-				aria-hidden="true"
-			/>
-		</a>
 	);
 }

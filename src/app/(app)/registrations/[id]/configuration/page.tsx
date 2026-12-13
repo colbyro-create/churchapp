@@ -65,6 +65,7 @@ export default async function AboutPage({
 							...when,
 							showInApp: r.showInApp,
 							guestsAllowed: r.guestsAllowed,
+							featured: r.featured,
 						}}
 					/>
 				</section>

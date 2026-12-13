@@ -2,9 +2,9 @@
 // app: the church's name, a row of round buttons (Watch, Invite, Prayer,
 // Check-in), a big "latest message" card, the prayer group, a swipe row of
 // quick links (prayer, Sunday, connect card, merch, facility rental), then
-// swipe rows for
-// upcoming events & sign-ups and past sermons. Groups, Serving and Giving
-// have their own tabs; anything you need to answer (serving) shows here too.
+// "Featured" (only events and registrations a leader ticked Featured,
+// § 85), your sign-ups and past sermons. Groups, Serving and Giving have
+// their own tabs.
 // On iPad and computer screens (§ 84) the latest message and the featured
 // prayer group sit side by side and the swipe rows become grids.
 
@@ -28,7 +28,6 @@ import { signedImageUrls } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { describeTiming } from "@/modules/calendar/timing";
-import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
 import {
 	Badge,
@@ -36,6 +35,7 @@ import {
 	EventRow,
 	Section,
 } from "@/modules/congregation/components/ui";
+import { pickFeatured } from "@/modules/congregation/featured";
 import { listChurchChats } from "@/modules/groups/chat-queries";
 import { getSermons } from "@/modules/media/sermons";
 import {
@@ -45,7 +45,6 @@ import {
 } from "@/modules/media/thumbnail";
 import { isVideoId } from "@/modules/media/youtube";
 import { listRegistrations } from "@/modules/registrations/queries";
-import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 import { listPublicEvents } from "@/modules/sharing/public";
 
 export const dynamic = "force-dynamic";
@@ -63,11 +62,13 @@ const PILL =
 export default async function CongregationHome() {
 	const user = await getCurrentUser();
 	const now = new Date();
-	const [registrations, assignments, upcoming, { timezone }, sermons, chats] =
+	const [registrations, featuredEvents, { timezone }, sermons, chats] =
 		await Promise.all([
 			listRegistrations(user, now),
-			user.personId ? listMyAssignments(user) : [],
-			listPublicEvents(now, new Date(now.getTime() + 42 * DAY), { take: 10 }),
+			listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
+				featured: true,
+				take: 100,
+			}),
 			getChurchPlace(),
 			getSermons(),
 			listChurchChats(user, now),
@@ -76,10 +77,10 @@ export default async function CongregationHome() {
 	const latest = videos[0] ?? null;
 	const past = videos.slice(1, 9);
 	const mine = registrations.filter((r) => r.mineCount > 0).slice(0, 3);
-	const serving = assignments.filter((a) => a.status !== "declined");
+	const featured = pickFeatured(featuredEvents, registrations, now);
 	const [pictures, latestThumb, pastThumbs] = await Promise.all([
 		signedImageUrls([
-			...upcoming.map((e) => e.imageKey),
+			...featured.map((f) => f.imageKey),
 			...mine.map((r) => r.imageKey),
 		]),
 		latest ? bestThumbnail(latest.id, "maxresdefault") : null,
@@ -266,31 +267,37 @@ export default async function CongregationHome() {
 				))}
 			</ul>
 
-			{serving.length > 0 ? (
-				<Section title="You're serving" href="/my/serving">
-					<div className="hc-card p-4">
-						<AssignmentList rows={serving.slice(0, 2)} />
-					</div>
-				</Section>
-			) : null}
-
-			<Section title="Upcoming events" href="/my/events" linkLabel="Calendar">
-				{upcoming.length > 0 ? (
+			{featured.length > 0 ? (
+				<Section title="Featured" href="/my/events" linkLabel="All events">
 					<ul
 						className={`hc-scroll-row pb-2 ${WIDE_GRID} md:grid-cols-3 lg:grid-cols-4`}
 					>
-						{upcoming.map((e) => (
-							<li key={e.id} className="w-64 shrink-0 md:w-auto">
+						{featured.map((f) => (
+							<li key={f.key} className="w-64 shrink-0 md:w-auto">
 								<EventCard
-									href={`/my/events/${e.id}`}
-									imageUrl={pic(e.imageKey)}
-									color={e.color}
-									name={e.name}
-									date={e.startsAt < now ? now : e.startsAt}
+									href={f.href}
+									imageUrl={pic(f.imageKey)}
+									color={f.color}
+									name={f.name}
+									date={f.date}
 									timezone={timezone}
-									meta={describeTiming(e, timezone)}
+									meta={
+										f.event
+											? describeTiming(f.event, timezone)
+											: f.date
+												? formatInCampusTz(
+														f.date,
+														timezone,
+														f.allDay ? "date" : "datetime",
+													).replace(/, \d{4}/, "")
+												: undefined
+									}
 									badge={
-										e.registrationId ? (
+										f.mineCount > 0 ? (
+											<Badge tone="teal">
+												{f.mineCount === 1 ? "You're in" : `${f.mineCount} in`}
+											</Badge>
+										) : f.registrationId ? (
 											<Badge tone="coral">Sign up</Badge>
 										) : null
 									}
@@ -298,12 +305,8 @@ export default async function CongregationHome() {
 							</li>
 						))}
 					</ul>
-				) : (
-					<p className="hc-card p-4 text-muted-foreground text-sm">
-						Nothing on the calendar for the next few weeks yet.
-					</p>
-				)}
-			</Section>
+				</Section>
+			) : null}
 
 			{mine.length > 0 ? (
 				<Section title="Your sign-ups">

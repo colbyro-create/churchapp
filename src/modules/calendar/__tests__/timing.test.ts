@@ -18,6 +18,7 @@ const base = {
 	resourceIds: [],
 	allowConflicts: false,
 	hideFromPublic: false,
+	featured: false,
 };
 
 describe("formToTiming", () => {

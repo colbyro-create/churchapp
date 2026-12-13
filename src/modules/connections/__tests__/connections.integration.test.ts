@@ -21,6 +21,7 @@ import {
 	getSignupPage,
 	listRegistrations,
 } from "@/modules/registrations/queries";
+import { listPublicEvents } from "@/modules/sharing/public";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import {
 	_connectCheckinEvent,
@@ -362,5 +363,51 @@ describe("delete and archive (docs/07 § 80)", () => {
 				ForbiddenError,
 			);
 		}
+	});
+});
+
+describe("featured on the members Home (docs/07 § 85)", () => {
+	it("saves the Featured box on events and registrations", async () => {
+		await db.calendar.update({
+			where: { id: "seed-calendar-church" },
+			data: { isPublic: true },
+		});
+		const plain = await newEvent("Plain Night", "2027-01-09");
+		const { id: starId } = await _createEvent(admin, {
+			name: "Easter Egg Hunt",
+			calendarId: "seed-calendar-church",
+			allDay: false,
+			startDate: "2027-01-16",
+			startTime: "10:00",
+			endTime: "12:00",
+			featured: true,
+		});
+		const events = await listPublicEvents(
+			NOW,
+			new Date("2027-12-31T00:00:00Z"),
+			{ featured: true },
+		);
+		expect(events.map((e) => e.id)).toEqual([starId]);
+		expect(events[0].featured).toBe(true);
+		expect(events.some((e) => e.id === plain)).toBe(false);
+
+		const id = await camp({ featured: true });
+		let rows = await listRegistrations(mike, NOW);
+		expect(rows.find((r) => r.id === id)?.featured).toBe(true);
+
+		await _updateRegistrationAbout(admin, {
+			id,
+			name: "Summer Camp",
+			startDate: "2027-06-14",
+			endDate: "2027-06-18",
+			featured: false,
+		});
+		rows = await listRegistrations(mike, NOW);
+		expect(rows.find((r) => r.id === id)?.featured).toBe(false);
+
+		// A registration on a featured event counts as featured.
+		const { id: eggs } = await _createRegistration(admin, { eventId: starId });
+		rows = await listRegistrations(mike, NOW);
+		expect(rows.find((r) => r.id === eggs)?.featured).toBe(true);
 	});
 });

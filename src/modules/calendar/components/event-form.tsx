@@ -28,6 +28,8 @@ export type EventFormValues = {
 	seriesRule?: string;
 	resourceIds: string[];
 	hideFromPublic?: boolean;
+	/** In "Featured" on the members app Home (docs/07 § 85). */
+	featured?: boolean;
 };
 
 export type FormCalendar = {
@@ -88,6 +90,7 @@ export function EventForm(p: {
 				days: sv.days ? sv.days.split(",").map(Number) : [],
 				resourceIds: sv.resourceIds ? sv.resourceIds.split(",") : [],
 				hideFromPublic: sv.hideFromPublic === "on",
+				featured: sv.featured === "on",
 			}
 		: p.initial;
 	return (
@@ -232,6 +235,8 @@ function Fields(p: {
 					<input type="hidden" name="hideFromPublic" value="on" />
 				) : null}
 			</div>
+
+			<FeaturedBox defaultChecked={v.featured} />
 
 			<label className="flex w-fit items-center gap-2 text-sm">
 				<input
@@ -562,5 +567,26 @@ function Fields(p: {
 				</Button>
 			</div>
 		</form>
+	);
+}
+
+/** "Feature on the members app Home" (docs/07 § 85). */
+function FeaturedBox({ defaultChecked }: { defaultChecked?: boolean }) {
+	return (
+		<label className="flex items-start gap-3 rounded-2xl border border-hc-sun/60 bg-hc-sun/10 p-4 text-sm">
+			<input
+				type="checkbox"
+				name="featured"
+				defaultChecked={defaultChecked}
+				className="mt-0.5 size-5 accent-[var(--color-hc-teal)]"
+			/>
+			<span>
+				<span className="font-semibold">Featured event</span>
+				<span className="block text-muted-foreground text-xs">
+					Show it on the members app Home under &ldquo;Featured&rdquo;. Only
+					events people can see (public calendars, approved) show there.
+				</span>
+			</span>
+		</label>
 	);
 }

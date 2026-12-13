@@ -26,6 +26,7 @@ export type AboutValues = {
 	endTime: string;
 	showInApp: boolean;
 	guestsAllowed: boolean;
+	featured: boolean;
 };
 
 function Field(p: {
@@ -87,7 +88,7 @@ export function AboutForm({
 	const kept = state.values;
 	const text = (k: keyof AboutValues) =>
 		kept ? (kept[k] ?? "") : String(initial[k] ?? "");
-	const box = (k: "showInApp" | "guestsAllowed") =>
+	const box = (k: "showInApp" | "guestsAllowed" | "featured") =>
 		kept ? kept[k] === "on" : initial[k];
 	const bad = (f: string) => state.field === f || undefined;
 
@@ -225,6 +226,21 @@ export function AboutForm({
 					</fieldset>
 				</>
 			)}
+
+			<label className="flex items-start gap-3 rounded-2xl border border-hc-sun/40 bg-hc-sun/10 p-4">
+				<input
+					type="checkbox"
+					name="featured"
+					defaultChecked={box("featured")}
+					className="mt-1 size-5 shrink-0 accent-hc-teal"
+				/>
+				<span className="flex flex-col gap-0.5">
+					<span className="font-semibold">Featured</span>
+					<span className="text-muted-foreground text-sm">
+						Show it on the members app Home under "Featured".
+					</span>
+				</span>
+			</label>
 
 			<div>
 				<Button type="submit" size="lg" disabled={pending}>

@@ -430,7 +430,7 @@ export async function getEventSignups(
 /** What a guest sees of the registration's event (or its own details). */
 export type GuestEvent = Omit<
 	PublicEvent,
-	"id" | "startsAt" | "updatedAt" | "registrationId"
+	"id" | "startsAt" | "updatedAt" | "registrationId" | "featured" | "seriesId"
 > & { id: string | null; startsAt: Date | null };
 
 /**
@@ -543,6 +543,8 @@ export type RegistrationRow = {
 	lastSignupAt: Date | null;
 	/** Set when archived (docs/07 § 80). */
 	archivedAt: Date | null;
+	/** Ticked "Featured" here or on its event — members Home (docs/07 § 85). */
+	featured: boolean;
 };
 
 /**
@@ -599,8 +601,9 @@ export async function listRegistrations(
 			closesAt: true,
 			guestsAllowed: true,
 			archivedAt: true,
+			featured: true,
 			...ownSelect,
-			event: { select: eventPick },
+			event: { select: { ...eventPick, featured: true } },
 		},
 	});
 	const counts = await countsFor(regs.map((r) => r.id));
@@ -665,6 +668,7 @@ export async function listRegistrations(
 				isPublic: r.eventId ? publicIds.has(r.eventId) : r.guestsAllowed,
 				lastSignupAt: latestBy.get(r.id) ?? null,
 				archivedAt: r.archivedAt,
+				featured: r.featured || (r.event?.featured ?? false),
 			};
 		})
 		.filter((r) => leader || r.window.open || r.mineCount > 0)

@@ -48,6 +48,8 @@ export const eventFormSchema = z.object({
 	allowConflicts: z.boolean().default(false),
 	/** Keep off the public page and feed (docs/07 § 32). */
 	hideFromPublic: z.boolean().default(false),
+	/** Show in "Featured" on the members app Home (docs/07 § 85). */
+	featured: z.boolean().default(false),
 });
 export type EventForm = z.infer<typeof eventFormSchema>;
 

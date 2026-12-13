@@ -127,6 +127,7 @@ async function writeSeries(
 		createdByUserId: user.id,
 		approvalStatus: extra.status,
 		hideFromPublic: f.hideFromPublic,
+		featured: f.featured,
 		imageKey: extra.imageKey ?? null,
 	};
 	const [first, ...rest] = plan.timings;
@@ -287,6 +288,7 @@ export async function _updateEvent(
 					location: f.location ?? null,
 					calendarId: f.calendarId,
 					hideFromPublic: f.hideFromPublic,
+					featured: f.featured,
 					...one,
 					...approvalColumns(status),
 				},
@@ -712,6 +714,7 @@ function readEventForm(formData: FormData) {
 	values.registration =
 		str(formData, "registration") || (formData.get("takeSignups") ? "new" : "");
 	values.hideFromPublic = formData.get("hideFromPublic") ? "on" : "";
+	values.featured = formData.get("featured") ? "on" : "";
 	const days = formData
 		.getAll("days")
 		.filter((v): v is string => typeof v === "string");
@@ -732,6 +735,7 @@ function readEventForm(formData: FormData) {
 			resourceIds,
 			allowConflicts: values.allowConflicts === "on",
 			hideFromPublic: values.hideFromPublic === "on",
+			featured: values.featured === "on",
 		},
 	};
 }

@@ -39,6 +39,8 @@ const publicSelect = {
 	updatedAt: true,
 	calendarId: true,
 	imageKey: true,
+	featured: true,
+	recurrenceParentId: true,
 	calendar: { select: { name: true, color: true } },
 	registration: {
 		select: {
@@ -66,6 +68,10 @@ export type PublicEvent = {
 	imageKey: string | null;
 	/** Sign-up page (members sign in to use it), when sign-ups are on. */
 	registrationId: string | null;
+	/** Ticked "Featured event" — members Home (docs/07 § 85). */
+	featured: boolean;
+	/** First date of a repeating event (itself when it's the first). */
+	seriesId: string;
 };
 
 type Row = Prisma.EventGetPayload<{ select: typeof publicSelect }>;
@@ -88,6 +94,8 @@ function toPublic(r: Row): PublicEvent {
 		imageKey: r.imageKey,
 		registrationId:
 			r.registration && !r.registration.deletedAt ? r.registration.id : null,
+		featured: r.featured,
+		seriesId: r.recurrenceParentId ?? r.id,
 	};
 }
 
@@ -103,7 +111,7 @@ export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
 export async function listPublicEvents(
 	from: Date,
 	to: Date,
-	opts: { calendarId?: string; take?: number } = {},
+	opts: { calendarId?: string; take?: number; featured?: boolean } = {},
 ): Promise<PublicEvent[]> {
 	const cal = opts.calendarId;
 	const rows = await db.event.findMany({
@@ -122,6 +130,7 @@ export async function listPublicEvents(
 						? { OR: [{ calendarId: cal }, { calendarId: null }] }
 						: { calendarId: cal }
 					: {},
+				opts.featured ? { featured: true } : {},
 			],
 		},
 		orderBy: [{ startsAt: "asc" }, { name: "asc" }],

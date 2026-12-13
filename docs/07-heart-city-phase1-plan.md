@@ -1632,3 +1632,13 @@ Pastor: the iPhone view looks good, but on tablet and computer everything was sm
 - **Prayer group card** (`church-chat-card.tsx`): bold Deep Water → Plum → Coral card. Joined: newest two messages (tap → chat), **Open group** (its group page) and **Chat**. Not joined: **Join the prayer group** (one tap; no church record → the group page asks their name).
 - **Full group page:** `/my/groups/church-prayer` no longer jumps to the chat. It's the normal group page (events, chat, resources, leaders' tools and settings) with its own adults-only Join / Leave (`ChurchJoinPanel` in `src/modules/groups/components/church-join-panel.tsx`, shared with the chat page). `getGroupForMember` lets adults (and accounts with no record yet) see this group so they can join; **children never** (server check, `isAdultWithRecord`), staff always. Joining lands on the group page; the chat's Back goes to the group page. Staff see a **Group settings** button (leader app `/groups/<id>/settings`), where name, picture, description, member-list privacy etc. are changed like any group.
 - No schema change, no new permissions. Test: `church-chat.integration.test.ts` "is a full group page".
+
+## 85. Featured events on the members Home
+
+The members app Home no longer lists every upcoming event or "You're serving" (both still have their own tabs). Instead a **Featured** row shows only what a leader chose:
+
+- **Calendar event form** → "Featured event" box (`events.featured`). For a repeating event, Home shows only the next date.
+- **Registration → Configuration → About** → "Featured" box (`registrations.featured`). A registration whose calendar event is featured counts as featured too.
+- An event with sign-ups opens its sign-up page; otherwise the event page. Closed, archived and past items drop off. Up to 8, soonest first; the row is hidden when nothing is featured.
+- Pure picker `src/modules/congregation/featured.ts` (`pickFeatured`); `listPublicEvents(..., { featured: true })`; `RegistrationRow.featured`. "Your sign-ups" stays.
+- Migration `20270217000000_featured` (two boolean columns, default false). No new permissions — the boxes sit on forms that already need `event.update` / `registration.manage`.

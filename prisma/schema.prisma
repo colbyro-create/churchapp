@@ -571,6 +571,8 @@ model Event {
   approvalNote       String?       @map("approval_note")
   /// Keep off the public page and feed even on a public calendar.
   hideFromPublic     Boolean       @default(false) @map("hide_from_public")
+  /// Shown in "Featured" on the members app Home (docs/07 § 85).
+  featured           Boolean       @default(false)
   /// Event graphic (docs/07 § 36): storage object key of a 16:9 JPEG.
   /// Repeating events share one picture (every row holds the same key).
   imageKey           String?       @map("image_key")
@@ -1206,6 +1208,8 @@ model Registration {
   /// Not connected to an event: people without an account can sign up
   /// with the link (connected ones follow the event's public setting).
   guestsAllowed       Boolean          @default(false) @map("guests_allowed")
+  /// Shown in "Featured" on the members app Home (docs/07 § 85).
+  featured            Boolean          @default(false)
   /// Archived (docs/07 § 80): kept for the records, hidden from the lists,
   /// sign-ups closed. Leaders find it under Show → Archived.
   archivedAt          DateTime?        @map("archived_at")

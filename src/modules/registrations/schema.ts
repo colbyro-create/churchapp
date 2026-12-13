@@ -186,6 +186,7 @@ export const registrationAboutSchema = z.object({
 	endTime: z.string().trim().max(5).default(""),
 	showInApp: z.boolean().default(true),
 	guestsAllowed: z.boolean().default(false),
+	featured: z.boolean().default(false),
 });
 export const updateRegistrationAboutSchema = registrationAboutSchema.extend({
 	id,

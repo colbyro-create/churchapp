@@ -193,6 +193,8 @@ export type EventDetail = CalendarEvent & {
 	approvalNote: string | null;
 	/** Kept off the public page/feed (docs/07 § 32). */
 	hideFromPublic: boolean;
+	/** In "Featured" on the members app Home (docs/07 § 85). */
+	featured: boolean;
 	/** Event graphic object key (docs/07 § 36). */
 	imageKey: string | null;
 	/** Who approved / turned it down. */
@@ -218,6 +220,7 @@ export async function getEvent(
 			createdBy: { select: { firstName: true, lastName: true } },
 			approvalNote: true,
 			hideFromPublic: true,
+			featured: true,
 			imageKey: true,
 			approvedBy: { select: { firstName: true, lastName: true } },
 			calendar: { select: { name: true, color: true, requiresApproval: true } },
@@ -239,6 +242,7 @@ export async function getEvent(
 		approvalStatus: e.approvalStatus,
 		approvalNote: e.approvalNote,
 		hideFromPublic: e.hideFromPublic,
+		featured: e.featured,
 		imageKey: e.imageKey,
 		decidedBy: e.approvedBy
 			? `${e.approvedBy.firstName} ${e.approvedBy.lastName}`.trim()

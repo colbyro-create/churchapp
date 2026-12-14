@@ -19,27 +19,25 @@ export function SundayCard({
 	service,
 	dayLabel,
 	time,
-	fallbackTimes,
 	imageUrl,
 	videoUrl,
 	videoType,
 }: {
-	service: NextService | null;
-	dayLabel: string | null;
-	time: string | null;
-	fallbackTimes: string;
+	service: NextService;
+	dayLabel: string;
+	time: string;
 	imageUrl: string | null;
 	videoUrl: string | null;
 	videoType: string | null;
 }) {
 	const hasMedia = !!(imageUrl || videoUrl);
-	const series = service?.seriesTitle
+	const series = service.seriesTitle
 		? `Series: ${service.seriesTitle}${service.seriesWeek ? ` · Week ${service.seriesWeek}` : ""}`
-		: service?.topic || null;
+		: service.topic || null;
 	return (
 		<section
 			aria-label="This Sunday"
-			className="-mx-4 -mt-2 relative isolate flex min-h-[23rem] flex-col justify-end overflow-hidden px-5 pt-10 pb-6 text-white sm:mx-0 sm:mt-0 sm:min-h-[26rem] sm:rounded-[2rem] sm:px-8 sm:pb-8 lg:min-h-[30rem]"
+			className="-mx-4 -mt-2 relative isolate flex min-h-[23rem] flex-col justify-end overflow-hidden px-5 pt-10 pb-6 text-white sm:mx-0 sm:mt-0 sm:min-h-[22rem] sm:rounded-[2rem] sm:px-8 sm:pb-8"
 		>
 			<div
 				aria-hidden="true"
@@ -83,10 +81,10 @@ export function SundayCard({
 
 			<div className="flex flex-col gap-1">
 				<p className="font-bold font-heading text-sm text-white/90">
-					{dayLabel ?? "Join us"}
+					{dayLabel}
 				</p>
 				<p className="font-extrabold font-heading text-[2.6rem] leading-none tracking-tight sm:text-5xl">
-					{time ?? fallbackTimes}
+					{time}
 				</p>
 				{series ? (
 					<p className="mt-2 w-fit rounded-full bg-white/18 px-3 py-1 font-semibold text-sm backdrop-blur-sm">
@@ -94,11 +92,9 @@ export function SundayCard({
 					</p>
 				) : null}
 			</div>
-			{service ? (
-				<div className="mt-4">
-					<Countdown startsAt={service.startsAt.toISOString()} />
-				</div>
-			) : null}
+			<div className="mt-4 max-w-md">
+				<Countdown startsAt={service.startsAt.toISOString()} />
+			</div>
 			<div className="mt-5 flex flex-wrap gap-2.5">
 				<a
 					href={YOUTUBE.liveUrl}

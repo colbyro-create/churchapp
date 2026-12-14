@@ -1,19 +1,22 @@
 // Join panel for the church-wide prayer group (docs/07 § 49–50, § 84),
 // used on its group page and its chat. Adults with a church record join with
-// one tap; accounts with no record yet type their name first.
+// one tap; accounts with no record yet join as the name on their account
+// (changeable).
 
 import { joinChurchChatFormAction } from "@/modules/groups/chat-actions";
-
-const INPUT =
-	"h-12 w-full rounded-xl border border-border bg-background px-3.5 text-base outline-none focus:ring-2 focus:ring-ring";
+import { MyNameFields } from "@/modules/people/components/my-name-fields";
 
 export function ChurchJoinPanel({
 	groupId,
 	needsRecord,
+	firstName,
+	lastName,
 	msg,
 }: {
 	groupId: string;
 	needsRecord: boolean;
+	firstName: string;
+	lastName: string;
 	msg: string | null;
 }) {
 	return (
@@ -33,41 +36,7 @@ export function ChurchJoinPanel({
 			<form action={joinChurchChatFormAction} className="flex flex-col gap-3">
 				<input type="hidden" name="groupId" value={groupId} />
 				{needsRecord ? (
-					<>
-						<p className="text-sm">
-							We don&rsquo;t have you in our church records yet — tell us your
-							name so people know who&rsquo;s posting.
-						</p>
-						<div className="grid gap-3 sm:grid-cols-2">
-							<label className="flex flex-col gap-1 font-semibold text-sm">
-								First name
-								<input
-									name="firstName"
-									required
-									autoComplete="given-name"
-									className={INPUT}
-								/>
-							</label>
-							<label className="flex flex-col gap-1 font-semibold text-sm">
-								Last name
-								<input
-									name="lastName"
-									required
-									autoComplete="family-name"
-									className={INPUT}
-								/>
-							</label>
-						</div>
-						<label className="flex flex-col gap-1 font-semibold text-sm">
-							Phone (optional)
-							<input
-								name="phone"
-								type="tel"
-								autoComplete="tel"
-								className={INPUT}
-							/>
-						</label>
-					</>
+					<MyNameFields firstName={firstName} lastName={lastName} />
 				) : null}
 				<button
 					type="submit"

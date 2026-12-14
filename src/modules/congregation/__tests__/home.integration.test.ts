@@ -149,13 +149,18 @@ describe("next service + your week", () => {
 			where: { id: "seed-event-sunday" },
 		});
 		const now = new Date(ev.startsAt.getTime() - 24 * 3600 * 1000);
-		const next = await getNextService(now);
+		const next = await getNextService(now, "America/Chicago");
 		expect(next?.startsAt.getTime()).toBe(ev.startsAt.getTime());
 
 		// Still shown during the service, gone well after.
 		expect(
-			await getNextService(new Date(ev.startsAt.getTime() + 30 * 60000)),
-		).not.toBeNull();
+			(
+				await getNextService(
+					new Date(ev.startsAt.getTime() + 30 * 60000),
+					"America/Chicago",
+				)
+			).startsAt.getTime(),
+		).toBe(ev.startsAt.getTime());
 
 		const signup = {
 			id: "r1",
@@ -185,5 +190,38 @@ describe("next service + your week", () => {
 		});
 		const after = await getMyWeek(member, [], "America/Chicago", now);
 		expect(after.some((i) => i.kind === "serving")).toBe(false);
+	});
+
+	it("with no plan: next Sunday, and the current series carries on", async () => {
+		const ev = await db.event.findUniqueOrThrow({
+			where: { id: "seed-event-sunday" },
+		});
+		// No series yet: date + countdown, no series.
+		const after = new Date(ev.startsAt.getTime() + 3 * 3600 * 1000);
+		const none = await getNextService(after, "America/Chicago");
+		const gap = none.startsAt.getTime() - ev.startsAt.getTime();
+		expect(Math.abs(gap - 7 * 86400000)).toBeLessThan(3 * 3600 * 1000);
+		expect(
+			none.startsAt.toLocaleDateString("en-US", {
+				weekday: "long",
+				timeZone: "America/Chicago",
+			}),
+		).toBe("Sunday");
+		expect(none.seriesTitle).toBeNull();
+
+		// A series only in the library: its name, no week number.
+		const s = await db.sermonSeries.create({ data: { title: "Rooted" } });
+		const lib = await getNextService(after, "America/Chicago");
+		expect(lib.seriesTitle).toBe("Rooted");
+		expect(lib.seriesWeek).toBeNull();
+
+		// Last week's plan was in the series: this week is Week 2.
+		await db.servicePlan.update({
+			where: { id: "seed-plan-sunday" },
+			data: { seriesId: s.id, seriesTitle: "Rooted" },
+		});
+		const carried = await getNextService(after, "America/Chicago");
+		expect(carried.seriesTitle).toBe("Rooted");
+		expect(carried.seriesWeek).toBe(2);
 	});
 });

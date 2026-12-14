@@ -17,6 +17,7 @@ import { toActionError } from "@/lib/actions/result";
 import { audit } from "@/lib/audit/log";
 import {
 	ConflictError,
+	ForbiddenError,
 	NotFoundError,
 	ValidationError,
 } from "@/lib/auth/errors";
@@ -26,6 +27,8 @@ import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { isAdultWithRecord } from "@/modules/groups/chat-access";
+import { _createMyRecord } from "@/modules/people/self-record";
+import { familyFor } from "@/modules/registrations/family";
 import { _respondToAssignment } from "@/modules/service-planning/assignments/actions";
 import { serveDecisionLater, serveRequestLater } from "./notify";
 import { MAX_PENDING, NOTE_MAX } from "./request-rules";
@@ -33,6 +36,8 @@ import { MAX_PENDING, NOTE_MAX } from "./request-rules";
 const id = z.string().min(1);
 const askSchema = z.object({
 	positionId: id,
+	/** Someone else in your household (grown-ups only); defaults to you. */
+	personId: id.optional(),
 	note: z
 		.string()
 		.trim()
@@ -52,11 +57,21 @@ function myPerson(user: AppUser): string {
 }
 
 export async function _requestToServe(user: AppUser, input: unknown) {
-	const personId = myPerson(user);
+	const self = myPerson(user);
 	const v = askSchema.parse(input);
+	const personId = v.personId ?? self;
+	if (personId !== self) {
+		// Only someone in a household where you're a grown-up (docs/07 § 92).
+		const family = await familyFor(self);
+		if (!family.some((f) => f.id === personId && !f.isSelf)) {
+			throw new ForbiddenError("You can only ask for people in your family.");
+		}
+	}
 	if (!(await isAdultWithRecord(personId))) {
 		throw new ValidationError(
-			"Signing up to serve in the app is for adults. Ask a team leader to add you.",
+			personId === self
+				? "Signing up to serve in the app is for adults. Ask a team leader to add you."
+				: "Only adults can be signed up to serve in the app. A team leader adds volunteers under 18.",
 		);
 	}
 	const position = await db.teamPosition.findFirst({
@@ -103,7 +118,10 @@ export async function _requestToServe(user: AppUser, input: unknown) {
 		action: "serve.requested",
 		entityType: "ServeRequest",
 		entityId: row.id,
-		metadata: { teamPositionId: position.id },
+		metadata: {
+			teamPositionId: position.id,
+			...(personId !== self ? { forPersonId: personId } : {}),
+		},
 	});
 	serveRequestLater(row.id);
 	return { id: row.id, created: true };
@@ -278,13 +296,68 @@ async function run(
 
 export async function requestToServeFormAction(formData: FormData) {
 	return run(formData, "/my/serving/join", async (u) => {
-		const r = await _requestToServe(u, {
-			positionId: str(formData, "positionId"),
-			note: str(formData, "note") || undefined,
-		});
-		return r.created
+		// One request per ticked family member (you by default).
+		const people = formData
+			.getAll("personId")
+			.filter((x): x is string => typeof x === "string" && x !== "");
+		if (formData.has("pickedFamily") && !people.length) {
+			throw new ValidationError("Choose who's asking to serve.");
+		}
+		let made = 0;
+		for (const personId of people.length ? people : [undefined]) {
+			const r = await _requestToServe(u, {
+				positionId: str(formData, "positionId"),
+				note: str(formData, "note") || undefined,
+				...(personId && personId !== u.personId ? { personId } : {}),
+			});
+			if (r.created) made++;
+		}
+		return made
 			? "Thanks! A team leader will look at your request soon."
 			: "You already asked. A team leader will be in touch.";
+	});
+}
+
+/**
+ * Ask to join for someone signed in with no church record yet: their
+ * Visitor record is made from the name on their account (they can change
+ * it), then the request goes in. docs/07 § 91.
+ */
+export async function _requestToServeAsNewPerson(
+	user: AppUser,
+	input: {
+		positionId: string;
+		note?: string;
+		firstName: string;
+		lastName: string;
+		phone?: string;
+	},
+) {
+	const personId = await _createMyRecord(
+		user,
+		{
+			firstName: input.firstName,
+			lastName: input.lastName,
+			phone: input.phone,
+		},
+		"serve_request",
+	);
+	return _requestToServe(
+		{ ...user, personId },
+		{ positionId: input.positionId, note: input.note },
+	);
+}
+
+export async function requestToServeAsNewPersonFormAction(formData: FormData) {
+	return run(formData, "/my/serving/join", async (u) => {
+		await _requestToServeAsNewPerson(u, {
+			positionId: str(formData, "positionId"),
+			note: str(formData, "note") || undefined,
+			firstName: str(formData, "firstName"),
+			lastName: str(formData, "lastName"),
+			phone: str(formData, "phone") || undefined,
+		});
+		return "Thanks! A team leader will look at your request soon.";
 	});
 }
 

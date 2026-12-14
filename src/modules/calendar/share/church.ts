@@ -6,6 +6,10 @@ export const CHURCH_INFO = {
 	serviceTimes: "Sundays at 10 AM",
 };
 
+/** The regular Sunday service time (church time zone), used for the
+ *  members Home countdown when no service plan is made yet. */
+export const SUNDAY_SERVICE = { hour: 10, minute: 0 };
+
 export const SHARE_FORMATS = {
 	post: {
 		width: 1080,

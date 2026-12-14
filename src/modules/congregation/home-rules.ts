@@ -75,6 +75,33 @@ export function countdownParts(
 /** Service still counts as "on now" for this long after it starts. */
 export const LIVE_WINDOW_MS = 90 * 60 * 1000;
 
+/**
+ * The next regular Sunday service (or today's, while it's on), for when no
+ * service plan has been made yet. `toUtc` turns "YYYY-MM-DDTHH:mm" church
+ * time into a Date (fromCampusLocal).
+ */
+export function nextSundayService(
+	now: Date,
+	timezone: string,
+	at: { hour: number; minute: number },
+	toUtc: (local: string, timezone: string) => Date,
+): Date {
+	const pad = (n: number) => String(n).padStart(2, "0");
+	const today = dayKey(now, timezone);
+	const base = new Date(`${today}T12:00:00Z`);
+	const weekday = base.getUTCDay();
+	for (const extra of [0, 7]) {
+		const d = new Date(base);
+		d.setUTCDate(d.getUTCDate() + ((7 - weekday) % 7) + extra);
+		const start = toUtc(
+			`${d.toISOString().slice(0, 10)}T${pad(at.hour)}:${pad(at.minute)}`,
+			timezone,
+		);
+		if (start.getTime() + LIVE_WINDOW_MS > now.getTime()) return start;
+	}
+	throw new Error("unreachable");
+}
+
 function dayKey(d: Date, timezone: string): string {
 	return d.toLocaleDateString("en-CA", { timeZone: timezone });
 }
@@ -104,7 +131,7 @@ export function dayShort(d: Date, now: Date, timezone: string): string {
 	});
 }
 
-/** The Sunday card's top line: "Today", "This Sunday · Dec 21", "Sunday · Dec 28". */
+/** The Sunday card's top line: "Today", "This Sunday · Dec 21", "Next Sunday · Dec 28". */
 export function serviceDayLabel(
 	startsAt: Date,
 	now: Date,
@@ -122,7 +149,9 @@ export function serviceDayLabel(
 		day: "numeric",
 		timeZone: timezone,
 	});
-	return `${gap < 7 ? `This ${weekday}` : weekday} · ${date}`;
+	const lead =
+		gap < 7 ? `This ${weekday}` : gap < 14 ? `Next ${weekday}` : weekday;
+	return `${lead} · ${date}`;
 }
 
 export function serviceTime(startsAt: Date, timezone: string): string {

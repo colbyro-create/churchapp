@@ -53,6 +53,8 @@ export default async function MyGroupChatPage({
 				<ChurchJoinPanel
 					groupId={id}
 					needsRecord={!user.personId}
+					firstName={user.firstName}
+					lastName={user.lastName}
 					msg={msg ?? null}
 				/>
 			) : null}

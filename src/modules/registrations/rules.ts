@@ -13,13 +13,19 @@ export type SignupWindow = {
 	eventStartsAt: Date | null;
 	/** Only approved, live events take sign-ups. */
 	eventApproved: boolean;
+	/** A draft (docs/07 § 97) takes no sign-ups until it's published. */
+	draft?: boolean;
 };
 
 export type WindowState =
 	| { open: true }
-	| { open: false; reason: "closed" | "not_yet" | "ended" | "pending" };
+	| {
+			open: false;
+			reason: "draft" | "closed" | "not_yet" | "ended" | "pending";
+	  };
 
 export function signupWindow(w: SignupWindow, now: Date): WindowState {
+	if (w.draft) return { open: false, reason: "draft" };
 	if (!w.eventApproved) return { open: false, reason: "pending" };
 	if (w.isClosed) return { open: false, reason: "closed" };
 	if (w.opensAt && now < w.opensAt) return { open: false, reason: "not_yet" };
@@ -32,6 +38,7 @@ export const WINDOW_MESSAGES: Record<
 	Exclude<WindowState, { open: true }>["reason"],
 	string
 > = {
+	draft: "Sign-ups haven't opened yet.",
 	pending: "Sign-ups open once this event is approved.",
 	closed: "Sign-ups are closed.",
 	not_yet: "Sign-ups haven't opened yet.",

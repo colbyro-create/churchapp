@@ -20,6 +20,7 @@ export const ownSelect = {
 	endsAt: true,
 	allDay: true,
 	location: true,
+	publishedAt: true,
 } as const;
 
 /** The event fields that `regInfo` reads. */
@@ -43,6 +44,8 @@ export type RegOwn = {
 	endsAt?: Date | null;
 	allDay: boolean;
 	location?: string | null;
+	/** Null = a draft (docs/07 § 97). Left out = treated as published. */
+	publishedAt?: Date | null;
 };
 
 export type RegEvent = {
@@ -69,6 +72,8 @@ export type RegInfo = {
 	imageKey: string | null;
 	/** Event approved (always true without an event). */
 	approved: boolean;
+	/** Not published yet: leaders only, no sign-ups (docs/07 § 97). */
+	draft: boolean;
 	eventId: string | null;
 	calendarName: string | null;
 	color: string | null;
@@ -88,6 +93,7 @@ export function regInfo(r: RegOwn & { event: RegEvent | null }): RegInfo {
 			location: r.location ?? null,
 			imageKey: null,
 			approved: true,
+			draft: r.publishedAt === null,
 			eventId: null,
 			calendarName: null,
 			color: null,
@@ -104,6 +110,7 @@ export function regInfo(r: RegOwn & { event: RegEvent | null }): RegInfo {
 		location: r.location?.trim() ? r.location : (e.location ?? null),
 		imageKey: e.imageKey ?? null,
 		approved: (e.approvalStatus ?? "approved") === "approved",
+		draft: r.publishedAt === null,
 		eventId: e.id,
 		calendarName: e.calendar?.name ?? null,
 		color: e.calendar?.color ?? null,

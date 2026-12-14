@@ -46,7 +46,12 @@ async function regOn(calendarId: string, name = "Picnic") {
 		startTime: "11:00",
 		endTime: "14:00",
 	});
-	return (await _createRegistration(admin, { eventId: e.id })).id;
+	const { id } = await _createRegistration(admin, { eventId: e.id });
+	await db.registration.update({
+		where: { id },
+		data: { publishedAt: new Date() },
+	});
+	return id;
 }
 
 const now = new Date("2026-12-11T15:00:00Z");

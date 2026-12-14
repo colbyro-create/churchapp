@@ -1,7 +1,7 @@
-// Configuration → About (docs/07 §§ 56, 79): the registration's own name,
-// description and place. On its own: its dates and who can see it too.
-// Connected to a calendar event: the event's picture and dates are shown
-// (changed on the event).
+// Set up → Basics (docs/07 §§ 56, 79, 97): the registration's name,
+// description and place. Connected to a calendar event, the event's
+// picture and dates are shown beside it (changed on the event). Dates are
+// the next step; who can see it is on Publish.
 
 import { CalendarDays, CheckCircle2, ImageIcon } from "lucide-react";
 import type { Metadata } from "next";
@@ -25,11 +25,11 @@ export default async function AboutPage({
 	searchParams,
 }: {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ saved?: string }>;
+	searchParams: Promise<{ saved?: string; new?: string }>;
 }) {
 	const user = await getCurrentUser();
 	const { id } = await params;
-	const { saved } = await searchParams;
+	const { saved, new: isNew } = await searchParams;
 	const r = await getRegistrationConfig(user, id);
 	if (!r) notFound();
 	const { info } = r;
@@ -44,7 +44,13 @@ export default async function AboutPage({
 
 	return (
 		<>
-			<h2 className="font-bold font-heading text-xl">About</h2>
+			{isNew ? (
+				<p className="rounded-2xl bg-hc-teal/15 p-3 text-sm">
+					It's saved as a <strong>draft</strong> — only leaders can see it. Work
+					through the steps, then publish it to the members app on the last
+					step.
+				</p>
+			) : null}
 			{saved ? (
 				<p
 					role="status"
@@ -53,9 +59,11 @@ export default async function AboutPage({
 					<CheckCircle2 className="size-4" aria-hidden /> Saved.
 				</p>
 			) : null}
-			<div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-				<section className="rounded-3xl border border-border bg-card p-4 sm:p-5">
+			<div className="grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+				<section className="min-w-0">
 					<AboutForm
+						parts={["basics"]}
+						back={`/registrations/${r.id}/configuration`}
 						connectedEvent={r.event ? r.event.name : null}
 						initial={{
 							id: r.id,
@@ -71,7 +79,7 @@ export default async function AboutPage({
 				</section>
 				{r.event ? (
 					<div className="flex flex-col gap-4">
-						<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
+						<section className="flex flex-col gap-3 rounded-3xl bg-muted/50 p-4">
 							<h3 className="font-bold font-heading">
 								From the calendar event
 							</h3>

@@ -229,14 +229,16 @@ export async function EventConnections({
 export async function RegistrationConnections({
 	user,
 	registrationId,
+	back = `/registrations/${registrationId}/connections`,
 }: {
 	user: AppUser;
 	registrationId: string;
+	/** Where the forms come back to (Set up → Date & calendar, § 97). */
+	back?: string;
 }) {
 	const c = await connectionsForRegistration(user, registrationId);
 	if (!c) return null;
 	const manage = can(user, "registration.manage");
-	const back = `/registrations/${registrationId}/connections`;
 	const [events, checkins] = await Promise.all([
 		manage && !c.event ? eventsWithoutRegistration(user) : [],
 		manage ? checkinChoices(user) : [],
@@ -261,7 +263,7 @@ export async function RegistrationConnections({
 					</>
 				) : (
 					<>
-						<Nothing text="Not on the calendar. It keeps its own dates (About)." />
+						<Nothing text="Not on the calendar. It keeps its own dates (below)." />
 						{manage && can(user, "event.create") ? (
 							<Link
 								href={`/calendar/new?registration=${registrationId}`}

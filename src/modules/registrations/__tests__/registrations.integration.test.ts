@@ -19,6 +19,7 @@ import {
 	_confirmRegistrant,
 	_createRegistration,
 	_deleteRegistration,
+	_publishRegistration,
 	_setRegistrationClosed,
 	_signUp,
 	_updateRegistration,
@@ -115,6 +116,7 @@ beforeEach(async () => {
 	});
 	eventId = await newEvent();
 	regId = (await _createRegistration(admin, { eventId })).id;
+	await _publishRegistration(admin, { id: regId, published: true });
 });
 
 afterAll(async () => {
@@ -186,6 +188,7 @@ describe("connected to the calendar", () => {
 			},
 		);
 		const r = await _createRegistration(admin, { eventId: pending.id });
+		await _publishRegistration(admin, { id: r.id, published: true });
 		await expect(
 			_signUp(mike, {
 				registrationId: r.id,
@@ -206,6 +209,73 @@ describe("connected to the calendar", () => {
 			answers: {},
 		});
 		expect(res.confirmed).toEqual(["Mike Thompson"]);
+	});
+});
+
+describe("drafts and publishing (docs/07 § 97)", () => {
+	it("new registrations start as drafts; nobody can sign up or see them", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const draftId = (await _createRegistration(admin, { eventId: other })).id;
+		const row = await db.registration.findUnique({
+			where: { id: draftId },
+			select: { publishedAt: true },
+		});
+		expect(row?.publishedAt).toBeNull();
+		await expect(
+			_signUp(mike, {
+				registrationId: draftId,
+				personIds: ["seed-person-mike"],
+				answers: {},
+			}),
+		).rejects.toThrow();
+		expect(await getEventSignups(other)).toBeNull();
+		expect(
+			await getEventSignups(other, new Date(), { includeDrafts: true }),
+		).toMatchObject({ id: draftId });
+		const forMember = await listRegistrations(mike, new Date());
+		expect(forMember.some((r) => r.id === draftId)).toBe(false);
+		const forAdmin = await listRegistrations(admin, new Date());
+		expect(forAdmin.find((r) => r.id === draftId)?.draft).toBe(true);
+	});
+
+	it("publishing needs registration.manage and is audited", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const draftId = (await _createRegistration(admin, { eventId: other })).id;
+		await expect(
+			_publishRegistration(leaderEdit, { id: draftId, published: true }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_publishRegistration(mike, { id: draftId, published: true }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _publishRegistration(leaderManage, { id: draftId, published: true });
+		await _signUp(mike, {
+			registrationId: draftId,
+			personIds: ["seed-person-mike"],
+			answers: {},
+		});
+		const log = await db.auditLog.findMany({
+			where: { entityId: draftId, action: "registration.published" },
+		});
+		expect(log).toHaveLength(1);
+	});
+
+	it("back to a draft only while nobody has signed up", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const id = (await _createRegistration(admin, { eventId: other })).id;
+		await _publishRegistration(admin, { id, published: true });
+		await _publishRegistration(admin, { id, published: false });
+		expect(
+			(await db.registration.findUnique({ where: { id } }))?.publishedAt,
+		).toBeNull();
+		await _publishRegistration(admin, { id, published: true });
+		await _signUp(mike, {
+			registrationId: id,
+			personIds: ["seed-person-mike"],
+			answers: {},
+		});
+		await expect(
+			_publishRegistration(admin, { id, published: false }),
+		).rejects.toBeInstanceOf(ConflictError);
 	});
 });
 

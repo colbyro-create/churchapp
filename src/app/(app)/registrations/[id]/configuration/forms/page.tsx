@@ -23,7 +23,7 @@ export default async function FormsConfigPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Forms</h2>
+				<h3 className="font-bold font-heading text-lg">Forms</h3>
 				<p className="text-muted-foreground text-sm">
 					Waivers and releases — a medical release, a photo release, a code of
 					conduct. People tick each one and type their name to sign before they

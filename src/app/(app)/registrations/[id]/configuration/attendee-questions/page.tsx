@@ -23,7 +23,7 @@ export default async function QuestionsPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Attendee questions</h2>
+				<h3 className="font-bold font-heading text-lg">Attendee questions</h3>
 				<p className="text-muted-foreground text-sm">
 					Asked for each person who registers — like T-shirt size or grade.
 					Please don't ask for medical details here.

@@ -55,7 +55,9 @@ export default async function EventPage({
 	const { timezone } = await getChurchPlace();
 	const month = dayOf(e.startsAt, timezone).slice(0, 7);
 	const rule = e.seriesId && e.seriesRule ? parseRule(e.seriesRule) : null;
-	const signups = await getEventSignups(e.id);
+	const signups = await getEventSignups(e.id, new Date(), {
+		includeDrafts: true,
+	});
 	const canManageSignups = can(user, "registration.manage");
 	const imageUrl = await signedImageUrl(e.imageKey);
 	const canPicture = can(user, "event.update");

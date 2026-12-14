@@ -69,6 +69,7 @@ import {
 	guestSignUpSchema,
 	moveQuestionSchema,
 	moveSelectionTypeSchema,
+	publishRegistrationSchema,
 	questionIdSchema,
 	questionSchema,
 	registrantIdSchema,
@@ -216,6 +217,47 @@ export async function _setRegistrationClosed(
 				action: isClosed ? "registration.closed" : "registration.reopened",
 				entityType: "Registration",
 				entityId: id,
+			},
+			tx,
+		);
+	});
+}
+
+/**
+ * Publish a draft to the members app, or take it back to a draft
+ * (docs/07 § 97). Back to a draft only while nobody has signed up —
+ * after that, close it instead.
+ */
+export async function _publishRegistration(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, published } = publishRegistrationSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const r = await loadRegistration(id);
+	if (published === !r.info.draft) return;
+	if (!published) {
+		const taken = await db.registrant.count({ where: { registrationId: id } });
+		if (taken > 0) {
+			throw new ConflictError(
+				"People have already signed up. Close sign-ups instead.",
+			);
+		}
+	}
+	await db.$transaction(async (tx) => {
+		await tx.registration.update({
+			where: { id },
+			data: { publishedAt: published ? new Date() : null },
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: published
+					? "registration.published"
+					: "registration.unpublished",
+				entityType: "Registration",
+				entityId: id,
+				metadata: { name: r.info.name },
 			},
 			tx,
 		);
@@ -1194,6 +1236,7 @@ export async function _signUp(
 			closesAt: r.closesAt,
 			eventStartsAt: r.info.startsAt,
 			eventApproved: r.info.approved,
+			draft: r.info.draft,
 		},
 		new Date(),
 	);
@@ -1282,7 +1325,11 @@ export async function _guestSignUp(
 	const guest = parseGuest(f.guest);
 	const r = await loadRegistration(f.registrationId);
 	// Guests: public events, or a registration on its own that lets them in.
-	if (r.eventId ? !(await getPublicEvent(r.eventId)) : !r.guestsAllowed) {
+	// Never a draft (docs/07 § 97).
+	if (
+		r.info.draft ||
+		(r.eventId ? !(await getPublicEvent(r.eventId)) : !r.guestsAllowed)
+	) {
 		throw new NotFoundError("Registration", f.registrationId);
 	}
 	const w = signupWindow(
@@ -1292,6 +1339,7 @@ export async function _guestSignUp(
 			closesAt: r.closesAt,
 			eventStartsAt: r.info.startsAt,
 			eventApproved: r.info.approved,
+			draft: r.info.draft,
 		},
 		now,
 	);
@@ -1613,7 +1661,7 @@ export async function createRegistrationFormAction(
 		eventId: str(formData, "eventId"),
 	});
 	revalidatePath("/calendar");
-	redirect(`/registrations/${id}/configuration/settings?new=1`);
+	redirect(`/registrations/${id}/configuration?new=1`);
 }
 
 export async function saveRegistrationSettingsFormAction(
@@ -1654,6 +1702,30 @@ export async function setRegistrationClosedFormAction(
 	const back = str(formData, "back");
 	redirect(
 		back.startsWith(`/registrations/${id}`) ? back : `/registrations/${id}`,
+	);
+}
+
+export async function publishRegistrationFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	const published = str(formData, "published") === "true";
+	let msg = "";
+	try {
+		await _publishRegistration(user, { id, published });
+	} catch (err) {
+		if (!(err instanceof ConflictError)) throw err;
+		msg = err.message;
+	}
+	revalidatePath("/registrations");
+	revalidatePath("/calendar");
+	revalidatePath("/my");
+	const base = `/registrations/${id}/configuration/publish`;
+	redirect(
+		msg
+			? `${base}?msg=${encodeURIComponent(msg)}`
+			: `${base}?done=${published ? "published" : "draft"}`,
 	);
 }
 

@@ -77,7 +77,7 @@ function windowOf(
 		opensAt: Date | null;
 		closesAt: Date | null;
 	},
-	i: Pick<RegInfo, "startsAt" | "approved">,
+	i: Pick<RegInfo, "startsAt" | "approved" | "draft">,
 	now: Date,
 ): WindowState {
 	return signupWindow(
@@ -87,6 +87,7 @@ function windowOf(
 			closesAt: r.closesAt,
 			eventStartsAt: i.startsAt,
 			eventApproved: i.approved,
+			draft: i.draft,
 		},
 		now,
 	);
@@ -285,8 +286,8 @@ export async function getSignupPage(
 	});
 	if (!r) return null;
 	const info = regInfo(r);
-	// Not-yet-approved / turned-down events stay with leaders.
-	if (!leader && !info.approved) return null;
+	// Not-yet-approved / turned-down events and drafts stay with leaders.
+	if (!leader && (!info.approved || info.draft)) return null;
 	const c = (await countsFor([r.id])).get(r.id) ?? {
 		confirmed: 0,
 		waitlisted: 0,
@@ -398,6 +399,7 @@ export type EventSignups = {
 export async function getEventSignups(
 	eventId: string,
 	now = new Date(),
+	opts: { includeDrafts?: boolean } = {},
 ): Promise<EventSignups | null> {
 	const r = await db.registration.findFirst({
 		where: { eventId, deletedAt: null },
@@ -417,6 +419,8 @@ export async function getEventSignups(
 		waitlisted: 0,
 	};
 	const info = regInfo(r);
+	// Drafts (docs/07 § 97) only show on the leaders' event page.
+	if (info.draft && !opts.includeDrafts) return null;
 	return {
 		id: r.id,
 		name: info.name,
@@ -470,6 +474,7 @@ export async function getGuestSignupPage(
 	});
 	if (!r) return null;
 	const info = regInfo(r);
+	if (info.draft) return null;
 	let event: GuestEvent;
 	if (r.eventId) {
 		const pub = await getPublicEvent(r.eventId);
@@ -545,6 +550,10 @@ export type RegistrationRow = {
 	archivedAt: Date | null;
 	/** Ticked "Featured" here or on its event — members Home (docs/07 § 85). */
 	featured: boolean;
+	/** Not published yet (docs/07 § 97). */
+	draft: boolean;
+	/** Lowest and highest price (ticket types, else the one cost); null = free. */
+	price: { min: number; max: number } | null;
 };
 
 /**
@@ -570,6 +579,8 @@ export async function listRegistrations(
 			: {
 					deletedAt: null,
 					archivedAt: null,
+					// Drafts (docs/07 § 97): leaders only.
+					...(leader ? {} : { publishedAt: { not: null } }),
 					OR: [
 						{
 							event: {
@@ -602,6 +613,11 @@ export async function listRegistrations(
 			guestsAllowed: true,
 			archivedAt: true,
 			featured: true,
+			costCents: true,
+			selectionTypes: {
+				where: { isActive: true },
+				select: { priceCents: true },
+			},
 			...ownSelect,
 			event: { select: { ...eventPick, featured: true } },
 		},
@@ -669,6 +685,12 @@ export async function listRegistrations(
 				lastSignupAt: latestBy.get(r.id) ?? null,
 				archivedAt: r.archivedAt,
 				featured: r.featured || (r.event?.featured ?? false),
+				draft: info.draft,
+				price: priceRange(
+					r.selectionTypes.length
+						? r.selectionTypes.map((t) => t.priceCents ?? 0)
+						: [r.costCents ?? 0],
+				),
 			};
 		})
 		.filter((r) => leader || r.window.open || r.mineCount > 0)
@@ -677,6 +699,12 @@ export async function listRegistrations(
 				? (b.archivedAt?.getTime() ?? 0) - (a.archivedAt?.getTime() ?? 0)
 				: sortKey(a) - sortKey(b),
 		);
+}
+
+function priceRange(cents: number[]): { min: number; max: number } | null {
+	const paid = cents.filter((c) => c > 0);
+	if (!paid.length) return null;
+	return { min: Math.min(...cents), max: Math.max(...paid) };
 }
 
 // ─── Roster ────────────────────────────────────────────────────────────────
@@ -866,6 +894,8 @@ export type RegistrationHeader = {
 	imageKey: string | null;
 	/** Archived (docs/07 § 80). */
 	archivedAt: Date | null;
+	/** Not published yet (docs/07 § 97). */
+	draft: boolean;
 };
 
 /** Title bar on every leader registration page. */
@@ -910,6 +940,7 @@ export async function getRegistrationHeader(
 		window: windowOf(r, info, now),
 		imageKey: info.imageKey,
 		archivedAt: r.archivedAt,
+		draft: info.draft,
 	};
 }
 

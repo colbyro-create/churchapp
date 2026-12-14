@@ -23,9 +23,9 @@ export default async function QuestionsPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">
+				<h3 className="font-bold font-heading text-lg">
 					Registration questions
-				</h2>
+				</h3>
 				<p className="text-muted-foreground text-sm">
 					Asked once per registration, of the person filling it in — like an
 					emergency contact or how they heard about it.

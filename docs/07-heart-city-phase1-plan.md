@@ -1771,3 +1771,27 @@ The pastor set four levels for Services:
   - Applied centrally in `can()` (`SERVICES_PERMISSIONS`; `full` → staff rules, `member` → member rules without leadership, `none` → only `serve.self`). Admins are never limited. Other areas (People, Calendar…) unchanged.
 - *Team leader of* / *Serves on* — add or remove them as a team leader or on positions right there (reuses `_addTeamLeader` / `_removeTeamLeader` / `_addVolunteer` / `_removeVolunteer`).
 - `_setServicesAccess` (`identity/services-access-actions.ts`) — perm `user.role_change` (admin only); audited `user.services_access_changed`. `appUserById` loads an account the way sign-in does (tests).
+
+## 97. Registrations — "Set up" steps, drafts and Publish (leader app, Option A)
+
+The pastor picked Option A of three looks. Leader app only; the members app is unchanged.
+
+**List (`/registrations`):** one clean row per registration: picture, name, "date · price" (Free / $85 / $25 – $40 from the ticket types, else the one cost), a "12 of 40 signed up" bar (coral when full, "+N waiting"), and a status pill: **Draft** (sun), **Open** (teal), **Full** (coral), or the closed reason (grey). Drafts show **Setup N of 7** and open straight into Set up. Show → **Drafts** filter (managers).
+
+**Drafts:** `registrations.published_at` (migration `20270224000000_registration_published_at`, additive; existing rows backfilled to `created_at`). Null = draft. Every new registration (New registration, an event's "Take sign-ups", Connections "Make a new registration") starts as a draft.
+- `regInfo().draft`; `signupWindow` returns reason `draft` first ("Sign-ups haven't opened yet.") so nobody can sign up, guests included.
+- Hidden from members, guests and the public: `getSignupPage` (non-leaders), `getGuestSignupPage`, `getEventSignups` (leader event page passes `includeDrafts`), `listRegistrations` for non-leaders, public event pages (`sharing/public.ts`).
+- Leaders see a sun **Draft** banner with **Go to Publish** on every tab.
+
+**Set up tab** (`/registrations/[id]/configuration`, first tab for `registration.manage`): seven steps on the left (swipe row on a phone), each with a tick and a one-line summary (pure `setup-rules.ts`: `setupSteps`, `stepForPath`, `STEP_PAGES`, `price`; data from `setup-queries.ts` `getSetupOverview`, cached per request). A members-app phone preview sits under the steps (iPad and up) with **Open the real page**. Each step has "Step N of 7", small pills for its pages, and **Next: …** at the bottom.
+1. **Basics** — name, description, location (`AboutForm parts=["basics"]`).
+2. **Date & calendar** — connect an event, make one, or stay off the calendar with its own dates; check-in / service plan connections (`RegistrationConnections back=…`).
+3. **Tickets & prices** — Spots & dates, Ticket types, Add-ons, Discounts, Scholarships, Rooms & groups.
+4. **Questions** — About each person, Once per sign-up.
+5. **Forms & waivers.**
+6. **Messages** — Confirmation, Reminders, Automations (moved under Set up; the old Automations tab redirects).
+7. **Publish** — what's not finished yet (you can still publish), coral **Publish to the members app**; once live: Close / Reopen sign-ups and **Back to a draft** (only while nobody has signed up); Who can see it (show in app, guests, featured); Delete at the bottom.
+
+`_publishRegistration` (`registration.manage`): sets/clears `published_at`; unpublishing with people signed up → Conflict ("Close sign-ups instead"); audited `registration.published` / `registration.unpublished`. `_updateRegistrationAbout` takes `parts` so each step saves only its own fields. No new permissions.
+
+Tests: `setup-rules.test.ts`, `rules.test.ts` (draft window), `registrations.integration.test.ts` ("drafts and publishing").

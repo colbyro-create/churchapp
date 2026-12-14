@@ -24,9 +24,9 @@ export default async function ScholarshipsPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">
+				<h3 className="font-bold font-heading text-lg">
 					Payments & scholarships
-				</h2>
+				</h3>
 				<p className="text-muted-foreground text-sm">
 					Payments are recorded by hand on the Payments tab — nothing is charged
 					online.

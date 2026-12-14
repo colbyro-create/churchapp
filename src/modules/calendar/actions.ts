@@ -803,13 +803,13 @@ export async function saveEventFormAction(
 	if (!id && values.registration && can(user, "registration.manage")) {
 		if (values.registration === "new") {
 			const reg = await _createRegistration(user, { eventId: savedId });
-			redirect(`/registrations/${reg.id}/configuration/settings?new=1`);
+			redirect(`/registrations/${reg.id}/configuration?new=1`);
 		}
 		await _connectEventRegistration(user, {
 			eventId: savedId,
 			registrationId: values.registration,
 		});
-		redirect(`/registrations/${values.registration}/connections`);
+		redirect(`/registrations/${values.registration}/configuration/calendar`);
 	}
 	redirect(`/calendar/events/${savedId}`);
 }

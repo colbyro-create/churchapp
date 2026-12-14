@@ -251,7 +251,12 @@ async function seedSampleSignups(
 		await db.registration.upsert({
 			where: { id: r.id },
 			update: {},
-			create: { ...data, createdByUserId: adminId },
+			// Seeded sign-ups are live (docs/07 § 97: new ones start as drafts).
+			create: {
+				...data,
+				publishedAt: new Date("2026-12-01T12:00:00Z"),
+				createdByUserId: adminId,
+			},
 		});
 		for (const [i, q] of questions.entries()) {
 			await db.registrationQuestion.upsert({

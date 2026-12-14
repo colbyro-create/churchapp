@@ -78,6 +78,10 @@ beforeEach(async () => {
 		endTime: "17:00",
 	});
 	regId = (await _createRegistration(admin, { eventId: e.id })).id;
+	await db.registration.update({
+		where: { id: regId },
+		data: { publishedAt: new Date() },
+	});
 	await _updateRegistration(admin, {
 		id: regId,
 		waitlistEnabled: true,

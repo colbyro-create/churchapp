@@ -27,6 +27,18 @@ describe("signupWindow", () => {
 			reason: "ended",
 		});
 	});
+	it("a draft is never open, whatever else is set (docs/07 § 97)", () => {
+		expect(signupWindow({ ...win, draft: true }, d("10T12:00"))).toEqual({
+			open: false,
+			reason: "draft",
+		});
+		expect(
+			signupWindow({ ...win, draft: true, isClosed: true }, d("10T12:00")),
+		).toMatchObject({ reason: "draft" });
+		expect(signupWindow({ ...win, draft: false }, d("10T12:00"))).toEqual({
+			open: true,
+		});
+	});
 	it("respects open/close dates, the manual close and approval", () => {
 		expect(
 			signupWindow({ ...win, opensAt: d("10T12:00") }, d("09T12:00")),

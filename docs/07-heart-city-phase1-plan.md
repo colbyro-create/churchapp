@@ -1642,3 +1642,7 @@ The members app Home no longer lists every upcoming event or "You're serving" (b
 - An event with sign-ups opens its sign-up page; otherwise the event page. Closed, archived and past items drop off. Up to 8, soonest first; the row is hidden when nothing is featured.
 - Pure picker `src/modules/congregation/featured.ts` (`pickFeatured`); `listPublicEvents(..., { featured: true })`; `RegistrationRow.featured`. "Your sign-ups" stays.
 - Migration `20270217000000_featured` (two boolean columns, default false). No new permissions — the boxes sit on forms that already need `event.update` / `registration.manage`.
+
+## 86. Bigger pages on iPad and computer (members app)
+
+Home was laid out big in § 84; the other members pages (Groups, Serving, Events, Media, Prayer, Giving, group pages, sign-ups…) looked small beside it. From 768 px wide every page except Home gets `zoom: 1.15` (1.2 from 1280 px) — `.hc-content > :not(.hc-home)` in `globals.css`; the layout's content wrapper is `.hc-content` and Home's root is `.hc-home`. Text, icons, buttons and spacing all grow together and still fill the width. Phones unchanged. No schema or permission change.

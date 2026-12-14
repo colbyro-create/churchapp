@@ -235,6 +235,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Add many plans (§ 81):** `/services/new` How many (1–52) + How often (1–4 weeks), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
 
+**Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).
+
 **Featured (§ 85):** members Home shows only a "Featured" row (`events.featured` box on the event form, `registrations.featured` on About; pure `congregation/featured.ts`); no "Upcoming events" / "You're serving" on Home; no new perms.
 
 **Wide screens + prayer group page (§ 84):** members app scales up on iPad/computer (`html:has(.hc-warm)` font-size in `globals.css`, `md:max-w-6xl`, swipe rows → grids); Home has no "not linked" note; prayer group = featured `ChurchChatCard` + full `/my/groups/[id]` page with adults-only `ChurchJoinPanel` (`getGroupForMember` lets adults see `everyone` groups, never children). **Tab icons (§ 83):** members bar uses solid icons from `src/components/brand/tab-icons.tsx` (Phosphor fill, MIT): Groups = three people, Serving = handshake, Giving = hand holding a heart; Home = HC mark. **Giving (§ 82):** `/my/giving` = one big Give now button on a lively brand card (Deep Water → Teal, coral/sun glows, HC mark), opening Planning Center Giving in-app via the Church Center modal script; `src/lib/giving.ts` (`churchGivingUrl` defaults to heartcitytx.churchcenter.com/giving); no new perms.

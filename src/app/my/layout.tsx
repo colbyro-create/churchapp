@@ -59,7 +59,7 @@ export default async function CongregationLayout({
 					showTwoStep: isMfaEnforced(),
 				}}
 			/>
-			<div className="mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-32 sm:px-6 md:max-w-6xl md:px-8 md:pb-36">
+			<div className="hc-content mx-auto w-full max-w-3xl flex-1 px-4 pt-5 pb-32 sm:px-6 md:max-w-6xl md:px-8 md:pb-36">
 				{children}
 			</div>
 			<CongregationNav />

@@ -39,14 +39,14 @@ export function Agenda(p: {
 					<li
 						key={d}
 						id={`d-${d}`}
-						className="flex scroll-mt-24 gap-3 rounded-3xl bg-hc-sand p-3 text-hc-deep shadow-sm sm:gap-4 sm:p-4"
+						className="flex scroll-mt-24 gap-3 rounded-3xl border border-border bg-card p-3 text-card-foreground shadow-sm sm:gap-4 sm:p-4"
 					>
 						<div className="flex w-14 shrink-0 flex-col items-center pt-0.5 sm:w-16">
-							<span className="font-bold font-heading text-[11px] text-hc-teal-dark uppercase tracking-widest">
+							<span className="font-bold font-heading text-[11px] text-muted-foreground uppercase tracking-widest">
 								{weekday.slice(0, 3)}
 							</span>
 							<span
-								className={`mt-0.5 flex size-10 items-center justify-center rounded-full font-extrabold font-heading text-xl ${isToday ? "bg-hc-coral" : ""}`}
+								className={`mt-0.5 flex size-10 items-center justify-center rounded-full font-extrabold font-heading text-xl ${isToday ? "bg-hc-coral text-hc-deep" : ""}`}
 							>
 								{Number(d.slice(8))}
 							</span>
@@ -57,7 +57,7 @@ export function Agenda(p: {
 								<li key={e.id}>
 									<Link
 										href={eventHref(e)}
-										className="flex items-stretch overflow-hidden rounded-2xl bg-white/70 transition hover:bg-white"
+										className="flex items-stretch overflow-hidden rounded-2xl bg-muted/60 transition hover:bg-muted"
 									>
 										<span
 											aria-hidden="true"
@@ -73,13 +73,13 @@ export function Agenda(p: {
 											<span className="truncate font-bold font-heading">
 												{e.name}
 											</span>
-											<span className="text-hc-deep/70 text-sm">
+											<span className="text-muted-foreground text-sm">
 												{describeTiming(e, p.tz)}
 												{e.location ? ` · ${e.location}` : ""}
 											</span>
 										</span>
 										{e.signups ? (
-											<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-coral/25 px-2.5 py-0.5 font-semibold text-hc-deep text-xs">
+											<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-coral/25 px-2.5 py-0.5 font-semibold text-foreground text-xs">
 												<Ticket className="size-3.5" aria-hidden="true" />
 												Sign-ups
 											</span>

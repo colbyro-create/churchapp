@@ -1797,3 +1797,17 @@ The pastor picked Option A of three looks. Leader app only; the members app is u
 **Pictures:** every registration can have its own picture (`registrations.image_key`, migration `20270225000000_registration_image_key`, additive; object key only). Set in Set up → Basics (`image-actions.ts` `_setRegistrationImage` / `_removeRegistrationImage`, `registration.manage`, JPEG ≤ 1.5 MB checked on the server, audited `registration.image_changed` / `registration.image_removed`; `RegistrationImagePicker`). `regInfo` uses its own picture first, then the connected event's — so it shows on the leader list, the preview, members' sign-up pages and guest pages.
 
 Tests: `setup-rules.test.ts`, `rules.test.ts` (draft window), `registrations.integration.test.ts` ("drafts and publishing", "its own picture").
+
+## 98. Leader calendar — planner layout with a side panel (Option A)
+
+Pastor picked Option A from three looks. Every feature stays; only the layout changes. Leader app only.
+
+- **Toolbar (one row):** Today · ‹ · › · **Month ▾ Year ▾** · Month/Week/Day/List · coral **+ Create**. The month and year are drop-downs (`components/month-year-jump.tsx`): picking one jumps straight there. Week/Day views keep the same day of the month (clamped, e.g. Jan 31 → Feb 28) and show the week or day under the title. The year list runs from 2 years back to 5 years ahead.
+- **Side panel** (`components/side-panel.tsx`), on the left on wide screens and folded into a "Calendars & tools" button on phones and small iPads:
+  - a mini month with dots on busy days;
+  - **Calendars** tick boxes. Several can be ticked: `?cal=id1,id2`, where none means all and "Show all" clears it. This replaces the single-pick chips;
+  - **Needs you:** Approvals (count, shown when there's something waiting) and Facility requests (shown to `facility.review`);
+  - **Tools:** Rooms & equipment, Share the calendar, Manage calendars (`calendar.manage`).
+- **Month:** a clean card (no sand, no Sunday shading or teal Sunday circle), with today in coral. Tapping a day picks it (`?date=`); its events list underneath (`components/day-panel.tsx`) with time, place, calendar, sign-ups and pending, plus Day view and **Add on this day**. Long events are thin bars. Phones show coloured dots instead of cut-off names.
+- Week/Day (drag to move, now line) and List keep working, now on the same clean card.
+- Pure helpers in `nav.ts` (`calendarHref`, `viewHref`, `jumpHref`, `parseCalParam`, `toggleCal`, `yearOptions`, `sameDayIn`) with tests in `__tests__/nav.test.ts`. No schema change, no new permissions.

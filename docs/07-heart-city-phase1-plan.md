@@ -1646,3 +1646,13 @@ The members app Home no longer lists every upcoming event or "You're serving" (b
 ## 86. Bigger pages on iPad and computer (members app)
 
 Home was laid out big in § 84; the other members pages (Groups, Serving, Events, Media, Prayer, Giving, group pages, sign-ups…) looked small beside it. From 768 px wide every page except Home gets `zoom: 1.15` (1.2 from 1280 px) — `.hc-content > :not(.hc-home)` in `globals.css`; the layout's content wrapper is `.hc-content` and Home's root is `.hc-home`. Text, icons, buttons and spacing all grow together and still fill the width. Phones unchanged. No schema or permission change.
+
+## 87. Events page: tickets, posters, calendar (members app)
+
+The members Events page (`/my/events`) is now three parts, chosen from three mock-ups (Option B plus a Month view):
+
+1. **You're going** — a Deep Water → Teal band (coral/sun glows) with the family's sign-ups as tear-off tickets (coral / sunshine date stub, dashed edge). Nothing yet → "You haven't signed up for anything yet" and a button down to Sign up now.
+2. **Sign up now** — open registrations the family isn't in, as big swipe cards (grid on iPad/computer): picture or a gradient in the calendar's colour, name, date, and a coral spots-left bar when there's a limit ("Full · join the waitlist" when full).
+3. **Church calendar** — `ChurchCalendar` (client component, `src/modules/congregation/components/church-calendar.tsx`): **Week** = a swipe strip of days (coral dot = events), **Month** = a month grid (teal dot; ‹ › within the next 120 days). Tap a day to list its events (multi-day events show on each day). Then the **Add to my calendar** button (the webcal feed, unchanged).
+
+Pure `src/modules/congregation/event-days.ts` (`groupByDay`, `monthsBetween`, `daysBetween`) + tests. No schema or permission change.

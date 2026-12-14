@@ -235,6 +235,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Add many plans (§ 81):** `/services/new` How many (1–52) + How often (1–4 weeks), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
 
+**Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
+
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).
 
 **Featured (§ 85):** members Home shows only a "Featured" row (`events.featured` box on the event form, `registrations.featured` on About; pure `congregation/featured.ts`); no "Upcoming events" / "You're serving" on Home; no new perms.

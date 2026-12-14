@@ -237,6 +237,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Serving tiles + team icons (§ 88):** `/my/serving` has three big tiles (Join a team · My schedule · Leaders, locked unless `leaderTeams`). Join a team shows team cards with an icon or logo and Ask to join; requests alert the team's leaders. My schedule has a coral open-shifts banner, a timeline and day-off chips. Leaders shows week cards (`lead-weeks.ts`) or the full grid, plus a Team view (accept requests, name search to add adults, remove) using scoped `team.lead`. `ministries.icon/color/icon_image_key` are set in team Settings → How this team looks (`team-look.ts`, `look-actions.ts`, `TeamBadge`). No new perms.
 
+**Groups page (§ 89):** `/my/groups` = My groups swipe cards (update / next meeting chip, last message) + Join a group picture cards two across (`member-cards.tsx`); group page is one scroll (hero, coral leader update, chat preview + box, resources, about, …); leader updates `groups.update_text/update_posted_at/update_until/update_by_user_id`, `update-actions.ts` (scoped `group.lead`, also posted to chat → alerts), `update-rules.ts`, `highlight-queries.ts`; no new perms.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

@@ -11,7 +11,14 @@ import { Button } from "@/components/ui/button";
 import { type ChatFormState, postMessageFormAction } from "../chat-actions";
 import { MAX_MESSAGE_LENGTH } from "../chat-rules";
 
-export function ChatComposer({ groupId }: { groupId: string }) {
+export function ChatComposer({
+	groupId,
+	scrollOnSend = true,
+}: {
+	groupId: string;
+	/** The chat page jumps to the newest message; the group page stays put. */
+	scrollOnSend?: boolean;
+}) {
 	const [state, action, pending] = useActionState<ChatFormState, FormData>(
 		postMessageFormAction,
 		{ attempt: 0 },
@@ -20,9 +27,9 @@ export function ChatComposer({ groupId }: { groupId: string }) {
 	useEffect(() => {
 		if (state.sent) {
 			form.current?.reset();
-			window.scrollTo({ top: document.body.scrollHeight });
+			if (scrollOnSend) window.scrollTo({ top: document.body.scrollHeight });
 		}
-	}, [state.sent]);
+	}, [state.sent, scrollOnSend]);
 	return (
 		<form ref={form} action={action} className="flex flex-col gap-2">
 			<input type="hidden" name="groupId" value={groupId} />

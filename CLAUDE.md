@@ -245,6 +245,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Household picker (§ 92):** `HouseholdPicker` (`congregation/components/household-picker.tsx`) for group joins and serve-team requests (`_requestToServe` optional `personId`, household grown-ups only, adults only); events attendee step + `/my/family/add-child?back=`.
 
+**Services Overview (§ 93):** `/services` opens on "This Sunday first" (`services-overview.tsx`, `overview-queries.ts` via the schedule matrix, pure `overview-rules.ts`): teal next-service card + spots ring, order preview, open spots (Find someone / Fill all), Remind waiting (`_remindWaiting`, `serviceplan.assign`, once a day via `service_plan_assignments.nudged_at`), Coming up bars; old Plans home at `/services?view=plans`.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

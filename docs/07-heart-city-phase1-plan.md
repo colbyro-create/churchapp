@@ -1710,3 +1710,16 @@ Like choosing attendees in Planning Center: a grown-up in a household (head, spo
 - **Serve teams:** "Who's asking to serve?" when the household has more than one person. One request per ticked person. `_requestToServe` takes an optional `personId`: only someone in a household where you're a grown-up (else Forbidden), adults only (children greyed out: "Under 18 — a team leader adds them"). Audit `serve.requested` records `forPersonId`.
 - **Events:** the attendee step already had "Choose…" per spot from your family; it now also has **+ Add a child to my family** (and on "Everyone in your family is already registered").
 - No new permissions or tables.
+
+## 93. Services Overview — "This Sunday first" (leader app)
+
+The pastor picked Option A from the Services mock-ups. `/services` now opens on an Overview; the old Plans home (month calendar + service types) is **All plans** at `/services?view=plans` (month arrows keep `view=plans`; "See all plans" links there).
+
+- **Header:** big "Services" title; Matrix · Teams · Series pills, coral **+ New plan**, ⚙ menu (serve teams, requests, service types) as before.
+- **Next service card** (`components/services-overview.tsx`): teal band with "This Sunday · Dec 20 · 10:00 AM", the series name (or plan title), service type · Week N · "topic", chips "5 days to go" and "Order: 62 min", and a **spots filled ring** (schedulers only). Under it the first 6 items of the order of service with their start times (no section heading left hanging) and **Open plan**.
+- **Open spots** (schedulers): from the schedule matrix (`getScheduleMatrix`, so type teams, needs and children rules all match), summed by pure `overview-rules.ts` (`planCoverage`, `spotNote`, `percentFilled`). Each spot says who declined (grown-ups only; children never named) with **Find someone** → the plan's Teams tab at that position (`#need-<id>`); **Fill all** → the existing Fill open spots preview for that plan.
+- **Haven't answered:** count of people still waiting + "N people asked to join a team" (→ requests). **Remind** (`overview-actions.ts` `_remindWaiting`, perm `serviceplan.assign`) re-sends the "you've been scheduled" email + app alert to everyone still waiting on that plan; each spot at most once a day (`service_plan_assignments.nudged_at`, claimed before sending so a double tap never double-sends); audited `plan.reminded`.
+- **Coming up:** the next 3 plans with a fill bar (teal ≥ 80%, sun ≥ 50%, coral below) and "11 of 20 filled", plus **+ Add weeks** (→ New plan).
+- Non-schedulers see the card and order without coverage. No services planned → a friendly empty card with New plan.
+- No new permissions. Migration `20270221000000_assignment_nudge` (additive column).
+

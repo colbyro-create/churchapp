@@ -1,4 +1,10 @@
-import { Bell, History, MapPin, ShieldCheck } from "lucide-react";
+import {
+	Bell,
+	History,
+	Image as ImageIcon,
+	MapPin,
+	ShieldCheck,
+} from "lucide-react";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +33,12 @@ const SECTIONS = [
 		title: "Notifications",
 		body: "Switch on app notifications (one-time setup) and see how many devices use them.",
 		icon: Bell,
+	},
+	{
+		href: "/admin/home",
+		title: "Home picture",
+		body: "The photo or silent video behind the Sunday card in the members app.",
+		icon: ImageIcon,
 	},
 ];
 

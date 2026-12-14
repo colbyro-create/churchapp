@@ -223,6 +223,7 @@ model User {
   notesDeleted            PersonNote[]               @relation("NoteDeleter")
   groupsCreated           Group[]                    @relation("GroupCreator")
   groupUpdatesPosted      Group[]                    @relation("GroupUpdateBy")
+  homeHeroUpdates         HomeHero[]                 @relation("HomeHeroUpdatedBy")
   groupEventsCreated      GroupEvent[]               @relation("GroupEventCreator")
   groupResourcesAdded     GroupResource[]            @relation("GroupResourceCreator")
   groupMessages           GroupMessage[]             @relation("GroupMessageAuthor")
@@ -2683,4 +2684,17 @@ model PersonMedical {
   person Person @relation(fields: [personId], references: [id], onDelete: Cascade)
 
   @@map("person_medical")
+}
+
+/// Members app Home: the Sunday card's background (docs/07 § 90). One row,
+/// id "main". Object keys only.
+model HomeHero {
+  id              String   @id @default("main")
+  imageKey        String?  @map("image_key")
+  videoKey        String?  @map("video_key")
+  updatedByUserId String?  @map("updated_by_user_id")
+  updatedBy       User?    @relation("HomeHeroUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("home_hero")
 }

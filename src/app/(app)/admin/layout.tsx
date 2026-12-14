@@ -33,6 +33,7 @@ export default async function AdminLayout({
 					{ href: "/admin/audit", label: "Audit log" },
 					{ href: "/admin/campuses", label: "Location" },
 					{ href: "/admin/notifications", label: "Notifications" },
+					{ href: "/admin/home", label: "Home picture" },
 				].map((t) => (
 					<Link
 						key={t.href}

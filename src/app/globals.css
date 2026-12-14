@@ -534,3 +534,11 @@
 		zoom: 1.2;
 	}
 }
+
+/* Members Home Sunday card video (docs/07 § 90): still photo instead for
+   people who asked their phone to reduce motion. */
+@media (prefers-reduced-motion: reduce) {
+	.hc-hero-video {
+		display: none;
+	}
+}

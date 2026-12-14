@@ -29,6 +29,7 @@ export type NextMeeting = {
 };
 
 export type GroupHighlight = {
+	groupName: string;
 	update: GroupUpdate | null;
 	lastMessage: ChatPreview | null;
 	nextMeeting: NextMeeting | null;
@@ -73,7 +74,7 @@ export async function getMyGroupHighlights(
 			everyone: false,
 			members: { some: { personId: user.personId, status: "active" } },
 		},
-		select: { id: true, ...updateSelect },
+		select: { id: true, name: true, ...updateSelect },
 	});
 	if (groups.length === 0) return out;
 	const ids = groups.map((g) => g.id);
@@ -109,6 +110,7 @@ export async function getMyGroupHighlights(
 		const m = messages.find((x) => x.groupId === g.id);
 		const e = meetings.find((x) => x.groupId === g.id);
 		out.set(g.id, {
+			groupName: g.name,
 			update: toUpdate(g, todayKey),
 			lastMessage: m
 				? {

@@ -26,6 +26,10 @@ import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import {
+	addChildHref,
+	HouseholdPicker,
+} from "@/modules/congregation/components/household-picker";
+import {
 	joinAsNewPersonFormAction,
 	joinGroupFormAction,
 	leaveGroupFormAction,
@@ -57,6 +61,7 @@ import {
 import { listGroupResources } from "@/modules/groups/resource-queries";
 import { defaultUpdateUntil, timeAgo } from "@/modules/groups/update-rules";
 import { MyNameFields } from "@/modules/people/components/my-name-fields";
+import { myGrownUpHouseholdId } from "@/modules/registrations/family";
 
 export const metadata: Metadata = { title: "Group" };
 export const dynamic = "force-dynamic";
@@ -87,6 +92,7 @@ export default async function MyGroupPage({
 		update,
 		recent,
 		todayKey,
+		myHousehold,
 	] = await Promise.all([
 		listGroupEvents(user, g.id),
 		getChurchPlace(),
@@ -96,8 +102,10 @@ export default async function MyGroupPage({
 		getGroupUpdate(user, g.id, now),
 		recentChatMessages(user, g.id, 3, now),
 		churchTodayKey(now),
+		myGrownUpHouseholdId(user.personId),
 	]);
 	const back = `/my/groups/${g.id}`;
+	const canAddChild = !!myHousehold;
 	// The members app shows management only to this group's real leaders
 	// (not to staff browsing it), and the inside view only to people in it.
 	const manage = g.myStatus === "leader";
@@ -470,34 +478,16 @@ export default async function MyGroupPage({
 							<h2 className="font-extrabold font-heading text-lg">
 								{askFirst ? "Ask to join" : "Join this group"}
 							</h2>
-							{canJoin.length === 1 ? (
-								<input
-									type="hidden"
-									name="personId"
-									value={canJoin[0]?.personId}
-								/>
-							) : (
-								<fieldset className="flex flex-col gap-2">
-									<legend className="mb-1 text-muted-foreground text-sm">
-										Who&apos;s joining?
-									</legend>
-									{canJoin.map((f) => (
-										<label
-											key={f.personId}
-											className="flex items-center gap-2 text-sm"
-										>
-											<input
-												type="checkbox"
-												name="personId"
-												value={f.personId}
-												defaultChecked={f.isSelf}
-												className="size-4 accent-[#0197B2]"
-											/>
-											{f.isSelf ? `${f.name} (you)` : f.name}
-										</label>
-									))}
-								</fieldset>
-							)}
+							<HouseholdPicker
+								legend="Who's joining?"
+								people={canJoin.map((f) => ({
+									id: f.personId,
+									name: f.name,
+									isSelf: f.isSelf,
+									isChild: f.isChild,
+								}))}
+								addHref={canAddChild ? addChildHref(back) : null}
+							/>
 							{askFirst ? (
 								<p className="text-muted-foreground text-xs">
 									A leader will look at your request and let you in.

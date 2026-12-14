@@ -8,12 +8,17 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrls } from "@/lib/storage/image-url";
+import {
+	HouseholdPicker,
+	type PickPerson,
+} from "@/modules/congregation/components/household-picker";
 import { Notices } from "@/modules/congregation/components/notices";
 import {
 	ServingHeader,
 	ServingTabs,
 } from "@/modules/congregation/components/serving-tabs";
 import { MyNameFields } from "@/modules/people/components/my-name-fields";
+import { familyFor } from "@/modules/registrations/family";
 import { TeamBadge } from "@/modules/scheduling/components/team-badge";
 import { NOTE_MAX, teamJoinState } from "@/modules/scheduling/request-rules";
 import {
@@ -48,12 +53,20 @@ type NewPerson = { firstName: string; lastName: string } | null;
 function AskExtras({
 	t,
 	newPerson,
+	family,
 }: {
 	t: JoinableTeam;
 	newPerson: NewPerson;
+	family: PickPerson[];
 }) {
 	return (
 		<>
+			{family.length > 1 ? (
+				<>
+					<input type="hidden" name="pickedFamily" value="1" />
+					<HouseholdPicker legend="Who's asking to serve?" people={family} />
+				</>
+			) : null}
 			{newPerson ? (
 				<MyNameFields
 					firstName={newPerson.firstName}
@@ -84,11 +97,13 @@ function TeamCard({
 	logo,
 	canAsk,
 	newPerson,
+	family,
 }: {
 	t: JoinableTeam;
 	logo: string | null;
 	canAsk: boolean;
 	newPerson: NewPerson;
+	family: PickPerson[];
 }) {
 	const action = newPerson
 		? requestToServeAsNewPersonFormAction
@@ -119,11 +134,24 @@ function TeamCard({
 				<form action={action} className="flex flex-col gap-3">
 					<input type="hidden" name="back" value={here} />
 					<input type="hidden" name="positionId" value={askable[0].id} />
-					<div className="flex flex-wrap items-center justify-between gap-2">
-						<span className="text-muted-foreground text-sm">{led}</span>
-						<Button type="submit">Ask to join</Button>
-					</div>
-					<AskExtras t={t} newPerson={newPerson} />
+					{family.length > 1 ? (
+						// A family to pick from: who first, then the button.
+						<>
+							<span className="text-muted-foreground text-sm">{led}</span>
+							<AskExtras t={t} newPerson={newPerson} family={family} />
+							<Button type="submit" className="self-start">
+								Ask to join
+							</Button>
+						</>
+					) : (
+						<>
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<span className="text-muted-foreground text-sm">{led}</span>
+								<Button type="submit">Ask to join</Button>
+							</div>
+							<AskExtras t={t} newPerson={newPerson} family={family} />
+						</>
+					)}
 				</form>
 			</section>
 		);
@@ -201,7 +229,7 @@ function TeamCard({
 									</div>
 								</fieldset>
 							)}
-							<AskExtras t={t} newPerson={newPerson} />
+							<AskExtras t={t} newPerson={newPerson} family={family} />
 							<Button type="submit" className="self-start">
 								{askable.length === 1
 									? `Ask to join${state === "on_team" ? ` as ${askable[0].name}` : ""}`
@@ -249,7 +277,19 @@ export default async function JoinServeTeamPage({
 			</main>
 		);
 	}
-	const o = await getMyServeOverview(user);
+	const [o, fam] = await Promise.all([
+		getMyServeOverview(user),
+		familyFor(user.personId),
+	]);
+	// Grown-ups may ask for other adults in their household (docs/07 § 92);
+	// children are added by a team leader.
+	const family: PickPerson[] = fam.map((f) => ({
+		id: f.id,
+		name: f.name,
+		isSelf: f.isSelf,
+		isChild: f.isChild,
+		blocked: f.isChild ? "Under 18 — a team leader adds them" : null,
+	}));
 	const logos = await signedImageUrls(o.teams.map((t) => t.iconImageKey));
 	return (
 		<main className="flex flex-col gap-5">
@@ -278,6 +318,7 @@ export default async function JoinServeTeamPage({
 							logo={t.iconImageKey ? (logos.get(t.iconImageKey) ?? null) : null}
 							canAsk={o.canAsk}
 							newPerson={newPerson}
+							family={family}
 						/>
 					))}
 				</div>

@@ -5,6 +5,7 @@ import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { safeMyReturn } from "@/lib/congregation";
 import { getMyFamily } from "@/modules/congregation/queries";
 import { addChildFormAction } from "@/modules/households/family-actions";
 import { getHouseholdForFamily } from "@/modules/households/queries";
@@ -18,19 +19,24 @@ const inputClass = "h-10 rounded-xl";
 export const metadata: Metadata = { title: "Add a child" };
 
 // Congregation app — a household grown-up adds a child to their household.
-export default async function MyAddChildPage() {
+export default async function MyAddChildPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ back?: string }>;
+}) {
+	// Came from a sign-up ("Add a child to my family"): go back there after.
+	const back = safeMyReturn((await searchParams).back) ?? "/my/family";
 	const user = await getCurrentUser();
 	const family = await getMyFamily(user);
 	const household = family?.household
 		? await getHouseholdForFamily(user, family.household.id)
 		: null;
 	if (!household) notFound();
-	const back = "/my/family";
 
 	return (
 		<main className="mx-auto flex w-full max-w-lg flex-col gap-5">
 			<div>
-				<BackLink href={back}>Family</BackLink>
+				<BackLink href={back}>Back</BackLink>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">Add a child</h1>
 				<p className="text-muted-foreground text-sm">
 					They&rsquo;ll be added to {household.name}. Only your household and
@@ -42,7 +48,7 @@ export default async function MyAddChildPage() {
 				className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
 			>
 				<input type="hidden" name="householdId" value={household.id} />
-				<input type="hidden" name="returnTo" value="/my/family" />
+				<input type="hidden" name="returnTo" value={back} />
 				<div className="grid gap-4 sm:grid-cols-2">
 					<div className="flex flex-col gap-1.5">
 						<label htmlFor="c-first" className="font-medium text-sm">

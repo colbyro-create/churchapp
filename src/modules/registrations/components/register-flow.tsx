@@ -52,6 +52,8 @@ type Props = Common &
 				people: FamilyMember[];
 				contact: { name: string; email: string | null };
 				profileHref: string;
+				/** "Add a child to my family" (household grown-ups), back here after. */
+				addPersonHref?: string | null;
 		  }
 		| { kind: "guest" }
 	);
@@ -367,6 +369,17 @@ export function RegisterFlow(p: Props) {
 						{maxTotal === 0 ? (
 							<p className="rounded-2xl bg-muted p-3 text-sm">
 								Everyone in your family is already registered.
+								{member && p.addPersonHref ? (
+									<>
+										{" "}
+										<a
+											href={p.addPersonHref}
+											className="font-semibold underline"
+										>
+											Add a child to my family
+										</a>
+									</>
+								) : null}
 							</p>
 						) : (
 							<ul className="flex flex-col gap-2">
@@ -533,6 +546,16 @@ export function RegisterFlow(p: Props) {
 										) : null}
 									</li>
 								))}
+								{p.addPersonHref ? (
+									<li>
+										<a
+											href={p.addPersonHref}
+											className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-4 font-semibold text-sm hover:bg-muted"
+										>
+											+ Add a child to my family
+										</a>
+									</li>
+								) : null}
 							</ul>,
 						)
 					: null}

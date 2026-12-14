@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { addChildHref } from "@/modules/congregation/components/household-picker";
 import { RegisterFlow } from "@/modules/registrations/components/register-flow";
 import { getSignupPage } from "@/modules/registrations/queries";
 
@@ -24,6 +25,9 @@ export default async function MyRegisterPage({
 	if (!s.window.open || !s.contact) redirect(back);
 	const inIds = new Set(s.mine.map((m) => m.personId));
 	const people = s.family.filter((m) => !inIds.has(m.id));
+	// Grown-ups can add a child to their household and come straight back.
+	const canAdd = !!s.family.find((m) => m.isSelf)?.householdId;
+	const here = `/my/signups/${s.id}/register`;
 
 	return (
 		<div className="flex flex-col gap-4">
@@ -45,6 +49,7 @@ export default async function MyRegisterPage({
 				people={people}
 				contact={s.contact}
 				profileHref="/my/profile/edit"
+				addPersonHref={canAdd ? addChildHref(here) : null}
 			/>
 		</div>
 	);

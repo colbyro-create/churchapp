@@ -388,3 +388,35 @@ describe("asking with no church record yet (docs/07 § 91)", () => {
 		).rejects.toBeInstanceOf(ForbiddenError);
 	});
 });
+
+describe("asking for someone in your family (docs/07 § 92)", () => {
+	it("a grown-up asks for their spouse; not for a child or a stranger", async () => {
+		// Sarah (spouse in Mike's household) asks for Mike.
+		const r = await _requestToServe(sarah, {
+			positionId: VOCALS,
+			personId: "seed-person-mike",
+		});
+		expect(r.created).toBe(true);
+		const req = await db.serveRequest.findUniqueOrThrow({
+			where: { id: r.id },
+		});
+		expect(req.personId).toBe("seed-person-mike");
+		const log = await db.auditLog.findFirstOrThrow({
+			where: { action: "serve.requested", entityId: r.id },
+		});
+		expect(log.actorUserId).toBe("u-sarah");
+
+		await expect(
+			_requestToServe(sarah, {
+				positionId: VOCALS,
+				personId: "seed-person-ellie",
+			}),
+		).rejects.toBeInstanceOf(ValidationError);
+		await expect(
+			_requestToServe(pat, {
+				positionId: VOCALS,
+				personId: "seed-person-mike",
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
+	});
+});

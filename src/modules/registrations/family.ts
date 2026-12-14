@@ -85,3 +85,11 @@ export async function familyFor(
 	}
 	return [...out.values()];
 }
+
+/** The household this person is a grown-up in (where they may add a child). */
+export async function myGrownUpHouseholdId(
+	personId: string | null,
+): Promise<string | null> {
+	const fam = await familyFor(personId);
+	return fam.find((f) => f.isSelf)?.householdId ?? null;
+}

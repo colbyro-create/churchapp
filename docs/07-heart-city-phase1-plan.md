@@ -1700,3 +1700,13 @@ The pastor picked Option A from the Home options page, with changes: the Sunday 
 - **Serve teams:** a team with one spot to ask for has an **Ask to join** button that sends the request straight away (the note is optional, folded away); teams with several spots still let you pick. Signed-in people with no record can now ask too: `_requestToServeAsNewPerson` makes their Visitor record from the account name (`people.create_self`, only while unlinked), then asks (`serve.self`), still adults only. `getMyServeOverview` shows the teams to them.
 - **Leaders tile** on Serving is now really locked — not a link, grey with a lock and "Team leaders only" — for anyone who doesn't lead a serve team (staff and admins, who may schedule every team, keep it). The Leaders page itself still refuses anyone else.
 - No new permissions.
+
+## 92. Pick anyone in your household (groups, serve teams, events)
+
+Like choosing attendees in Planning Center: a grown-up in a household (head, spouse, adult — `familyFor`) can sign up anyone in it.
+
+- **Shared picker** `congregation/components/household-picker.tsx`: each person is a big tappable row (initials, name, "(you)", "Child"), you're ticked by default; people who can't be picked are greyed out with the reason. "Add a child to my family" goes to `/my/family/add-child?back=…` (household grown-ups only, `household.family_edit`) and comes back to the sign-up (`safeMyReturn`).
+- **Groups:** "Who's joining?" uses the picker (it already joined the whole family; now it always shows and has Add a child).
+- **Serve teams:** "Who's asking to serve?" when the household has more than one person. One request per ticked person. `_requestToServe` takes an optional `personId`: only someone in a household where you're a grown-up (else Forbidden), adults only (children greyed out: "Under 18 — a team leader adds them"). Audit `serve.requested` records `forPersonId`.
+- **Events:** the attendee step already had "Choose…" per spot from your family; it now also has **+ Add a child to my family** (and on "Everyone in your family is already registered").
+- No new permissions or tables.

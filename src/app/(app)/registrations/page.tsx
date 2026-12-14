@@ -23,17 +23,21 @@ import { registrationStatus } from "@/modules/registrations/status";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Registrations" };
 
-function Thumb({ url }: { url: string | null }) {
-	const cls = "aspect-video w-20 shrink-0 rounded-xl sm:w-28";
-	return url ? (
+function Thumb({ r, url }: { r: RegistrationRow; url: string | null }) {
+	const cls = "aspect-video w-20 shrink-0 rounded-xl sm:w-36 sm:rounded-2xl";
+	if (url)
 		// biome-ignore lint/performance/noImgElement: short-lived signed storage link.
-		<img src={url} alt="" className={`object-cover ${cls}`} />
-	) : (
+		return <img src={url} alt="" className={`object-cover ${cls}`} />;
+	const word = r.eventName.trim().split(/\s+/)[0] ?? "";
+	return (
 		<span
 			aria-hidden
-			className={`flex items-center justify-center bg-hc-coral/15 text-hc-coral ${cls}`}
+			style={{ backgroundColor: r.color }}
+			className={`flex items-center justify-center overflow-hidden px-1 text-center font-bold font-heading text-white text-xs leading-tight sm:text-sm ${cls}`}
 		>
-			<Ticket className="size-6" />
+			{word.length > 9
+				? `${word.slice(0, 8)}…`
+				: word || <Ticket className="size-6" />}
 		</span>
 	);
 }
@@ -102,7 +106,10 @@ export default async function RegistrationsPage({
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<h1 className="font-bold font-heading text-3xl">Registrations</h1>
 				{canCreate ? (
-					<Button asChild>
+					<Button
+						asChild
+						className="bg-hc-coral text-white hover:bg-hc-coral/90"
+					>
 						<Link href="/registrations/new">
 							<Plus className="size-4" aria-hidden /> New registration
 						</Link>
@@ -122,52 +129,51 @@ export default async function RegistrationsPage({
 				</p>
 			) : null}
 
-			<section className="overflow-hidden rounded-3xl border border-border bg-card">
-				<form
-					action="/registrations"
-					className="flex flex-col gap-2 border-border border-b p-3 sm:flex-row sm:items-center"
-				>
-					<label className="flex items-center gap-2 rounded-xl bg-muted px-3 py-1.5 text-sm">
-						<span className="font-semibold text-muted-foreground">Show</span>
-						<select
-							name="status"
-							defaultValue={status}
-							className="bg-transparent py-0.5 font-medium outline-none"
-						>
-							<option value="">All upcoming</option>
-							<option value="open">Open</option>
-							<option value="closed">Closed</option>
-							{canCreate ? <option value="drafts">Drafts</option> : null}
-							<option value="archived">Archived</option>
-						</select>
-					</label>
-					<label className="flex flex-1 items-center gap-2 rounded-xl border border-border px-3 py-1.5">
-						<Search className="size-4 text-muted-foreground" aria-hidden />
-						<input
-							name="q"
-							defaultValue={q}
-							placeholder="Search"
-							aria-label="Search registrations"
-							className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
-						/>
-					</label>
-					<div className="flex gap-2">
-						<Button type="submit" variant="outline" size="sm">
-							Filter
+			<form
+				action="/registrations"
+				className="flex flex-col gap-2 sm:flex-row sm:items-center"
+			>
+				<label className="flex items-center gap-2 rounded-xl bg-muted px-3 py-1.5 text-sm">
+					<span className="font-semibold text-muted-foreground">Show</span>
+					<select
+						name="status"
+						defaultValue={status}
+						className="bg-transparent py-0.5 font-medium outline-none"
+					>
+						<option value="">All upcoming</option>
+						<option value="open">Open</option>
+						<option value="closed">Closed</option>
+						{canCreate ? <option value="drafts">Drafts</option> : null}
+						<option value="archived">Archived</option>
+					</select>
+				</label>
+				<label className="flex flex-1 items-center gap-2 rounded-xl border border-border px-3 py-1.5">
+					<Search className="size-4 text-muted-foreground" aria-hidden />
+					<input
+						name="q"
+						defaultValue={q}
+						placeholder="Search"
+						aria-label="Search registrations"
+						className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+					/>
+				</label>
+				<div className="flex gap-2">
+					<Button type="submit" variant="outline" size="sm">
+						Filter
+					</Button>
+					{filtered ? (
+						<Button asChild variant="ghost" size="sm">
+							<Link href="/registrations">Clear</Link>
 						</Button>
-						{filtered ? (
-							<Button asChild variant="ghost" size="sm">
-								<Link href="/registrations">Clear</Link>
-							</Button>
-						) : null}
-					</div>
-				</form>
-
-				<div className="border-border border-b px-4 py-3 font-bold font-heading text-lg">
-					{rows.length} {archived ? "archived" : "active"}{" "}
-					{rows.length === 1 ? "registration" : "registrations"}
+					) : null}
 				</div>
+			</form>
 
+			<section className="flex flex-col gap-2 rounded-3xl bg-muted/50 p-2 sm:p-3">
+				<p className="px-2 pt-1 font-semibold text-muted-foreground text-sm">
+					{rows.length} {archived ? "archived" : ""}{" "}
+					{rows.length === 1 ? "registration" : "registrations"}
+				</p>
 				{rows.length === 0 ? (
 					<div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
 						<Ticket className="size-8 text-hc-coral" aria-hidden />
@@ -187,7 +193,7 @@ export default async function RegistrationsPage({
 						) : null}
 					</div>
 				) : (
-					<ul className="flex flex-col divide-y divide-border">
+					<ul className="flex flex-col gap-2">
 						{rows.map((r) => {
 							const pill = pillFor(r);
 							const steps = setup.get(r.id);
@@ -199,56 +205,61 @@ export default async function RegistrationsPage({
 								r.draft && canCreate
 									? `/registrations/${r.id}/configuration`
 									: `/registrations/${r.id}`;
+							const count =
+								r.capacity !== null
+									? `${r.confirmed} of ${r.capacity}`
+									: `${r.confirmed} signed up`;
 							return (
 								<li key={r.id}>
 									<Link
 										href={href}
-										className="flex items-center gap-3 px-4 py-3 hover:bg-accent/50 sm:gap-4"
+										className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3 transition-colors hover:bg-accent/50 sm:gap-4"
 									>
-										<Thumb url={pic(r)} />
+										<Thumb r={r} url={pic(r)} />
 										<span className="min-w-0 flex-1">
-											<span className="block truncate font-semibold text-base">
+											<span className="line-clamp-2 font-bold font-heading text-base leading-snug sm:line-clamp-1 sm:text-lg">
 												{r.eventName}
 											</span>
 											<span className="block text-muted-foreground text-sm">
 												{when(r)} · {priceText(r)}
 											</span>
 											{r.draft ? (
-												<span className="mt-1 block text-sm">
+												<span className="mt-0.5 block font-semibold text-hc-sun text-sm">
 													{steps !== undefined
 														? `Setup ${steps} of 7`
 														: "Not published yet"}
 												</span>
-											) : (
-												<span className="mt-1.5 flex items-center gap-2 text-sm sm:max-w-sm">
-													<span className="whitespace-nowrap tabular-nums">
-														{r.confirmed}
-														{r.capacity !== null ? ` of ${r.capacity}` : ""}{" "}
-														signed up
-													</span>
-													{pct !== null ? (
-														<span
-															aria-hidden
-															className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
-														>
-															<span
-																className={`block h-full rounded-full ${pct >= 100 ? "bg-hc-coral" : "bg-hc-teal"}`}
-																style={{ width: `${pct}%` }}
-															/>
-														</span>
-													) : null}
-													{r.waitlisted ? (
-														<span className="whitespace-nowrap text-muted-foreground">
-															+{r.waitlisted} waiting
-														</span>
-													) : null}
+											) : r.waitlisted ? (
+												<span className="mt-0.5 block text-muted-foreground text-sm">
+													+{r.waitlisted} waiting
 												</span>
-											)}
+											) : null}
 										</span>
-										<span
-											className={`shrink-0 rounded-full px-3 py-1 font-semibold text-sm ${pill.cls}`}
-										>
-											{pill.text}
+										<span className="hidden w-40 shrink-0 flex-col items-end gap-1.5 sm:flex">
+											<span className="text-muted-foreground text-sm tabular-nums">
+												{count}
+											</span>
+											{pct !== null ? (
+												<span
+													aria-hidden
+													className="h-2 w-full overflow-hidden rounded-full bg-muted"
+												>
+													<span
+														className={`block h-full rounded-full ${pct >= 100 ? "bg-hc-coral" : "bg-hc-teal"}`}
+														style={{ width: `${pct}%` }}
+													/>
+												</span>
+											) : null}
+										</span>
+										<span className="flex shrink-0 flex-col items-end gap-1">
+											<span
+												className={`rounded-full px-3 py-1 font-semibold text-sm ${pill.cls}`}
+											>
+												{pill.text}
+											</span>
+											<span className="text-muted-foreground text-xs tabular-nums sm:hidden">
+												{count}
+											</span>
 										</span>
 									</Link>
 								</li>

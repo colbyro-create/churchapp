@@ -25,6 +25,10 @@ import {
 	_updateRegistration,
 } from "../actions";
 import {
+	_removeRegistrationImage,
+	_setRegistrationImage,
+} from "../image-actions";
+import {
 	getEventSignups,
 	getRoster,
 	getSignupPage,
@@ -276,6 +280,85 @@ describe("drafts and publishing (docs/07 § 97)", () => {
 		await expect(
 			_publishRegistration(admin, { id, published: false }),
 		).rejects.toBeInstanceOf(ConflictError);
+	});
+});
+
+describe("its own picture (docs/07 § 97)", () => {
+	const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+	const fake = () => {
+		const stored: string[] = [];
+		const removed: string[] = [];
+		return {
+			stored,
+			removed,
+			deps: {
+				store: async (key: string) => {
+					stored.push(key);
+				},
+				remove: async (key: string) => {
+					removed.push(key);
+				},
+				configured: () => true,
+			},
+		};
+	};
+
+	it("managers add, change and remove it; it wins over the event's", async () => {
+		await db.event.update({
+			where: { id: eventId },
+			data: { imageKey: "events/e/pic.jpg" },
+		});
+		let rows = await listRegistrations(admin, new Date());
+		expect(rows.find((r) => r.id === regId)?.imageKey).toBe("events/e/pic.jpg");
+		const f = fake();
+		const { key } = await _setRegistrationImage(
+			admin,
+			{ registrationId: regId, bytes: jpeg },
+			f.deps,
+		);
+		expect(key).toMatch(new RegExp(`^registrations/${regId}/`));
+		rows = await listRegistrations(mike, new Date());
+		expect(rows.find((r) => r.id === regId)?.imageKey).toBe(key);
+		const second = await _setRegistrationImage(
+			admin,
+			{ registrationId: regId, bytes: jpeg },
+			f.deps,
+		);
+		expect(f.removed).toEqual([key]);
+		await _removeRegistrationImage(
+			admin,
+			{ registrationId: regId },
+			{ remove: f.deps.remove },
+		);
+		expect(f.removed).toEqual([key, second.key]);
+		rows = await listRegistrations(admin, new Date());
+		expect(rows.find((r) => r.id === regId)?.imageKey).toBe("events/e/pic.jpg");
+		const log = await db.auditLog.count({
+			where: { entityId: regId, action: "registration.image_changed" },
+		});
+		expect(log).toBe(2);
+	});
+
+	it("needs registration.manage and a real JPEG", async () => {
+		const f = fake();
+		await expect(
+			_setRegistrationImage(
+				leaderEdit,
+				{ registrationId: regId, bytes: jpeg },
+				f.deps,
+			),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_removeRegistrationImage(mike, { registrationId: regId }, f.deps),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_setRegistrationImage(
+				admin,
+				{ registrationId: regId, bytes: new Uint8Array([1, 2, 3, 4]) },
+				f.deps,
+			),
+		).rejects.toBeInstanceOf(ValidationError);
+		expect(f.stored).toEqual([]);
 	});
 });
 

@@ -484,6 +484,7 @@ export async function getGuestSignupPage(
 			name: info.name,
 			description: info.description,
 			location: info.location,
+			imageKey: info.imageKey,
 		};
 	} else {
 		if (!r.guestsAllowed) return null;
@@ -497,7 +498,7 @@ export async function getGuestSignupPage(
 			description: info.description,
 			calendarName: "Registrations",
 			color: FALLBACK.color,
-			imageKey: null,
+			imageKey: info.imageKey,
 		};
 	}
 	const c = (await countsFor([r.id])).get(r.id) ?? {

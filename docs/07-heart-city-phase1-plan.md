@@ -1776,7 +1776,7 @@ The pastor set four levels for Services:
 
 The pastor picked Option A of three looks. Leader app only; the members app is unchanged.
 
-**List (`/registrations`):** one clean row per registration: picture, name, "date · price" (Free / $85 / $25 – $40 from the ticket types, else the one cost), a "12 of 40 signed up" bar (coral when full, "+N waiting"), and a status pill: **Draft** (sun), **Open** (teal), **Full** (coral), or the closed reason (grey). Drafts show **Setup N of 7** and open straight into Set up. Show → **Drafts** filter (managers).
+**List (`/registrations`):** one card per registration (matching the Option A mockup): its picture (wide tile; a coloured tile with the first word of the name until a picture is added), name, "date · price" (Free / $85 / $25 – $40 from the ticket types, else the one cost), a "12 of 40 signed up" bar (coral when full, "+N waiting"), and a status pill: **Draft** (sun), **Open** (teal), **Full** (coral), or the closed reason (grey). Drafts show **Setup N of 7** and open straight into Set up. Show → **Drafts** filter (managers).
 
 **Drafts:** `registrations.published_at` (migration `20270224000000_registration_published_at`, additive; existing rows backfilled to `created_at`). Null = draft. Every new registration (New registration, an event's "Take sign-ups", Connections "Make a new registration") starts as a draft.
 - `regInfo().draft`; `signupWindow` returns reason `draft` first ("Sign-ups haven't opened yet.") so nobody can sign up, guests included.
@@ -1794,4 +1794,6 @@ The pastor picked Option A of three looks. Leader app only; the members app is u
 
 `_publishRegistration` (`registration.manage`): sets/clears `published_at`; unpublishing with people signed up → Conflict ("Close sign-ups instead"); audited `registration.published` / `registration.unpublished`. `_updateRegistrationAbout` takes `parts` so each step saves only its own fields. No new permissions.
 
-Tests: `setup-rules.test.ts`, `rules.test.ts` (draft window), `registrations.integration.test.ts` ("drafts and publishing").
+**Pictures:** every registration can have its own picture (`registrations.image_key`, migration `20270225000000_registration_image_key`, additive; object key only). Set in Set up → Basics (`image-actions.ts` `_setRegistrationImage` / `_removeRegistrationImage`, `registration.manage`, JPEG ≤ 1.5 MB checked on the server, audited `registration.image_changed` / `registration.image_removed`; `RegistrationImagePicker`). `regInfo` uses its own picture first, then the connected event's — so it shows on the leader list, the preview, members' sign-up pages and guest pages.
+
+Tests: `setup-rules.test.ts`, `rules.test.ts` (draft window), `registrations.integration.test.ts` ("drafts and publishing", "its own picture").

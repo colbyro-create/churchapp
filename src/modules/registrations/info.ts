@@ -1,7 +1,7 @@
 // What a registration shows (docs/07 § 79). A registration has its own name
 // and details and can stand alone. Connected to a calendar event, the
-// event's dates, place, picture and approval are used; its own name and
-// description win when set.
+// event's dates, place, picture and approval are used; its own name,
+// description and picture win when set.
 
 import type { Prisma } from "@prisma/client";
 
@@ -21,6 +21,7 @@ export const ownSelect = {
 	allDay: true,
 	location: true,
 	publishedAt: true,
+	imageKey: true,
 } as const;
 
 /** The event fields that `regInfo` reads. */
@@ -46,6 +47,8 @@ export type RegOwn = {
 	location?: string | null;
 	/** Null = a draft (docs/07 § 97). Left out = treated as published. */
 	publishedAt?: Date | null;
+	/** Its own picture; wins over the event's (docs/07 § 97). */
+	imageKey?: string | null;
 };
 
 export type RegEvent = {
@@ -91,7 +94,7 @@ export function regInfo(r: RegOwn & { event: RegEvent | null }): RegInfo {
 			endsAt: r.endsAt ?? null,
 			allDay: r.allDay,
 			location: r.location ?? null,
-			imageKey: null,
+			imageKey: r.imageKey ?? null,
 			approved: true,
 			draft: r.publishedAt === null,
 			eventId: null,
@@ -108,7 +111,7 @@ export function regInfo(r: RegOwn & { event: RegEvent | null }): RegInfo {
 		endsAt: e.endsAt ?? null,
 		allDay: e.allDay,
 		location: r.location?.trim() ? r.location : (e.location ?? null),
-		imageKey: e.imageKey ?? null,
+		imageKey: r.imageKey ?? e.imageKey ?? null,
 		approved: (e.approvalStatus ?? "approved") === "approved",
 		draft: r.publishedAt === null,
 		eventId: e.id,

@@ -42,9 +42,19 @@ function pickableWhere(user: Viewer) {
 }
 
 function requireTeamsAccess(user: Viewer) {
-	if (!can(user, "team.manage") && !can(user, "serviceplan.assign")) {
+	if (
+		!can(user, "team.manage") &&
+		!can(user, "serviceplan.assign") &&
+		(user.ledTeamIds?.length ?? 0) === 0
+	) {
 		throw new ForbiddenError("serviceplan.assign");
 	}
+}
+
+/** Team leaders without scheduler rights see only the teams they lead. */
+function teamScope(user: Viewer): string[] | null {
+	if (can(user, "team.manage") || can(user, "serviceplan.assign")) return null;
+	return user.ledTeamIds ?? [];
 }
 
 // ─── Teams ─────────────────────────────────────────────────────────────────
@@ -72,8 +82,11 @@ export type TeamListRow = {
 export async function listTeams(user: Viewer): Promise<TeamListRow[]> {
 	requireTeamsAccess(user);
 	const visible = pickableWhere(user);
+	const scope = teamScope(user);
 	const [teams, last] = await Promise.all([
 		db.ministry.findMany({
+			// Team leaders see only the teams they lead (docs/07 § 95).
+			...(scope ? { where: { id: { in: scope } } } : {}),
 			orderBy: { name: "asc" },
 			select: {
 				id: true,
@@ -152,6 +165,8 @@ export type TeamDetail = {
 	declineMode: DeclineMode;
 	signupsOn: boolean;
 	acceptsRequests: boolean;
+	/** Leaders of this team may edit the order of service (docs/07 § 95). */
+	editsPlans: boolean;
 	/** Team look (docs/07 § 88). */
 	description: string | null;
 	icon: string | null;
@@ -224,6 +239,9 @@ export async function getTeam(
 	id: string,
 ): Promise<TeamDetail | null> {
 	requireTeamsAccess(user);
+	const scope = teamScope(user);
+	// Team leaders open only the teams they lead (docs/07 § 95).
+	if (scope && !scope.includes(id)) return null;
 	const visible = pickableWhere(user);
 	const [team, people, leaderChoices, types] = await Promise.all([
 		db.ministry.findUnique({
@@ -235,6 +253,7 @@ export async function getTeam(
 				declineMode: true,
 				signupsOn: true,
 				acceptsRequests: true,
+				editsPlans: true,
 				description: true,
 				icon: true,
 				color: true,
@@ -269,7 +288,7 @@ export async function getTeam(
 				},
 			},
 		}),
-		can(user, "serviceplan.assign")
+		can(user, "serviceplan.assign") || scope
 			? db.person.findMany({
 					where: visible,
 					orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
@@ -306,6 +325,7 @@ export async function getTeam(
 		declineMode: team.declineMode,
 		signupsOn: team.signupsOn,
 		acceptsRequests: team.acceptsRequests,
+		editsPlans: team.editsPlans,
 		description: team.description,
 		icon: team.icon,
 		color: team.color,
@@ -407,8 +427,33 @@ export async function getSchedulingBoard(
 	user: Viewer,
 	planId: string,
 ): Promise<SchedulingBoard | null> {
-	requirePermission(user, "serviceplan.assign");
-	return boardFor(planId, pickableWhere(user), null);
+	if (can(user, "serviceplan.assign")) {
+		return boardFor(planId, pickableWhere(user), null);
+	}
+	// Team leaders (docs/07 § 95): only the teams they lead, adults on
+	// those rosters to pick from, nobody 18 or under named.
+	const teamIds = user.ledTeamIds ?? [];
+	if (teamIds.length === 0) throw new ForbiddenError("serviceplan.assign");
+	const board = await boardFor(
+		planId,
+		{
+			deletedAt: null,
+			...notMinorWhere(new Date()),
+			servePositions: {
+				some: { teamPosition: { defaultMinistryId: { in: teamIds } } },
+			},
+		},
+		teamIds,
+	);
+	if (!board) return null;
+	return {
+		...board,
+		archived: [],
+		teams: board.teams.map((t) => ({
+			...t,
+			positions: t.positions.map((p) => ({ ...p, everyoneElse: [] })),
+		})),
+	};
 }
 
 /**
@@ -437,7 +482,7 @@ export async function getTeamPlanBoard(
 				some: { teamPosition: { defaultMinistryId: teamId } },
 			},
 		},
-		teamId,
+		[teamId],
 	);
 	if (!board) return null;
 	return {
@@ -451,7 +496,7 @@ export async function getTeamPlanBoard(
 async function boardFor(
 	planId: string,
 	visible: Prisma.PersonWhereInput,
-	onlyTeamId: string | null,
+	onlyTeamIds: string[] | null,
 ): Promise<SchedulingBoard | null> {
 	const plan = await db.servicePlan.findFirst({
 		where: { id: planId, deletedAt: null },
@@ -486,7 +531,7 @@ async function boardFor(
 		db.teamPosition.findMany({
 			where: {
 				isActive: true,
-				...(onlyTeamId ? { defaultMinistryId: onlyTeamId } : {}),
+				...(onlyTeamIds ? { defaultMinistryId: { in: onlyTeamIds } } : {}),
 			},
 			orderBy: { name: "asc" },
 			select: {
@@ -622,7 +667,7 @@ async function boardFor(
 	);
 	// Team leaders see adults on their team's spots by name, never children.
 	const canSee = (a: (typeof here)[number]) =>
-		onlyTeamId
+		onlyTeamIds
 			? !a.person.deletedAt && !isProtectedMinor(a.person.birthdate, new Date())
 			: visibleIds.has(a.personId);
 	const hereAt = (positionId: string) =>
@@ -655,7 +700,7 @@ async function boardFor(
 		// Only the teams this service type uses (docs/07 § 60), plus any
 		// position someone is already on.
 		if (
-			!onlyTeamId &&
+			!onlyTeamIds &&
 			!positionInType(typeTeams, pos.defaultMinistryId) &&
 			!needs.has(pos.id) &&
 			rows.length === 0

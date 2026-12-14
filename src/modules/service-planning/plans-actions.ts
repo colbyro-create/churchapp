@@ -20,6 +20,7 @@ import { requirePermission } from "@/lib/auth/permissions";
 import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { requirePositionAccess } from "@/modules/scheduling/team-access";
 import { _createService } from "./actions";
 import { _addPlanItem } from "./items/actions";
 import {
@@ -368,8 +369,8 @@ export async function _setTemplateNeed(user: AppUser, input: unknown) {
 // ─── A plan's needs + quick-add ────────────────────────────────────────────
 
 export async function _setPlanNeed(user: AppUser, input: unknown) {
-	requirePermission(user, "serviceplan.assign");
 	const v = planNeedSchema.parse(input);
+	await requirePositionAccess(user, "serviceplan.assign", v.positionId);
 	const [plan, pos] = await Promise.all([
 		db.servicePlan.findFirst({
 			where: { id: v.planId, deletedAt: null },

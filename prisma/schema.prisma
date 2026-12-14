@@ -428,6 +428,8 @@ model Ministry {
   signupsOn        Boolean          @default(false) @map("signups_on")
   /// Shown in the members app so people can ask to join (docs/07 § 61).
   acceptsRequests  Boolean          @default(true) @map("accepts_requests")
+  /// Team leaders may change the order of service (e.g. Worship) — docs/07 § 95.
+  editsPlans       Boolean          @default(false) @map("edits_plans")
   /// New spots start Confirmed instead of asking (docs/07 § 63).
   autoConfirm      Boolean          @default(false) @map("auto_confirm")
   /// Who hears accepts/declines/filled spots: everyone who schedules, or this team's leaders.

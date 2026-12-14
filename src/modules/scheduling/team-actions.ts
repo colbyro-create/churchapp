@@ -1,7 +1,8 @@
 // Serve team leaders and options (docs/07 § 63).
 //
 // Permissions:
-//   • _addTeamLeader, _removeTeamLeader, _saveTeamOptions → team.manage
+//   • _addTeamLeader, _removeTeamLeader → team.manage
+//   • _saveTeamOptions → team.manage, or a leader of that team (§ 95)
 //   • _leadAssign, _leadUnassign → team.lead (a leader of that team, or
 //     anyone with Services edit). Team leaders schedule only people on that
 //     position's roster, adults only — children are never shown to them.
@@ -20,6 +21,7 @@ import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { assignSpot } from "@/modules/service-planning/assignments/core";
+import { requireTeamAccess } from "./team-access";
 
 const id = z.string().min(1);
 
@@ -93,8 +95,8 @@ export async function _removeTeamLeader(user: AppUser, input: unknown) {
 }
 
 export async function _saveTeamOptions(user: AppUser, input: unknown) {
-	requirePermission(user, "team.manage");
 	const { id: teamId, ...data } = teamOptionsSchema.parse(input);
+	await requireTeamAccess(user, "team.manage", teamId);
 	const found = await db.ministry.findUnique({
 		where: { id: teamId },
 		select: { id: true },

@@ -249,6 +249,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Matrix, Serve teams, Plan page (§ 94):** Option A look — matrix 4 weeks / 8 weeks / Month (default next 4 plans), week cards with fill bars, team colour dots, pill cells; Serve teams = cards with next-service fill + join-request banner; plan page = teal header, tabs Order · Team · Connections, Order tab is plan-only (series week N of M, totals, times, notes, check-ins); `series-weeks.ts`; no new perms.
 
+**Services access levels (§ 95):** no access → team member (members app) → team leader (own team in both apps: schedule, positions, settings; member-role leaders may open `/services/*`; queries scoped by `AppUser.ledTeamIds`; `scheduling/team-access.ts` `requireTeamAccess` needs real leadership) → staff (all Services, no ticks). New perm `serviceplan.edit_order` (staff + leaders of teams with `ministries.edits_plans`, e.g. Worship). Services ticks remain an extra.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

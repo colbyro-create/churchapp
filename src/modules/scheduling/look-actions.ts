@@ -16,10 +16,10 @@ import {
 } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { deleteObject, isStorageConfigured, putObject } from "@/lib/storage/s3";
 import { MAX_EVENT_IMAGE_BYTES } from "@/modules/calendar/image-limits";
+import { requireTeamAccess } from "./team-access";
 import { isTeamColor, isTeamIcon } from "./team-look";
 
 const lookSchema = z.object({
@@ -49,8 +49,8 @@ async function liveTeam(id: string) {
 }
 
 export async function _saveTeamLook(user: AppUser, input: unknown) {
-	requirePermission(user, "team.manage");
 	const v = lookSchema.parse(input);
+	await requireTeamAccess(user, "team.manage", v.id);
 	await liveTeam(v.id);
 	await db.ministry.update({
 		where: { id: v.id },
@@ -82,7 +82,7 @@ export async function _setTeamLogo(
 		storageOn?: () => boolean;
 	} = {},
 ): Promise<{ key: string }> {
-	requirePermission(user, "team.manage");
+	await requireTeamAccess(user, "team.manage", String(input.teamId));
 	if (
 		input.bytes.length === 0 ||
 		input.bytes.length > MAX_EVENT_IMAGE_BYTES ||
@@ -111,7 +111,7 @@ export async function _removeTeamLogo(
 	teamId: string,
 	{ remove = deleteObject }: { remove?: typeof deleteObject } = {},
 ): Promise<void> {
-	requirePermission(user, "team.manage");
+	await requireTeamAccess(user, "team.manage", teamId);
 	const team = await liveTeam(teamId);
 	if (!team.iconImageKey) return;
 	await db.ministry.update({

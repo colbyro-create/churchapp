@@ -46,6 +46,7 @@ import {
 	addPositionSchema,
 	claimSpotSchema,
 	createTeamSchema,
+	editsPlansSchema,
 	fillSchema,
 	frequencySchema,
 	removeBlockoutSchema,
@@ -56,6 +57,7 @@ import {
 	teamSettingsSchema,
 	volunteerSchema,
 } from "./schema";
+import { requirePositionAccess, requireTeamAccess } from "./team-access";
 
 const dayDate = (key: string) => new Date(`${key}T00:00:00Z`);
 
@@ -127,9 +129,9 @@ export async function _setTeamActive(user: AppUser, input: unknown) {
 }
 
 export async function _saveTeamSettings(user: AppUser, input: unknown) {
-	requirePermission(user, "team.manage");
 	const { id, declineMode, signupsOn, acceptsRequests } =
 		teamSettingsSchema.parse(input);
+	await requireTeamAccess(user, "team.manage", id);
 	const r = await db.ministry.updateMany({
 		where: { id },
 		data: {
@@ -149,11 +151,30 @@ export async function _saveTeamSettings(user: AppUser, input: unknown) {
 	return { id };
 }
 
+/** Staff only: let this team's leaders edit the order of service (§ 95). */
+export async function _setTeamEditsPlans(user: AppUser, input: unknown) {
+	requirePermission(user, "team.manage");
+	const { id, on } = editsPlansSchema.parse(input);
+	const r = await db.ministry.updateMany({
+		where: { id },
+		data: { editsPlans: on },
+	});
+	if (r.count === 0) throw new NotFoundError("Team", id);
+	await audit({
+		actorUserId: user.id,
+		action: "team.settings_changed",
+		entityType: "Ministry",
+		entityId: id,
+		metadata: { editsPlans: on },
+	});
+	return { id };
+}
+
 // ─── Positions ─────────────────────────────────────────────────────────────
 
 export async function _addPosition(user: AppUser, input: unknown) {
-	requirePermission(user, "team.manage");
 	const { teamId, name } = addPositionSchema.parse(input);
+	await requireTeamAccess(user, "team.manage", teamId);
 	const team = await db.ministry.findFirst({
 		where: { id: teamId, isActive: true },
 		select: { id: true, slug: true },
@@ -182,16 +203,16 @@ export async function _addPosition(user: AppUser, input: unknown) {
 }
 
 export async function _renamePosition(user: AppUser, input: unknown) {
-	requirePermission(user, "team.manage");
 	const { id, name } = renamePositionSchema.parse(input);
+	await requirePositionAccess(user, "team.manage", id);
 	const r = await db.teamPosition.updateMany({ where: { id }, data: { name } });
 	if (r.count === 0) throw new NotFoundError("Position", id);
 	return { id };
 }
 
 export async function _setPositionActive(user: AppUser, input: unknown) {
-	requirePermission(user, "team.manage");
 	const { id, active } = setActiveSchema.parse(input);
+	await requirePositionAccess(user, "team.manage", id);
 	const r = await db.teamPosition.updateMany({
 		where: { id },
 		data: { isActive: active },
@@ -209,8 +230,8 @@ export async function _setPositionActive(user: AppUser, input: unknown) {
 // ─── Roster ────────────────────────────────────────────────────────────────
 
 export async function _addVolunteer(user: AppUser, input: unknown) {
-	requirePermission(user, "serviceplan.assign");
 	const { positionId, personId } = volunteerSchema.parse(input);
+	await requirePositionAccess(user, "serviceplan.assign", positionId);
 	const position = await db.teamPosition.findFirst({
 		where: { id: positionId, isActive: true },
 		select: { id: true },
@@ -228,8 +249,8 @@ export async function _addVolunteer(user: AppUser, input: unknown) {
 }
 
 export async function _removeVolunteer(user: AppUser, input: unknown) {
-	requirePermission(user, "serviceplan.assign");
 	const { positionId, personId } = volunteerSchema.parse(input);
+	await requirePositionAccess(user, "serviceplan.assign", positionId);
 	await visiblePerson(user, personId);
 	await db.positionVolunteer.deleteMany({
 		where: { teamPositionId: positionId, personId },
@@ -240,8 +261,22 @@ export async function _removeVolunteer(user: AppUser, input: unknown) {
 /** How often someone wants to serve (docs/07 § 60). Schedulers set it here;
  * volunteers set their own in the members app. */
 export async function _setServingFrequency(user: AppUser, input: unknown) {
-	requirePermission(user, "serviceplan.assign");
 	const v = frequencySchema.parse(input);
+	if (!can(user, "serviceplan.assign")) {
+		// Team leaders: only people on a team they lead (docs/07 § 95).
+		const onTeam = await db.positionVolunteer.findFirst({
+			where: {
+				personId: v.personId,
+				teamPosition: { defaultMinistryId: { in: user.ledTeamIds ?? [] } },
+			},
+			select: { teamPosition: { select: { defaultMinistryId: true } } },
+		});
+		await requireTeamAccess(
+			user,
+			"serviceplan.assign",
+			onTeam?.teamPosition.defaultMinistryId,
+		);
+	}
 	await visiblePerson(user, v.personId);
 	await db.servingPreference.upsert({
 		where: { personId: v.personId },
@@ -778,6 +813,13 @@ export async function saveTeamSettingsFormAction(formData: FormData) {
 				? formData.get("acceptsRequests") === "on"
 				: undefined,
 		}),
+	);
+}
+
+export async function setTeamEditsPlansFormAction(formData: FormData) {
+	const id = str(formData, "id");
+	return run(formData, `/services/teams/${id}?tab=settings`, (u) =>
+		_setTeamEditsPlans(u, { id, on: formData.get("on") === "on" }),
 	);
 }
 

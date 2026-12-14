@@ -5,7 +5,7 @@
 //   • Team — people asking to join (Accept / Decline), add someone by
 //     name, and the roster with Remove.
 // Nobody 18 or under is named to leaders; children are changed by staff.
-import { ChevronDown, Lock, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Lock, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -156,6 +156,21 @@ export default async function LeadersPage({
 					<h2 className="font-bold font-heading text-xl">{team.name}</h2>
 				</div>
 			)}
+			{mine.some((t) => t.id === team.id) ? (
+				// Team leaders can also run their team in the leader app (§ 95).
+				<Link
+					href={`/services/teams/${team.id}`}
+					className="hc-card flex items-center gap-3 p-4 font-semibold"
+				>
+					<span className="flex-1">
+						Positions, settings and the full schedule
+						<span className="block font-normal text-muted-foreground text-sm">
+							Open {team.name} on a bigger screen
+						</span>
+					</span>
+					<ChevronRight className="size-5 text-hc-accent" aria-hidden="true" />
+				</Link>
+			) : null}
 			<nav
 				aria-label="Leader view"
 				className="grid grid-cols-2 gap-1 rounded-full bg-black/5 p-1 dark:bg-white/10"

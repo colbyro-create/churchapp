@@ -35,6 +35,7 @@ import {
 	setPositionActiveFormAction,
 	setServingFrequencyFormAction,
 	setTeamActiveFormAction,
+	setTeamEditsPlansFormAction,
 } from "@/modules/scheduling/actions";
 import { TeamBadge } from "@/modules/scheduling/components/team-badge";
 import { TeamIconChoice } from "@/modules/scheduling/components/team-icon-choice";
@@ -78,7 +79,10 @@ type Ctx = {
 	base: string;
 	here: string;
 	sort: TeamSort;
+	/** Staff: create/archive teams, add/remove leaders. */
 	canManage: boolean;
+	/** Staff, or a leader of this team: positions, settings (docs/07 § 95). */
+	canEdit: boolean;
 	canRoster: boolean;
 	photos: Map<string, string>;
 	/** Each person's active positions on this team. */
@@ -102,8 +106,11 @@ export default async function TeamPage({
 	const [{ id }, sp] = await Promise.all([params, searchParams]);
 	const user = await getCurrentUser();
 	const canManage = can(user, "team.manage");
-	const canRoster = can(user, "serviceplan.assign");
-	if (!canManage && !canRoster) notFound();
+	// Team leaders run their own team here (docs/07 § 95).
+	const leadsThis = (user.ledTeamIds ?? []).includes(id);
+	const canEdit = canManage || leadsThis;
+	const canRoster = can(user, "serviceplan.assign") || leadsThis;
+	if (!canEdit && !canRoster) notFound();
 	const team = await getTeam(user, id);
 	if (!team) notFound();
 
@@ -139,6 +146,7 @@ export default async function TeamPage({
 		here,
 		sort,
 		canManage,
+		canEdit,
 		canRoster,
 		photos,
 		positionsOf: new Map(team.members.map((m) => [m.id, m.positions])),
@@ -184,7 +192,14 @@ export default async function TeamPage({
 					<Link href="/services/schedule" className={menuItem}>
 						<CalendarRange className="size-4" aria-hidden /> Schedule matrix
 					</Link>
-					<Link href="/services/teams/requests" className={menuItem}>
+					<Link
+						href={
+							can(user, "serviceplan.assign")
+								? "/services/teams/requests"
+								: `/my/serving/team?team=${team.id}&view=team`
+						}
+						className={menuItem}
+					>
 						<Inbox className="size-4" aria-hidden /> Requests to join
 					</Link>
 					<Link href={`${base}?tab=settings`} className={menuItem}>
@@ -230,6 +245,7 @@ export default async function TeamPage({
 				<SettingsTab
 					team={team}
 					canManage={canManage}
+					canEdit={canEdit}
 					here={here}
 					logoUrl={await signedImageUrl(team.iconImageKey)}
 				/>
@@ -262,7 +278,7 @@ function SideNav({
 	view: TeamView;
 	archived: TeamDetail["positions"];
 }) {
-	const { team, base, canManage } = ctx;
+	const { team, base, canEdit } = ctx;
 	const active = team.positions.filter((p) => p.isActive);
 	const item = (on: boolean) =>
 		`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm ${
@@ -313,7 +329,7 @@ function SideNav({
 					);
 				})
 			)}
-			{canManage && team.isActive ? (
+			{canEdit && team.isActive ? (
 				<details className="mt-1">
 					<summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-xl border border-border px-3 py-1.5 font-medium text-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
 						<Plus className="size-4" aria-hidden /> Add position
@@ -337,7 +353,7 @@ function SideNav({
 					</form>
 				</details>
 			) : null}
-			{canManage && archived.length ? (
+			{canEdit && archived.length ? (
 				<details className="mt-2 text-sm">
 					<summary className="cursor-pointer px-3 text-muted-foreground">
 						Archived positions ({archived.length})
@@ -467,7 +483,7 @@ function LeadersPane({ ctx }: { ctx: Ctx }) {
 }
 
 function PositionPane({ ctx, positionId }: { ctx: Ctx; positionId: string }) {
-	const { team, canManage, canRoster, here, base } = ctx;
+	const { team, canEdit, canRoster, here, base } = ctx;
 	const p = team.positions.find((x) => x.id === positionId);
 	if (!p) return null;
 	const onIt = new Set(p.volunteers.map((v) => v.id));
@@ -478,7 +494,7 @@ function PositionPane({ ctx, positionId }: { ctx: Ctx; positionId: string }) {
 				title={p.name}
 				text={`People who can serve as ${p.name}. They're listed first when you schedule this position.`}
 				gear={
-					canManage ? (
+					canEdit ? (
 						<Menu
 							label={
 								<>
@@ -741,15 +757,17 @@ function PeopleTable({
 function SettingsTab({
 	team,
 	canManage,
+	canEdit,
 	here,
 	logoUrl,
 }: {
 	team: TeamDetail;
 	canManage: boolean;
+	canEdit: boolean;
 	here: string;
 	logoUrl: string | null;
 }) {
-	if (!canManage) {
+	if (!canEdit) {
 		return (
 			<p className="text-muted-foreground text-sm">
 				When someone can't serve: {declineModeLabel(team.declineMode)}.
@@ -763,45 +781,84 @@ function SettingsTab({
 			{team.isActive ? <LookCard team={team} logoUrl={logoUrl} /> : null}
 			{team.isActive ? <OptionsCard team={team} here={here} /> : null}
 			{team.isActive ? <DeclineCard team={team} here={here} /> : null}
-			<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">
-				<h2 className="font-semibold text-sm">Name and archive</h2>
-				<form action={renameTeamFormAction} className="flex gap-2">
-					<input type="hidden" name="id" value={team.id} />
-					<input type="hidden" name="back" value={here} />
-					<Input
-						name="name"
-						defaultValue={team.name}
-						required
-						maxLength={80}
-						aria-label="Team name"
-					/>
-					<Button type="submit" variant="outline">
-						Rename
-					</Button>
-				</form>
-				{team.isActive ? (
-					<form action={setTeamActiveFormAction}>
+			{canManage && team.isActive ? (
+				<EditsPlansCard team={team} here={here} />
+			) : null}
+			{canManage ? (
+				<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">
+					<h2 className="font-semibold text-sm">Name and archive</h2>
+					<form action={renameTeamFormAction} className="flex gap-2">
 						<input type="hidden" name="id" value={team.id} />
-						<input type="hidden" name="active" value="0" />
-						<ConfirmSubmit
-							message={`Archive ${team.name}? Its positions stop showing when you schedule. You can restore it later.`}
-							variant="outline"
-						>
-							Archive team
-						</ConfirmSubmit>
-					</form>
-				) : (
-					<form action={setTeamActiveFormAction}>
-						<input type="hidden" name="id" value={team.id} />
-						<input type="hidden" name="active" value="1" />
 						<input type="hidden" name="back" value={here} />
-						<Button type="submit" variant="outline" size="sm">
-							Restore team
+						<Input
+							name="name"
+							defaultValue={team.name}
+							required
+							maxLength={80}
+							aria-label="Team name"
+						/>
+						<Button type="submit" variant="outline">
+							Rename
 						</Button>
 					</form>
-				)}
-			</section>
+					{team.isActive ? (
+						<form action={setTeamActiveFormAction}>
+							<input type="hidden" name="id" value={team.id} />
+							<input type="hidden" name="active" value="0" />
+							<ConfirmSubmit
+								message={`Archive ${team.name}? Its positions stop showing when you schedule. You can restore it later.`}
+								variant="outline"
+							>
+								Archive team
+							</ConfirmSubmit>
+						</form>
+					) : (
+						<form action={setTeamActiveFormAction}>
+							<input type="hidden" name="id" value={team.id} />
+							<input type="hidden" name="active" value="1" />
+							<input type="hidden" name="back" value={here} />
+							<Button type="submit" variant="outline" size="sm">
+								Restore team
+							</Button>
+						</form>
+					)}
+				</section>
+			) : null}
 		</div>
+	);
+}
+
+/** Staff only: may this team's leaders edit the order of service? (§ 95) */
+function EditsPlansCard({ team, here }: { team: TeamDetail; here: string }) {
+	return (
+		<form
+			action={setTeamEditsPlansFormAction}
+			className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4"
+		>
+			<input type="hidden" name="id" value={team.id} />
+			<input type="hidden" name="back" value={here} />
+			<h2 className="font-semibold">Order of service</h2>
+			<label className="flex items-start gap-3">
+				<input
+					type="checkbox"
+					name="on"
+					defaultChecked={team.editsPlans}
+					className="mt-1 size-5"
+				/>
+				<span>
+					<span className="block font-medium text-sm">
+						Team leaders can edit the order of service
+					</span>
+					<span className="block text-muted-foreground text-xs">
+						Turn on for teams like Worship, so their leaders can add songs and
+						change items on every plan. Only staff can change this.
+					</span>
+				</span>
+			</label>
+			<Button type="submit" variant="outline" className="w-fit">
+				Save
+			</Button>
+		</form>
 	);
 }
 

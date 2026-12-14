@@ -117,7 +117,8 @@ export async function getServicesOverview(
 					},
 				})
 			: 0,
-		canAssign
+		// Team leaders see their own teams' spots (docs/07 § 95).
+		canAssign || (user.ledTeamIds?.length ?? 0) > 0
 			? getScheduleMatrix(user, {
 					typeId: null,
 					month: first.event.startsAt.toISOString().slice(0, 7),

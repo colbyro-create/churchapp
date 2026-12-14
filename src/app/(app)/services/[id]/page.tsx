@@ -110,11 +110,17 @@ export default async function ServicePlanDetailPage({
 	const canEdit = can(user, "serviceplan.update");
 	const canDelete = can(user, "serviceplan.delete");
 	const canAssign = can(user, "serviceplan.assign");
+	// Team leaders schedule their own team; leaders of teams that edit
+	// plans (e.g. Worship) change the order of service (docs/07 § 95).
+	const canLead = (user.ledTeamIds?.length ?? 0) > 0;
+	const canOrder = can(user, "serviceplan.edit_order");
 	const tz = plan.event.campus.timezone;
 	const tab = sp.tab === "teams" || sp.tab === "connections" ? sp.tab : "order";
 	const [header, board, series, attendance, checkins] = await Promise.all([
 		getPlanHeader(plan.id),
-		canAssign && tab === "teams" ? getSchedulingBoard(user, plan.id) : null,
+		(canAssign || canLead) && tab === "teams"
+			? getSchedulingBoard(user, plan.id)
+			: null,
 		getPlanSeries(plan.id),
 		planAttendance(user, plan.id),
 		planCheckins(user, plan.id),
@@ -123,7 +129,7 @@ export default async function ServicePlanDetailPage({
 		signedImageUrl(series.imageKey),
 		canEdit ? seriesChoices(user, series.seriesId) : [],
 	]);
-	const canTeams = can(user, "team.manage") || canAssign;
+	const canTeams = can(user, "team.manage") || canAssign || canLead;
 	const matrixHref = `/services/schedule?${matrixQuery({
 		typeId: header?.serviceType?.id ?? null,
 		month: formatInCampusTz(
@@ -266,7 +272,7 @@ export default async function ServicePlanDetailPage({
 							}
 							summaryClassName="h-12 rounded-full bg-white px-5 font-semibold text-base text-hc-teal-dark hover:bg-white/90"
 						>
-							{canAssign ? (
+							{canAssign || canLead ? (
 								<Link href={matrixHref} className={menuItem}>
 									<LayoutGrid className="size-4" aria-hidden="true" />
 									Matrix
@@ -370,7 +376,7 @@ export default async function ServicePlanDetailPage({
 												<span className="min-w-0 flex-1 break-words font-bold text-hc-accent text-sm uppercase tracking-wider">
 													{item.title}
 												</span>
-												{canEdit ? (
+												{canOrder ? (
 													<ItemTools
 														item={item}
 														idx={idx}
@@ -417,7 +423,7 @@ export default async function ServicePlanDetailPage({
 											<span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">
 												{formatLength(item.durationSeconds) || "0:00"}
 											</span>
-											{canEdit ? (
+											{canOrder ? (
 												<ItemTools
 													item={item}
 													idx={idx}
@@ -431,7 +437,7 @@ export default async function ServicePlanDetailPage({
 								})}
 							</ol>
 						)}
-						{canEdit ? (
+						{canOrder ? (
 							<form
 								action={quickAddItemFormAction}
 								className="mt-1 flex flex-col gap-2 rounded-2xl border-2 border-dashed p-2 sm:flex-row"

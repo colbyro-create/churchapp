@@ -123,6 +123,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
+		"serviceplan.edit_order": true,
 		"serviceplan.delete": true,
 		"serviceplan.assign": true,
 		"assignment.respond": true,
@@ -181,8 +182,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"notifications.subscribe": true,
 		"people.create_self": "scoped",
 		"people.merge": true,
-		"team.manage": "scoped",
-		"servicetype.manage": "scoped",
+		"team.manage": true,
+		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": "scoped",
 		"forms.manage": true,
@@ -198,7 +199,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"checkin.precheck": "scoped",
 		"medical.read": true,
 		"medical.edit": true,
-		"team.lead": "scoped",
+		"team.lead": true,
 		"serve.self": "scoped",
 		"prayer.submit": true,
 		"prayer.manage": true,
@@ -207,11 +208,12 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"facility.review": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
-		"serviceplan.create": "scoped",
-		"serviceplan.update": "scoped",
-		"serviceplan.delete": "scoped",
-		"serviceplan.assign": "scoped",
-		"assignment.respond": "scoped",
+		"serviceplan.create": true,
+		"serviceplan.update": true,
+		"serviceplan.edit_order": true,
+		"serviceplan.delete": true,
+		"serviceplan.assign": true,
+		"assignment.respond": true,
 		"user.role_change": false,
 		"user.invite": false,
 		"audit.read": false,
@@ -295,6 +297,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
+		"serviceplan.edit_order": true,
 		"serviceplan.delete": false,
 		"serviceplan.assign": true,
 		"assignment.respond": true,
@@ -381,6 +384,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"serviceplan.read": "scoped",
 		"serviceplan.create": "scoped",
 		"serviceplan.update": "scoped",
+		"serviceplan.edit_order": "scoped",
 		"serviceplan.delete": "scoped",
 		"serviceplan.assign": "scoped",
 		"assignment.respond": "scoped",
@@ -467,6 +471,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
+		"serviceplan.edit_order": "scoped",
 		"serviceplan.delete": false,
 		"serviceplan.assign": false,
 		"assignment.respond": "scoped",
@@ -553,6 +558,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"serviceplan.read": "scoped",
 		"serviceplan.create": false,
 		"serviceplan.update": false,
+		"serviceplan.edit_order": "scoped",
 		"serviceplan.delete": false,
 		"serviceplan.assign": false,
 		"assignment.respond": "scoped",
@@ -798,13 +804,19 @@ describe("module grants", () => {
 		expect(can(vol, "people.read_minors")).toBe(false);
 	});
 
-	it("staff Services work needs a grant; staff always sees children", () => {
+	it("staff have full Services with no grant (docs/07 § 95); staff see children", () => {
 		const staff = fixtureUser("staff", { grants: {} });
-		expect(can(staff, "serviceplan.read")).toBe(true);
-		expect(can(staff, "serviceplan.update")).toBe(false);
+		for (const p of [
+			"serviceplan.read",
+			"serviceplan.update",
+			"serviceplan.edit_order",
+			"serviceplan.assign",
+			"serviceplan.delete",
+			"team.manage",
+			"servicetype.manage",
+		] as const)
+			expect(can(staff, p)).toBe(true);
 		expect(can(staff, "people.read_minors")).toBe(true);
-		const withGrant = fixtureUser("staff", { grants: { services: "edit" } });
-		expect(can(withGrant, "serviceplan.update")).toBe(true);
 	});
 
 	it("grants never unlock admin-only permissions", () => {
@@ -1202,8 +1214,11 @@ describe("people.create_self — only without a church record", () => {
 	});
 });
 
-describe("team.manage — Services manage grant for staff and leaders", () => {
-	it.each(["staff", "leader"] as AppRole[])("%s", (role) => {
+describe("team.manage — Services manage grant for leaders (staff always)", () => {
+	it("staff", () => {
+		expect(can(fixtureUser("staff"), "team.manage")).toBe(true);
+	});
+	it.each(["leader"] as AppRole[])("%s", (role) => {
 		expect(can(fixtureUser(role), "team.manage")).toBe(false);
 		expect(
 			can(fixtureUser(role, { grants: { services: "edit" } }), "team.manage"),
@@ -1304,9 +1319,9 @@ describe("team.lead (a leader of that serve team)", () => {
 			const u = fixtureUser(role, { personId: "person-lead", grants: {} });
 			expect(can(u, "team.lead", team)).toBe(true);
 		});
-		it(`${role} who doesn't lead it may not`, () => {
+		it(`${role} who doesn't lead it may ${role === "staff" ? "(staff: every team)" : "not"}`, () => {
 			const u = fixtureUser(role, { personId: "person-other", grants: {} });
-			expect(can(u, "team.lead", team)).toBe(false);
+			expect(can(u, "team.lead", team)).toBe(role === "staff");
 		});
 	}
 	it("a leader with Services edit may schedule any team", () => {
@@ -1464,4 +1479,40 @@ describe("medical.read / medical.edit (allergies, docs/07 § 73)", () => {
 			});
 		}
 	}
+});
+
+describe("Services access levels (docs/07 § 95)", () => {
+	it("no team: only asks to join; nothing in Services", () => {
+		for (const role of ["volunteer", "member"] as AppRole[]) {
+			const u = fixtureUser(role);
+			expect(can(u, "serve.self")).toBe(true);
+			expect(can(u, "serviceplan.read")).toBe(false);
+			expect(can(u, "serviceplan.edit_order")).toBe(false);
+			expect(can(u, "serviceplan.assign")).toBe(false);
+		}
+	});
+	it("team leaders read plans and lead only their own team", () => {
+		for (const role of ["leader", "volunteer", "member"] as AppRole[]) {
+			const u = fixtureUser(role, { ledTeamIds: ["t1"] });
+			expect(can(u, "serviceplan.read")).toBe(true);
+			expect(can(u, "serviceplan.assign")).toBe(false);
+			expect(can(u, "team.manage")).toBe(false);
+			expect(can(u, "serviceplan.edit_order")).toBe(false);
+			expect(can(u, "team.lead", { leaderPersonIds: [u.personId ?? ""] })).toBe(
+				true,
+			);
+			expect(can(u, "team.lead", { leaderPersonIds: ["someone"] })).toBe(false);
+		}
+	});
+	it("leaders of a plan-editing team (e.g. Worship) can edit the order only", () => {
+		for (const role of ["leader", "volunteer", "member"] as AppRole[]) {
+			const u = fixtureUser(role, {
+				ledTeamIds: ["worship"],
+				ledPlanEditor: true,
+			});
+			expect(can(u, "serviceplan.edit_order")).toBe(true);
+			expect(can(u, "serviceplan.update")).toBe(false);
+			expect(can(u, "serviceplan.delete")).toBe(false);
+		}
+	});
 });

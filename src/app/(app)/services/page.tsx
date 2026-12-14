@@ -143,7 +143,8 @@ export default async function PlansHomePage({
 	const canCreate = can(user, "serviceplan.create");
 	const canAssign = can(user, "serviceplan.assign");
 	const canTypes = can(user, "servicetype.manage");
-	const canTeams = can(user, "team.manage") || canAssign;
+	const canLead = (user.ledTeamIds?.length ?? 0) > 0;
+	const canTeams = can(user, "team.manage") || canAssign || canLead;
 	const canSeries = can(user, "serviceplan.update");
 	const art = home
 		? await signedImageUrls([
@@ -162,7 +163,7 @@ export default async function PlansHomePage({
 					</h1>
 				</div>
 				<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-					{canAssign ? (
+					{canAssign || canLead ? (
 						<Button asChild variant="outline">
 							<Link href="/services/schedule">
 								<LayoutGrid aria-hidden="true" />

@@ -66,6 +66,10 @@ export type AppUser = {
 	personId: string | null;
 	/** Module grants on top of the role (empty for most people). */
 	grants?: ModuleGrants;
+	/** Active serve teams this person leads (docs/07 § 95). */
+	ledTeamIds?: string[];
+	/** Leads a team whose leaders may edit the order of service. */
+	ledPlanEditor?: boolean;
 };
 
 // IDs match prisma/seed-fixtures.ts so the dev-stub user resolves to a real
@@ -129,7 +133,18 @@ const USER_SELECT = {
 	email: true,
 	campusId: true,
 	deletedAt: true,
-	person: { select: { id: true } },
+	person: {
+		select: {
+			id: true,
+			teamLeads: {
+				where: { ministry: { isActive: true } },
+				select: {
+					ministryId: true,
+					ministry: { select: { editsPlans: true } },
+				},
+			},
+		},
+	},
 	moduleGrants: { select: { module: true, level: true } },
 } as const;
 
@@ -257,6 +272,31 @@ async function resolveSupabaseBackedUser(opts: {
 		grants: Object.fromEntries(
 			row.moduleGrants.map((g) => [g.module, g.level]),
 		) as ModuleGrants,
+		...ledTeamsOf(row.person?.teamLeads ?? []),
+	};
+}
+
+/** Dev stub users: look up the teams their seeded person leads. */
+async function withDevTeams(u: AppUser): Promise<AppUser> {
+	if (!u.personId) return u;
+	try {
+		const leads = await db.teamLeader.findMany({
+			where: { personId: u.personId, ministry: { isActive: true } },
+			select: { ministryId: true, ministry: { select: { editsPlans: true } } },
+		});
+		return { ...u, ...ledTeamsOf(leads) };
+	} catch {
+		return u;
+	}
+}
+
+/** Teams this person leads, and whether any lets leaders edit the order. */
+function ledTeamsOf(
+	leads: { ministryId: string; ministry: { editsPlans: boolean } }[],
+): Pick<AppUser, "ledTeamIds" | "ledPlanEditor"> {
+	return {
+		ledTeamIds: leads.map((l) => l.ministryId),
+		ledPlanEditor: leads.some((l) => l.ministry.editsPlans),
 	};
 }
 
@@ -289,7 +329,7 @@ const resolveCurrentUser = cache(async function resolveCurrentUser(
 					`getCurrentUser: dev-auth-as="${cookieRole}" is not valid. Use admin, planner, or member.`,
 				);
 			}
-			return DEV_USERS[cookieRole];
+			return withDevTeams(DEV_USERS[cookieRole]);
 		}
 	}
 
@@ -310,5 +350,5 @@ const resolveCurrentUser = cache(async function resolveCurrentUser(
 			`getCurrentUser: DEV_AUTH_AS="${raw}" is not valid. Use admin, planner, or member.`,
 		);
 	}
-	return DEV_USERS[raw];
+	return withDevTeams(DEV_USERS[raw]);
 });

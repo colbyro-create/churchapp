@@ -58,12 +58,14 @@ export default async function TeamsPage({
 	const user = await getCurrentUser();
 	const canManage = can(user, "team.manage");
 	const canAssign = can(user, "serviceplan.assign");
-	if (!canManage && !canAssign) notFound();
+	// Team leaders see the teams they lead (docs/07 § 95).
+	const canLead = (user.ledTeamIds?.length ?? 0) > 0;
+	if (!canManage && !canAssign && !canLead) notFound();
 	const { msg } = await searchParams;
 	const [teams, requests, matrix] = await Promise.all([
 		listTeams(user),
 		canAssign ? listPendingServeRequests(user) : [],
-		canAssign
+		canAssign || canLead
 			? getScheduleMatrix(user, {
 					typeId: null,
 					month: new Date().toISOString().slice(0, 7),
@@ -112,7 +114,7 @@ export default async function TeamsPage({
 							) : null}
 						</Link>
 					) : null}
-					{canAssign ? (
+					{canAssign || canLead ? (
 						<Link href="/services/schedule" className={menuItem}>
 							<CalendarRange className="size-4" aria-hidden /> Matrix
 						</Link>

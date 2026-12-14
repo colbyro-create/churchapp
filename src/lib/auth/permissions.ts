@@ -151,6 +151,8 @@ export type Permission =
 	| "serviceplan.read"
 	| "serviceplan.create"
 	| "serviceplan.update"
+	/** Change a plan's order of service (songs, items). Staff, plus leaders of teams marked "edits plans" (e.g. Worship). docs/07 § 95. */
+	| "serviceplan.edit_order"
 	| "serviceplan.delete"
 	| "serviceplan.assign"
 	| "assignment.respond"
@@ -253,6 +255,14 @@ const hasNoRecord: ResourcePredicate = (user) => user.personId === null;
 
 /** Anyone whose account is linked to a church record. */
 const hasRecord: ResourcePredicate = (user) => user.personId !== null;
+
+/** Leads at least one active serve team (docs/07 § 95). */
+const leadsATeam: ResourcePredicate = (user) =>
+	(user.ledTeamIds?.length ?? 0) > 0;
+
+/** Leads a team marked "team leaders can edit the order of service". */
+const leadsPlanEditingTeam: ResourcePredicate = (user) =>
+	user.ledPlanEditor === true;
 
 const isOwnPerson: ResourcePredicate = (user, resource) => {
 	const r = resource as PersonResource | undefined;
@@ -394,6 +404,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
+		"serviceplan.edit_order": true,
 		"serviceplan.delete": true,
 		"serviceplan.assign": true,
 		"assignment.respond": true,
@@ -405,7 +416,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"dashboard.leader_cards": true,
 	},
 	// Read all people; edit people; manage calendar (and later registrations).
-	// Services by grant. No role changes, no audit log.
+	// Full Services (docs/07 § 95). No role changes, no audit log.
 	staff: {
 		"people.read": true,
 		"people.read_minors": true,
@@ -454,8 +465,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"notifications.subscribe": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
-		"team.manage": grant("services", "manage"),
-		"servicetype.manage": grant("services", "manage"),
+		"team.manage": true,
+		"servicetype.manage": true,
 		"blockout.edit": true,
 		"assignment.claim": hasRecord,
 		"forms.manage": true,
@@ -471,7 +482,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"checkin.precheck": isHouseholdAdult,
 		"medical.read": true,
 		"medical.edit": true,
-		"team.lead": anyOf(grant("services", "edit"), isTeamLeader),
+		"team.lead": true,
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": true,
@@ -480,11 +491,12 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"facility.review": true,
 		"notifications.setup": false,
 		"serviceplan.read": true,
-		"serviceplan.create": grant("services", "edit"),
-		"serviceplan.update": grant("services", "edit"),
-		"serviceplan.delete": grant("services", "manage"),
-		"serviceplan.assign": grant("services", "edit"),
-		"assignment.respond": anyOf(isOwnAssignment, grant("services", "edit")),
+		"serviceplan.create": true,
+		"serviceplan.update": true,
+		"serviceplan.edit_order": true,
+		"serviceplan.delete": true,
+		"serviceplan.assign": true,
+		"assignment.respond": true,
 		"user.role_change": false,
 		"user.invite": false,
 		"audit.read": false,
@@ -569,6 +581,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serviceplan.read": true,
 		"serviceplan.create": true,
 		"serviceplan.update": true,
+		"serviceplan.edit_order": true,
 		"serviceplan.delete": false,
 		"serviceplan.assign": true,
 		"assignment.respond": true,
@@ -658,9 +671,17 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": grant("calendar", "manage"),
 		"notifications.setup": false,
-		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
+		"serviceplan.read": anyOf(
+			isAssignedToPlan,
+			grant("services", "view"),
+			leadsATeam,
+		),
 		"serviceplan.create": grant("services", "edit"),
 		"serviceplan.update": grant("services", "edit"),
+		"serviceplan.edit_order": anyOf(
+			grant("services", "edit"),
+			leadsPlanEditingTeam,
+		),
 		"serviceplan.delete": grant("services", "manage"),
 		"serviceplan.assign": grant("services", "edit"),
 		"assignment.respond": anyOf(isOwnAssignment, grant("services", "edit")),
@@ -745,9 +766,14 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": false,
 		"notifications.setup": false,
-		"serviceplan.read": anyOf(isAssignedToPlan, grant("services", "view")),
+		"serviceplan.read": anyOf(
+			isAssignedToPlan,
+			grant("services", "view"),
+			leadsATeam,
+		),
 		"serviceplan.create": false,
 		"serviceplan.update": false,
+		"serviceplan.edit_order": leadsPlanEditingTeam,
 		"serviceplan.delete": false,
 		"serviceplan.assign": false,
 		"assignment.respond": isOwnAssignment,
@@ -832,9 +858,10 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"prayer.read": false,
 		"facility.review": false,
 		"notifications.setup": false,
-		"serviceplan.read": isAssignedToPlan,
+		"serviceplan.read": anyOf(isAssignedToPlan, leadsATeam),
 		"serviceplan.create": false,
 		"serviceplan.update": false,
+		"serviceplan.edit_order": leadsPlanEditingTeam,
 		"serviceplan.delete": false,
 		"serviceplan.assign": false,
 		"assignment.respond": isOwnAssignment,
@@ -856,14 +883,67 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
  * the resource as the third argument. Calling without a resource for a
  * scoped permission returns `false` — scoped permissions require a resource.
  */
+/** Every Services permission a hand-set level changes (docs/07 § 96). */
+export const SERVICES_PERMISSIONS: ReadonlySet<Permission> = new Set([
+	"serviceplan.read",
+	"serviceplan.create",
+	"serviceplan.update",
+	"serviceplan.edit_order",
+	"serviceplan.delete",
+	"serviceplan.assign",
+	"assignment.respond",
+	"assignment.claim",
+	"blockout.edit",
+	"serve.self",
+	"team.manage",
+	"team.lead",
+	"servicetype.manage",
+]);
+
+/** What a hand-set "team member" keeps: their own schedule, days off,
+ * open shifts, and asking to join (the member role's rules). */
+const TEAM_MEMBER_KEEPS: ReadonlySet<Permission> = new Set([
+	"serviceplan.read",
+	"assignment.respond",
+	"assignment.claim",
+	"blockout.edit",
+	"serve.self",
+]);
+
+function evaluate(
+	role: AppRole,
+	user: AppUser,
+	permission: Permission,
+	resource?: unknown,
+): boolean {
+	const entry = matrix[role][permission];
+	if (typeof entry === "boolean") return entry;
+	return entry(user, resource);
+}
+
 export function can(
 	user: AppUser,
 	permission: Permission,
 	resource?: unknown,
 ): boolean {
-	const entry = matrix[user.role][permission];
-	if (typeof entry === "boolean") return entry;
-	return entry(user, resource);
+	const level = user.servicesAccess ?? "auto";
+	if (
+		level !== "auto" &&
+		user.role !== "admin" &&
+		SERVICES_PERMISSIONS.has(permission)
+	) {
+		// Hand-set Services access (docs/07 § 96) replaces the role's rules.
+		if (level === "full") return evaluate("staff", user, permission, resource);
+		const noLeads = { ...user, ledTeamIds: [], ledPlanEditor: false };
+		if (level === "member" && TEAM_MEMBER_KEEPS.has(permission)) {
+			return evaluate("member", noLeads, permission, resource);
+		}
+		if (level === "none" && permission === "serve.self") {
+			return evaluate("member", noLeads, permission, resource);
+		}
+		return false;
+	}
+	return evaluate(user.role, user, permission, resource);
 }
 
 /**

@@ -233,7 +233,7 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Delete + archive registrations (§ 80):** `/registrations/[id]/delete` (Archive offered first); `registrations.archived_at` (archiving closes sign-ups, hides from lists/members/pickers); Show → Archived list; banner with Bring back; `_archiveRegistration` (`registration.manage`); no new perms.
 
-**Add many plans (§ 81):** `/services/new` How many (1–52) + How often (1–4 weeks), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
+**Add many plans (§ 81):** `/services/new` How many (1–52), one a week (no "How often" choice), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
 
 **Serving tiles + team icons (§ 88):** `/my/serving` has three big tiles (Join a team · My schedule · Leaders, locked unless `leaderTeams`). Join a team shows team cards with an icon or logo and Ask to join; requests alert the team's leaders. My schedule has a coral open-shifts banner, a timeline and day-off chips. Leaders shows week cards (`lead-weeks.ts`) or the full grid, plus a Team view (accept requests, name search to add adults, remove) using scoped `team.lead`. `ministries.icon/color/icon_image_key` are set in team Settings → How this team looks (`team-look.ts`, `look-actions.ts`, `TeamBadge`). No new perms.
 
@@ -248,6 +248,10 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 **Services Overview (§ 93):** `/services` opens on "This Sunday first" (`services-overview.tsx`, `overview-queries.ts` via the schedule matrix, pure `overview-rules.ts`): teal next-service card + spots ring, order preview, open spots (Find someone / Fill all), Remind waiting (`_remindWaiting`, `serviceplan.assign`, once a day via `service_plan_assignments.nudged_at`), Coming up bars; old Plans home at `/services?view=plans`.
 
 **Matrix, Serve teams, Plan page (§ 94):** Option A look — matrix 4 weeks / 8 weeks / Month (default next 4 plans), week cards with fill bars, team colour dots, pill cells; Serve teams = cards with next-service fill + join-request banner; plan page = teal header, tabs Order · Team · Connections, Order tab is plan-only (series week N of M, totals, times, notes, check-ins); `series-weeks.ts`; no new perms.
+
+**Services access levels (§ 95):** no access → team member (members app) → team leader (own team in both apps: schedule, positions, settings; member-role leaders may open `/services/*`; queries scoped by `AppUser.ledTeamIds`; `scheduling/team-access.ts` `requireTeamAccess` needs real leadership) → staff (all Services, no ticks). New perm `serviceplan.edit_order` (staff + leaders of teams with `ministries.edits_plans`, e.g. Worship). Services ticks remain an extra.
+
+**Services access by hand (§ 96):** access follows rosters + team leaders automatically (computed per request); admins can override per account at `/admin/users/[id]/services` (`users.services_access` auto/none/member/full, applied in `can()` via `SERVICES_PERMISSIONS`; perm `user.role_change`, audited).
 
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 

@@ -451,7 +451,14 @@ export async function getScheduleMatrix(
 	user: AppUser,
 	params: MatrixParams,
 ): Promise<ScheduleMatrix> {
-	requirePermission(user, "serviceplan.assign");
+	// Schedulers see every team; team leaders only the teams they lead
+	// (docs/07 § 95).
+	const scope = can(user, "serviceplan.assign")
+		? null
+		: new Set(user.ledTeamIds ?? []);
+	if (scope && scope.size === 0) {
+		requirePermission(user, "serviceplan.assign");
+	}
 	const seeMinors = can(user, "people.read_minors");
 	const { types, typeId, choices, ids } = await resolvePlans(params);
 	const f = await loadFacts(ids);
@@ -464,6 +471,8 @@ export async function getScheduleMatrix(
 	>();
 	let open = 0;
 	for (const [pi, pos] of f.positions.entries()) {
+		if (scope && !(pos.defaultMinistryId && scope.has(pos.defaultMinistryId)))
+			continue;
 		const cells: MatrixCell[] = f.plans.map((plan, i) => {
 			const fp = f.input.plans[i] as FillPlan;
 			const spot = fp.positions[pi] as FillPlan["positions"][number];
@@ -573,7 +582,8 @@ export async function getScheduleMatrix(
 				icon: looks.get(name)?.icon ?? null,
 				positions,
 			})),
-		fillCount: planFill(f.input).length,
+		// "Fill open spots" is for schedulers only.
+		fillCount: scope ? 0 : planFill(f.input).length,
 		openCount: open,
 	};
 }

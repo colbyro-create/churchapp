@@ -9,6 +9,8 @@ import { ShellHeader } from "@/components/shell/shell-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isMfaEnforced } from "@/lib/auth/mfa";
 import {
+	isServicesPath,
+	leadsATeam,
 	memberDestination,
 	PATH_HEADER,
 	usesCongregationApp,
@@ -27,10 +29,13 @@ export default async function AppLayout({
 	children: React.ReactNode;
 }) {
 	const user = await getCurrentUser();
-	// Members use the congregation app (docs/07 § 33).
+	// Members use the congregation app (docs/07 § 33) — except serve team
+	// leaders, who may open the Services pages for their team (§ 95).
 	if (usesCongregationApp(user.role)) {
 		const opened = (await headers()).get(PATH_HEADER) ?? "/";
-		redirect(memberDestination(opened, user.personId));
+		if (!(leadsATeam(user) && isServicesPath(opened))) {
+			redirect(memberDestination(opened, user.personId));
+		}
 	}
 	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
 	return (
@@ -47,9 +52,14 @@ export default async function AppLayout({
 					showTwoStep: isMfaEnforced(),
 				}}
 				app="leader"
-				sections={Object.entries(allowedModules(user))
-					.filter(([, ok]) => ok)
-					.map(([k]) => k)}
+				sections={
+					// A member who leads a serve team only gets Services here.
+					usesCongregationApp(user.role)
+						? ["services"]
+						: Object.entries(allowedModules(user))
+								.filter(([, ok]) => ok)
+								.map(([k]) => k)
+				}
 			/>
 			<div className="w-full flex-1 px-4 pt-6 pb-32 sm:px-6 lg:px-8">
 				{children}

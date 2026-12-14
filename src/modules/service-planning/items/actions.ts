@@ -1,6 +1,7 @@
 // Order-of-service item writes.
 //
-// Permission: all four actions require `serviceplan.update` (admin/planner).
+// Permission: all four actions require `serviceplan.edit_order` (staff, plus
+// leaders of teams that edit plans — docs/07 § 95).
 // No resource-scoped permission in MVP — any user who can edit a plan can
 // manage its items.
 //
@@ -42,7 +43,7 @@ export async function _addPlanItem(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string }> {
-	requirePermission(user, "serviceplan.update");
+	requirePermission(user, "serviceplan.edit_order");
 	const parsed: AddPlanItemInput = addPlanItemSchema.parse(input);
 
 	return db.$transaction(async (tx) => {
@@ -108,7 +109,7 @@ export async function _updatePlanItem(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string }> {
-	requirePermission(user, "serviceplan.update");
+	requirePermission(user, "serviceplan.edit_order");
 	const parsed: UpdatePlanItemInput = updatePlanItemSchema.parse(input);
 
 	return db.$transaction(async (tx) => {
@@ -168,7 +169,7 @@ export async function _removePlanItem(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string }> {
-	requirePermission(user, "serviceplan.update");
+	requirePermission(user, "serviceplan.edit_order");
 	const parsed: RemovePlanItemInput = removePlanItemSchema.parse(input);
 
 	return db.$transaction(async (tx) => {
@@ -202,7 +203,7 @@ export async function _reorderPlanItem(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string; swappedWith: string | null }> {
-	requirePermission(user, "serviceplan.update");
+	requirePermission(user, "serviceplan.edit_order");
 	const parsed: ReorderPlanItemInput = reorderPlanItemSchema.parse(input);
 
 	return db.$transaction(async (tx) => {

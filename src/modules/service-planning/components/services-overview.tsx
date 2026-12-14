@@ -229,7 +229,7 @@ export function ServicesOverviewView({
 										? "Every spot is filled"
 										: `${cov.open} open ${cov.open === 1 ? "spot" : "spots"}`}
 								</h3>
-								{cov.open ? (
+								{cov.open && data.canAssign ? (
 									<Link
 										href={fillHref}
 										className="inline-flex h-11 items-center rounded-full bg-hc-teal px-5 font-semibold text-sm text-white"
@@ -286,7 +286,7 @@ export function ServicesOverviewView({
 									</Link>
 								) : null}
 							</div>
-							{waiting > 0 ? (
+							{waiting > 0 && data.canAssign ? (
 								<form action={remindWaitingFormAction}>
 									<input type="hidden" name="planId" value={next.id} />
 									<button type="submit" className={ghost}>

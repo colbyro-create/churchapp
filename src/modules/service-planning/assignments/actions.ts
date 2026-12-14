@@ -1,7 +1,8 @@
 // Assignment writes.
 //
 // Permissions (docs/04):
-//   • _assignPerson, _unassignPerson → serviceplan.assign (admin, planner)
+//   • _assignPerson, _unassignPerson → serviceplan.assign, or a leader of the
+//     position's team (roster adults only, via _leadAssign — docs/07 § 95)
 //   • _respondToAssignment           → assignment.respond
 //       · admin, planner   → always (role-unconditional in matrix)
 //       · member           → resource-scoped on own assignment (isOwnAssignment)
@@ -21,6 +22,7 @@ import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { handleDecline } from "@/modules/scheduling/coverage";
 import { acceptAlertLater } from "@/modules/scheduling/notify";
+import { _leadAssign, _leadUnassign } from "@/modules/scheduling/team-actions";
 import { assignSpot } from "./core";
 import {
 	type AssignPersonInput,
@@ -37,8 +39,14 @@ export async function _assignPerson(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string; replaced: boolean }> {
-	requirePermission(user, "serviceplan.assign");
 	const parsed: AssignPersonInput = assignPersonSchema.parse(input);
+	if (!can(user, "serviceplan.assign")) {
+		if (!user.ledTeamIds?.length) requirePermission(user, "serviceplan.assign");
+		// Team leaders: own team, roster adults only (docs/07 § 95).
+		const r = await _leadAssign(user, parsed);
+		if (parsed.replaceId) await _leadUnassign(user, { id: parsed.replaceId });
+		return r;
+	}
 	return assignSpot(user.id, parsed, can(user, "people.read_minors"));
 }
 
@@ -46,8 +54,11 @@ export async function _unassignPerson(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string }> {
-	requirePermission(user, "serviceplan.assign");
 	const parsed: UnassignPersonInput = unassignPersonSchema.parse(input);
+	if (!can(user, "serviceplan.assign")) {
+		if (!user.ledTeamIds?.length) requirePermission(user, "serviceplan.assign");
+		return _leadUnassign(user, parsed);
+	}
 
 	return db.$transaction(async (tx) => {
 		const existing = await tx.servicePlanAssignment.findFirst({

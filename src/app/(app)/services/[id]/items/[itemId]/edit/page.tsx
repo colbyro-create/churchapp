@@ -29,7 +29,7 @@ export default async function EditPlanItemPage({
 }) {
 	const { id: planId, itemId } = await params;
 	const user = await getCurrentUser();
-	if (!can(user, "serviceplan.update")) {
+	if (!can(user, "serviceplan.edit_order")) {
 		redirect(`/services/${planId}`);
 	}
 

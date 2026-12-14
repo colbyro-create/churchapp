@@ -39,6 +39,17 @@ enum Role {
   volunteer
 }
 
+/// Hand-set Services access for one account (docs/07 § 96). `auto` = from
+/// their teams (rosters + team leaders).
+enum ServicesAccess {
+  auto
+  none
+  member
+  full
+
+  @@map("services_access")
+}
+
 /// Modules a leader/volunteer can be granted access to (docs/07 § 3.4).
 enum AppModule {
   people
@@ -177,22 +188,24 @@ enum AttachmentKind {
 // ═══ IDENTITY ════════════════════════════════════════════════════════════════
 
 model User {
-  id         String    @id @default(cuid())
+  id             String         @id @default(cuid())
   // Nullable during dev-stub phase. Phase 8 makes this NOT NULL once Clerk
   // sync is in place — that migration is NOT destructive for existing dev data
   // because seeded users will have clerkId set at that point.
-  clerkId    String?   @unique @map("clerk_id")
+  clerkId        String?        @unique @map("clerk_id")
   // Supabase Auth user id (auth.users.id). Set the first time this person
   // signs in through Supabase. Roles stay in this table — never in Supabase.
-  authUserId String?   @unique @map("auth_user_id")
-  email      String    @unique
-  firstName  String    @map("first_name")
-  lastName   String    @map("last_name")
-  role       Role
-  campusId   String?   @map("campus_id")
-  createdAt  DateTime  @default(now()) @map("created_at")
-  updatedAt  DateTime  @updatedAt @map("updated_at")
-  deletedAt  DateTime? @map("deleted_at")
+  authUserId     String?        @unique @map("auth_user_id")
+  email          String         @unique
+  firstName      String         @map("first_name")
+  lastName       String         @map("last_name")
+  role           Role
+  /// Hand-set Services access (docs/07 § 96). Admins always have everything.
+  servicesAccess ServicesAccess @default(auto) @map("services_access")
+  campusId       String?        @map("campus_id")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  deletedAt      DateTime?      @map("deleted_at")
 
   campus                  Campus?                    @relation(fields: [campusId], references: [id])
   person                  Person?
@@ -428,6 +441,8 @@ model Ministry {
   signupsOn        Boolean          @default(false) @map("signups_on")
   /// Shown in the members app so people can ask to join (docs/07 § 61).
   acceptsRequests  Boolean          @default(true) @map("accepts_requests")
+  /// Team leaders may change the order of service (e.g. Worship) — docs/07 § 95.
+  editsPlans       Boolean          @default(false) @map("edits_plans")
   /// New spots start Confirmed instead of asking (docs/07 § 63).
   autoConfirm      Boolean          @default(false) @map("auto_confirm")
   /// Who hears accepts/declines/filled spots: everyone who schedules, or this team's leaders.

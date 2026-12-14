@@ -16,6 +16,8 @@ const dayKey = z
 export const createTeamSchema = z.object({ name });
 export const renameTeamSchema = z.object({ id, name });
 export const setActiveSchema = z.object({ id, active: z.boolean() });
+/** Leaders of this team may edit plans' order of service (docs/07 § 95). */
+export const editsPlansSchema = z.object({ id, on: z.boolean() });
 export const addPositionSchema = z.object({ teamId: id, name });
 export const renamePositionSchema = z.object({ id, name });
 export const volunteerSchema = z.object({ positionId: id, personId: id });

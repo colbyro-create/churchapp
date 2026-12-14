@@ -1,5 +1,5 @@
-// Add plans (docs/07 § 59, § 81): pick the service type, first day, how
-// many (one a week, or every 2–4 weeks), time, sermon series and a template.
+// Add plans (docs/07 § 59, § 81): pick the service type, how many (one a
+// week), first day, time, sermon series and a template.
 // The template's order and team needs are copied into every plan.
 
 import type { Metadata } from "next";
@@ -99,36 +99,27 @@ export default async function NewPlanPage({
 					value={`/services/new?type=${type.id}`}
 				/>
 				<p className="font-semibold">{type.name}</p>
+				<Field
+					label="How many"
+					htmlFor="np-count"
+					hint="One plan each week, starting on the day you pick."
+				>
+					<select
+						id="np-count"
+						name="count"
+						defaultValue="1"
+						className={fieldCls}
+					>
+						{Array.from({ length: MAX_PLANS_AT_ONCE }, (_, i) => i + 1).map(
+							(n) => (
+								<option key={n} value={n}>
+									{n === 1 ? "1 plan" : `${n} plans`}
+								</option>
+							),
+						)}
+					</select>
+				</Field>
 				<div className="grid gap-4 sm:grid-cols-2">
-					<Field label="How many" htmlFor="np-count">
-						<select
-							id="np-count"
-							name="count"
-							defaultValue="1"
-							className={fieldCls}
-						>
-							{Array.from({ length: MAX_PLANS_AT_ONCE }, (_, i) => i + 1).map(
-								(n) => (
-									<option key={n} value={n}>
-										{n === 1 ? "1 plan" : `${n} plans`}
-									</option>
-								),
-							)}
-						</select>
-					</Field>
-					<Field label="How often" htmlFor="np-every">
-						<select
-							id="np-every"
-							name="everyWeeks"
-							defaultValue="1"
-							className={fieldCls}
-						>
-							<option value="1">Every week</option>
-							<option value="2">Every 2 weeks</option>
-							<option value="3">Every 3 weeks</option>
-							<option value="4">Every 4 weeks</option>
-						</select>
-					</Field>
 					<Field label="Starting on" htmlFor="np-day">
 						<input
 							id="np-day"

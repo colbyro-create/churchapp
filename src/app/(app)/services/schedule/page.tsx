@@ -298,7 +298,9 @@ export default async function SchedulePage({
 	searchParams: Promise<RawMatrixParams & { msg?: string; done?: string }>;
 }) {
 	const user = await getCurrentUser();
-	if (!can(user, "serviceplan.assign")) notFound();
+	const canAssign = can(user, "serviceplan.assign");
+	// Team leaders see their own teams here (docs/07 § 95).
+	if (!canAssign && (user.ledTeamIds?.length ?? 0) === 0) notFound();
 	const sp = await searchParams;
 	const params = parseMatrixParams(sp, await churchTodayKey());
 	const m = await getScheduleMatrix(user, params);
@@ -391,7 +393,7 @@ export default async function SchedulePage({
 						Show last week
 					</Link>
 				) : null}
-				{m.plans.length && m.openCount ? (
+				{canAssign && m.plans.length && m.openCount ? (
 					<Link
 						href={`/services/schedule/fill?${query}`}
 						className="inline-flex h-11 items-center gap-2 rounded-full bg-hc-teal px-5 font-semibold text-white hover:bg-hc-teal-dark"

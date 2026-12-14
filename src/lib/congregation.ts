@@ -18,6 +18,24 @@ export function usesCongregationApp(role: AppRole): boolean {
 	return role === "member";
 }
 
+/** May open leader-app Services: leads a serve team (docs/07 § 95). */
+export function leadsATeam(user: {
+	ledTeamIds?: string[];
+	servicesAccess?: string;
+}): boolean {
+	// Includes someone given all of Services by hand (§ 96).
+	return (user.ledTeamIds?.length ?? 0) > 0 || user.servicesAccess === "full";
+}
+
+/**
+ * Leader-app Services pages a member who leads a serve team may open
+ * (docs/07 § 95). Each page still checks permissions itself.
+ */
+export function isServicesPath(path: string): boolean {
+	const clean = path.split(/[?#]/)[0] ?? "";
+	return clean === "/services" || clean.startsWith("/services/");
+}
+
 /**
  * Where a member who opened a leader-app address should land instead —
  * keeps links from emails and the public pages working.

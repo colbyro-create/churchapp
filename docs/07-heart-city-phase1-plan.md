@@ -1605,7 +1605,7 @@ Asked for: deleting a test registration "wouldn't work", and a way to archive on
 
 Asked for: add about 12 plans at a time, all copying one template (like Planning Center's Add Plans quantity box).
 
-- `/services/new` is now **Add plans**: **How many** (1–52), **How often** (every week, or every 2–4 weeks), **Starting on**, time, template, series and title — all copied into every plan. "This week's topic" only applies when adding one plan.
+- `/services/new` is now **Add plans**: **How many** (1–52), one a week, **Starting on**, time, template, series and title — all copied into every plan. "This week's topic" only applies when adding one plan.
 - A date that already has a plan of the same service type **at the same time** is skipped (so a 9 AM and an 11 AM service on one day both work, and running it twice doesn't make duplicates). Adding several lands on Services with "Added 12 plans." (plus how many were skipped); adding one still opens the plan.
 - Pure `planDates` in `plan-rules.ts`; `_newPlans` in `plans-actions.ts` (perm `serviceplan.create`, each plan made by the existing `_newPlan`, so audit and calendar rows are unchanged). No schema change, no new permissions.
 
@@ -1732,3 +1732,42 @@ The pastor picked the dark "This Sunday first" mock-ups for the other Services p
 - **Serve teams** (`/services/teams`): a card per team — badge (§ 88), name, "N people · N positions", leader initials, how full it is for the next service ("5 of 6 · 1 open", `teamCoverage` over the matrix; schedulers only), leaders + last scheduled. Teal banner with initials and "Kara → Worship · …" when people asked to join (schedulers only), **Review** → requests. Coral **+ Add team**; Actions menu (Requests, Matrix, Services). `listTeams` adds `icon`, `color`, `iconImageKey`, `leaderInitials` (adults only — leaders are adults).
 - **Plan page** (`/services/[id]`): teal header — back button, series art, "Sunday, Dec 20 · 10:00 AM", series title (or plan title), chips Week N · “topic”, Order length, Kids check-in on, Draft/Completed; ‹ › previous/next plan, **Print**, white **Actions** (Matrix, Serve teams, Edit details, Save as template, Delete). Tabs **Order · Team · Connections**. The Order tab is only about the plan: roomy rows (start time, title, coloured kind chip, length, ↑ ↓ edit remove), one add bar; beside it the series card (week N of M), minutes / items / songs, Times, Notes, Check-ins, Attendance, Change series or topic. No open spots or people on the Order tab — those stay on the Team tab, as the pastor asked.
 - `series-weeks.ts` (pure `weekNumbers` + `seriesWeeks`) gives "Week N of M". No new permissions, no migration.
+
+## 95. Services access levels — no access, team member, team leader, staff
+
+The pastor set four levels for Services:
+
+1. **No access** — sees nothing in Services. In the members app they can only ask to join a serve team (`serve.self`, § 61).
+2. **Team member** (on a position's roster) — members app only: their schedule, accept / can't serve, days off (blockouts), open shifts to pick up (`assignment.claim`). Unchanged.
+3. **Team leader** (added to a team's **Team leaders**, `team_leaders`) — everything for **their own team**, in both apps:
+   - **Members app** Serving → Leaders as before (§ 63 / § 88), plus a card "Positions, settings and the full schedule" that opens the team in the leader app.
+   - **Leader app**: a member-role leader may open `/services/*` pages (`isServicesPath` exception in `(app)/layout.tsx`; every other leader-app address still goes to `/my`). The Services section appears because team leaders now have `serviceplan.read` (every plan). On the Services Overview, Matrix, Serve teams, a team's page and a plan's Team tab they see **only the teams they lead** (`AppUser.ledTeamIds`; `scopedTeamIds`/`teamScope` in queries, `getScheduleMatrix` skips other teams), adults on those rosters to pick from, and never anyone 18 or under by name ("Someone (hidden)"; children's spots can't be removed — staff only).
+   - They can: schedule and unschedule (`_assignPerson` / `_unassignPerson` route non-schedulers through `_leadAssign` / `_leadUnassign`: roster adults, future plans), set how many are needed (`_setPlanNeed`), add / rename / archive positions, add or remove adults on a position, set someone's "how often", change the team's settings, scheduling defaults and look (`src/modules/scheduling/team-access.ts`: `requireTeamAccess` / `requirePositionAccess` — the usual permission, or **really leading that team**; the Services "edit" tick alone does not count).
+   - They can't: make or archive teams, add or remove team leaders, "Fill all open", Remind, change series, templates or plan details.
+   - **Order of service:** new permission `serviceplan.edit_order` (add / change / reorder / remove items). Staff have it; so do leaders of a team with **Team leaders can edit the order of service** ticked (team Settings, staff only; `ministries.edits_plans`, `_setTeamEditsPlans`, audited `team.settings_changed`) — e.g. Worship adds the songs. `AppUser.ledPlanEditor`.
+4. **Staff** — everything in Services without any Settings → Users ticks (staff block in the matrix: all Services rows ✅, plus `team.lead` and `assignment.respond`). Admin-only settings (users, roles, two-step, exports) stay admin.
+
+- The Settings → Users **Services view / edit / manage** ticks still work as an extra for leader and volunteer accounts.
+- `getCurrentUser()` loads the teams someone leads (`person.teamLeads` → `ledTeamIds`, `ledPlanEditor`); the dev stub does too.
+- Migration `20270222000000_team_edits_plans` (additive). Tests: `permissions.test.ts` ("Services access levels"), `scheduling/__tests__/access-levels.integration.test.ts`.
+
+## 96. Services access follows teams automatically, and can be set by hand
+
+**Automatic (nothing to click):** access is worked out from the team lists every time someone opens a page — never copied or stored — so it can't get out of step:
+
+- Added to a position on a team (roster) → **team member** access (their schedule, days off, open shifts).
+- Added under a team's **Team leaders** → **team leader** access for that team (§ 95).
+- Taken off the roster / team leaders → that access is gone on their next page load.
+- Covered by `identity/__tests__/services-access.integration.test.ts` ("automatic access").
+
+**By hand (admins):** Settings → Users & roles → **Services access** on any account (`/admin/users/[id]/services`):
+
+- *What they can do now* — one plain sentence (pure `identity/services-access-rules.ts` `accessSummary`).
+- *Access level* — `users.services_access` (`auto` default / `none` / `member` / `full`; migration `20270223000000_user_services_access`, additive):
+  - **Automatic** — follows their teams (above).
+  - **No Services access** — sees no schedules; can still ask to join a team (`serve.self`).
+  - **Team member only** — own schedule, days off, open shifts; team-leader rights switched off even if listed as a leader (`ledTeamsOf` returns none, `myLedTeams` empty, `requireTeamAccess` refuses).
+  - **All of Services** — the staff rules for every Services permission (a member account with this may open leader-app `/services`). Children's names still need `people.read_minors`.
+  - Applied centrally in `can()` (`SERVICES_PERMISSIONS`; `full` → staff rules, `member` → member rules without leadership, `none` → only `serve.self`). Admins are never limited. Other areas (People, Calendar…) unchanged.
+- *Team leader of* / *Serves on* — add or remove them as a team leader or on positions right there (reuses `_addTeamLeader` / `_removeTeamLeader` / `_addVolunteer` / `_removeVolunteer`).
+- `_setServicesAccess` (`identity/services-access-actions.ts`) — perm `user.role_change` (admin only); audited `user.services_access_changed`. `appUserById` loads an account the way sign-in does (tests).

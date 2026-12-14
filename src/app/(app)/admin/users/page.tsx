@@ -11,6 +11,7 @@ import {
 import { InviteForm } from "@/modules/identity/components/invite-form";
 import { listPendingInvites, listUsers } from "@/modules/identity/queries";
 import { APP_MODULES } from "@/modules/identity/schema";
+import { LEVEL_LABEL } from "@/modules/identity/services-access-rules";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ const ROLE_LABEL: Record<AppRole, string> = {
 
 const ROLE_HELP: Record<AppRole, string> = {
 	admin: "Everything, including roles and the audit log.",
-	staff: "All people (including children), calendar. Services by access below.",
+	staff: "All people (including children), calendar and all of Services.",
 	planner: "Older role: a leader with Services access.",
 	leader: "Only the areas given below.",
 	volunteer: "Own schedule and profile; view-only for the areas below.",
@@ -259,6 +260,18 @@ export default async function AdminUsersPage() {
 							{USES_GRANTS.has(u.role) ? (
 								<GrantsForm userId={u.id} email={u.email} grants={u.grants} />
 							) : null}
+
+							{u.role === "admin" ? null : (
+								<Link
+									href={`/admin/users/${u.id}/services`}
+									className="inline-flex h-11 w-fit items-center gap-2 rounded-full border border-border px-4 font-semibold text-sm hover:bg-muted"
+								>
+									Services access
+									<span className="text-muted-foreground">
+										· {LEVEL_LABEL[u.servicesAccess]}
+									</span>
+								</Link>
+							)}
 						</li>
 					);
 				})}

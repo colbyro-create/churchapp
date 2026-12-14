@@ -10,6 +10,7 @@ import type {
 	AppRole,
 	AppUser,
 	ModuleGrants,
+	ServicesAccessLevel,
 } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
@@ -20,6 +21,8 @@ export type UserRow = {
 	firstName: string;
 	lastName: string;
 	role: AppRole;
+	/** Hand-set Services access (docs/07 § 96). */
+	servicesAccess: ServicesAccessLevel;
 	createdAt: Date;
 	person: { id: string } | null;
 	grants: ModuleGrants;
@@ -36,6 +39,7 @@ export async function listUsers(user: AppUser): Promise<UserRow[]> {
 			firstName: true,
 			lastName: true,
 			role: true,
+			servicesAccess: true,
 			createdAt: true,
 			person: { select: { id: true } },
 			moduleGrants: { select: { module: true, level: true } },

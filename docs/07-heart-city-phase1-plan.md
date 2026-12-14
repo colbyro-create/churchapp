@@ -1605,7 +1605,7 @@ Asked for: deleting a test registration "wouldn't work", and a way to archive on
 
 Asked for: add about 12 plans at a time, all copying one template (like Planning Center's Add Plans quantity box).
 
-- `/services/new` is now **Add plans**: **How many** (1–52), **How often** (every week, or every 2–4 weeks), **Starting on**, time, template, series and title — all copied into every plan. "This week's topic" only applies when adding one plan.
+- `/services/new` is now **Add plans**: **How many** (1–52), one a week, **Starting on**, time, template, series and title — all copied into every plan. "This week's topic" only applies when adding one plan.
 - A date that already has a plan of the same service type **at the same time** is skipped (so a 9 AM and an 11 AM service on one day both work, and running it twice doesn't make duplicates). Adding several lands on Services with "Added 12 plans." (plus how many were skipped); adding one still opens the plan.
 - Pure `planDates` in `plan-rules.ts`; `_newPlans` in `plans-actions.ts` (perm `serviceplan.create`, each plan made by the existing `_newPlan`, so audit and calendar rows are unchanged). No schema change, no new permissions.
 

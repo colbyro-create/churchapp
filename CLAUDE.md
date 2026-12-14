@@ -233,7 +233,7 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Delete + archive registrations (§ 80):** `/registrations/[id]/delete` (Archive offered first); `registrations.archived_at` (archiving closes sign-ups, hides from lists/members/pickers); Show → Archived list; banner with Bring back; `_archiveRegistration` (`registration.manage`); no new perms.
 
-**Add many plans (§ 81):** `/services/new` How many (1–52) + How often (1–4 weeks), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
+**Add many plans (§ 81):** `/services/new` How many (1–52), one a week (no "How often" choice), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
 
 **Serving tiles + team icons (§ 88):** `/my/serving` has three big tiles (Join a team · My schedule · Leaders, locked unless `leaderTeams`). Join a team shows team cards with an icon or logo and Ask to join; requests alert the team's leaders. My schedule has a coral open-shifts banner, a timeline and day-off chips. Leaders shows week cards (`lead-weeks.ts`) or the full grid, plus a Team view (accept requests, name search to add adults, remove) using scoped `team.lead`. `ministries.icon/color/icon_image_key` are set in team Settings → How this team looks (`team-look.ts`, `look-actions.ts`, `TeamBadge`). No new perms.
 

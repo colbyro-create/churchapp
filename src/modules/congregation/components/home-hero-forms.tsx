@@ -1,0 +1,130 @@
+"use client";
+
+// Leader app → Settings → Home picture (docs/07 § 90): the photo (cropped
+// on the device like other pictures) and the short silent video (sent
+// straight to private storage with a signed link, then checked).
+
+import { Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { WideImagePicker } from "@/components/media/wide-image-picker";
+import { Button } from "@/components/ui/button";
+import {
+	removeHomePhotoAction,
+	removeHomeVideoAction,
+	saveHomeVideoAction,
+	startHomeVideoUploadAction,
+	uploadHomePhotoAction,
+} from "../home-actions";
+import { checkHeroVideo, HERO_VIDEO_ACCEPT } from "../home-rules";
+
+export function HomePhotoPicker({ hasImage }: { hasImage: boolean }) {
+	return (
+		<WideImagePicker
+			id="main"
+			idField="id"
+			hasImage={hasImage}
+			note="A wide photo works best — the words sit over the bottom of it."
+			upload={uploadHomePhotoAction}
+			remove={removeHomePhotoAction}
+		/>
+	);
+}
+
+export function HomeVideoPicker({ hasVideo }: { hasVideo: boolean }) {
+	const router = useRouter();
+	const [pending, start] = useTransition();
+	const [message, setMessage] = useState<string | null>(null);
+	const [progress, setProgress] = useState<string | null>(null);
+
+	function onFile(file: File | undefined) {
+		if (!file) return;
+		setMessage(null);
+		const check = checkHeroVideo(file.name, file.size);
+		if (!check.ok) {
+			setMessage(check.message);
+			return;
+		}
+		start(async () => {
+			setProgress("Getting ready…");
+			const started = await startHomeVideoUploadAction({
+				fileName: file.name,
+				size: file.size,
+			});
+			if (!started.ok) {
+				setProgress(null);
+				setMessage(started.error.message);
+				return;
+			}
+			setProgress("Uploading… keep this page open.");
+			const put = await fetch(started.data.uploadUrl, {
+				method: "PUT",
+				headers: { "Content-Type": started.data.contentType },
+				body: file,
+			}).catch(() => null);
+			if (!put?.ok) {
+				setProgress(null);
+				setMessage(
+					"The upload didn't finish. Check your connection and try again.",
+				);
+				return;
+			}
+			const saved = await saveHomeVideoAction({ key: started.data.key });
+			setProgress(null);
+			if (!saved.ok) setMessage(saved.error.message);
+			else router.refresh();
+		});
+	}
+
+	return (
+		<div className="flex flex-col gap-2">
+			<div className="flex flex-wrap gap-2">
+				<label className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground text-sm has-[input:disabled]:opacity-50">
+					<Upload className="size-4" aria-hidden="true" />
+					{hasVideo ? "Change video" : "Choose a video"}
+					<input
+						type="file"
+						accept={HERO_VIDEO_ACCEPT}
+						className="sr-only"
+						disabled={pending}
+						onChange={(e) => {
+							onFile(e.currentTarget.files?.[0]);
+							e.currentTarget.value = "";
+						}}
+					/>
+				</label>
+				{hasVideo ? (
+					<Button
+						type="button"
+						variant="outline"
+						disabled={pending}
+						onClick={() =>
+							start(async () => {
+								const r = await removeHomeVideoAction();
+								if (!r.ok) setMessage(r.error.message);
+								else router.refresh();
+							})
+						}
+					>
+						Remove video
+					</Button>
+				) : null}
+			</div>
+			{progress ? (
+				<p className="text-muted-foreground text-sm" aria-live="polite">
+					{progress}
+				</p>
+			) : null}
+			{message ? (
+				<p role="alert" className="text-destructive text-sm">
+					{message}
+				</p>
+			) : null}
+			<p className="text-muted-foreground text-xs">
+				MP4 or MOV, 10–20 seconds, under 30 MB. It always plays with no sound
+				and loops. Phones set to reduce motion or save data see the photo
+				instead.
+			</p>
+		</div>
+	);
+}

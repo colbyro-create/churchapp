@@ -144,6 +144,8 @@ export type Permission =
 	| "prayer.read"
 	/** Read, approve (puts it on the calendar) and decline facility requests — same people as event.approve. docs/07 § 52. */
 	| "facility.review"
+	/** Set the members app Home's Sunday photo / video (admin). docs/07 § 90. */
+	| "home.manage"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
 	| "notifications.setup"
 	| "serviceplan.read"
@@ -385,6 +387,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": true,
+		"home.manage": true,
 		"prayer.read": true,
 		"facility.review": true,
 		"notifications.setup": true,
@@ -472,6 +475,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": true,
+		"home.manage": false,
 		"prayer.read": true,
 		"facility.review": true,
 		"notifications.setup": false,
@@ -558,6 +562,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": false,
+		"home.manage": false,
 		"prayer.read": false,
 		"facility.review": false,
 		"notifications.setup": false,
@@ -649,6 +654,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": grant("prayer", "manage"),
+		"home.manage": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": grant("calendar", "manage"),
 		"notifications.setup": false,
@@ -735,6 +741,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": grant("prayer", "manage"),
+		"home.manage": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": false,
 		"notifications.setup": false,
@@ -821,6 +828,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"serve.self": hasRecord,
 		"prayer.submit": true,
 		"prayer.manage": false,
+		"home.manage": false,
 		"prayer.read": false,
 		"facility.review": false,
 		"notifications.setup": false,

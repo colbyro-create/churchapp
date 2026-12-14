@@ -239,6 +239,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Groups page (§ 89):** `/my/groups` = My groups swipe cards (update / next meeting chip, last message) + Join a group picture cards two across (`member-cards.tsx`); group page is one scroll (hero, coral leader update, chat preview + box, resources, about, …); leader updates `groups.update_text/update_posted_at/update_until/update_by_user_id`, `update-actions.ts` (scoped `group.lead`, also posted to chat → alerts), `update-rules.ts`, `highlight-queries.ts`; no new perms.
 
+**Home "This Sunday" (§ 90):** members Home = Sunday card (next plan, countdown, series week; Watch live · Serve · Check kids in; optional photo / silent video from `home_hero`, set at `/admin/home`, perm `home.manage` admin only, video ≤ 30 MB via signed upload + `headObject` check) → Your week (`getMyWeek`: serving with Accept, groups, sign-ups) → quick links (+ Invite) → Featured → prayer group → Latest message (See all); Past sermons removed. `congregation/home-{rules,queries,actions}.ts`.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

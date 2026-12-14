@@ -1,48 +1,55 @@
-// Members app — Home (docs/07 § 33, § 49, § 50). Laid out like a streaming
-// app: the church's name, a row of round buttons (Watch, Invite, Prayer,
-// Check-in), a big "latest message" card, the prayer group, a swipe row of
-// quick links (prayer, Sunday, connect card, merch, facility rental), then
-// "Featured" (only events and registrations a leader ticked Featured,
-// § 85), your sign-ups and past sermons. Groups, Serving and Giving have
-// their own tabs.
-// On iPad and computer screens (§ 84) the latest message and the featured
-// prayer group sit side by side and the swipe rows become grids.
+// Members app — Home (docs/07 § 33, § 49, § 85, § 90). "This Sunday
+// first": the Sunday card (next service, series, countdown; Watch live ·
+// Serve · Check kids in) over the church's photo or silent video, then
+// "Your week" (your serving, groups and sign-ups for the next 7 days), the
+// swipe row of quick links (prayer, Sunday, invite, connect card, merch,
+// rental), Featured (§ 85), the prayer group and the latest message (See
+// all → every sermon). Groups, Serving and Giving have their own tabs.
+// On iPad and computer screens (§ 84) the swipe rows become grids.
 
 import {
 	Building2,
-	CirclePlay,
 	ClipboardList,
 	Clock,
 	HandHeart,
 	MapPin,
 	Play,
-	ScanLine,
 	Shirt,
 	UserPlus,
 } from "lucide-react";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { churchLink } from "@/lib/church-links";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
-import { signedImageUrls } from "@/lib/storage/image-url";
+import { signedImageUrl, signedImageUrls } from "@/lib/storage/image-url";
+import { signDownload } from "@/lib/storage/s3";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { describeTiming } from "@/modules/calendar/timing";
 import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
+import { SundayCard } from "@/modules/congregation/components/sunday-card";
 import {
 	Badge,
 	EventCard,
-	EventRow,
 	Section,
 } from "@/modules/congregation/components/ui";
+import { YourWeek } from "@/modules/congregation/components/your-week";
 import { pickFeatured } from "@/modules/congregation/featured";
+import {
+	getHomeHero,
+	getMyWeek,
+	getNextService,
+} from "@/modules/congregation/home-queries";
+import {
+	dayShort,
+	heroVideoType,
+	serviceDayLabel,
+	serviceTime,
+} from "@/modules/congregation/home-rules";
 import { listChurchChats } from "@/modules/groups/chat-queries";
 import { getSermons } from "@/modules/media/sermons";
-import {
-	bestThumbnail,
-	bestThumbnails,
-	thumbUrl,
-} from "@/modules/media/thumbnail";
+import { bestThumbnail, thumbUrl } from "@/modules/media/thumbnail";
 import { isVideoId } from "@/modules/media/youtube";
 import { listRegistrations } from "@/modules/registrations/queries";
 import { listPublicEvents } from "@/modules/sharing/public";
@@ -56,39 +63,52 @@ const DIRECTIONS = `https://maps.apple.com/?q=${encodeURIComponent(`${CHURCH_INF
 const WIDE_GRID =
 	"-mx-4 flex gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:gap-4 md:overflow-visible md:px-0";
 
-const PILL =
-	"inline-flex h-12 shrink-0 items-center gap-2.5 rounded-full bg-card px-5 font-bold font-heading text-base shadow-sm ring-1 ring-border transition hover:bg-accent";
+/** A signed link for the Sunday video (an hour, so the loop keeps playing). */
+async function videoLink(key: string | null): Promise<string | null> {
+	if (!key) return null;
+	try {
+		return await signDownload(key, 3600);
+	} catch {
+		return null;
+	}
+}
 
 export default async function CongregationHome() {
 	const user = await getCurrentUser();
 	const now = new Date();
-	const [registrations, featuredEvents, { timezone }, sermons, chats] =
-		await Promise.all([
-			listRegistrations(user, now),
-			listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
-				featured: true,
-				take: 100,
-			}),
-			getChurchPlace(),
-			getSermons(),
-			listChurchChats(user, now),
-		]);
+	const saveData = (await headers()).get("save-data") === "on";
+	const [
+		registrations,
+		featuredEvents,
+		{ timezone },
+		sermons,
+		chats,
+		service,
+		hero,
+	] = await Promise.all([
+		listRegistrations(user, now),
+		listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
+			featured: true,
+			take: 100,
+		}),
+		getChurchPlace(),
+		getSermons(),
+		listChurchChats(user, now),
+		getNextService(now),
+		getHomeHero(),
+	]);
 	const videos = sermons.videos.filter((v) => isVideoId(v.id));
 	const latest = videos[0] ?? null;
-	const past = videos.slice(1, 9);
-	const mine = registrations.filter((r) => r.mineCount > 0).slice(0, 3);
 	const featured = pickFeatured(featuredEvents, registrations, now);
-	const [pictures, latestThumb, pastThumbs] = await Promise.all([
-		signedImageUrls([
-			...featured.map((f) => f.imageKey),
-			...mine.map((r) => r.imageKey),
-		]),
-		latest ? bestThumbnail(latest.id, "maxresdefault") : null,
-		bestThumbnails(
-			past.map((v) => v.id),
-			"sddefault",
-		),
-	]);
+	const [pictures, latestThumb, week, heroImage, heroVideo] = await Promise.all(
+		[
+			signedImageUrls(featured.map((f) => f.imageKey)),
+			latest ? bestThumbnail(latest.id, "maxresdefault") : null,
+			getMyWeek(user, registrations, timezone, now),
+			signedImageUrl(hero.imageKey),
+			saveData ? null : videoLink(hero.videoKey),
+		],
+	);
 	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 	const links = [
 		{
@@ -117,155 +137,114 @@ export default async function CongregationHome() {
 
 	return (
 		<div className="hc-home flex flex-col gap-8">
-			<header className="flex flex-col gap-4">
-				<h1 className="font-extrabold font-heading text-[clamp(1.75rem,8vw,3rem)] leading-none tracking-tight">
-					<span className="text-hc-accent">my.</span>heartcitychurch
-				</h1>
-				<nav
-					aria-label="Quick actions"
-					className="hc-scroll-row -mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1"
+			<h1 className="sr-only">Heart City Church</h1>
+			<SundayCard
+				service={service}
+				dayLabel={
+					service ? serviceDayLabel(service.startsAt, now, timezone) : null
+				}
+				time={service ? serviceTime(service.startsAt, timezone) : null}
+				fallbackTimes={CHURCH_INFO.serviceTimes}
+				imageUrl={heroImage}
+				videoUrl={heroVideo}
+				videoType={hero.videoKey ? heroVideoType(hero.videoKey) : null}
+			/>
+
+			<YourWeek items={week} dayOf={(d) => dayShort(d, now, timezone)} />
+
+			<section aria-label="Quick links">
+				<ul
+					className={`hc-scroll-row ${WIDE_GRID} md:grid-cols-2 lg:grid-cols-3`}
 				>
-					<Link href="/my/media" className={PILL}>
-						<CirclePlay className="size-5" aria-hidden="true" />
-						Watch
-					</Link>
-					<Link href="/my/invite" className={PILL}>
-						<UserPlus className="size-5" aria-hidden="true" />
-						Invite
-					</Link>
-					<Link href="/my/prayer" className={PILL}>
-						<HandHeart className="size-5" aria-hidden="true" />
-						Prayer
-					</Link>
-					<Link href="/my/check-in" className={PILL}>
-						<ScanLine className="size-5" aria-hidden="true" />
-						Check-in
-					</Link>
-				</nav>
-			</header>
-
-			<div
-				className={`grid gap-6 lg:items-stretch ${chats.length > 0 ? "lg:grid-cols-[3fr_2fr]" : ""}`}
-			>
-				{latest ? (
-					<Link
-						href={`/my/media/${latest.id}`}
-						className="hc-card group block p-3 transition hover:-translate-y-0.5 sm:p-4"
-					>
-						<span className="relative block aspect-video overflow-hidden rounded-2xl bg-hc-deep">
-							{/* biome-ignore lint/performance/noImgElement: YouTube's thumbnail CDN */}
-							<img
-								src={latestThumb ?? thumbUrl(latest.id, "hqdefault")}
-								alt=""
-								className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
-							/>
-							<span className="absolute right-3 bottom-3 flex h-11 items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-hc-deep text-sm shadow-lg">
-								<Play className="size-4 fill-current" aria-hidden="true" />
-								Watch
-							</span>
-						</span>
-						<span className="block px-2 pt-4 pb-2">
-							<span className="block font-extrabold font-heading text-3xl leading-tight tracking-tight">
-								Latest <span className="text-hc-coral">message</span>
-							</span>
-							<span className="mt-1.5 block text-muted-foreground">
-								{latest.title}
-							</span>
-						</span>
-					</Link>
-				) : (
-					<section className="hc-card p-5">
-						<p className="font-extrabold font-heading text-3xl leading-tight tracking-tight">
-							Join us <span className="text-hc-coral">this Sunday</span>
-						</p>
-						<p className="mt-1.5 text-muted-foreground">
-							{CHURCH_INFO.serviceTimes} · {CHURCH_INFO.address}, TX
-						</p>
-					</section>
-				)}
-
-				{chats.length > 0 ? (
-					<div className="flex flex-col gap-6">
-						{chats.map((c) => (
-							<ChurchChatCard key={c.groupId} chat={c} />
-						))}
-					</div>
-				) : null}
-			</div>
-
-			<ul
-				className={`hc-scroll-row ${WIDE_GRID} md:grid-cols-2 lg:grid-cols-3`}
-			>
-				<li className="w-[82%] max-w-sm shrink-0 md:w-auto md:max-w-none">
-					<Link
-						href="/my/prayer"
-						className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
-					>
-						<span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-hc-sun text-hc-deep">
-							<HandHeart className="size-7" aria-hidden="true" />
-						</span>
-						<span className="min-w-0">
-							<span className="block font-extrabold font-heading text-lg">
-								Ask for prayer
-							</span>
-							<span className="block text-muted-foreground text-sm">
-								We&rsquo;d love to pray with you.
-							</span>
-						</span>
-					</Link>
-				</li>
-				<li className="w-[82%] max-w-sm shrink-0 md:w-auto md:max-w-none">
-					<a
-						href={DIRECTIONS}
-						target="_blank"
-						rel="noopener noreferrer"
-						className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
-					>
-						<span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-hc-teal text-white">
-							<Clock className="size-7" aria-hidden="true" />
-						</span>
-						<span className="min-w-0">
-							<span className="block font-extrabold font-heading text-lg">
-								{CHURCH_INFO.serviceTimes}
-							</span>
-							<span className="flex items-center gap-1 text-muted-foreground text-sm">
-								<MapPin className="size-3.5 shrink-0" aria-hidden="true" />
-								<span className="truncate">
-									{CHURCH_INFO.address} · Directions
-								</span>
-							</span>
-						</span>
-					</a>
-				</li>
-				{links.map(({ href, title, text, icon: Icon, chip }) => (
-					<li
-						key={title}
-						className="w-[82%] max-w-sm shrink-0 md:w-auto md:max-w-none"
-					>
-						<a
-							href={href}
-							{...(href.startsWith("/")
-								? {}
-								: { target: "_blank", rel: "noopener noreferrer" })}
+					<li className="w-[82%] max-w-sm shrink-0 md:w-auto md:max-w-none">
+						<Link
+							href="/my/prayer"
 							className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
 						>
-							<span
-								className={`flex size-14 shrink-0 items-center justify-center rounded-full ${chip}`}
-							>
-								<Icon className="size-7" aria-hidden="true" />
+							<span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-hc-sun text-hc-deep">
+								<HandHeart className="size-7" aria-hidden="true" />
 							</span>
 							<span className="min-w-0">
 								<span className="block font-extrabold font-heading text-lg">
-									{title}
+									Ask for prayer
 								</span>
 								<span className="block text-muted-foreground text-sm">
-									{text}
+									We&rsquo;d love to pray with you.
+								</span>
+							</span>
+						</Link>
+					</li>
+					<li className="w-[82%] max-w-sm shrink-0 md:w-auto md:max-w-none">
+						<a
+							href={DIRECTIONS}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
+						>
+							<span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-hc-teal text-white">
+								<Clock className="size-7" aria-hidden="true" />
+							</span>
+							<span className="min-w-0">
+								<span className="block font-extrabold font-heading text-lg">
+									{CHURCH_INFO.serviceTimes}
+								</span>
+								<span className="flex items-center gap-1 text-muted-foreground text-sm">
+									<MapPin className="size-3.5 shrink-0" aria-hidden="true" />
+									<span className="truncate">
+										{CHURCH_INFO.address} · Directions
+									</span>
 								</span>
 							</span>
 						</a>
 					</li>
-				))}
-			</ul>
+					<li className="w-[82%] max-w-sm shrink-0 md:w-auto md:max-w-none">
+						<Link
+							href="/my/invite"
+							className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
+						>
+							<span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-hc-teal-dark text-white">
+								<UserPlus className="size-7" aria-hidden="true" />
+							</span>
+							<span className="min-w-0">
+								<span className="block font-extrabold font-heading text-lg">
+									Invite a friend
+								</span>
+								<span className="block text-muted-foreground text-sm">
+									Share an invite card.
+								</span>
+							</span>
+						</Link>
+					</li>
+					{links.map(({ href, title, text, icon: Icon, chip }) => (
+						<li
+							key={title}
+							className="w-[82%] max-w-sm shrink-0 md:w-auto md:max-w-none"
+						>
+							<a
+								href={href}
+								{...(href.startsWith("/")
+									? {}
+									: { target: "_blank", rel: "noopener noreferrer" })}
+								className="hc-card flex h-full items-center gap-4 p-4 transition hover:bg-accent"
+							>
+								<span
+									className={`flex size-14 shrink-0 items-center justify-center rounded-full ${chip}`}
+								>
+									<Icon className="size-7" aria-hidden="true" />
+								</span>
+								<span className="min-w-0">
+									<span className="block font-extrabold font-heading text-lg">
+										{title}
+									</span>
+									<span className="block text-muted-foreground text-sm">
+										{text}
+									</span>
+								</span>
+							</a>
+						</li>
+					))}
+				</ul>
+			</section>
 
 			{featured.length > 0 ? (
 				<Section title="Featured" href="/my/events" linkLabel="All events">
@@ -308,71 +287,38 @@ export default async function CongregationHome() {
 				</Section>
 			) : null}
 
-			{mine.length > 0 ? (
-				<Section title="Your sign-ups">
-					<ul className="flex flex-col gap-2">
-						{mine.map((r) => (
-							<li key={r.id}>
-								<EventRow
-									href={`/my/signups/${r.id}`}
-									imageUrl={pic(r.imageKey)}
-									color={r.color}
-									name={r.eventName}
-									date={r.startsAt}
-									timezone={timezone}
-									meta={
-										r.startsAt
-											? formatInCampusTz(
-													r.startsAt,
-													timezone,
-													r.allDay ? "date" : "datetime",
-												).replace(/, \d{4}/, "")
-											: undefined
-									}
-									badge={
-										<Badge tone="teal">
-											{r.mineCount === 1 ? "You're in" : `${r.mineCount} in`}
-										</Badge>
-									}
-								/>
-							</li>
-						))}
-					</ul>
-				</Section>
-			) : null}
+			{chats.map((c) => (
+				<ChurchChatCard key={c.groupId} chat={c} />
+			))}
 
-			{past.length > 0 ? (
-				<Section title="Past sermons" href="/my/media">
-					<ul
-						className={`hc-scroll-row pb-2 ${WIDE_GRID} md:grid-cols-3 lg:grid-cols-4`}
+			<Section title="Latest message" href="/my/media" linkLabel="See all">
+				{latest ? (
+					<Link
+						href={`/my/media/${latest.id}`}
+						className="hc-card group block max-w-3xl p-3 transition hover:-translate-y-0.5 sm:p-4"
 					>
-						{past.map((v) => (
-							<li key={v.id} className="w-60 shrink-0 md:w-auto">
-								<Link
-									href={`/my/media/${v.id}`}
-									className="group flex flex-col gap-2"
-								>
-									<span className="relative block aspect-video overflow-hidden rounded-2xl bg-hc-deep">
-										{/* biome-ignore lint/performance/noImgElement: YouTube's thumbnail CDN */}
-										<img
-											src={pastThumbs.get(v.id) ?? thumbUrl(v.id, "hqdefault")}
-											alt=""
-											loading="lazy"
-											className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
-										/>
-									</span>
-									<span className="line-clamp-2 font-bold font-heading text-sm leading-snug">
-										{v.title}
-									</span>
-									<span className="text-muted-foreground text-xs">
-										{formatInCampusTz(v.publishedAt, timezone, "date")}
-									</span>
-								</Link>
-							</li>
-						))}
-					</ul>
-				</Section>
-			) : null}
+						<span className="relative block aspect-video overflow-hidden rounded-2xl bg-hc-deep">
+							{/* biome-ignore lint/performance/noImgElement: YouTube's thumbnail CDN */}
+							<img
+								src={latestThumb ?? thumbUrl(latest.id, "hqdefault")}
+								alt=""
+								className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
+							/>
+							<span className="absolute right-3 bottom-3 flex h-11 items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-hc-deep text-sm shadow-lg">
+								<Play className="size-4 fill-current" aria-hidden="true" />
+								Watch
+							</span>
+						</span>
+						<span className="block px-2 pt-3 pb-1 font-bold font-heading text-lg leading-snug">
+							{latest.title}
+						</span>
+					</Link>
+				) : (
+					<p className="hc-card p-5 text-muted-foreground">
+						Sermons will show here soon.
+					</p>
+				)}
+			</Section>
 		</div>
 	);
 }

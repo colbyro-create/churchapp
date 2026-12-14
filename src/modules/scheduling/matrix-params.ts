@@ -1,5 +1,5 @@
 // The matrix's address bar (docs/07 § 60, § 62):
-//   ?type=&prev=1&next=4        previous / next plans from today (default)
+//   ?type=&prev=0&next=4        previous / next plans from today (default)
 //   ?type=&month=YYYY-MM        a whole month
 //   ?type=&plan=…&plan=…        exact plans
 // Pure helpers shared by the matrix and "Fill open spots" pages.
@@ -23,7 +23,7 @@ export type MatrixParamsParsed = {
 	count: MatrixCount | null;
 };
 
-export const DEFAULT_COUNT: MatrixCount = { prev: 1, next: 4 };
+export const DEFAULT_COUNT: MatrixCount = { prev: 0, next: 4 };
 export const MAX_PREV = 8;
 export const MAX_NEXT = 16;
 

@@ -121,7 +121,9 @@ async function loadFacts(planIds: string[]) {
 				id: true,
 				name: true,
 				defaultMinistryId: true,
-				defaultMinistry: { select: { name: true, isActive: true } },
+				defaultMinistry: {
+					select: { name: true, isActive: true, color: true, icon: true },
+				},
 				volunteers: {
 					select: {
 						person: {
@@ -435,6 +437,9 @@ export type ScheduleMatrix = {
 	}[];
 	teams: {
 		name: string;
+		/** The team's look (docs/07 § 88), for its colour dot. */
+		color: string | null;
+		icon: string | null;
 		positions: { id: string; name: string; cells: MatrixCell[] }[];
 	}[];
 	/** How many spots "Fill open spots" would fill right now. */
@@ -453,6 +458,10 @@ export async function getScheduleMatrix(
 	const now = new Date();
 
 	const teams = new Map<string, ScheduleMatrix["teams"][number]["positions"]>();
+	const looks = new Map<
+		string,
+		{ color: string | null; icon: string | null }
+	>();
 	let open = 0;
 	for (const [pi, pos] of f.positions.entries()) {
 		const cells: MatrixCell[] = f.plans.map((plan, i) => {
@@ -523,6 +532,11 @@ export async function getScheduleMatrix(
 		const used = cells.some((c) => c.needed > 0 || c.people.length > 0);
 		if (!used) continue;
 		const teamName = pos.defaultMinistry?.name ?? "Other positions";
+		if (pos.defaultMinistry && !looks.has(teamName))
+			looks.set(teamName, {
+				color: pos.defaultMinistry.color,
+				icon: pos.defaultMinistry.icon,
+			});
 		const list = teams.get(teamName) ?? [];
 		list.push({ id: pos.id, name: pos.name, cells });
 		teams.set(teamName, list);
@@ -553,7 +567,12 @@ export async function getScheduleMatrix(
 						? -1
 						: a.localeCompare(b),
 			)
-			.map(([name, positions]) => ({ name, positions })),
+			.map(([name, positions]) => ({
+				name,
+				color: looks.get(name)?.color ?? null,
+				icon: looks.get(name)?.icon ?? null,
+				positions,
+			})),
 		fillCount: planFill(f.input).length,
 		openCount: open,
 	};

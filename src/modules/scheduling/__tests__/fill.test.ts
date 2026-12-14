@@ -178,9 +178,9 @@ describe("matrix params", () => {
 		);
 	});
 
-	it("defaults to previous 1 / next 4 plans, clamped", () => {
+	it("defaults to the next 4 plans, clamped", () => {
 		expect(parseMatrixParams({}, "2026-12-11").count).toEqual({
-			prev: 1,
+			prev: 0,
 			next: 4,
 		});
 		const p = parseMatrixParams({ prev: "20", next: "0" }, "2026-12-11");

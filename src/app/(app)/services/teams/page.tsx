@@ -1,11 +1,10 @@
-// Serve teams (docs/07 § 47, layout § 66): one wide table — name, leaders,
-// members, positions, last scheduled, created. Tap a team to open it.
-// "Add team" and Actions top right; archived teams below. On a phone the
-// table becomes rows.
+// Serve teams (docs/07 § 47, § 66; cards § 94): a card per team — its
+// badge, leaders, people and positions, and how full it is for the next
+// service. A teal banner when people are asking to join. "Add team" and
+// Actions top right; archived teams below.
 
 import {
 	CalendarRange,
-	ChevronRight,
 	Inbox,
 	ListChecks,
 	MoreHorizontal,
@@ -17,28 +16,39 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
-import {
-	menuButton,
-	menuButtonPrimary,
-	menuItem,
-} from "@/components/menu-item";
+import { menuButton, menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import {
 	createTeamFormAction,
 	setTeamActiveFormAction,
 } from "@/modules/scheduling/actions";
+import { TeamBadge } from "@/modules/scheduling/components/team-badge";
+import { getScheduleMatrix } from "@/modules/scheduling/matrix";
 import { listTeams } from "@/modules/scheduling/queries";
-import { countPendingServeRequests } from "@/modules/scheduling/requests-queries";
+import { listPendingServeRequests } from "@/modules/scheduling/requests-queries";
+import { lastScheduledLabel } from "@/modules/scheduling/team-format";
 import {
-	createdLabel,
-	lastScheduledLabel,
-} from "@/modules/scheduling/team-format";
+	percentFilled,
+	teamCoverage,
+} from "@/modules/service-planning/overview-rules";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Serve teams" };
+
+function barColor(pct: number) {
+	return pct >= 80 ? "bg-hc-teal" : pct >= 50 ? "bg-hc-sun" : "bg-hc-coral";
+}
+function barText(pct: number) {
+	return pct >= 80
+		? "text-hc-accent"
+		: pct >= 50
+			? "text-amber-700 dark:text-hc-sun"
+			: "text-hc-coral";
+}
 
 export default async function TeamsPage({
 	searchParams,
@@ -47,32 +57,52 @@ export default async function TeamsPage({
 }) {
 	const user = await getCurrentUser();
 	const canManage = can(user, "team.manage");
-	if (!canManage && !can(user, "serviceplan.assign")) notFound();
+	const canAssign = can(user, "serviceplan.assign");
+	if (!canManage && !canAssign) notFound();
 	const { msg } = await searchParams;
-	const [teams, pending] = await Promise.all([
+	const [teams, requests, matrix] = await Promise.all([
 		listTeams(user),
-		countPendingServeRequests(user),
+		canAssign ? listPendingServeRequests(user) : [],
+		canAssign
+			? getScheduleMatrix(user, {
+					typeId: null,
+					month: new Date().toISOString().slice(0, 7),
+					planIds: [],
+					count: { prev: 0, next: 1 },
+				})
+			: null,
 	]);
 	const active = teams.filter((t) => t.isActive);
 	const archived = teams.filter((t) => !t.isActive);
+	const logos = await signedImageUrls(active.map((t) => t.iconImageKey));
+	const next = matrix?.plans[0] ?? null;
+	const fill = matrix && next ? teamCoverage(matrix.teams, 0) : null;
+	const nextLabel = next
+		? next.startsAt.toLocaleDateString("en-US", {
+				timeZone: next.timezone,
+				weekday: "long",
+				month: "short",
+				day: "numeric",
+			})
+		: null;
+	const pending = requests.length;
 
 	return (
-		<main className="flex w-full flex-col gap-4">
-			<BackLink href="/services">Services</BackLink>
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<p className="text-muted-foreground text-sm">Heart City Church</p>
-					<h1 className="font-bold font-heading text-3xl">Serve teams</h1>
-				</div>
-				<div className="flex items-center gap-2">
-					<Menu
-						label={
-							<>
-								Actions <MoreHorizontal className="size-4" aria-hidden />
-							</>
-						}
-						summaryClassName={menuButton}
-					>
+		<main className="flex w-full flex-col gap-5">
+			<div className="flex flex-wrap items-center gap-3">
+				<BackLink href="/services">Services</BackLink>
+				<h1 className="flex-1 font-extrabold font-heading text-4xl tracking-tight">
+					Serve teams
+				</h1>
+				<Menu
+					label={
+						<>
+							Actions <MoreHorizontal className="size-4" aria-hidden />
+						</>
+					}
+					summaryClassName={menuButton}
+				>
+					{canAssign ? (
 						<Link href="/services/teams/requests" className={menuItem}>
 							<Inbox className="size-4" aria-hidden /> Requests to join
 							{pending ? (
@@ -81,59 +111,84 @@ export default async function TeamsPage({
 								</span>
 							) : null}
 						</Link>
-						<Link href="/services/schedule" className={menuItem}>
-							<CalendarRange className="size-4" aria-hidden /> Schedule matrix
-						</Link>
-						<Link href="/services" className={menuItem}>
-							<ListChecks className="size-4" aria-hidden /> Plans
-						</Link>
-					</Menu>
-					{canManage ? (
-						<Menu
-							label={
-								<>
-									<Plus className="size-4" aria-hidden /> Add team
-								</>
-							}
-							summaryClassName={menuButtonPrimary}
-						>
-							<form
-								action={createTeamFormAction}
-								className="flex w-72 flex-col gap-2 p-2"
-							>
-								<label htmlFor="new-team" className="font-semibold text-sm">
-									New team
-								</label>
-								<Input
-									id="new-team"
-									name="name"
-									required
-									maxLength={80}
-									placeholder="e.g. Band, Greeters, Kids"
-								/>
-								<Button type="submit" size="sm">
-									Add team
-								</Button>
-							</form>
-						</Menu>
 					) : null}
-				</div>
+					{canAssign ? (
+						<Link href="/services/schedule" className={menuItem}>
+							<CalendarRange className="size-4" aria-hidden /> Matrix
+						</Link>
+					) : null}
+					<Link href="/services" className={menuItem}>
+						<ListChecks className="size-4" aria-hidden /> Services
+					</Link>
+				</Menu>
+				{canManage ? (
+					<Menu
+						label={
+							<>
+								<Plus className="size-4" aria-hidden /> Add team
+							</>
+						}
+						summaryClassName="h-12 rounded-full bg-hc-coral px-5 font-semibold text-base text-white hover:bg-hc-coral/90"
+					>
+						<form
+							action={createTeamFormAction}
+							className="flex w-72 flex-col gap-2 p-2"
+						>
+							<label htmlFor="new-team" className="font-semibold text-sm">
+								New team
+							</label>
+							<Input
+								id="new-team"
+								name="name"
+								required
+								maxLength={80}
+								placeholder="e.g. Band, Greeters, Kids"
+							/>
+							<Button type="submit">Add team</Button>
+						</form>
+					</Menu>
+				) : null}
 			</div>
 
 			{pending ? (
-				<Link
-					href="/services/teams/requests"
-					className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-primary/40 bg-primary/5 px-5 py-3 font-semibold text-base hover:bg-primary/10"
-				>
-					<span>
-						{pending === 1
-							? "1 person is asking to join a team"
-							: `${pending} people are asking to join a team`}
-					</span>
-					<span className="inline-flex h-10 shrink-0 items-center rounded-full bg-primary px-4 text-primary-foreground">
+				<div className="flex flex-wrap items-center gap-4 rounded-[28px] bg-hc-teal-dark px-5 py-4 text-white">
+					<div className="flex">
+						{requests.slice(0, 3).map((r, i) => (
+							<span
+								key={r.id}
+								className={`grid size-10 place-items-center rounded-full border-2 border-hc-teal-dark font-bold text-sm ${["bg-hc-sun text-hc-deep", "bg-hc-coral", "bg-hc-deep"][i]} ${i ? "-ml-2" : ""}`}
+								aria-hidden="true"
+							>
+								{r.personName
+									.split(" ")
+									.map((w) => w.charAt(0))
+									.slice(0, 2)
+									.join("")
+									.toUpperCase()}
+							</span>
+						))}
+					</div>
+					<div className="min-w-0 flex-1 basis-60">
+						<p className="font-extrabold font-heading text-lg">
+							{pending === 1
+								? "1 person asked to join a team"
+								: `${pending} people asked to join a team`}
+						</p>
+						<p className="truncate text-sm text-white/85">
+							{requests
+								.slice(0, 3)
+								.map((r) => `${r.personName.split(" ")[0]} → ${r.teamName}`)
+								.join(" · ")}
+							{pending > 3 ? ` · and ${pending - 3} more` : ""}
+						</p>
+					</div>
+					<Link
+						href="/services/teams/requests"
+						className="inline-flex h-11 items-center rounded-full bg-white px-5 font-semibold text-hc-teal-dark"
+					>
 						Review
-					</span>
-				</Link>
+					</Link>
+				</div>
 			) : null}
 			{msg ? (
 				<p
@@ -144,98 +199,109 @@ export default async function TeamsPage({
 				</p>
 			) : null}
 
-			<section className="overflow-hidden rounded-3xl border border-border bg-card">
-				<div className="border-border border-b px-4 py-3 font-bold font-heading text-lg">
-					{active.length} {active.length === 1 ? "team" : "teams"}
+			{active.length === 0 ? (
+				<div className="flex flex-col items-center gap-2 rounded-[28px] border border-dashed p-10 text-center text-muted-foreground">
+					<Users className="size-7" aria-hidden="true" />
+					No teams yet.{canManage ? " Tap Add team to make one." : ""}
 				</div>
-				{active.length === 0 ? (
-					<div className="flex flex-col items-center gap-2 p-8 text-center text-muted-foreground text-sm">
-						<Users className="size-6" aria-hidden="true" />
-						No teams yet.{canManage ? " Tap Add team to make one." : ""}
-					</div>
-				) : (
-					<>
-						<table className="hidden w-full text-sm md:table">
-							<thead>
-								<tr className="border-border border-b text-left text-muted-foreground text-xs uppercase tracking-widest">
-									<th className="py-2 pl-4 font-semibold">Name</th>
-									<th className="py-2 font-semibold">Leaders</th>
-									<th className="py-2 font-semibold">Members</th>
-									<th className="py-2 font-semibold">Positions</th>
-									<th className="py-2 font-semibold">Last scheduled</th>
-									<th className="py-2 pr-4 font-semibold">Created</th>
-								</tr>
-							</thead>
-							<tbody>
-								{active.map((t) => (
-									<tr
-										key={t.id}
-										className="relative border-border border-b last:border-0 hover:bg-muted/50"
-									>
-										<td className="py-3 pl-4 font-semibold">
-											<Link
-												href={`/services/teams/${t.id}`}
-												className="text-hc-accent after:absolute after:inset-0 hover:underline"
-											>
-												{t.name}
-											</Link>
-										</td>
-										<td className="py-3 tabular-nums">{t.leaderCount}</td>
-										<td className="py-3 tabular-nums">{t.memberCount}</td>
-										<td className="py-3 tabular-nums">{t.positions.length}</td>
-										<td className="py-3 text-muted-foreground">
-											{lastScheduledLabel(t.lastScheduledAt)}
-										</td>
-										<td className="py-3 pr-4 text-muted-foreground">
-											{createdLabel(t.createdAt)}
-										</td>
-									</tr>
-								))}
-							</tbody>
-						</table>
-						<ul className="divide-y divide-border md:hidden">
-							{active.map((t) => (
-								<li key={t.id}>
-									<Link
-										href={`/services/teams/${t.id}`}
-										className="flex items-center gap-3 px-4 py-3 hover:bg-muted/50"
-									>
-										<span className="flex min-w-0 flex-1 flex-col gap-0.5">
-											<span className="font-semibold text-hc-accent">
+			) : (
+				<ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					{active.map((t) => {
+						const f = fill?.get(t.name) ?? null;
+						const pct = f ? percentFilled(f) : null;
+						const open = f ? f.needed - f.filled : 0;
+						return (
+							<li key={t.id}>
+								<Link
+									href={`/services/teams/${t.id}`}
+									className="flex h-full flex-col gap-3 rounded-[28px] border bg-card p-5 transition-colors hover:border-hc-teal"
+								>
+									<span className="flex items-center gap-3">
+										<TeamBadge
+											team={t}
+											imageUrl={
+												t.iconImageKey ? logos.get(t.iconImageKey) : null
+											}
+											size={52}
+										/>
+										<span className="flex min-w-0 flex-1 flex-col">
+											<span className="truncate font-extrabold font-heading text-xl">
 												{t.name}
 											</span>
-											<span className="text-muted-foreground text-xs">
+											<span className="text-muted-foreground text-sm">
 												{t.memberCount}{" "}
-												{t.memberCount === 1 ? "member" : "members"} ·{" "}
-												{t.leaderCount}{" "}
-												{t.leaderCount === 1 ? "leader" : "leaders"} ·{" "}
+												{t.memberCount === 1 ? "person" : "people"} ·{" "}
 												{t.positions.length}{" "}
 												{t.positions.length === 1 ? "position" : "positions"}
 											</span>
-											<span className="text-muted-foreground text-xs">
-												Last scheduled {lastScheduledLabel(t.lastScheduledAt)}
+										</span>
+										{t.leaderInitials.length ? (
+											<span
+												className="flex"
+												role="img"
+												aria-label={`${t.leaderCount} ${t.leaderCount === 1 ? "leader" : "leaders"}`}
+											>
+												{t.leaderInitials.map((x, i) => (
+													<span
+														// biome-ignore lint/suspicious/noArrayIndexKey: initials can repeat
+														key={i}
+														className={`grid size-8 place-items-center rounded-full border-2 border-card bg-muted font-bold text-xs ${i ? "-ml-2" : ""}`}
+													>
+														{x}
+													</span>
+												))}
+											</span>
+										) : null}
+									</span>
+									{f && pct !== null && nextLabel ? (
+										<span className="flex flex-col gap-1.5">
+											<span className="flex justify-between gap-2 text-sm">
+												<span className="text-muted-foreground">
+													{nextLabel}
+												</span>
+												<span className={`font-bold ${barText(pct)}`}>
+													{f.filled} of {f.needed} ·{" "}
+													{open ? `${open} open` : "All filled"}
+												</span>
+											</span>
+											<span className="h-2 overflow-hidden rounded-full bg-muted">
+												<span
+													className={`block h-full rounded-full ${barColor(pct)}`}
+													style={{ width: `${pct}%` }}
+												/>
 											</span>
 										</span>
-										<ChevronRight
-											className="size-4 text-muted-foreground"
-											aria-hidden
-										/>
-									</Link>
-								</li>
-							))}
-						</ul>
-					</>
-				)}
-			</section>
+									) : (
+										<span className="text-muted-foreground text-sm">
+											{nextLabel
+												? `Not needed on ${nextLabel}`
+												: "No services coming up"}
+										</span>
+									)}
+									<span className="mt-auto flex justify-between gap-2 text-muted-foreground text-sm">
+										<span>
+											{t.leaderCount
+												? `${t.leaderCount} ${t.leaderCount === 1 ? "leader" : "leaders"}`
+												: "No leader yet"}{" "}
+											· last scheduled {lastScheduledLabel(t.lastScheduledAt)}
+										</span>
+										<span className="font-semibold text-hc-accent">Open</span>
+									</span>
+								</Link>
+							</li>
+						);
+					})}
+				</ul>
+			)}
 
 			{canManage && archived.length ? (
 				<section className="flex flex-col gap-2">
-					<h2 className="font-medium text-muted-foreground text-sm uppercase tracking-wide">
+					<h2 className="font-bold font-heading text-lg text-muted-foreground">
 						Archived
 					</h2>
-					<ul className="divide-y divide-border rounded-3xl border border-border bg-card">
+					<ul className="divide-y divide-border rounded-[28px] border border-border bg-card">
 						{archived.map((t) => (
-							<li key={t.id} className="flex items-center gap-3 px-4 py-2">
+							<li key={t.id} className="flex items-center gap-3 px-5 py-3">
 								<Link
 									href={`/services/teams/${t.id}`}
 									className="flex-1 text-muted-foreground hover:underline"
@@ -245,7 +311,7 @@ export default async function TeamsPage({
 								<form action={setTeamActiveFormAction}>
 									<input type="hidden" name="id" value={t.id} />
 									<input type="hidden" name="active" value="1" />
-									<Button type="submit" size="sm" variant="outline">
+									<Button type="submit" variant="outline">
 										Restore
 									</Button>
 								</form>

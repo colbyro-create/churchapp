@@ -141,6 +141,8 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `serviceplan.create` / `update` / `assign` | ✅ | ✅ | ✅ | G:services edit | ❌ | ❌ | |
 | `serviceplan.edit_order` | ✅ | ✅ | ✅ | G:services edit or edits* | edits* | edits* | *Leads a team marked "Team leaders can edit the order of service" (`ministries.edits_plans`, e.g. Worship): add, change, reorder, remove items (docs/07 § 95). |
 | `serviceplan.delete` | ✅ | ✅ | ❌ | G:services manage | ❌ | ❌ | |
+
+> **Hand-set Services access (docs/07 § 96):** an admin can set any non-admin account to *No Services access*, *Team member only* or *All of Services* (`users.services_access`). It replaces the role's rules for the Services permissions above (`serviceplan.*`, `assignment.respond/claim`, `blockout.edit`, `serve.self`, `team.manage/lead`, `servicetype.manage`); *Automatic* (default) leaves the table as is.
 | `assignment.respond` | ✅ | 🔒 / G:services edit | ✅ | 🔒 / G:services edit | 🔒 | 🔒 | 🔒 = their own assignment. |
 | `user.role_change` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Also gates editing module grants. Audit-logged (`user.role_changed`, `user.grants_changed`). |
 | `user.invite` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Invite someone by email into admin/staff/leader/volunteer. Audit-logged (`user.invited`, `user.invite_revoked`, `user.invite_accepted`). |

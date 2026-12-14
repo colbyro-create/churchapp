@@ -33,6 +33,8 @@ import { db } from "@/lib/db";
 import { isSupabaseAuthEnabled } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+export type ServicesAccessLevel = "auto" | "none" | "member" | "full";
+
 export type AppRole =
 	| "admin"
 	| "staff"
@@ -70,6 +72,12 @@ export type AppUser = {
 	ledTeamIds?: string[];
 	/** Leads a team whose leaders may edit the order of service. */
 	ledPlanEditor?: boolean;
+	/**
+	 * Hand-set Services access (docs/07 § 96): "auto" = from their teams;
+	 * "none" / "member" take team-leader rights away; "full" = all of
+	 * Services. Ignored for admins.
+	 */
+	servicesAccess?: ServicesAccessLevel;
 };
 
 // IDs match prisma/seed-fixtures.ts so the dev-stub user resolves to a real
@@ -128,6 +136,7 @@ const USER_SELECT = {
 	clerkId: true,
 	authUserId: true,
 	role: true,
+	servicesAccess: true,
 	firstName: true,
 	lastName: true,
 	email: true,
@@ -259,6 +268,15 @@ async function resolveSupabaseBackedUser(opts: {
 		if (step !== "ok") redirect(TWO_STEP_PATH);
 	}
 
+	return toAppUser(row);
+}
+
+type UserRow = NonNullable<
+	Awaited<ReturnType<typeof db.user.findFirst<{ select: typeof USER_SELECT }>>>
+>;
+
+/** Maps a `users` row to an AppUser, with the teams they lead (§ 95/96). */
+function toAppUser(row: UserRow): AppUser {
 	return {
 		id: row.id,
 		clerkId: row.clerkId,
@@ -272,28 +290,57 @@ async function resolveSupabaseBackedUser(opts: {
 		grants: Object.fromEntries(
 			row.moduleGrants.map((g) => [g.module, g.level]),
 		) as ModuleGrants,
-		...ledTeamsOf(row.person?.teamLeads ?? []),
+		servicesAccess: row.servicesAccess,
+		...ledTeamsOf(row.person?.teamLeads ?? [], row.servicesAccess),
 	};
+}
+
+/**
+ * Loads an account by id the same way sign-in does — roles, grants, led
+ * teams, hand-set Services access. For tests and background jobs only;
+ * request code uses getCurrentUser().
+ */
+export async function appUserById(id: string): Promise<AppUser | null> {
+	const row = await db.user.findFirst({
+		where: { id, deletedAt: null },
+		select: USER_SELECT,
+	});
+	return row ? toAppUser(row) : null;
 }
 
 /** Dev stub users: look up the teams their seeded person leads. */
 async function withDevTeams(u: AppUser): Promise<AppUser> {
 	if (!u.personId) return u;
 	try {
-		const leads = await db.teamLeader.findMany({
-			where: { personId: u.personId, ministry: { isActive: true } },
-			select: { ministryId: true, ministry: { select: { editsPlans: true } } },
-		});
-		return { ...u, ...ledTeamsOf(leads) };
+		const [leads, row] = await Promise.all([
+			db.teamLeader.findMany({
+				where: { personId: u.personId, ministry: { isActive: true } },
+				select: {
+					ministryId: true,
+					ministry: { select: { editsPlans: true } },
+				},
+			}),
+			db.user.findUnique({
+				where: { id: u.id },
+				select: { servicesAccess: true },
+			}),
+		]);
+		const level = row?.servicesAccess ?? "auto";
+		return { ...u, servicesAccess: level, ...ledTeamsOf(leads, level) };
 	} catch {
 		return u;
 	}
 }
 
 /** Teams this person leads, and whether any lets leaders edit the order. */
-function ledTeamsOf(
+export function ledTeamsOf(
 	leads: { ministryId: string; ministry: { editsPlans: boolean } }[],
+	level: ServicesAccessLevel = "auto",
 ): Pick<AppUser, "ledTeamIds" | "ledPlanEditor"> {
+	// Hand-set "none" / "team member" takes team-leader rights away (§ 96).
+	if (level === "none" || level === "member") {
+		return { ledTeamIds: [], ledPlanEditor: false };
+	}
 	return {
 		ledTeamIds: leads.map((l) => l.ministryId),
 		ledPlanEditor: leads.some((l) => l.ministry.editsPlans),

@@ -883,14 +883,67 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
  * the resource as the third argument. Calling without a resource for a
  * scoped permission returns `false` — scoped permissions require a resource.
  */
+/** Every Services permission a hand-set level changes (docs/07 § 96). */
+export const SERVICES_PERMISSIONS: ReadonlySet<Permission> = new Set([
+	"serviceplan.read",
+	"serviceplan.create",
+	"serviceplan.update",
+	"serviceplan.edit_order",
+	"serviceplan.delete",
+	"serviceplan.assign",
+	"assignment.respond",
+	"assignment.claim",
+	"blockout.edit",
+	"serve.self",
+	"team.manage",
+	"team.lead",
+	"servicetype.manage",
+]);
+
+/** What a hand-set "team member" keeps: their own schedule, days off,
+ * open shifts, and asking to join (the member role's rules). */
+const TEAM_MEMBER_KEEPS: ReadonlySet<Permission> = new Set([
+	"serviceplan.read",
+	"assignment.respond",
+	"assignment.claim",
+	"blockout.edit",
+	"serve.self",
+]);
+
+function evaluate(
+	role: AppRole,
+	user: AppUser,
+	permission: Permission,
+	resource?: unknown,
+): boolean {
+	const entry = matrix[role][permission];
+	if (typeof entry === "boolean") return entry;
+	return entry(user, resource);
+}
+
 export function can(
 	user: AppUser,
 	permission: Permission,
 	resource?: unknown,
 ): boolean {
-	const entry = matrix[user.role][permission];
-	if (typeof entry === "boolean") return entry;
-	return entry(user, resource);
+	const level = user.servicesAccess ?? "auto";
+	if (
+		level !== "auto" &&
+		user.role !== "admin" &&
+		SERVICES_PERMISSIONS.has(permission)
+	) {
+		// Hand-set Services access (docs/07 § 96) replaces the role's rules.
+		if (level === "full") return evaluate("staff", user, permission, resource);
+		const noLeads = { ...user, ledTeamIds: [], ledPlanEditor: false };
+		if (level === "member" && TEAM_MEMBER_KEEPS.has(permission)) {
+			return evaluate("member", noLeads, permission, resource);
+		}
+		if (level === "none" && permission === "serve.self") {
+			return evaluate("member", noLeads, permission, resource);
+		}
+		return false;
+	}
+	return evaluate(user.role, user, permission, resource);
 }
 
 /**

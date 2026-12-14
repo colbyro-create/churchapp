@@ -251,6 +251,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Services access levels (§ 95):** no access → team member (members app) → team leader (own team in both apps: schedule, positions, settings; member-role leaders may open `/services/*`; queries scoped by `AppUser.ledTeamIds`; `scheduling/team-access.ts` `requireTeamAccess` needs real leadership) → staff (all Services, no ticks). New perm `serviceplan.edit_order` (staff + leaders of teams with `ministries.edits_plans`, e.g. Worship). Services ticks remain an extra.
 
+**Services access by hand (§ 96):** access follows rosters + team leaders automatically (computed per request); admins can override per account at `/admin/users/[id]/services` (`users.services_access` auto/none/member/full, applied in `can()` via `SERVICES_PERMISSIONS`; perm `user.role_change`, audited).
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

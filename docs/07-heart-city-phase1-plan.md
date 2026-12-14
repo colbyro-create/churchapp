@@ -1750,3 +1750,24 @@ The pastor set four levels for Services:
 - The Settings → Users **Services view / edit / manage** ticks still work as an extra for leader and volunteer accounts.
 - `getCurrentUser()` loads the teams someone leads (`person.teamLeads` → `ledTeamIds`, `ledPlanEditor`); the dev stub does too.
 - Migration `20270222000000_team_edits_plans` (additive). Tests: `permissions.test.ts` ("Services access levels"), `scheduling/__tests__/access-levels.integration.test.ts`.
+
+## 96. Services access follows teams automatically, and can be set by hand
+
+**Automatic (nothing to click):** access is worked out from the team lists every time someone opens a page — never copied or stored — so it can't get out of step:
+
+- Added to a position on a team (roster) → **team member** access (their schedule, days off, open shifts).
+- Added under a team's **Team leaders** → **team leader** access for that team (§ 95).
+- Taken off the roster / team leaders → that access is gone on their next page load.
+- Covered by `identity/__tests__/services-access.integration.test.ts` ("automatic access").
+
+**By hand (admins):** Settings → Users & roles → **Services access** on any account (`/admin/users/[id]/services`):
+
+- *What they can do now* — one plain sentence (pure `identity/services-access-rules.ts` `accessSummary`).
+- *Access level* — `users.services_access` (`auto` default / `none` / `member` / `full`; migration `20270223000000_user_services_access`, additive):
+  - **Automatic** — follows their teams (above).
+  - **No Services access** — sees no schedules; can still ask to join a team (`serve.self`).
+  - **Team member only** — own schedule, days off, open shifts; team-leader rights switched off even if listed as a leader (`ledTeamsOf` returns none, `myLedTeams` empty, `requireTeamAccess` refuses).
+  - **All of Services** — the staff rules for every Services permission (a member account with this may open leader-app `/services`). Children's names still need `people.read_minors`.
+  - Applied centrally in `can()` (`SERVICES_PERMISSIONS`; `full` → staff rules, `member` → member rules without leadership, `none` → only `serve.self`). Admins are never limited. Other areas (People, Calendar…) unchanged.
+- *Team leader of* / *Serves on* — add or remove them as a team leader or on positions right there (reuses `_addTeamLeader` / `_removeTeamLeader` / `_addVolunteer` / `_removeVolunteer`).
+- `_setServicesAccess` (`identity/services-access-actions.ts`) — perm `user.role_change` (admin only); audited `user.services_access_changed`. `appUserById` loads an account the way sign-in does (tests).

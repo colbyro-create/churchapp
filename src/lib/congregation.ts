@@ -18,9 +18,13 @@ export function usesCongregationApp(role: AppRole): boolean {
 	return role === "member";
 }
 
-/** Leads at least one serve team (docs/07 § 95). */
-export function leadsATeam(user: { ledTeamIds?: string[] }): boolean {
-	return (user.ledTeamIds?.length ?? 0) > 0;
+/** May open leader-app Services: leads a serve team (docs/07 § 95). */
+export function leadsATeam(user: {
+	ledTeamIds?: string[];
+	servicesAccess?: string;
+}): boolean {
+	// Includes someone given all of Services by hand (§ 96).
+	return (user.ledTeamIds?.length ?? 0) > 0 || user.servicesAccess === "full";
 }
 
 /**

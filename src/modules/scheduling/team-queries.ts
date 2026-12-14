@@ -32,6 +32,10 @@ const ledTeamSelect = {
 /** Active teams this person leads. */
 export async function myLedTeams(user: AppUser): Promise<LedTeam[]> {
 	if (!user.personId) return [];
+	// Hand-set "none" / "team member" takes leader rights away (§ 96).
+	if (user.servicesAccess === "none" || user.servicesAccess === "member") {
+		return [];
+	}
 	const rows = await db.teamLeader.findMany({
 		where: { personId: user.personId, ministry: { isActive: true } },
 		orderBy: { ministry: { name: "asc" } },

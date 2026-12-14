@@ -22,16 +22,19 @@ export async function requireTeamAccess(
 	}
 	// Must really lead this team: the Services "edit" tick lets someone
 	// schedule, not change a team's positions or settings.
-	const leads = user.personId
-		? await db.teamLeader.findFirst({
-				where: {
-					ministryId: teamId,
-					personId: user.personId,
-					ministry: { isActive: true },
-				},
-				select: { id: true },
-			})
-		: null;
+	const blocked =
+		user.servicesAccess === "none" || user.servicesAccess === "member";
+	const leads =
+		user.personId && !blocked
+			? await db.teamLeader.findFirst({
+					where: {
+						ministryId: teamId,
+						personId: user.personId,
+						ministry: { isActive: true },
+					},
+					select: { id: true },
+				})
+			: null;
 	if (!leads) throw new ForbiddenError(perm);
 	requirePermission(user, "team.lead", {
 		leaderPersonIds: [user.personId ?? ""],

@@ -1516,3 +1516,58 @@ describe("Services access levels (docs/07 § 95)", () => {
 		}
 	});
 });
+
+describe("hand-set Services access (docs/07 § 96)", () => {
+	const plan = { assignedPersonIds: ["person-member"] };
+	it("full gives all of Services to any role", () => {
+		const u = fixtureUser("member", { servicesAccess: "full" });
+		expect(can(u, "serviceplan.assign")).toBe(true);
+		expect(can(u, "team.manage")).toBe(true);
+		expect(can(u, "serviceplan.edit_order")).toBe(true);
+		// Only Services: nothing else changes.
+		expect(can(u, "people.read")).toBe(false);
+		expect(can(u, "people.read_minors")).toBe(false);
+	});
+
+	it("member keeps only their own schedule, even as a team leader", () => {
+		const u = fixtureUser("leader", {
+			servicesAccess: "member",
+			grants: { services: "manage" },
+			ledTeamIds: ["team-a"],
+			ledPlanEditor: true,
+		});
+		expect(can(u, "serviceplan.assign")).toBe(false);
+		expect(can(u, "team.lead", { leaderPersonIds: ["person-leader"] })).toBe(
+			false,
+		);
+		expect(can(u, "serviceplan.edit_order")).toBe(false);
+		expect(can(u, "serviceplan.read")).toBe(false);
+		expect(
+			can(u, "serviceplan.read", { assignedPersonIds: ["person-leader"] }),
+		).toBe(true);
+		expect(can(u, "blockout.edit", { personId: "person-leader" })).toBe(true);
+	});
+
+	it("none takes everything but asking to join", () => {
+		const u = fixtureUser("volunteer", { servicesAccess: "none" });
+		expect(can(u, "serviceplan.read", plan)).toBe(false);
+		expect(can(u, "assignment.claim")).toBe(false);
+		expect(can(u, "serve.self")).toBe(can(fixtureUser("member"), "serve.self"));
+	});
+
+	it("staff can be limited; admins never are", () => {
+		const staff = fixtureUser("staff", { servicesAccess: "none" });
+		expect(can(staff, "serviceplan.read")).toBe(false);
+		expect(can(staff, "people.read")).toBe(true);
+		const admin = fixtureUser("admin", { servicesAccess: "none" });
+		expect(can(admin, "serviceplan.assign")).toBe(true);
+	});
+
+	it("auto changes nothing", () => {
+		for (const role of ["member", "leader", "staff"] as const) {
+			const a = fixtureUser(role);
+			const b = fixtureUser(role, { servicesAccess: "auto" });
+			expect(can(b, "serviceplan.assign")).toBe(can(a, "serviceplan.assign"));
+		}
+	});
+});

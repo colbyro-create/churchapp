@@ -222,6 +222,7 @@ model User {
   customValuesSet         CustomFieldValue[]
   notesDeleted            PersonNote[]               @relation("NoteDeleter")
   groupsCreated           Group[]                    @relation("GroupCreator")
+  groupUpdatesPosted      Group[]                    @relation("GroupUpdateBy")
   groupEventsCreated      GroupEvent[]               @relation("GroupEventCreator")
   groupResourcesAdded     GroupResource[]            @relation("GroupResourceCreator")
   groupMessages           GroupMessage[]             @relation("GroupMessageAuthor")
@@ -1651,6 +1652,13 @@ model Group {
   /// church record can read and post, without joining. No member list;
   /// anyone 18 or under is left out. Group leaders + staff moderate.
   everyone                Boolean           @default(false)
+  /// Leader update (docs/07 § 89): pinned first in the group until
+  /// update_until (church date, inclusive). Posting also posts it in chat.
+  updateText              String?           @map("update_text")
+  updatePostedAt          DateTime?         @map("update_posted_at")
+  updateUntil             DateTime?         @map("update_until") @db.Date
+  updateByUserId          String?           @map("update_by_user_id")
+  updateBy                User?             @relation("GroupUpdateBy", fields: [updateByUserId], references: [id], onDelete: SetNull)
   createdByUserId         String            @map("created_by_user_id")
   createdAt               DateTime          @default(now()) @map("created_at")
   updatedAt               DateTime          @updatedAt @map("updated_at")

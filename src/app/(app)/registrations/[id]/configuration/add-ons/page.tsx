@@ -31,7 +31,7 @@ export default async function AddOnsPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Add-on options</h2>
+				<h3 className="font-bold font-heading text-lg">Add-on options</h3>
 				<p className="text-muted-foreground text-sm">
 					Extras people can pick for each person they register — like a camp
 					T-shirt or a bus seat. Set a limit if there are only so many.

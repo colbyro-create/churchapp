@@ -1237,6 +1237,12 @@ model Registration {
   /// Archived (docs/07 § 80): kept for the records, hidden from the lists,
   /// sign-ups closed. Leaders find it under Show → Archived.
   archivedAt          DateTime?        @map("archived_at")
+  /// Published to members (docs/07 § 97). Null = a draft: only leaders see
+  /// it and nobody can sign up until it's published.
+  publishedAt         DateTime?        @map("published_at")
+  /// Its own picture (docs/07 § 97): object key only. Wins over the
+  /// connected event's picture.
+  imageKey            String?          @map("image_key")
   /// Connected check-in (docs/07 § 79).
   checkinEventId      String?          @map("checkin_event_id")
   /// Spots, counted in people. Null = no limit.

@@ -38,6 +38,8 @@ function reg(p: Partial<RegistrationRow> & { id: string }): RegistrationRow {
 		waitlisted: 0,
 		spotsLeft: null,
 		window: { open: true },
+		draft: false,
+		price: null,
 		mineCount: 0,
 		isPublic: true,
 		lastSignupAt: null,

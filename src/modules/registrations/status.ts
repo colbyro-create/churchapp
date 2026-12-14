@@ -9,6 +9,7 @@ export function registrationStatus(r: {
 	if (!r.window.open) {
 		return {
 			text: {
+				draft: "Draft",
 				pending: "Waiting for approval",
 				closed: "Closed",
 				not_yet: "Opens soon",

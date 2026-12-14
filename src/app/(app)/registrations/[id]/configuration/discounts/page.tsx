@@ -37,7 +37,7 @@ export default async function DiscountsPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Discounts</h2>
+				<h3 className="font-bold font-heading text-lg">Discounts</h3>
 				<p className="text-muted-foreground text-sm">
 					Give a code people type when they register, or leave the code blank
 					for a discount only staff can apply (on the registration's page).

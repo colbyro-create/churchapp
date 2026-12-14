@@ -122,6 +122,10 @@ beforeEach(async () => {
 	eventStart = (await db.event.findUniqueOrThrow({ where: { id: e.id } }))
 		.startsAt;
 	regId = (await _createRegistration(admin, { eventId: e.id })).id;
+	await db.registration.update({
+		where: { id: regId },
+		data: { publishedAt: new Date() },
+	});
 	await _updateRegistration(admin, {
 		id: regId,
 		capacity: 3,

@@ -80,15 +80,23 @@ async function newEvent(name = "Family Picnic", date = "2027-01-09") {
 }
 
 async function camp(over: Record<string, unknown> = {}) {
-	return (
-		await _createStandaloneRegistration(admin, {
-			name: "Summer Camp",
-			description: "A week away.",
-			startDate: "2027-06-14",
-			endDate: "2027-06-18",
-			...over,
-		})
-	).id;
+	const { id } = await _createStandaloneRegistration(admin, {
+		name: "Summer Camp",
+		description: "A week away.",
+		startDate: "2027-06-14",
+		endDate: "2027-06-18",
+		...over,
+	});
+	await publish(id);
+	return id;
+}
+
+/** New registrations start as drafts (docs/07 § 97). */
+async function publish(id: string) {
+	await db.registration.update({
+		where: { id },
+		data: { publishedAt: new Date() },
+	});
 }
 
 beforeEach(async () => {
@@ -407,6 +415,7 @@ describe("featured on the members Home (docs/07 § 85)", () => {
 
 		// A registration on a featured event counts as featured.
 		const { id: eggs } = await _createRegistration(admin, { eventId: starId });
+		await publish(eggs);
 		rows = await listRegistrations(mike, NOW);
 		expect(rows.find((r) => r.id === eggs)?.featured).toBe(true);
 	});

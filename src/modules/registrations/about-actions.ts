@@ -93,33 +93,33 @@ export async function _updateRegistrationAbout(
 	});
 	if (!r) throw new NotFoundError("Registration", f.id);
 	const connected = Boolean(r.eventId);
+	const has = (p: (typeof f.parts)[number]) => f.parts.includes(p);
 	// On its own it needs a name; connected, blank = the event's name.
-	if (!connected) needName(f.name);
-	const own = connected
-		? {}
-		: {
-				...(await whenOf(f)),
-				showInApp: f.showInApp,
-				guestsAllowed: f.guestsAllowed,
-			};
+	if (has("basics") && !connected) needName(f.name);
+	// Connected, the dates and who can see it follow the event.
+	const data = {
+		...(has("basics")
+			? {
+					name: f.name || null,
+					description: f.description ?? null,
+					location: f.location ?? null,
+				}
+			: {}),
+		...(has("dates") && !connected ? await whenOf(f) : {}),
+		...(has("visibility") ? { featured: f.featured } : {}),
+		...(has("visibility") && !connected
+			? { showInApp: f.showInApp, guestsAllowed: f.guestsAllowed }
+			: {}),
+	};
 	await db.$transaction(async (tx) => {
-		await tx.registration.update({
-			where: { id: r.id },
-			data: {
-				name: f.name || null,
-				description: f.description ?? null,
-				location: f.location ?? null,
-				featured: f.featured,
-				...own,
-			},
-		});
+		await tx.registration.update({ where: { id: r.id }, data });
 		await audit(
 			{
 				actorUserId: user.id,
 				action: "registration.about_updated",
 				entityType: "Registration",
 				entityId: r.id,
-				metadata: { name: f.name || null, connected },
+				metadata: { name: f.name || null, connected, parts: f.parts },
 			},
 			tx,
 		);
@@ -166,7 +166,8 @@ export async function createStandaloneRegistrationFormAction(
 		return kept(err, prev, formData);
 	}
 	revalidatePath("/registrations");
-	redirect(`/registrations/${id}/configuration/settings?new=1`);
+	// Next step: Date & calendar (docs/07 § 97).
+	redirect(`/registrations/${id}/configuration/calendar?new=1`);
 }
 
 export async function updateRegistrationAboutFormAction(
@@ -175,11 +176,26 @@ export async function updateRegistrationAboutFormAction(
 ): Promise<AboutFormState> {
 	const user = await getCurrentUser();
 	const id = str(formData, "id");
+	const parts = str(formData, "parts")
+		.split(",")
+		.map((p) => p.trim())
+		.filter(Boolean);
 	try {
-		await _updateRegistrationAbout(user, { id, ...aboutFields(formData) });
+		await _updateRegistrationAbout(user, {
+			id,
+			...aboutFields(formData),
+			...(parts.length ? { parts } : {}),
+		});
 	} catch (err) {
 		return kept(err, prev, formData);
 	}
 	revalidatePath("/registrations");
-	redirect(`/registrations/${id}/configuration?saved=1`);
+	revalidatePath("/my");
+	// Back to the step the form was on (docs/07 § 97).
+	const back = str(formData, "back");
+	redirect(
+		back.startsWith(`/registrations/${id}/configuration`)
+			? `${back}${back.includes("?") ? "&" : "?"}saved=1`
+			: `/registrations/${id}/configuration?saved=1`,
+	);
 }

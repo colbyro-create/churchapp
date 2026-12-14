@@ -315,7 +315,7 @@ export async function newRegistrationForEventFormAction(formData: FormData) {
 	const { id } = await _createRegistration(user, {
 		eventId: str(formData, "eventId"),
 	});
-	done(`/registrations/${id}/configuration/settings?new=1`);
+	done(`/registrations/${id}/configuration?new=1`);
 }
 
 export async function connectRegistrationCheckinFormAction(formData: FormData) {

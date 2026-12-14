@@ -46,6 +46,7 @@ const publicSelect = {
 		select: {
 			id: true,
 			deletedAt: true,
+			publishedAt: true,
 			isClosed: true,
 			opensAt: true,
 			closesAt: true,
@@ -92,8 +93,11 @@ function toPublic(r: Row): PublicEvent {
 		calendarName: cal.name,
 		color: cal.color,
 		imageKey: r.imageKey,
+		// Drafts (docs/07 § 97) aren't shown to anyone outside the leader app.
 		registrationId:
-			r.registration && !r.registration.deletedAt ? r.registration.id : null,
+			r.registration && !r.registration.deletedAt && r.registration.publishedAt
+				? r.registration.id
+				: null,
 		featured: r.featured,
 		seriesId: r.recurrenceParentId ?? r.id,
 	};

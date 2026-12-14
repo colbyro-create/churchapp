@@ -29,7 +29,7 @@ export default async function AssignmentConfigPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Assignments</h2>
+				<h3 className="font-bold font-heading text-lg">Assignments</h3>
 				<p className="text-muted-foreground text-sm">
 					Kinds of places to put people — cabins, buses, rooms, small groups.
 					Then place people on the{" "}

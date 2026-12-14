@@ -19,10 +19,15 @@ import {
 	_confirmRegistrant,
 	_createRegistration,
 	_deleteRegistration,
+	_publishRegistration,
 	_setRegistrationClosed,
 	_signUp,
 	_updateRegistration,
 } from "../actions";
+import {
+	_removeRegistrationImage,
+	_setRegistrationImage,
+} from "../image-actions";
 import {
 	getEventSignups,
 	getRoster,
@@ -115,6 +120,7 @@ beforeEach(async () => {
 	});
 	eventId = await newEvent();
 	regId = (await _createRegistration(admin, { eventId })).id;
+	await _publishRegistration(admin, { id: regId, published: true });
 });
 
 afterAll(async () => {
@@ -186,6 +192,7 @@ describe("connected to the calendar", () => {
 			},
 		);
 		const r = await _createRegistration(admin, { eventId: pending.id });
+		await _publishRegistration(admin, { id: r.id, published: true });
 		await expect(
 			_signUp(mike, {
 				registrationId: r.id,
@@ -206,6 +213,152 @@ describe("connected to the calendar", () => {
 			answers: {},
 		});
 		expect(res.confirmed).toEqual(["Mike Thompson"]);
+	});
+});
+
+describe("drafts and publishing (docs/07 § 97)", () => {
+	it("new registrations start as drafts; nobody can sign up or see them", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const draftId = (await _createRegistration(admin, { eventId: other })).id;
+		const row = await db.registration.findUnique({
+			where: { id: draftId },
+			select: { publishedAt: true },
+		});
+		expect(row?.publishedAt).toBeNull();
+		await expect(
+			_signUp(mike, {
+				registrationId: draftId,
+				personIds: ["seed-person-mike"],
+				answers: {},
+			}),
+		).rejects.toThrow();
+		expect(await getEventSignups(other)).toBeNull();
+		expect(
+			await getEventSignups(other, new Date(), { includeDrafts: true }),
+		).toMatchObject({ id: draftId });
+		const forMember = await listRegistrations(mike, new Date());
+		expect(forMember.some((r) => r.id === draftId)).toBe(false);
+		const forAdmin = await listRegistrations(admin, new Date());
+		expect(forAdmin.find((r) => r.id === draftId)?.draft).toBe(true);
+	});
+
+	it("publishing needs registration.manage and is audited", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const draftId = (await _createRegistration(admin, { eventId: other })).id;
+		await expect(
+			_publishRegistration(leaderEdit, { id: draftId, published: true }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_publishRegistration(mike, { id: draftId, published: true }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _publishRegistration(leaderManage, { id: draftId, published: true });
+		await _signUp(mike, {
+			registrationId: draftId,
+			personIds: ["seed-person-mike"],
+			answers: {},
+		});
+		const log = await db.auditLog.findMany({
+			where: { entityId: draftId, action: "registration.published" },
+		});
+		expect(log).toHaveLength(1);
+	});
+
+	it("back to a draft only while nobody has signed up", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const id = (await _createRegistration(admin, { eventId: other })).id;
+		await _publishRegistration(admin, { id, published: true });
+		await _publishRegistration(admin, { id, published: false });
+		expect(
+			(await db.registration.findUnique({ where: { id } }))?.publishedAt,
+		).toBeNull();
+		await _publishRegistration(admin, { id, published: true });
+		await _signUp(mike, {
+			registrationId: id,
+			personIds: ["seed-person-mike"],
+			answers: {},
+		});
+		await expect(
+			_publishRegistration(admin, { id, published: false }),
+		).rejects.toBeInstanceOf(ConflictError);
+	});
+});
+
+describe("its own picture (docs/07 § 97)", () => {
+	const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+	const fake = () => {
+		const stored: string[] = [];
+		const removed: string[] = [];
+		return {
+			stored,
+			removed,
+			deps: {
+				store: async (key: string) => {
+					stored.push(key);
+				},
+				remove: async (key: string) => {
+					removed.push(key);
+				},
+				configured: () => true,
+			},
+		};
+	};
+
+	it("managers add, change and remove it; it wins over the event's", async () => {
+		await db.event.update({
+			where: { id: eventId },
+			data: { imageKey: "events/e/pic.jpg" },
+		});
+		let rows = await listRegistrations(admin, new Date());
+		expect(rows.find((r) => r.id === regId)?.imageKey).toBe("events/e/pic.jpg");
+		const f = fake();
+		const { key } = await _setRegistrationImage(
+			admin,
+			{ registrationId: regId, bytes: jpeg },
+			f.deps,
+		);
+		expect(key).toMatch(new RegExp(`^registrations/${regId}/`));
+		rows = await listRegistrations(mike, new Date());
+		expect(rows.find((r) => r.id === regId)?.imageKey).toBe(key);
+		const second = await _setRegistrationImage(
+			admin,
+			{ registrationId: regId, bytes: jpeg },
+			f.deps,
+		);
+		expect(f.removed).toEqual([key]);
+		await _removeRegistrationImage(
+			admin,
+			{ registrationId: regId },
+			{ remove: f.deps.remove },
+		);
+		expect(f.removed).toEqual([key, second.key]);
+		rows = await listRegistrations(admin, new Date());
+		expect(rows.find((r) => r.id === regId)?.imageKey).toBe("events/e/pic.jpg");
+		const log = await db.auditLog.count({
+			where: { entityId: regId, action: "registration.image_changed" },
+		});
+		expect(log).toBe(2);
+	});
+
+	it("needs registration.manage and a real JPEG", async () => {
+		const f = fake();
+		await expect(
+			_setRegistrationImage(
+				leaderEdit,
+				{ registrationId: regId, bytes: jpeg },
+				f.deps,
+			),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_removeRegistrationImage(mike, { registrationId: regId }, f.deps),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_setRegistrationImage(
+				admin,
+				{ registrationId: regId, bytes: new Uint8Array([1, 2, 3, 4]) },
+				f.deps,
+			),
+		).rejects.toBeInstanceOf(ValidationError);
+		expect(f.stored).toEqual([]);
 	});
 });
 

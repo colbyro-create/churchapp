@@ -28,7 +28,7 @@ export default async function ConfirmationPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Confirmation message</h2>
+				<h3 className="font-bold font-heading text-lg">Confirmation message</h3>
 				<p className="text-muted-foreground text-sm">
 					Thank people and tell them what happens next: where to meet, what to
 					bring, how to pay.

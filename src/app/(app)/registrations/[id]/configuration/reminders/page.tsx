@@ -30,7 +30,7 @@ export default async function RemindersPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Reminders</h2>
+				<h3 className="font-bold font-heading text-lg">Reminders</h3>
 				<p className="text-muted-foreground text-sm">
 					Emails sent before the event to the person who registered each family,
 					with the time, place and your note. They go out once, in the morning.

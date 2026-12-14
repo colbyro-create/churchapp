@@ -35,7 +35,7 @@ export default async function SelectionTypesPage({
 	return (
 		<>
 			<div>
-				<h2 className="font-bold font-heading text-xl">Selection types</h2>
+				<h3 className="font-bold font-heading text-lg">Ticket types</h3>
 				<p className="text-muted-foreground text-sm">
 					Let people pick what they're registering as — like Student and Leader
 					for camp — each with its own price and number of spots. Without any,
@@ -141,7 +141,7 @@ export default async function SelectionTypesPage({
 			) : null}
 
 			<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-4">
-				<h3 className="font-bold font-heading">Add a selection type</h3>
+				<h3 className="font-bold font-heading">Add a ticket type</h3>
 				<SelectionTypeForm registrationId={r.id} />
 			</section>
 		</>

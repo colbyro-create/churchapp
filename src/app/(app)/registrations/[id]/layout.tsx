@@ -1,7 +1,8 @@
 // One registration in the leader app (docs/07 § 56): header (picture, name,
 // date, who can see it, open/closed) with an Actions menu, then tabs across
-// the top — Registrations, Payments, Assignments, Check-in, Configuration,
-// Automations (docs/07 § 58).
+// the top — Set up (docs/07 § 97: the 7 steps, connections and automations
+// live there), Registrations, Payments, Assignments, Check-in. A draft gets
+// a banner pointing at Publish.
 
 import {
 	Archive,
@@ -14,6 +15,7 @@ import {
 	Eye,
 	Lock,
 	Mail,
+	PencilLine,
 	Settings,
 	Share2,
 	Ticket,
@@ -65,6 +67,7 @@ export default async function RegistrationLayout({
 	const edit = can(user, "registration.edit");
 	const st = registrationStatus({ window: h.window });
 	const tabs: RegTab[] = [
+		...(manage ? [{ href: `${base}/configuration`, label: "Set up" }] : []),
 		{
 			href: base,
 			label: "Registrations",
@@ -76,11 +79,8 @@ export default async function RegistrationLayout({
 			: []),
 		{ href: `${base}/assignments`, label: "Assignments" },
 		...(edit ? [{ href: `${base}/check-in`, label: "Check-in" }] : []),
-		...(manage
-			? [{ href: `${base}/configuration`, label: "Configuration" }]
-			: []),
-		...(manage ? [{ href: `${base}/automations`, label: "Automations" }] : []),
-		{ href: `${base}/connections`, label: "Connections" },
+		// Managers connect things in Set up → Date & calendar.
+		...(manage ? [] : [{ href: `${base}/connections`, label: "Connections" }]),
 	];
 
 	return (
@@ -134,6 +134,8 @@ export default async function RegistrationLayout({
 						<span className="flex items-center gap-1">
 							{st.open ? (
 								<Check className="size-4" aria-hidden />
+							) : h.draft ? (
+								<PencilLine className="size-4" aria-hidden />
 							) : (
 								<X className="size-4" aria-hidden />
 							)}
@@ -264,6 +266,24 @@ export default async function RegistrationLayout({
 								<ArchiveRestore className="size-4" aria-hidden /> Bring back
 							</button>
 						</form>
+					) : null}
+				</div>
+			) : null}
+			{h.draft && !h.archivedAt ? (
+				<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-hc-sun/25 p-3 ring-1 ring-hc-sun/60">
+					<p className="flex items-center gap-2 font-medium">
+						<span className="rounded-full bg-hc-sun px-2.5 py-0.5 font-semibold text-hc-deep text-sm">
+							Draft
+						</span>
+						Only leaders can see it. Members can't sign up until it's published.
+					</p>
+					{manage ? (
+						<Link
+							href={`${base}/configuration/publish`}
+							className="flex h-11 items-center rounded-full bg-hc-deep px-5 font-semibold text-white dark:bg-hc-teal dark:text-hc-deep"
+						>
+							Go to Publish
+						</Link>
 					) : null}
 				</div>
 			) : null}

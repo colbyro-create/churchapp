@@ -36,6 +36,12 @@ export const setRegistrationClosedSchema = z.object({
 	isClosed: z.boolean(),
 });
 
+/** Publish a draft, or take it back to a draft (docs/07 § 97). */
+export const publishRegistrationSchema = z.object({
+	id,
+	published: z.boolean(),
+});
+
 export const deleteRegistrationSchema = z.object({ id });
 
 export const archiveRegistrationSchema = z.object({
@@ -188,6 +194,17 @@ export const registrationAboutSchema = z.object({
 	guestsAllowed: z.boolean().default(false),
 	featured: z.boolean().default(false),
 });
+export const ABOUT_PARTS = ["basics", "dates", "visibility"] as const;
+export type AboutPart = (typeof ABOUT_PARTS)[number];
+
 export const updateRegistrationAboutSchema = registrationAboutSchema.extend({
 	id,
+	/**
+	 * Which parts this form edits (docs/07 § 97: Basics, Date & calendar and
+	 * Publish each save their own). Left out = all of them.
+	 */
+	parts: z
+		.array(z.enum(ABOUT_PARTS))
+		.min(1)
+		.default([...ABOUT_PARTS]),
 });

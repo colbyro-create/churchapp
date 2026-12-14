@@ -61,6 +61,12 @@ export type TeamListRow = {
 	/** Latest service anyone on this team was scheduled for, or null. */
 	lastScheduledAt: Date | null;
 	createdAt: Date;
+	/** Team look (docs/07 § 88) for the team cards. */
+	icon: string | null;
+	color: string | null;
+	iconImageKey: string | null;
+	/** First few leaders' initials, for the card. */
+	leaderInitials: string[];
 };
 
 export async function listTeams(user: Viewer): Promise<TeamListRow[]> {
@@ -74,8 +80,21 @@ export async function listTeams(user: Viewer): Promise<TeamListRow[]> {
 				name: true,
 				isActive: true,
 				createdAt: true,
+				icon: true,
+				color: true,
+				iconImageKey: true,
 				_count: {
 					select: { leaders: { where: { person: { deletedAt: null } } } },
+				},
+				leaders: {
+					where: { person: { deletedAt: null } },
+					orderBy: { createdAt: "asc" },
+					take: 3,
+					select: {
+						person: {
+							select: { firstName: true, nickname: true, lastName: true },
+						},
+					},
 				},
 				teamPositions: {
 					where: { isActive: true },
@@ -117,6 +136,12 @@ export async function listTeams(user: Viewer): Promise<TeamListRow[]> {
 		).size,
 		lastScheduledAt: lastBy.get(t.id) ?? null,
 		createdAt: t.createdAt,
+		icon: t.icon,
+		color: t.color,
+		iconImageKey: t.iconImageKey,
+		leaderInitials: t.leaders.map(({ person: p }) =>
+			`${(p.nickname || p.firstName).charAt(0)}${p.lastName.charAt(0)}`.toUpperCase(),
+		),
 	}));
 }
 

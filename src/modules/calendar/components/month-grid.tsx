@@ -1,14 +1,15 @@
-// Month view (docs/07 § 27): Google-Calendar-style bars on a sand card
-// that matches the church's printed calendars.
+// Month view (docs/07 § 27, restyled § 98): a clean card, today in coral.
+// Tap a day to pick it (its events list below the month); long events are
+// thin bars; phones show coloured dots instead of cut-off names.
 
 import { Ticket } from "lucide-react";
 import Link from "next/link";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { inkOn, PENDING_STRIPES } from "../colors";
-import { monthGrid, type Ymd } from "../grid";
+import { daysCovered, monthGrid, type Ymd } from "../grid";
 import { hiddenPerDay, layoutWeek } from "../layout";
+import { calendarHref } from "../nav";
 import type { CalendarEvent } from "../queries";
-import { calendarHref } from "./toolbar";
 
 const LANES = 3;
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -34,18 +35,29 @@ export function MonthGrid(p: {
 	tz: string;
 	events: CalendarEvent[];
 	cal?: string;
+	/** The picked day (its events show under the month). */
+	selected?: Ymd | null;
 }) {
 	const weeks = monthGrid(p.year, p.month);
 	const inMonth = (d: Ymd) => Number(d.slice(5, 7)) === p.month;
+	const pick = (d: Ymd) => `${calendarHref({ date: d, cal: p.cal })}#day`;
+	// Phone dots: up to 4 colours per day.
+	const dots = new Map<Ymd, CalendarEvent[]>();
+	for (const e of p.events) {
+		for (const d of daysCovered(e, p.tz)) {
+			dots.set(d, [...(dots.get(d) ?? []), e]);
+		}
+	}
 	return (
-		<div className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg ring-1 ring-black/5">
-			<div className="grid grid-cols-7 border-hc-deep/10 border-b">
+		<div className="overflow-hidden rounded-3xl border border-border bg-card text-card-foreground shadow-sm">
+			<div className="grid grid-cols-7 border-border border-b">
 				{DAYS.map((d) => (
 					<div
 						key={d}
-						className="py-2.5 text-center font-extrabold font-heading text-[11px] text-hc-teal-dark uppercase tracking-[0.2em] sm:text-xs"
+						className="py-2.5 text-center font-semibold text-muted-foreground text-xs sm:text-sm"
 					>
-						{d}
+						<span className="sm:hidden">{d.slice(0, 1)}</span>
+						<span className="max-sm:hidden">{d}</span>
 					</div>
 				))}
 			</div>
@@ -55,7 +67,7 @@ export function MonthGrid(p: {
 				return (
 					<div
 						key={week[0]}
-						className="relative grid grid-cols-7 border-hc-deep/10 border-t first:border-t-0"
+						className="relative grid grid-cols-7 border-border border-t first:border-t-0 max-sm:grid-rows-[4.25rem]!"
 						style={{
 							gridTemplateRows: `2.25rem repeat(${LANES}, 1.375rem) 1.25rem`,
 						}}
@@ -64,33 +76,47 @@ export function MonthGrid(p: {
 							<div
 								key={`bg-${d}`}
 								aria-hidden="true"
-								className={`${i ? "border-hc-deep/10 border-l" : ""} ${i === 0 ? "bg-hc-deep/[0.05]" : ""} ${inMonth(d) ? "" : "bg-hc-deep/[0.04]"}`}
+								className={`${i ? "border-border border-l" : ""} ${inMonth(d) ? "" : "bg-muted/50"} ${d === p.selected ? "bg-hc-teal/10 ring-2 ring-hc-teal ring-inset" : ""}`}
 								style={{ gridColumn: i + 1, gridRow: "1 / -1" }}
 							/>
 						))}
 						{week.map((d, i) => {
 							const isToday = d === p.today;
+							const list = dots.get(d) ?? [];
 							return (
 								<Link
 									key={`n-${d}`}
-									href={calendarHref({ view: "day", date: d, cal: p.cal })}
-									className="z-10 flex items-start px-1.5 pt-1.5 sm:px-2"
+									href={pick(d)}
+									className="z-10 flex flex-col items-center gap-1 px-1.5 pt-1.5 sm:items-start sm:px-2"
 									style={{ gridColumn: i + 1, gridRow: 1 }}
-									aria-label={d}
+									aria-label={`${d}${list.length ? `, ${list.length} event${list.length === 1 ? "" : "s"}` : ""}`}
+									aria-current={d === p.selected ? "date" : undefined}
 								>
 									<span
-										className={`flex size-7 items-center justify-center rounded-full font-extrabold font-heading text-sm sm:text-base ${
+										className={`flex size-7 items-center justify-center rounded-full font-bold font-heading text-sm tabular-nums sm:text-base ${
 											isToday
 												? "bg-hc-coral text-hc-deep"
-												: i === 0 && inMonth(d)
-													? "bg-hc-teal text-hc-deep"
-													: inMonth(d)
-														? ""
-														: "text-hc-deep/35"
+												: inMonth(d)
+													? ""
+													: "text-muted-foreground/60"
 										}`}
 									>
 										{Number(d.slice(8))}
 									</span>
+									{list.length ? (
+										<span
+											aria-hidden="true"
+											className="flex flex-wrap justify-center gap-0.5 sm:hidden"
+										>
+											{list.slice(0, 4).map((e) => (
+												<span
+													key={e.id}
+													className={`size-1.5 rounded-full ${e.pending ? "border bg-transparent!" : ""}`}
+													style={{ background: e.color, borderColor: e.color }}
+												/>
+											))}
+										</span>
+									) : null}
 								</Link>
 							);
 						})}
@@ -115,7 +141,7 @@ export function MonthGrid(p: {
 													: undefined,
 												color: inkOn(e.color),
 											}}
-											className={`z-10 mx-0.5 my-px flex items-center truncate px-2 font-bold font-heading text-[10px] uppercase tracking-wide hover:brightness-105 sm:text-[11px] ${s.fromBefore ? "-ml-px rounded-l-none" : "rounded-l-full"} ${s.intoAfter ? "-mr-px rounded-r-none" : "rounded-r-full"}`}
+											className={`z-10 mx-0.5 my-0.5 flex items-center truncate px-2 font-semibold text-[11px] leading-none hover:brightness-105 max-sm:hidden sm:text-xs ${s.fromBefore ? "-ml-px rounded-l-none" : "rounded-l-md"} ${s.intoAfter ? "-mr-px rounded-r-none" : "rounded-r-md"}`}
 											title={
 												e.pending ? `${e.name} (pending approval)` : e.name
 											}
@@ -134,19 +160,16 @@ export function MonthGrid(p: {
 									<Link
 										key={`${e.id}-${week[0]}`}
 										href={eventHref(e)}
-										style={{
-											...style,
-											background: `color-mix(in srgb, ${e.color} 22%, transparent)`,
-										}}
-										className="z-10 mx-0.5 my-px flex min-w-0 items-center gap-1 rounded-md px-1 text-[10px] hover:brightness-95 sm:bg-transparent! sm:text-xs sm:hover:bg-hc-deep/[0.07]!"
+										style={style}
+										className="z-10 mx-0.5 my-px flex min-w-0 items-center gap-1 rounded-md px-1 text-xs hover:bg-muted max-sm:hidden"
 										title={e.pending ? `${e.name} (pending approval)` : e.name}
 									>
 										<span
 											aria-hidden="true"
-											className={`hidden size-2 shrink-0 rounded-full sm:block ${e.pending ? "border-2 bg-transparent!" : ""}`}
+											className={`size-2 shrink-0 rounded-full ${e.pending ? "border-2 bg-transparent!" : ""}`}
 											style={{ background: e.color, borderColor: e.color }}
 										/>
-										<span className="hidden shrink-0 text-hc-deep/70 sm:inline">
+										<span className="shrink-0 text-muted-foreground tabular-nums">
 											{shortTime(e.startsAt, p.tz)}
 										</span>
 										<span
@@ -156,7 +179,7 @@ export function MonthGrid(p: {
 										</span>
 										{e.signups ? (
 											<Ticket
-												className="size-3 shrink-0 text-hc-deep/70"
+												className="size-3 shrink-0 text-muted-foreground"
 												aria-label="Takes sign-ups"
 											/>
 										) : null}
@@ -167,12 +190,8 @@ export function MonthGrid(p: {
 							n > 0 ? (
 								<Link
 									key={`more-${week[i]}`}
-									href={calendarHref({
-										view: "day",
-										date: week[i],
-										cal: p.cal,
-									})}
-									className="z-10 truncate px-2 font-semibold text-[10px] text-hc-teal-dark hover:underline sm:text-xs"
+									href={pick(week[i])}
+									className="z-10 truncate px-2 font-semibold text-hc-accent text-xs hover:underline max-sm:hidden"
 									style={{ gridColumn: i + 1, gridRow: LANES + 2 }}
 								>
 									+{n} more

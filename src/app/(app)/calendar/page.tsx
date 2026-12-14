@@ -5,8 +5,9 @@ import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { inkOn } from "@/modules/calendar/colors";
 import { Agenda } from "@/modules/calendar/components/agenda";
-import { CalendarChips } from "@/modules/calendar/components/calendar-chips";
+import { DayPanel } from "@/modules/calendar/components/day-panel";
 import { eventHref, MonthGrid } from "@/modules/calendar/components/month-grid";
+import { CalendarSidePanel } from "@/modules/calendar/components/side-panel";
 import {
 	type GridEvent,
 	TimeGrid,
@@ -19,6 +20,7 @@ import {
 import {
 	addDays,
 	dayOf,
+	daysCovered,
 	isYmd,
 	monthGrid,
 	parseMonth,
@@ -27,6 +29,7 @@ import {
 	ymd,
 } from "@/modules/calendar/grid";
 import { layoutWeek } from "@/modules/calendar/layout";
+import { calParam, parseCalParam } from "@/modules/calendar/nav";
 import {
 	type CalendarEvent,
 	countPendingApprovals,
@@ -64,21 +67,29 @@ export default async function CalendarPage({
 		: "month";
 	const timeView = view === "week" || view === "day";
 
-	// The day being looked at: ?date= for week/day, else the 1st of ?month=
-	// (or today when that's this month).
+	// The day being looked at: ?date= (week/day, or the picked day in
+	// month/list), else the 1st of ?month= (or today when that's this month).
 	const pm = parseMonth(sp.month);
-	const anchor: Ymd =
-		timeView && isYmd(sp.date)
-			? sp.date
-			: !timeView && pm && today.slice(0, 7) !== sp.month
-				? ymd(pm.year, pm.month, 1)
-				: isYmd(sp.date)
-					? sp.date
-					: today;
+	const anchor: Ymd = isYmd(sp.date)
+		? sp.date
+		: pm && today.slice(0, 7) !== sp.month
+			? ymd(pm.year, pm.month, 1)
+			: today;
 	const m = { year: +anchor.slice(0, 4), month: +anchor.slice(5, 7) };
+	// Month view: the picked day lists under the grid (today by default).
+	const picked: Ymd | null = isYmd(sp.date)
+		? sp.date
+		: anchor === today
+			? today
+			: null;
 
 	const calendars = await listCalendars(user);
-	const cal = calendars.some((c) => c.id === sp.cal) ? sp.cal : undefined;
+	// Several calendars can be ticked: ?cal=id1,id2 (none = all).
+	const selected = parseCalParam(
+		sp.cal,
+		calendars.map((c) => c.id),
+	);
+	const cal = calParam(selected);
 	const canCreate = can(user, "event.create");
 	const canMove = can(user, "event.update");
 
@@ -92,8 +103,18 @@ export default async function CalendarPage({
 	const from = startOfDay(days[0], timezone);
 	const to = startOfDay(addDays(days[days.length - 1], 1), timezone);
 	const events = await listEventsInRange(user, from, to, {
-		calendarIds: cal ? [cal] : undefined,
+		calendarIds: selected,
 	});
+	const [pendingCount, requestCount] = await Promise.all([
+		countPendingApprovals(user),
+		can(user, "facility.review")
+			? countPendingFacilityRequests(user)
+			: Promise.resolve(null),
+	]);
+	const busy =
+		view === "month"
+			? new Set(events.flatMap((e) => daysCovered(e, timezone)))
+			: undefined;
 
 	return (
 		<main className="flex w-full flex-col gap-4">
@@ -103,50 +124,72 @@ export default async function CalendarPage({
 				anchor={anchor}
 				view={view}
 				cal={cal}
+				today={today}
 				canCreate={canCreate}
-				canManage={can(user, "calendar.manage")}
-				pendingCount={await countPendingApprovals(user)}
-				requestCount={
-					can(user, "facility.review")
-						? await countPendingFacilityRequests(user)
-						: null
-				}
 			/>
-			<CalendarChips
-				calendars={calendars}
-				anchor={anchor}
-				view={view}
-				cal={cal}
-			/>
-			{view === "list" ? (
-				<Agenda
+			<div className="grid gap-4 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+				<CalendarSidePanel
 					year={m.year}
 					month={m.month}
+					anchor={anchor}
 					today={today}
-					tz={timezone}
-					events={events}
+					view={view}
+					selected={selected}
+					calendars={calendars}
+					busy={busy}
+					pendingCount={pendingCount}
+					requestCount={requestCount}
+					canManage={can(user, "calendar.manage")}
 				/>
-			) : timeView ? (
-				<TimeGridView
-					days={days}
-					events={events}
-					today={today}
-					now={now}
-					tz={timezone}
-					cal={cal}
-					canCreate={canCreate}
-					canMove={canMove}
-				/>
-			) : (
-				<MonthGrid
-					year={m.year}
-					month={m.month}
-					today={today}
-					tz={timezone}
-					events={events}
-					cal={cal}
-				/>
-			)}
+				<div className="flex min-w-0 flex-col gap-4">
+					{view === "list" ? (
+						<Agenda
+							year={m.year}
+							month={m.month}
+							today={today}
+							tz={timezone}
+							events={events}
+						/>
+					) : timeView ? (
+						<TimeGridView
+							days={days}
+							events={events}
+							today={today}
+							now={now}
+							tz={timezone}
+							cal={cal}
+							canCreate={canCreate}
+							canMove={canMove}
+						/>
+					) : (
+						<>
+							<MonthGrid
+								year={m.year}
+								month={m.month}
+								today={today}
+								tz={timezone}
+								events={events}
+								cal={cal}
+								selected={picked}
+							/>
+							{picked ? (
+								<DayPanel
+									day={picked}
+									today={today}
+									tz={timezone}
+									events={events}
+									cal={cal}
+									canCreate={canCreate}
+								/>
+							) : (
+								<p className="rounded-3xl border border-dashed p-5 text-center text-muted-foreground">
+									Tap a day to see what's on.
+								</p>
+							)}
+						</>
+					)}
+				</div>
+			</div>
 		</main>
 	);
 }

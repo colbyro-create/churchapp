@@ -240,7 +240,7 @@ export function TimeGrid(p: TimeGridProps) {
 	const gridCols = { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` };
 
 	return (
-		<div className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg ring-1 ring-black/5">
+		<div className="overflow-hidden rounded-3xl border border-border bg-card text-card-foreground shadow-sm">
 			{error ? (
 				<p
 					role="alert"
@@ -250,20 +250,20 @@ export function TimeGrid(p: TimeGridProps) {
 				</p>
 			) : null}
 			{/* Day headers */}
-			<div className="flex border-hc-deep/10 border-b">
+			<div className="flex border-border border-b">
 				<div className="w-12 shrink-0 sm:w-16" />
 				<div className="grid flex-1" style={gridCols}>
 					{p.days.map((d) => (
 						<Link
 							key={d.ymd}
 							href={d.href}
-							className="flex flex-col items-center py-2 hover:bg-hc-deep/[0.04]"
+							className="flex flex-col items-center py-2 hover:bg-muted"
 						>
-							<span className="font-extrabold font-heading text-[11px] text-hc-teal-dark uppercase tracking-[0.18em]">
+							<span className="font-extrabold font-heading text-[11px] text-muted-foreground uppercase tracking-[0.18em]">
 								{d.label}
 							</span>
 							<span
-								className={`mt-0.5 flex size-9 items-center justify-center rounded-full font-extrabold font-heading text-lg ${d.isToday ? "bg-hc-coral" : ""}`}
+								className={`mt-0.5 flex size-9 items-center justify-center rounded-full font-extrabold font-heading text-lg ${d.isToday ? "bg-hc-coral text-hc-deep" : ""}`}
 							>
 								{d.num}
 							</span>
@@ -273,8 +273,8 @@ export function TimeGrid(p: TimeGridProps) {
 			</div>
 			{/* All-day row */}
 			{p.allDay.length ? (
-				<div className="flex border-hc-deep/10 border-b py-1">
-					<div className="flex w-12 shrink-0 items-start justify-end pt-1 pr-2 text-[10px] text-hc-deep/60 sm:w-16">
+				<div className="flex border-border border-b py-1">
+					<div className="flex w-12 shrink-0 items-start justify-end pt-1 pr-2 text-[10px] text-muted-foreground sm:w-16">
 						all day
 					</div>
 					<div
@@ -314,7 +314,7 @@ export function TimeGrid(p: TimeGridProps) {
 						{Array.from({ length: 23 }, (_, i) => i + 1).map((h) => (
 							<span
 								key={h}
-								className="absolute right-2 -translate-y-1/2 text-[10px] text-hc-deep/60 sm:text-xs"
+								className="absolute right-2 -translate-y-1/2 text-[10px] text-muted-foreground sm:text-xs"
 								style={{ top: h * HOUR }}
 							>
 								{label(h * 60)}
@@ -329,14 +329,14 @@ export function TimeGrid(p: TimeGridProps) {
 							backgroundImage: `repeating-linear-gradient(to bottom, rgb(11 46 54 / 0.10) 0 1px, transparent 1px ${HOUR}px)`,
 						}}
 					>
-						{p.days.map((d, i) => (
+						{p.days.map((d) => (
 							<button
 								key={d.ymd}
 								type="button"
 								tabIndex={-1}
 								aria-hidden="true"
 								onClick={(e) => onSlotClick(e, d.ymd)}
-								className={`relative h-full border-hc-deep/10 border-l text-left ${p.canCreate ? "cursor-cell" : "cursor-default"} ${i === 0 && n === 7 ? "bg-hc-deep/[0.04]" : ""}`}
+								className={`relative h-full border-border border-l text-left ${p.canCreate ? "cursor-cell" : "cursor-default"}`}
 							/>
 						))}
 						{p.timed.map((t) => {
@@ -363,7 +363,7 @@ export function TimeGrid(p: TimeGridProps) {
 									onPointerCancel={onPointerUp}
 									onContextMenu={(e) => t.ev.draggable && e.preventDefault()}
 									title={`${t.ev.name} · ${t.ev.timeLabel}${t.ev.pending ? " · pending approval" : ""}`}
-									className={`absolute overflow-hidden rounded-lg px-1.5 py-1 text-[11px] leading-tight shadow-sm ring-1 ring-hc-sand select-none sm:text-xs ${live ? "z-30 opacity-90 shadow-xl ring-2 ring-hc-deep" : "z-10 hover:brightness-105"} ${t.ev.draggable ? "touch-manipulation" : ""}`}
+									className={`absolute overflow-hidden rounded-lg px-1.5 py-1 text-[11px] leading-tight shadow-sm ring-1 ring-card select-none sm:text-xs ${live ? "z-30 opacity-90 shadow-xl ring-2 ring-foreground" : "z-10 hover:brightness-105"} ${t.ev.draggable ? "touch-manipulation" : ""}`}
 									style={{
 										top: start * PX_PER_MIN + 1,
 										height: Math.max(length * PX_PER_MIN - 2, 18),

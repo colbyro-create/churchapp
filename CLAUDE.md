@@ -255,6 +255,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Registrations Set up (§ 97):** new registrations start as drafts (`registrations.published_at` null; hidden from members/guests/public, sign-ups blocked via `signupWindow` reason `draft`); leader Set up tab = 7 steps (`setup-rules.ts`, `setup-queries.ts`, `components/setup-nav.tsx`, phone preview) ending in Publish (`_publishRegistration`, `registration.manage`, audited; back to draft only with nobody signed up); list = picture cards with price, fill bar, Draft/Open/Full pill; registrations have their own picture (`registrations.image_key`, `image-actions.ts`, wins over the event's); no new perms.
 
+**Calendar Option A (§ 98):** leader `/calendar` = one-row toolbar (Today ‹ › Month ▾ Year ▾ jump drop-downs `month-year-jump.tsx`, view switch, Create) + left side panel (`side-panel.tsx`: mini month, multi-tick calendars `?cal=a,b`, Needs you, Tools; folds on phones) + clean month card with picked-day list (`day-panel.tsx`, `?date=`), phone dots; pure `calendar/nav.ts`; no new perms.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

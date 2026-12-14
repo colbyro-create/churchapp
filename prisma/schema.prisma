@@ -436,6 +436,11 @@ model Ministry {
   gapAlertDays     Int?             @map("gap_alert_days")
   /// What scheduled people see of who else is serving.
   viewerAccess     TeamViewerAccess @default(full_plan) @map("viewer_access")
+  /// Team look in the members app (docs/07 § 88): a built-in icon key,
+  /// a brand colour key, and an optional uploaded logo (storage key only).
+  icon             String?
+  color            String?
+  iconImageKey     String?          @map("icon_image_key")
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 

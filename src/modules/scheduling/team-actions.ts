@@ -38,6 +38,7 @@ const leadAssignSchema = z.object({
 	personId: id,
 });
 const leadUnassignSchema = z.object({ id });
+const leadRosterSchema = z.object({ positionId: id, personId: id });
 
 // ─── Leaders + options (team.manage) ───────────────────────────────────────
 
@@ -196,6 +197,91 @@ export async function _leadUnassign(user: AppUser, input: unknown) {
 	return { id: row.id };
 }
 
+// ─── Team leaders manage their roster (docs/07 § 88) ───────────────────────
+
+async function leadPosition(user: AppUser, positionId: string) {
+	const { team } = await positionTeam(positionId);
+	requirePermission(user, "team.lead", {
+		leaderPersonIds: team.leaders.map((l) => l.personId),
+	});
+	return team;
+}
+
+/** Add an adult to a position on a team you lead. */
+export async function _leadAddVolunteer(user: AppUser, input: unknown) {
+	const v = leadRosterSchema.parse(input);
+	const team = await leadPosition(user, v.positionId);
+	const person = await db.person.findFirst({
+		where: { id: v.personId, deletedAt: null, mergedIntoId: null },
+		select: { id: true, birthdate: true },
+	});
+	// Children are added by staff only (and never shown to leaders).
+	if (!person || isProtectedMinor(person.birthdate, new Date())) {
+		throw new NotFoundError("Person", v.personId);
+	}
+	await db.positionVolunteer.upsert({
+		where: {
+			teamPositionId_personId: {
+				teamPositionId: v.positionId,
+				personId: person.id,
+			},
+		},
+		update: {},
+		create: { teamPositionId: v.positionId, personId: person.id },
+	});
+	await audit({
+		actorUserId: user.id,
+		action: "team.volunteer_added",
+		entityType: "Ministry",
+		entityId: team.id,
+		metadata: {
+			positionId: v.positionId,
+			personId: person.id,
+			via: "team_leader",
+		},
+	});
+	return v;
+}
+
+/** Take an adult off a position on a team you lead (future spots stay). */
+export async function _leadRemoveVolunteer(user: AppUser, input: unknown) {
+	const v = leadRosterSchema.parse(input);
+	const team = await leadPosition(user, v.positionId);
+	const row = await db.positionVolunteer.findUnique({
+		where: {
+			teamPositionId_personId: {
+				teamPositionId: v.positionId,
+				personId: v.personId,
+			},
+		},
+		select: { person: { select: { birthdate: true } } },
+	});
+	if (!row) throw new NotFoundError("Volunteer", v.personId);
+	if (isProtectedMinor(row.person.birthdate, new Date())) {
+		throw new ValidationError("Ask a staff member to change this.");
+	}
+	await db.positionVolunteer.delete({
+		where: {
+			teamPositionId_personId: {
+				teamPositionId: v.positionId,
+				personId: v.personId,
+			},
+		},
+	});
+	await audit({
+		actorUserId: user.id,
+		action: "team.volunteer_removed",
+		entityType: "Ministry",
+		entityId: team.id,
+		metadata: {
+			positionId: v.positionId,
+			personId: v.personId,
+			via: "team_leader",
+		},
+	});
+	return v;
+}
+
 // ─── Form actions ──────────────────────────────────────────────────────────
 
 function str(formData: FormData, name: string): string {
@@ -291,5 +377,31 @@ export async function leadAssignFormAction(formData: FormData) {
 export async function leadUnassignFormAction(formData: FormData) {
 	return run(formData, "/my/serving/team", (user) =>
 		_leadUnassign(user, { id: str(formData, "id") }),
+	);
+}
+
+export async function leadAddVolunteerFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/my/serving/team",
+		(u) =>
+			_leadAddVolunteer(u, {
+				positionId: str(formData, "positionId"),
+				personId: str(formData, "personId"),
+			}),
+		"Added to the team.",
+	);
+}
+
+export async function leadRemoveVolunteerFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/my/serving/team",
+		(u) =>
+			_leadRemoveVolunteer(u, {
+				positionId: str(formData, "positionId"),
+				personId: str(formData, "personId"),
+			}),
+		"Removed from that position.",
 	);
 }

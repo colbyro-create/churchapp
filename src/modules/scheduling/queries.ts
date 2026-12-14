@@ -127,6 +127,11 @@ export type TeamDetail = {
 	declineMode: DeclineMode;
 	signupsOn: boolean;
 	acceptsRequests: boolean;
+	/** Team look (docs/07 § 88). */
+	description: string | null;
+	icon: string | null;
+	color: string | null;
+	iconImageKey: string | null;
 	/** Team options (docs/07 § 63). */
 	autoConfirm: boolean;
 	replyTo: ReplyTo;
@@ -205,6 +210,10 @@ export async function getTeam(
 				declineMode: true,
 				signupsOn: true,
 				acceptsRequests: true,
+				description: true,
+				icon: true,
+				color: true,
+				iconImageKey: true,
 				autoConfirm: true,
 				replyTo: true,
 				notifyOnAccept: true,
@@ -272,6 +281,10 @@ export async function getTeam(
 		declineMode: team.declineMode,
 		signupsOn: team.signupsOn,
 		acceptsRequests: team.acceptsRequests,
+		description: team.description,
+		icon: team.icon,
+		color: team.color,
+		iconImageKey: team.iconImageKey,
 		autoConfirm: team.autoConfirm,
 		replyTo: team.replyTo,
 		notifyOnAccept: team.notifyOnAccept,

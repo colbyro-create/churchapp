@@ -116,7 +116,7 @@ export default async function CongregationHome() {
 	].filter((l): l is typeof l & { href: string } => !!l.href);
 
 	return (
-		<div className="flex flex-col gap-8">
+		<div className="hc-home flex flex-col gap-8">
 			<header className="flex flex-col gap-4">
 				<h1 className="font-extrabold font-heading text-[clamp(1.75rem,8vw,3rem)] leading-none tracking-tight">
 					<span className="text-hc-accent">my.</span>heartcitychurch

@@ -64,6 +64,7 @@ export default async function MyBlockoutsPage({
 							action={addBlockoutFormAction}
 							className="flex flex-col gap-3"
 						>
+							<input type="hidden" name="back" value="/my/serving" />
 							<div className="grid grid-cols-2 gap-3">
 								<label
 									htmlFor="bo-start"

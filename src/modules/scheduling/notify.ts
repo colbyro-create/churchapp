@@ -29,6 +29,7 @@ import { positionInType, teamIdsForType } from "./matrix";
 import {
 	decisionEmail,
 	decisionPayload,
+	leadTeamPath,
 	requestAlertEmail,
 	requestAlertPayload,
 } from "./request-rules";
@@ -563,7 +564,7 @@ const requestSelect = {
 	note: true,
 	status: true,
 	personId: true,
-	ministry: { select: { name: true } },
+	ministry: { select: { id: true, name: true } },
 	teamPosition: { select: { name: true } },
 	person: { select: { ...nameSelect, deletedAt: true } },
 } as const;
@@ -572,7 +573,11 @@ export function serveRequestLater(requestId: string): void {
 	later((origin) => sendServeRequestAlert(requestId, origin));
 }
 
-/** Schedulers hear that someone wants to serve (adults only ask). */
+/**
+ * The team's leaders hear that someone wants to serve, with a link to their
+ * Leaders page (docs/07 § 88); teams without leaders go to schedulers.
+ * Adults only ask.
+ */
 export async function sendServeRequestAlert(
 	requestId: string,
 	origin: string,
@@ -592,6 +597,17 @@ export async function sendServeRequestAlert(
 		note: r.note,
 		origin,
 	};
+	const leaders = await teamLeaderRecipients(r.ministry.id);
+	if (leaders.length) {
+		const lead = { ...text, path: leadTeamPath(r.ministry.id) };
+		return deliver(
+			leaders,
+			requestAlertEmail(lead),
+			requestAlertPayload(lead),
+			[r.personId],
+			sender,
+		);
+	}
 	return tellSchedulers(
 		requestAlertEmail(text),
 		requestAlertPayload(text),

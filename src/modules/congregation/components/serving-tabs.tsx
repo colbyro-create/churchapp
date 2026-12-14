@@ -1,53 +1,86 @@
-// Serving in three parts (docs/07 § 63): My schedule, Join a team, and —
-// for team leaders — My team.
+// Serving's three big tiles (docs/07 § 88): Join a team (everyone),
+// My schedule, and Leaders (locked unless you lead a team, or are staff).
+import { Check, Lock, Plus, Star } from "lucide-react";
 import Link from "next/link";
 
-export type ServingTab = "schedule" | "join" | "team";
+export type ServingTab = "join" | "schedule" | "team";
+
+const TILES = [
+	{
+		value: "join",
+		label: "Join a team",
+		href: "/my/serving/join",
+		Icon: Plus,
+		chip: "bg-hc-coral text-white",
+	},
+	{
+		value: "schedule",
+		label: "My schedule",
+		href: "/my/serving",
+		Icon: Check,
+		chip: "bg-hc-teal text-white",
+	},
+	{
+		value: "team",
+		label: "Leaders",
+		href: "/my/serving/team",
+		Icon: Star,
+		chip: "bg-hc-sun text-hc-deep",
+	},
+] as const;
 
 export function ServingTabs({
 	active,
-	showJoin,
-	showTeam,
+	leaders,
 }: {
 	active: ServingTab;
-	showJoin: boolean;
-	showTeam: boolean;
+	/** Leaders tile unlocked (team leaders, staff, admins). */
+	leaders: boolean;
 }) {
-	const tabs: { value: ServingTab; label: string; href: string }[] = [
-		{ value: "schedule", label: "My schedule", href: "/my/serving" },
-		...(showJoin
-			? [
-					{
-						value: "join" as const,
-						label: "Join a team",
-						href: "/my/serving/join",
-					},
-				]
-			: []),
-		...(showTeam
-			? [{ value: "team" as const, label: "My team", href: "/my/serving/team" }]
-			: []),
-	];
-	if (tabs.length < 2) return null;
 	return (
-		<nav
-			aria-label="Serving"
-			className="flex gap-1 rounded-full bg-black/5 p-1 text-sm dark:bg-white/10"
-		>
-			{tabs.map((t) => (
-				<Link
-					key={t.value}
-					href={t.href}
-					aria-current={active === t.value ? "page" : undefined}
-					className={`flex-1 rounded-full px-2 py-2 text-center font-semibold ${
-						active === t.value
-							? "bg-white text-foreground shadow-sm dark:bg-white/20"
-							: "text-muted-foreground"
-					}`}
-				>
-					{t.label}
-				</Link>
-			))}
+		<nav aria-label="Serving" className="grid grid-cols-3 gap-2 sm:gap-3">
+			{TILES.map((t) => {
+				const on = active === t.value;
+				const locked = t.value === "team" && !leaders;
+				return (
+					<Link
+						key={t.value}
+						href={t.href}
+						aria-current={on ? "page" : undefined}
+						className={`relative flex flex-col items-start gap-3 rounded-3xl p-3 text-left font-bold font-heading leading-tight transition-colors sm:p-4 ${
+							on
+								? "bg-hc-deep text-white shadow-md dark:bg-hc-teal-dark"
+								: "hc-card text-foreground"
+						}`}
+					>
+						<span
+							aria-hidden="true"
+							className={`grid size-10 place-items-center rounded-2xl ${t.chip}`}
+						>
+							<t.Icon className="size-5" strokeWidth={3} />
+						</span>
+						<span className="text-[0.95rem] sm:text-base">{t.label}</span>
+						{locked ? (
+							<Lock
+								className={`absolute top-3 right-3 size-4 ${on ? "text-white/70" : "text-muted-foreground"}`}
+								aria-label="Leaders only"
+							/>
+						) : null}
+					</Link>
+				);
+			})}
 		</nav>
+	);
+}
+
+/** Page title shared by the three Serving pages. */
+export function ServingHeader({ sub }: { sub?: string }) {
+	return (
+		<header>
+			<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+				Serving
+			</h1>
+			{sub ? <p className="text-muted-foreground text-sm">{sub}</p> : null}
+		</header>
 	);
 }

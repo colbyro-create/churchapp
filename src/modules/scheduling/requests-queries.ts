@@ -12,6 +12,12 @@ export type JoinableTeam = {
 	id: string;
 	name: string;
 	description: string | null;
+	/** Team look (docs/07 § 88). */
+	icon: string | null;
+	color: string | null;
+	iconImageKey: string | null;
+	/** Leaders' names (adults only). */
+	leaders: string[];
 	positions: {
 		id: string;
 		name: string;
@@ -41,6 +47,23 @@ export async function getMyServeOverview(
 				id: true,
 				name: true,
 				description: true,
+				icon: true,
+				color: true,
+				iconImageKey: true,
+				leaders: {
+					where: { person: { deletedAt: null } },
+					orderBy: { createdAt: "asc" },
+					select: {
+						person: {
+							select: {
+								firstName: true,
+								nickname: true,
+								lastName: true,
+								birthdate: true,
+							},
+						},
+					},
+				},
 				teamPositions: {
 					where: { isActive: true },
 					orderBy: { name: "asc" },
@@ -73,6 +96,14 @@ export async function getMyServeOverview(
 				id: t.id,
 				name: t.name,
 				description: t.description,
+				icon: t.icon,
+				color: t.color,
+				iconImageKey: t.iconImageKey,
+				leaders: t.leaders
+					.filter((l) => !isProtectedMinor(l.person.birthdate, new Date()))
+					.map((l) =>
+						`${l.person.nickname || l.person.firstName} ${l.person.lastName}`.trim(),
+					),
 				positions: t.teamPositions.map((p) => ({
 					id: p.id,
 					name: p.name,

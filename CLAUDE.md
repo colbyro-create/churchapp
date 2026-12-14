@@ -235,6 +235,12 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Add many plans (§ 81):** `/services/new` How many (1–52) + How often (1–4 weeks), same template for all; pure `planDates`; `_newPlans` skips a date with a plan of that type at the same time; no new perms.
 
+**Serving tiles + team icons (§ 88):** `/my/serving` has three big tiles (Join a team · My schedule · Leaders, locked unless `leaderTeams`). Join a team shows team cards with an icon or logo and Ask to join; requests alert the team's leaders. My schedule has a coral open-shifts banner, a timeline and day-off chips. Leaders shows week cards (`lead-weeks.ts`) or the full grid, plus a Team view (accept requests, name search to add adults, remove) using scoped `team.lead`. `ministries.icon/color/icon_image_key` are set in team Settings → How this team looks (`team-look.ts`, `look-actions.ts`, `TeamBadge`). No new perms.
+
+**Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
+
+**Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).
+
 **Featured (§ 85):** members Home shows only a "Featured" row (`events.featured` box on the event form, `registrations.featured` on About; pure `congregation/featured.ts`); no "Upcoming events" / "You're serving" on Home; no new perms.
 
 **Wide screens + prayer group page (§ 84):** members app scales up on iPad/computer (`html:has(.hc-warm)` font-size in `globals.css`, `md:max-w-6xl`, swipe rows → grids); Home has no "not linked" note; prayer group = featured `ChurchChatCard` + full `/my/groups/[id]` page with adults-only `ChurchJoinPanel` (`getGroupForMember` lets adults see `everyone` groups, never children). **Tab icons (§ 83):** members bar uses solid icons from `src/components/brand/tab-icons.tsx` (Phosphor fill, MIT): Groups = three people, Serving = handshake, Giving = hand holding a heart; Home = HC mark. **Giving (§ 82):** `/my/giving` = one big Give now button on a lively brand card (Deep Water → Teal, coral/sun glows, HC mark), opening Planning Center Giving in-app via the Church Center modal script; `src/lib/giving.ts` (`churchGivingUrl` defaults to heartcitytx.churchcenter.com/giving); no new perms.

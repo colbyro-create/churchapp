@@ -120,8 +120,15 @@ export async function _withdrawServeRequest(user: AppUser, input: unknown) {
 	return { id: v.id };
 }
 
+/**
+ * Approve or decline a request to join. Schedulers decide any request;
+ * a team's own leaders decide requests for their team from the members
+ * app (docs/07 § 88).
+ */
 export async function _decideServeRequest(user: AppUser, input: unknown) {
-	requirePermission(user, "serviceplan.assign");
+	const scheduler = can(user, "serviceplan.assign");
+	if (!scheduler && !user.personId)
+		requirePermission(user, "serviceplan.assign");
 	const v = decideSchema.parse(input);
 	const done = await db.$transaction(async (tx) => {
 		const req = await tx.serveRequest.findFirst({
@@ -132,8 +139,14 @@ export async function _decideServeRequest(user: AppUser, input: unknown) {
 				teamPositionId: true,
 				person: { select: { birthdate: true, deletedAt: true } },
 				teamPosition: { select: { isActive: true } },
+				ministry: { select: { leaders: { select: { personId: true } } } },
 			},
 		});
+		if (!scheduler) {
+			requirePermission(user, "team.lead", {
+				leaderPersonIds: req?.ministry.leaders.map((l) => l.personId) ?? [],
+			});
+		}
 		if (!req || req.person.deletedAt)
 			throw new NotFoundError("ServeRequest", v.id);
 		// Children only for those who may see them (docs/07 § 47).
@@ -177,6 +190,7 @@ export async function _decideServeRequest(user: AppUser, input: unknown) {
 				metadata: {
 					personId: req.personId,
 					teamPositionId: req.teamPositionId,
+					...(scheduler ? {} : { via: "team_leader" }),
 				},
 			},
 			tx,

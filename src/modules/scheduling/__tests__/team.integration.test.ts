@@ -1,7 +1,11 @@
 // Team leaders, team options, gap alerts and team leaders scheduling from
 // the members app, against a real database (docs/07 § 63).
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { ForbiddenError, ValidationError } from "@/lib/auth/errors";
+import {
+	ForbiddenError,
+	NotFoundError,
+	ValidationError,
+} from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
 import { _mergePeople } from "@/modules/people-merge/merge";
@@ -12,22 +16,32 @@ import {
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _addVolunteer } from "../actions";
+import { _removeTeamLogo, _saveTeamLook, _setTeamLogo } from "../look-actions";
 import {
 	declineSnapshot,
 	runGapAlerts,
 	sendAcceptAlert,
 	sendDeclineSnapshotAlert,
 	sendScheduled,
+	sendServeRequestAlert,
 } from "../notify";
 import { getTeam, getTeamPlanBoard } from "../queries";
+import { _decideServeRequest } from "../requests-actions";
 import {
 	_addTeamLeader,
+	_leadAddVolunteer,
 	_leadAssign,
+	_leadRemoveVolunteer,
 	_leadUnassign,
 	_removeTeamLeader,
 	_saveTeamOptions,
 } from "../team-actions";
-import { getLeadMatrix, myLedTeams } from "../team-queries";
+import {
+	getLeadMatrix,
+	getLeadTeam,
+	leaderTeams,
+	myLedTeams,
+} from "../team-queries";
 
 process.env.NEXT_PUBLIC_SITE_URL = "https://my.heartcitychurch.net";
 
@@ -154,7 +168,7 @@ describe("team leaders", () => {
 			false,
 		);
 		expect(await myLedTeams(pat)).toEqual([
-			{ id: TEAM, name: expect.any(String) },
+			expect.objectContaining({ id: TEAM, name: expect.any(String) }),
 		]);
 		await _removeTeamLeader(admin, {
 			teamId: TEAM,
@@ -429,5 +443,235 @@ describe("team leaders schedule from the members app", () => {
 		expect(board?.positions.every((p) => p.everyoneElse.length === 0)).toBe(
 			true,
 		);
+	});
+});
+
+describe("team leaders manage their team from the members app (§ 88)", () => {
+	beforeEach(async () => {
+		await _addTeamLeader(admin, { teamId: TEAM, personId: "seed-person-pat" });
+	});
+
+	it("Leaders tile: staff see every team, leaders their own, others none", async () => {
+		const all = await leaderTeams(admin);
+		expect(all.length).toBeGreaterThan(1);
+		expect((await leaderTeams(pat)).map((t) => t.id)).toEqual([TEAM]);
+		expect(await leaderTeams(sarah)).toEqual([]);
+	});
+
+	it("add and remove adults on their own team only; audited", async () => {
+		const m = await getLeadTeam(pat, TEAM, "mike");
+		expect(m?.found.map((f) => f.id)).toContain("seed-person-mike");
+		expect((await getLeadTeam(pat, TEAM, "ellie"))?.found).toEqual([]);
+		await _leadAddVolunteer(pat, {
+			positionId: VOCALS,
+			personId: "seed-person-mike",
+		});
+		const after = await getLeadTeam(pat, TEAM);
+		expect(after?.roster.map((r) => r.personId)).toContain("seed-person-mike");
+		await expect(
+			_leadAddVolunteer(pat, {
+				positionId: VOCALS,
+				personId: "seed-person-ellie",
+			}),
+		).rejects.toBeInstanceOf(NotFoundError);
+		await expect(
+			_leadAddVolunteer(sarah, {
+				positionId: VOCALS,
+				personId: "seed-person-mike",
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(getLeadTeam(sarah, TEAM)).rejects.toBeInstanceOf(
+			ForbiddenError,
+		);
+		await db.teamPosition.create({
+			data: {
+				id: "pos-kids2",
+				slug: "kids-helper-2",
+				name: "Kids Helper",
+				defaultMinistryId: "seed-ministry-kids",
+			},
+		});
+		await expect(
+			_leadAddVolunteer(pat, {
+				positionId: "pos-kids2",
+				personId: "seed-person-mike",
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _leadRemoveVolunteer(pat, {
+			positionId: VOCALS,
+			personId: "seed-person-mike",
+		});
+		expect(
+			await db.positionVolunteer.count({
+				where: { teamPositionId: VOCALS, personId: "seed-person-mike" },
+			}),
+		).toBe(0);
+		expect(
+			await db.auditLog.count({
+				where: {
+					action: { in: ["team.volunteer_added", "team.volunteer_removed"] },
+				},
+			}),
+		).toBe(2);
+	});
+
+	it("children on the roster are unnamed and only staff take them off", async () => {
+		await _addVolunteer(admin, {
+			positionId: VOCALS,
+			personId: "seed-person-ellie",
+		});
+		const m = await getLeadTeam(pat, TEAM);
+		const kid = m?.roster.find((r) => r.personId === "seed-person-ellie");
+		expect(kid).toMatchObject({ name: "Youth volunteer", youth: true });
+		await expect(
+			_leadRemoveVolunteer(pat, {
+				positionId: VOCALS,
+				personId: "seed-person-ellie",
+			}),
+		).rejects.toBeInstanceOf(ValidationError);
+	});
+
+	it("leaders accept requests for their team; not other teams; not children", async () => {
+		const ask = (
+			personId: string,
+			ministryId: string,
+			teamPositionId: string,
+		) =>
+			db.serveRequest.create({
+				data: { personId, ministryId, teamPositionId },
+				select: { id: true },
+			});
+		const mine = await ask("seed-person-mike", TEAM, VOCALS);
+		const child = await ask("seed-person-ellie", TEAM, VOCALS);
+		await db.teamPosition.create({
+			data: {
+				id: "pos-kids3",
+				slug: "kids-helper-3",
+				name: "Kids Helper",
+				defaultMinistryId: "seed-ministry-kids",
+			},
+		});
+		const other = await ask(
+			"seed-person-mike",
+			"seed-ministry-kids",
+			"pos-kids3",
+		);
+		const m = await getLeadTeam(pat, TEAM);
+		expect(m?.requests.map((r) => r.id)).toEqual([mine.id]);
+		expect(m?.youthRequests).toBe(1);
+		await expect(
+			_decideServeRequest(pat, { id: other.id, approve: true }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_decideServeRequest(pat, { id: child.id, approve: true }),
+		).rejects.toBeInstanceOf(NotFoundError);
+		await expect(
+			_decideServeRequest(sarah, { id: mine.id, approve: true }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _decideServeRequest(pat, { id: mine.id, approve: true });
+		expect(
+			await db.positionVolunteer.count({
+				where: { teamPositionId: VOCALS, personId: "seed-person-mike" },
+			}),
+		).toBe(1);
+		const log = await db.auditLog.findFirst({
+			where: { action: "serve.request_approved", entityId: mine.id },
+		});
+		expect(log?.metadata).toMatchObject({ via: "team_leader" });
+	});
+
+	it("join requests alert the team's leaders with their Leaders link", async () => {
+		const r = await db.serveRequest.create({
+			data: {
+				personId: "seed-person-mike",
+				ministryId: TEAM,
+				teamPositionId: VOCALS,
+			},
+			select: { id: true },
+		});
+		const patPerson = await db.person.findUniqueOrThrow({
+			where: { id: "seed-person-pat" },
+			select: { email: true },
+		});
+		const out = await sendServeRequestAlert(r.id, "https://x", sender);
+		expect(out.emails).toEqual(patPerson.email ? [patPerson.email] : []);
+	});
+});
+
+describe("team look (§ 88)", () => {
+	it("team managers set icon, colour and description; others can't", async () => {
+		await _saveTeamLook(admin, {
+			id: TEAM,
+			icon: "worship",
+			color: "plum",
+			description: "Lead us in song",
+		});
+		expect(
+			await db.ministry.findUnique({
+				where: { id: TEAM },
+				select: { icon: true, color: true, description: true },
+			}),
+		).toEqual({
+			icon: "worship",
+			color: "plum",
+			description: "Lead us in song",
+		});
+		await expect(
+			_saveTeamLook(pat, { id: TEAM, icon: "", color: "", description: "" }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_saveTeamLook(admin, {
+				id: TEAM,
+				icon: "rocket",
+				color: "",
+				description: "",
+			}),
+		).rejects.toThrow();
+	});
+
+	it("uploads a logo (JPEG only) and replaces the old one", async () => {
+		const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+		const stored: string[] = [];
+		const removed: string[] = [];
+		const deps = {
+			store: async (k: string) => {
+				stored.push(k);
+			},
+			remove: async (k: string) => {
+				removed.push(k);
+			},
+			storageOn: () => true,
+		};
+		const a = await _setTeamLogo(admin, { teamId: TEAM, bytes: jpeg }, deps);
+		const b = await _setTeamLogo(admin, { teamId: TEAM, bytes: jpeg }, deps);
+		expect(stored).toEqual([a.key, b.key]);
+		expect(removed).toEqual([a.key]);
+		await expect(
+			_setTeamLogo(
+				admin,
+				{ teamId: TEAM, bytes: new Uint8Array([1, 2, 3, 4]) },
+				deps,
+			),
+		).rejects.toBeInstanceOf(ValidationError);
+		await expect(
+			_setTeamLogo(pat, { teamId: TEAM, bytes: jpeg }, deps),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(
+			_setTeamLogo(
+				admin,
+				{ teamId: TEAM, bytes: jpeg },
+				{ ...deps, storageOn: () => false },
+			),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _removeTeamLogo(admin, TEAM, deps);
+		expect(removed).toEqual([a.key, b.key]);
+		expect(
+			(
+				await db.ministry.findUnique({
+					where: { id: TEAM },
+					select: { iconImageKey: true },
+				})
+			)?.iconImageKey,
+		).toBeNull();
 	});
 });

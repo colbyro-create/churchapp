@@ -1642,3 +1642,32 @@ The members app Home no longer lists every upcoming event or "You're serving" (b
 - An event with sign-ups opens its sign-up page; otherwise the event page. Closed, archived and past items drop off. Up to 8, soonest first; the row is hidden when nothing is featured.
 - Pure picker `src/modules/congregation/featured.ts` (`pickFeatured`); `listPublicEvents(..., { featured: true })`; `RegistrationRow.featured`. "Your sign-ups" stays.
 - Migration `20270217000000_featured` (two boolean columns, default false). No new permissions — the boxes sit on forms that already need `event.update` / `registration.manage`.
+
+## 86. Bigger pages on iPad and computer (members app)
+
+Home was laid out big in § 84; the other members pages (Groups, Serving, Events, Media, Prayer, Giving, group pages, sign-ups…) looked small beside it. From 768 px wide every page except Home gets `zoom: 1.15` (1.2 from 1280 px) — `.hc-content > :not(.hc-home)` in `globals.css`; the layout's content wrapper is `.hc-content` and Home's root is `.hc-home`. Text, icons, buttons and spacing all grow together and still fill the width. Phones unchanged. No schema or permission change.
+
+## 87. Events page: tickets, posters, calendar (members app)
+
+The members Events page (`/my/events`) is now three parts, chosen from three mock-ups (Option B plus a Month view):
+
+1. **You're going** — a Deep Water → Teal band (coral/sun glows) with the family's sign-ups as tear-off tickets (coral / sunshine date stub, dashed edge). Nothing yet → "You haven't signed up for anything yet" and a button down to Sign up now.
+2. **Sign up now** — open registrations the family isn't in, as big swipe cards (grid on iPad/computer): picture or a gradient in the calendar's colour, name, date, and a coral spots-left bar when there's a limit ("Full · join the waitlist" when full).
+3. **Church calendar** — `ChurchCalendar` (client component, `src/modules/congregation/components/church-calendar.tsx`): **Week** = a swipe strip of days (coral dot = events), **Month** = a month grid (teal dot; ‹ › within the next 120 days). Tap a day to list its events (multi-day events show on each day). Then the **Add to my calendar** button (the webcal feed, unchanged).
+
+Pure `src/modules/congregation/event-days.ts` (`groupByDay`, `monthsBetween`, `daysBetween`) + tests. No schema or permission change.
+
+## 88. Serving page — big tiles + team icons
+
+Members app `/my/serving` follows mock-up Option C (no category filters on Join a team).
+
+- **Three tiles** (`serving-tabs.tsx`): Join a team (`/my/serving/join`, everyone), My schedule (`/my/serving`), Leaders (`/my/serving/team`). Leaders is unlocked for anyone `leaderTeams(user)` returns: every active team for users with unscoped `team.lead` (admin, staff, Services editors), otherwise the teams they lead. Everyone else sees a lock.
+- **Join a team:** one card per team: icon/logo, name, description, "Led by …", and **Ask to join** (`teamJoinState` in `request-rules.ts`). Tapping it opens the team's positions and an optional note. Requests are still per position and adults only. **Requests now alert the team's leaders** (email + push) with a link to `/my/serving/team?team=<id>&view=team`. Teams without leaders still alert schedulers.
+- **My schedule:** a coral "N shifts need someone" banner (→ `/my/serving/open`), a timeline of your weeks (`AssignmentList timeline`, status "Can't make it" for declined), and days off as removable chips plus "Add days", which returns here. Headcounts and How often links sit below.
+- **Leaders:** a team picker and a Schedule / Team switch.
+  - Schedule shows week cards (pure `lead-weeks.ts`: filled/total, bar, who is on each position, Fill → `/my/serving/team/[planId]`), or the Full grid (`?view=grid`).
+  - Team (`getLeadTeam`) shows Asking to join (Accept / Decline via `_decideServeRequest`, which now also accepts that team's leaders, audited `via: team_leader`). Requests from people 18 and under are counted, never shown. It also has **Add someone**: a name search of adults (name only, at least 2 letters, 8 results) → `_leadAddVolunteer`. The roster's Remove calls `_leadRemoveVolunteer`. Children show as "Youth volunteer" and only staff change them.
+  - These use the existing resource-scoped `team.lead` (no new permission). Audit actions: `team.volunteer_added/removed`.
+- **Team look:** `ministries.icon` (built-in key, `team-look.ts` `TEAM_ICONS`, lucide icons in `components/team-badge.tsx`), `ministries.color` (brand colours) and `ministries.icon_image_key` (optional uploaded square logo through storage; object key only).
+  - Edited in the leader app: team → Settings → **How this team looks**, which also sets the description shown on Join a team. Uses perm `team.manage`, `look-actions.ts`, and `WideImagePicker square`.
+  - With no choice saved, a team shows its first letter on a colour picked from its name.

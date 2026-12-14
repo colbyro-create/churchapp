@@ -521,3 +521,16 @@
 		font-size: 118.75%;
 	}
 }
+/* Every page but Home (which is already laid out big, § 85b) gets one
+   more step on iPad and computer, so text, icons and buttons match Home.
+   `zoom` scales the whole page evenly and still fills the width. */
+@media (min-width: 768px) {
+	.hc-content > :not(.hc-home) {
+		zoom: 1.15;
+	}
+}
+@media (min-width: 1280px) {
+	.hc-content > :not(.hc-home) {
+		zoom: 1.2;
+	}
+}

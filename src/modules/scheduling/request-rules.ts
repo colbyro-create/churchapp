@@ -21,19 +21,41 @@ export function joinState(t: {
 	return "can_ask";
 }
 
+export type TeamJoinState = "on_team" | "pending" | "can_ask" | "full";
+
+/**
+ * One state for a whole team card on Join a team (docs/07 § 88): asked and
+ * waiting beats everything, then "can ask" for any spot left, then on the
+ * team. "full" = on every position already.
+ */
+export function teamJoinState(states: JoinState[]): TeamJoinState {
+	if (states.includes("pending")) return "pending";
+	const onTeam = states.includes("on_team");
+	if (states.includes("can_ask")) return onTeam ? "on_team" : "can_ask";
+	return onTeam ? "full" : "can_ask";
+}
+
 export type RequestText = {
 	personName: string;
 	teamName: string;
 	positionName: string;
 	note: string | null;
 	origin: string;
+	/** Where to decide: the team's Leaders page, or the schedulers' list. */
+	path?: string;
 };
 
-/** To schedulers: someone wants to serve. */
+const REQUESTS_PATH = "/services/teams/requests";
+
+/** Where a team's leaders accept requests in the members app (§ 88). */
+export const leadTeamPath = (teamId: string) =>
+	`/my/serving/team?team=${teamId}&view=team`;
+
+/** To the team's leaders (or schedulers): someone wants to serve. */
 export function requestAlertEmail(r: RequestText) {
 	return {
 		subject: `Wants to serve: ${r.personName} — ${r.positionName}`,
-		text: `${r.personName} asked to join ${r.teamName} as ${r.positionName}.${r.note ? `\n\nThey wrote: "${r.note}"` : ""}\n\nApprove or decline: ${r.origin}/services/teams/requests${SIGN_OFF}`,
+		text: `${r.personName} asked to join ${r.teamName} as ${r.positionName}.${r.note ? `\n\nThey wrote: "${r.note}"` : ""}\n\nAccept or decline: ${r.origin}${r.path ?? REQUESTS_PATH}${SIGN_OFF}`,
 	};
 }
 
@@ -41,7 +63,7 @@ export function requestAlertPayload(r: RequestText): PushPayload {
 	return {
 		title: clip(`Wants to serve: ${r.positionName}`, 60),
 		body: clip(`${r.personName} asked to join ${r.teamName}.`, 160),
-		url: "/services/teams/requests",
+		url: r.path ?? REQUESTS_PATH,
 		tag: "serve-requests",
 	};
 }

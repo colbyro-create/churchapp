@@ -14,9 +14,12 @@ import {
 	MAX_EVENT_IMAGE_BYTES,
 } from "@/modules/calendar/image-limits";
 
-async function shrinkToJpeg(file: File): Promise<Blob> {
+/** Square logos (team icons, docs/07 § 88) are small. */
+const SQUARE_SIDE = 512;
+
+async function shrinkToJpeg(file: File, square = false): Promise<Blob> {
 	const bitmap = await createImageBitmap(file);
-	const ratio = EVENT_IMAGE_WIDTH / EVENT_IMAGE_HEIGHT;
+	const ratio = square ? 1 : EVENT_IMAGE_WIDTH / EVENT_IMAGE_HEIGHT;
 	let sw = bitmap.width;
 	let sh = sw / ratio;
 	if (sh > bitmap.height) {
@@ -25,13 +28,18 @@ async function shrinkToJpeg(file: File): Promise<Blob> {
 	}
 	const sx = (bitmap.width - sw) / 2;
 	const sy = (bitmap.height - sh) / 2;
-	const outW = Math.round(Math.min(EVENT_IMAGE_WIDTH, sw));
+	const outW = Math.round(
+		Math.min(square ? SQUARE_SIDE : EVENT_IMAGE_WIDTH, sw),
+	);
 	const outH = Math.round(outW / ratio);
 	const canvas = document.createElement("canvas");
 	canvas.width = outW;
 	canvas.height = outH;
 	const ctx = canvas.getContext("2d");
 	if (!ctx) throw new Error("no canvas");
+	// See-through logos get a white background instead of black.
+	ctx.fillStyle = "#ffffff";
+	ctx.fillRect(0, 0, outW, outH);
 	ctx.drawImage(bitmap, sx, sy, sw, sh, 0, 0, outW, outH);
 	bitmap.close();
 	for (const quality of [0.85, 0.72, 0.6, 0.5]) {
@@ -50,6 +58,7 @@ export function WideImagePicker({
 	note,
 	upload,
 	remove,
+	square = false,
 }: {
 	id: string;
 	/** Form field the upload action reads the id from. */
@@ -59,6 +68,8 @@ export function WideImagePicker({
 	note?: string;
 	upload: (form: FormData) => Promise<ActionResult<null>>;
 	remove: (id: string) => Promise<ActionResult<null>>;
+	/** Crop to a square (logos) instead of 16:9. */
+	square?: boolean;
 }) {
 	const input = useRef<HTMLInputElement>(null);
 	const router = useRouter();
@@ -71,7 +82,7 @@ export function WideImagePicker({
 		startTransition(async () => {
 			let blob: Blob;
 			try {
-				blob = await shrinkToJpeg(file);
+				blob = await shrinkToJpeg(file, square);
 			} catch {
 				setMessage("That picture couldn't be opened. Try a different one.");
 				return;
@@ -120,7 +131,9 @@ export function WideImagePicker({
 				) : null}
 			</div>
 			<p className="text-muted-foreground text-xs">
-				Wide pictures work best (16:9, like a slide).
+				{square
+					? "Square pictures work best."
+					: "Wide pictures work best (16:9, like a slide)."}
 				{note ? ` ${note}` : ""}
 			</p>
 			<input

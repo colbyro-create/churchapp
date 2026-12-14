@@ -1,24 +1,175 @@
-// Congregation app — ask to join a serve team (docs/07 § 61). A team leader
-// approves or declines; approved people are added to that team.
+// Congregation app — Join a team (docs/07 § 61, look § 88): every team as a
+// card with its icon or logo, what it does, who leads it, and Ask to join.
+// The request goes to that team's leaders, who accept or decline.
 
-import { Check, Clock } from "lucide-react";
 import type { Metadata } from "next";
 import { ServingIcon } from "@/components/brand/tab-icons";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { Notices } from "@/modules/congregation/components/notices";
-import { ServingTabs } from "@/modules/congregation/components/serving-tabs";
-import { NOTE_MAX } from "@/modules/scheduling/request-rules";
+import {
+	ServingHeader,
+	ServingTabs,
+} from "@/modules/congregation/components/serving-tabs";
+import { TeamBadge } from "@/modules/scheduling/components/team-badge";
+import { NOTE_MAX, teamJoinState } from "@/modules/scheduling/request-rules";
 import {
 	requestToServeFormAction,
 	withdrawServeRequestFormAction,
 } from "@/modules/scheduling/requests-actions";
-import { getMyServeOverview } from "@/modules/scheduling/requests-queries";
-import { myLedTeams } from "@/modules/scheduling/team-queries";
+import {
+	getMyServeOverview,
+	type JoinableTeam,
+} from "@/modules/scheduling/requests-queries";
+import { leaderTeams } from "@/modules/scheduling/team-queries";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Join a serve team" };
+
+const here = "/my/serving/join";
+
+const pill =
+	"inline-flex h-11 shrink-0 items-center rounded-full px-5 font-semibold text-base";
+
+function ledBy(names: string[]): string | null {
+	if (!names.length) return null;
+	if (names.length === 1) return `Led by ${names[0]}`;
+	if (names.length === 2) return `Led by ${names[0]} & ${names[1]}`;
+	return `Led by ${names[0]}, ${names[1]} & others`;
+}
+
+function TeamCard({
+	t,
+	logo,
+	canAsk,
+}: {
+	t: JoinableTeam;
+	logo: string | null;
+	canAsk: boolean;
+}) {
+	const state = teamJoinState(t.positions.map((p) => p.state));
+	const askable = t.positions.filter((p) => p.state === "can_ask");
+	const waiting = t.positions.filter((p) => p.state === "pending");
+	const led = ledBy(t.leaders);
+	return (
+		<section className="hc-card flex flex-col gap-3 p-4">
+			<div className="flex items-start gap-4">
+				<TeamBadge team={t} imageUrl={logo} size={54} />
+				<div className="min-w-0 flex-1">
+					<h2 className="font-bold font-heading text-lg leading-tight">
+						{t.name}
+					</h2>
+					{t.description ? (
+						<p className="text-muted-foreground text-sm">{t.description}</p>
+					) : null}
+				</div>
+			</div>
+			<details className="group">
+				<summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+					<span className="text-muted-foreground text-sm">{led}</span>
+					{state === "pending" ? (
+						<span className={`${pill} border border-border`}>Requested ✓</span>
+					) : state === "full" ? (
+						<span className={`${pill} bg-hc-sage/15 text-hc-sage`}>
+							On the team ✓
+						</span>
+					) : state === "on_team" ? (
+						<span className={`${pill} border border-border`}>
+							On the team ✓
+						</span>
+					) : canAsk ? (
+						<span
+							className={`${pill} bg-hc-teal-dark text-white group-open:hidden`}
+						>
+							Ask to join
+						</span>
+					) : null}
+				</summary>
+				<div className="mt-3 flex flex-col gap-3 border-border border-t pt-3">
+					{waiting.map((p) => (
+						<div key={p.id} className="flex items-center gap-2 text-sm">
+							<span className="flex-1">
+								You asked to serve as <b>{p.name}</b>. A leader will get back to
+								you.
+							</span>
+							{p.requestId ? (
+								<form action={withdrawServeRequestFormAction}>
+									<input type="hidden" name="id" value={p.requestId} />
+									<input type="hidden" name="back" value={here} />
+									<Button type="submit" variant="ghost" size="sm">
+										Withdraw
+									</Button>
+								</form>
+							) : null}
+						</div>
+					))}
+					{askable.length && canAsk ? (
+						<form
+							action={requestToServeFormAction}
+							className="flex flex-col gap-3"
+						>
+							<input type="hidden" name="back" value={here} />
+							{askable.length === 1 ? (
+								<input type="hidden" name="positionId" value={askable[0].id} />
+							) : (
+								<fieldset className="flex flex-col gap-2">
+									<legend className="mb-1 font-semibold text-sm">
+										{state === "can_ask"
+											? "Where would you like to help?"
+											: "Ask for another spot"}
+									</legend>
+									<div className="flex flex-wrap gap-2">
+										{askable.map((p, i) => (
+											<label
+												key={p.id}
+												className="cursor-pointer rounded-full border border-border px-4 py-2 text-sm has-[:checked]:border-hc-teal has-[:checked]:bg-hc-teal/10 has-[:checked]:font-semibold"
+											>
+												<input
+													type="radio"
+													name="positionId"
+													value={p.id}
+													defaultChecked={i === 0}
+													className="sr-only"
+												/>
+												{p.name}
+											</label>
+										))}
+									</div>
+								</fieldset>
+							)}
+							<label
+								htmlFor={`note-${t.id}`}
+								className="flex flex-col gap-1 text-muted-foreground text-sm"
+							>
+								Anything the leaders should know? (optional)
+								<textarea
+									id={`note-${t.id}`}
+									name="note"
+									rows={2}
+									maxLength={NOTE_MAX}
+									placeholder="e.g. I helped with kids at my last church."
+									className="w-full rounded-xl border border-input bg-background px-3 py-2 text-foreground text-sm"
+								/>
+							</label>
+							<Button type="submit" className="self-start">
+								{askable.length === 1
+									? `Ask to join${state === "on_team" ? ` as ${askable[0].name}` : ""}`
+									: "Send request"}
+							</Button>
+						</form>
+					) : null}
+					{state === "full" ? (
+						<p className="text-muted-foreground text-sm">
+							You're on every part of this team. Thank you!
+						</p>
+					) : null}
+				</div>
+			</details>
+		</section>
+	);
+}
 
 export default async function JoinServeTeamPage({
 	searchParams,
@@ -27,26 +178,17 @@ export default async function JoinServeTeamPage({
 }) {
 	const user = await getCurrentUser();
 	const sp = await searchParams;
-	const here = "/my/serving/join";
-	const led = await myLedTeams(user);
-	const header = (
+	const led = await leaderTeams(user);
+	const top = (
 		<>
-			<header>
-				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-					Serving
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Pick where you'd like to help. A team leader will look at your request
-					and let you know.
-				</p>
-			</header>
-			<ServingTabs active="join" showJoin showTeam={led.length > 0} />
+			<ServingHeader sub="Find a team that fits you. Its leaders will get back to you." />
+			<ServingTabs active="join" leaders={led.length > 0} />
 		</>
 	);
 	if (!can(user, "serve.self")) {
 		return (
 			<main className="flex flex-col gap-5">
-				{header}
+				{top}
 				<p className="hc-card p-4 text-sm">
 					Your account isn't linked to a church record yet. Ask the church
 					office to connect it.
@@ -55,9 +197,10 @@ export default async function JoinServeTeamPage({
 		);
 	}
 	const o = await getMyServeOverview(user);
+	const logos = await signedImageUrls(o.teams.map((t) => t.iconImageKey));
 	return (
 		<main className="flex flex-col gap-5">
-			{header}
+			{top}
 			<Notices done={sp.done} msg={sp.msg} />
 			{!o.canAsk ? (
 				<p className="hc-card p-4 text-sm">
@@ -74,82 +217,16 @@ export default async function JoinServeTeamPage({
 					</p>
 				</div>
 			) : (
-				o.teams.map((t) => (
-					<section key={t.id} className="hc-card flex flex-col gap-3 p-4">
-						<div>
-							<h2 className="font-bold font-heading text-lg">{t.name}</h2>
-							{t.description ? (
-								<p className="text-muted-foreground text-sm">{t.description}</p>
-							) : null}
-						</div>
-						<ul className="flex flex-col divide-y">
-							{t.positions.map((p) => (
-								<li key={p.id} className="flex flex-col gap-2 py-3 first:pt-0">
-									<div className="flex items-center gap-2">
-										<span className="flex-1 font-semibold">{p.name}</span>
-										{p.state === "on_team" ? (
-											<span className="flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 text-xs dark:text-emerald-400">
-												<Check className="size-3.5" aria-hidden="true" />
-												You're on this team
-											</span>
-										) : null}
-										{p.state === "pending" ? (
-											<span className="flex items-center gap-1 rounded-md bg-hc-sun/25 px-2 py-0.5 font-semibold text-amber-700 text-xs dark:text-hc-sun">
-												<Clock className="size-3.5" aria-hidden="true" />
-												Waiting for a leader
-											</span>
-										) : null}
-									</div>
-									{p.state === "pending" && p.requestId ? (
-										<form action={withdrawServeRequestFormAction}>
-											<input type="hidden" name="id" value={p.requestId} />
-											<input type="hidden" name="back" value={here} />
-											<Button
-												type="submit"
-												size="sm"
-												variant="ghost"
-												className="h-7 rounded-xl px-2 text-muted-foreground text-xs"
-											>
-												Withdraw my request
-											</Button>
-										</form>
-									) : null}
-									{p.state === "can_ask" && o.canAsk ? (
-										<details className="group">
-											<summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-full border px-4 font-medium text-base group-open:hidden [&::-webkit-details-marker]:hidden">
-												I'd like to serve here
-											</summary>
-											<form
-												action={requestToServeFormAction}
-												className="flex flex-col gap-2"
-											>
-												<input type="hidden" name="positionId" value={p.id} />
-												<input type="hidden" name="back" value={here} />
-												<label
-													htmlFor={`note-${p.id}`}
-													className="text-muted-foreground text-sm"
-												>
-													Anything a leader should know? (optional)
-												</label>
-												<textarea
-													id={`note-${p.id}`}
-													name="note"
-													rows={2}
-													maxLength={NOTE_MAX}
-													placeholder="e.g. I played guitar at my last church."
-													className="w-full rounded-xl border border-input bg-background px-3 py-2 text-sm"
-												/>
-												<Button type="submit" className="self-start rounded-xl">
-													Send request
-												</Button>
-											</form>
-										</details>
-									) : null}
-								</li>
-							))}
-						</ul>
-					</section>
-				))
+				<div className="grid gap-4 md:grid-cols-2">
+					{o.teams.map((t) => (
+						<TeamCard
+							key={t.id}
+							t={t}
+							logo={t.iconImageKey ? (logos.get(t.iconImageKey) ?? null) : null}
+							canAsk={o.canAsk}
+						/>
+					))}
+				</div>
 			)}
 		</main>
 	);

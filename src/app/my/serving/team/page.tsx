@@ -1,22 +1,51 @@
-// Congregation app — My team (docs/07 § 63): a team leader's schedule grid
-// for their own team, the next few weeks. Tap a box to schedule that
-// service. Only team leaders get here; nobody 18 or under is named.
-import { UsersRound } from "lucide-react";
+// Congregation app — Serving › Leaders (docs/07 § 63, look § 88). Locked
+// unless you lead a serve team (or are staff). Pick a team, then:
+//   • Schedule — one card per week ("5 of 7 filled", a bar, who's on each
+//     position, Fill), or the Full grid.
+//   • Team — people asking to join (Accept / Decline), add someone by
+//     name, and the roster with Remove.
+// Nobody 18 or under is named to leaders; children are changed by staff.
+import { ChevronDown, Lock, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { can } from "@/lib/auth/permissions";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { Notices } from "@/modules/congregation/components/notices";
-import { ServingTabs } from "@/modules/congregation/components/serving-tabs";
+import {
+	ServingHeader,
+	ServingTabs,
+} from "@/modules/congregation/components/serving-tabs";
+import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { TeamBadge } from "@/modules/scheduling/components/team-badge";
+import { weekCards } from "@/modules/scheduling/lead-weeks";
+import { decideServeRequestFormAction } from "@/modules/scheduling/requests-actions";
+import {
+	leadAddVolunteerFormAction,
+	leadRemoveVolunteerFormAction,
+} from "@/modules/scheduling/team-actions";
 import {
 	getLeadMatrix,
+	getLeadTeam,
+	LEAD_SEARCH_MIN,
 	LEAD_WEEK_CHOICES,
 	type LeadCellPerson,
+	type LeadMatrix,
+	type LeadTeamManage,
+	leaderTeams,
 	myLedTeams,
 } from "@/modules/scheduling/team-queries";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "My team" };
+export const metadata: Metadata = { title: "Leaders" };
+
+type View = "schedule" | "grid" | "team";
+
+const chip = (on: boolean) =>
+	`inline-flex h-11 items-center rounded-full px-4 font-semibold text-sm ${
+		on ? "bg-hc-deep text-white dark:bg-hc-teal-dark" : "border border-border"
+	}`;
 
 function StatusMark({ status }: { status: LeadCellPerson["status"] }) {
 	if (status === "confirmed")
@@ -38,180 +67,583 @@ function StatusMark({ status }: { status: LeadCellPerson["status"] }) {
 	);
 }
 
-export default async function MyTeamPage({
+export default async function LeadersPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ team?: string; weeks?: string; msg?: string }>;
+	searchParams: Promise<{
+		team?: string;
+		weeks?: string;
+		view?: string;
+		q?: string;
+		msg?: string;
+		done?: string;
+	}>;
 }) {
 	const user = await getCurrentUser();
 	const sp = await searchParams;
-	const led = await myLedTeams(user);
-	const header = (
+	const led = await leaderTeams(user);
+	const top = (
 		<>
-			<header>
-				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-					Serving
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Schedule your team. Tap a box to pick who serves.
-				</p>
-			</header>
-			<ServingTabs active="team" showJoin={can(user, "serve.self")} showTeam />
+			<ServingHeader sub="Schedule your team and welcome new people." />
+			<ServingTabs active="team" leaders={led.length > 0} />
 		</>
 	);
 	if (!led.length) {
 		return (
 			<main className="flex flex-col gap-5">
-				{header}
+				{top}
 				<div className="hc-card flex flex-col items-center gap-3 px-6 py-12 text-center">
-					<UsersRound className="size-8 text-hc-teal" aria-hidden="true" />
-					<p className="font-bold font-heading">You don't lead a team yet</p>
+					<Lock className="size-8 text-hc-teal" aria-hidden="true" />
+					<p className="font-bold font-heading">For serve team leaders</p>
 					<p className="max-w-sm text-muted-foreground text-sm">
 						When the church makes you a team leader, you can schedule your team
-						here.
+						and welcome new people here.
 					</p>
 				</div>
 			</main>
 		);
 	}
-	const team = led.find((t) => t.id === sp.team) ?? led[0];
+	// Open the team you lead first (staff see every team).
+	const mine = user.personId ? await myLedTeams(user) : [];
+	const team = led.find((t) => t.id === sp.team) ?? mine[0] ?? led[0];
+	const view: View =
+		sp.view === "team" ? "team" : sp.view === "grid" ? "grid" : "schedule";
 	const weeks = LEAD_WEEK_CHOICES.find((w) => String(w) === sp.weeks) ?? 4;
-	const m = await getLeadMatrix(user, team.id, weeks);
-	const q = (t: string, w: number) =>
-		`/my/serving/team?team=${t}${w === 4 ? "" : `&weeks=${w}`}`;
+	const link = (o: { team?: string; view?: View; weeks?: number }) => {
+		const q = new URLSearchParams({ team: o.team ?? team.id });
+		const v = o.view ?? view;
+		if (v !== "schedule") q.set("view", v);
+		const w = o.weeks ?? weeks;
+		if (w !== 4 && v !== "team") q.set("weeks", String(w));
+		return `/my/serving/team?${q}`;
+	};
+	const logos = await signedImageUrls(led.map((t) => t.iconImageKey));
+	const logo = (t: (typeof led)[number]) =>
+		t.iconImageKey ? (logos.get(t.iconImageKey) ?? null) : null;
+
 	return (
 		<main className="flex flex-col gap-5">
-			{header}
-			<Notices msg={sp.msg} />
+			{top}
+			<Notices done={sp.done} msg={sp.msg} />
 			{led.length > 1 ? (
-				<div className="flex flex-wrap gap-2">
-					{led.map((t) => (
-						<Link
-							key={t.id}
-							href={q(t.id, weeks)}
-							aria-current={t.id === team.id ? "page" : undefined}
-							className={`rounded-full border px-3 py-1 font-medium text-sm ${
-								t.id === team.id
-									? "border-hc-teal bg-hc-teal text-white"
-									: "border-border"
-							}`}
-						>
-							{t.name}
-						</Link>
-					))}
+				<details className="group relative">
+					<summary className="hc-card flex cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
+						<TeamBadge team={team} imageUrl={logo(team)} size={40} />
+						<span className="flex-1 font-bold font-heading">{team.name}</span>
+						<ChevronDown
+							className="size-5 text-muted-foreground group-open:rotate-180"
+							aria-hidden="true"
+						/>
+					</summary>
+					<ul className="hc-card absolute inset-x-0 top-full z-20 mt-2 flex max-h-80 flex-col overflow-y-auto p-2 shadow-lg">
+						{led.map((t) => (
+							<li key={t.id}>
+								<Link
+									href={link({ team: t.id })}
+									aria-current={t.id === team.id ? "page" : undefined}
+									className="flex items-center gap-3 rounded-2xl p-2 hover:bg-black/5 aria-[current=page]:font-bold dark:hover:bg-white/10"
+								>
+									<TeamBadge team={t} imageUrl={logo(t)} size={36} />
+									{t.name}
+								</Link>
+							</li>
+						))}
+					</ul>
+				</details>
+			) : (
+				<div className="flex items-center gap-3">
+					<TeamBadge team={team} imageUrl={logo(team)} size={40} />
+					<h2 className="font-bold font-heading text-xl">{team.name}</h2>
 				</div>
-			) : null}
-			<div className="flex flex-wrap items-center gap-2">
-				<h2 className="flex-1 font-bold font-heading text-xl">{team.name}</h2>
-				<nav className="flex gap-1 text-sm" aria-label="Weeks">
-					{LEAD_WEEK_CHOICES.map((w) => (
+			)}
+			<nav
+				aria-label="Leader view"
+				className="grid grid-cols-2 gap-1 rounded-full bg-black/5 p-1 dark:bg-white/10"
+			>
+				{(
+					[
+						["schedule", "Schedule"],
+						["team", "Team"],
+					] as const
+				).map(([v, label]) => {
+					const on = v === "team" ? view === "team" : view !== "team";
+					return (
 						<Link
-							key={w}
-							href={q(team.id, w)}
-							aria-current={w === weeks ? "page" : undefined}
-							className={`rounded-full px-3 py-1 ${
-								w === weeks
-									? "bg-black/10 font-semibold dark:bg-white/20"
+							key={v}
+							href={link({ view: v })}
+							aria-current={on ? "page" : undefined}
+							className={`flex h-11 items-center justify-center rounded-full font-semibold ${
+								on
+									? "bg-white text-foreground shadow-sm dark:bg-white/20"
 									: "text-muted-foreground"
 							}`}
 						>
-							{w} weeks
+							{label}
 						</Link>
-					))}
-				</nav>
-			</div>
-			{!m?.positions.length ? (
-				<p className="hc-card p-4 text-sm">
-					This team has no positions yet. Ask the church office to add some.
-				</p>
-			) : !m.plans.length ? (
+					);
+				})}
+			</nav>
+			{view === "team" ? (
+				<TeamView
+					m={await getLeadTeam(user, team.id, sp.q ?? "")}
+					here={link({ view: "team" })}
+					q={sp.q ?? ""}
+				/>
+			) : (
+				<ScheduleView
+					m={await getLeadMatrix(user, team.id, weeks)}
+					grid={view === "grid"}
+					weeks={weeks}
+					link={link}
+				/>
+			)}
+		</main>
+	);
+}
+
+// ─── Schedule ──────────────────────────────────────────────────────────────
+
+function ScheduleView({
+	m,
+	grid,
+	weeks,
+	link,
+}: {
+	m: LeadMatrix | null;
+	grid: boolean;
+	weeks: number;
+	link: (o: { view?: View; weeks?: number }) => string;
+}) {
+	const controls = (
+		<div className="flex flex-wrap items-center gap-2">
+			{LEAD_WEEK_CHOICES.map((w) => (
+				<Link
+					key={w}
+					href={link({ weeks: w })}
+					aria-current={w === weeks ? "page" : undefined}
+					className={chip(w === weeks)}
+				>
+					{w} weeks
+				</Link>
+			))}
+			<Link
+				href={link({ view: grid ? "schedule" : "grid" })}
+				className={`${chip(false)} ml-auto`}
+			>
+				{grid ? "Week cards" : "Full grid"}
+			</Link>
+		</div>
+	);
+	if (!m?.positions.length) {
+		return (
+			<p className="hc-card p-4 text-sm">
+				This team has no positions yet. Ask the church office to add some.
+			</p>
+		);
+	}
+	if (!m.plans.length) {
+		return (
+			<>
+				{controls}
 				<p className="hc-card p-4 text-sm">
 					No services coming up for this team yet.
 				</p>
-			) : (
-				<div className="hc-card overflow-x-auto p-0">
-					<table className="w-full border-collapse text-sm">
-						<thead>
-							<tr>
-								<th
-									scope="col"
-									className="sticky left-0 z-10 bg-inherit p-2 text-left font-semibold"
+			</>
+		);
+	}
+	const fill = (planId: string) =>
+		`/my/serving/team/${planId}?team=${m.team.id}`;
+	if (grid) {
+		return (
+			<>
+				{controls}
+				<FullGrid m={m} fill={fill} />
+			</>
+		);
+	}
+	return (
+		<>
+			{controls}
+			<div className="grid gap-4 md:grid-cols-2">
+				{weekCards(m).map((w) => (
+					<section key={w.planId} className="hc-card flex flex-col gap-3 p-4">
+						<div className="flex items-start gap-3">
+							<div className="min-w-0 flex-1">
+								<h3 className="font-bold font-heading text-lg leading-tight">
+									{w.day}
+								</h3>
+								<p className="text-muted-foreground text-sm">
+									{w.title} · {w.filled} of {w.total} filled
+									{w.open ? ` · ${w.open} open` : ""}
+								</p>
+							</div>
+							{w.open ? (
+								<Link
+									href={fill(w.planId)}
+									className="inline-flex h-11 shrink-0 items-center rounded-full bg-hc-teal-dark px-5 font-semibold text-white"
 								>
-									<span className="sr-only">Position</span>
-								</th>
-								{m.plans.map((p) => (
-									<th
-										key={p.id}
-										scope="col"
-										className="min-w-28 p-2 text-left align-bottom font-semibold"
-									>
-										<Link
-											href={`/my/serving/team/${p.id}?team=${team.id}`}
-											className="hover:underline"
-										>
-											<span className="block">{p.short}</span>
-											<span className="block truncate font-normal text-muted-foreground text-xs">
-												{p.title}
-											</span>
-										</Link>
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody>
-							{m.positions.map((pos) => (
-								<tr key={pos.id} className="border-border border-t">
-									<th
-										scope="row"
-										className="sticky left-0 z-10 bg-white p-2 text-left font-medium dark:bg-black"
-									>
-										{pos.name}
-									</th>
-									{m.plans.map((p) => {
-										const c = m.cells[`${p.id}:${pos.id}`];
-										return (
-											<td key={p.id} className="p-1 align-top">
-												<Link
-													href={`/my/serving/team/${p.id}?team=${team.id}`}
-													className={`flex min-h-12 flex-col gap-0.5 rounded-xl p-2 ${
-														c && c.open > 0
-															? "border border-hc-teal/60 border-dashed"
-															: "bg-black/5 dark:bg-white/10"
-													}`}
-													aria-label={`${pos.name}, ${p.when}`}
-												>
-													{c?.people.map((person, i) => (
-														<span
-															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-															key={i}
-															className={`flex items-center gap-1 ${
-																person.status === "declined"
-																	? "text-muted-foreground line-through"
-																	: ""
-															}`}
-														>
-															<StatusMark status={person.status} />
-															<span className="truncate">{person.name}</span>
-														</span>
-													))}
-													{c && c.open > 0 ? (
-														<span className="font-semibold text-hc-accent text-xs">
-															{c.open} open
-														</span>
-													) : null}
-												</Link>
-											</td>
-										);
-									})}
-								</tr>
+									Fill
+								</Link>
+							) : (
+								<span className="inline-flex h-8 shrink-0 items-center rounded-full bg-hc-sage/15 px-3 font-semibold text-hc-sage text-sm">
+									Ready
+								</span>
+							)}
+						</div>
+						<div
+							className="h-2.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
+							role="img"
+							aria-label={`${w.filled} of ${w.total} filled`}
+						>
+							<div
+								className={`h-full rounded-full ${w.open ? "bg-hc-teal" : "bg-hc-sage"}`}
+								style={{ width: `${w.percent}%` }}
+							/>
+						</div>
+						<ul className="flex flex-col gap-1 text-sm">
+							{w.rows.map((r) => (
+								<li key={r.position} className="flex gap-2">
+									<span className="font-semibold">{r.position}:</span>
+									<span className="min-w-0 flex-1">
+										{r.names.join(", ")}
+										{r.open ? (
+											<b className="text-red-700 dark:text-hc-coral">
+												{r.names.length ? " · " : ""}
+												{r.open} open
+											</b>
+										) : null}
+									</span>
+								</li>
 							))}
-						</tbody>
-					</table>
-				</div>
-			)}
+						</ul>
+						{!w.open ? (
+							<Link
+								href={fill(w.planId)}
+								className="self-start text-muted-foreground text-sm underline-offset-2 hover:underline"
+							>
+								Change who's serving
+							</Link>
+						) : null}
+					</section>
+				))}
+			</div>
+		</>
+	);
+}
+
+function FullGrid({
+	m,
+	fill,
+}: {
+	m: LeadMatrix;
+	fill: (planId: string) => string;
+}) {
+	return (
+		<>
+			<div className="hc-card overflow-x-auto p-0">
+				<table className="w-full border-collapse text-sm">
+					<thead>
+						<tr>
+							<th
+								scope="col"
+								className="sticky left-0 z-10 bg-inherit p-2 text-left font-semibold"
+							>
+								<span className="sr-only">Position</span>
+							</th>
+							{m.plans.map((p) => (
+								<th
+									key={p.id}
+									scope="col"
+									className="min-w-28 p-2 text-left align-bottom font-semibold"
+								>
+									<Link href={fill(p.id)} className="hover:underline">
+										<span className="block">{p.short}</span>
+										<span className="block truncate font-normal text-muted-foreground text-xs">
+											{p.title}
+										</span>
+									</Link>
+								</th>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{m.positions.map((pos) => (
+							<tr key={pos.id} className="border-border border-t">
+								<th
+									scope="row"
+									className="sticky left-0 z-10 bg-white p-2 text-left font-medium dark:bg-black"
+								>
+									{pos.name}
+								</th>
+								{m.plans.map((p) => {
+									const c = m.cells[`${p.id}:${pos.id}`];
+									return (
+										<td key={p.id} className="p-1 align-top">
+											<Link
+												href={fill(p.id)}
+												className={`flex min-h-12 flex-col gap-0.5 rounded-xl p-2 ${
+													c && c.open > 0
+														? "border border-hc-teal/60 border-dashed"
+														: "bg-black/5 dark:bg-white/10"
+												}`}
+												aria-label={`${pos.name}, ${p.when}`}
+											>
+												{c?.people.map((person, i) => (
+													<span
+														// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+														key={i}
+														className={`flex items-center gap-1 ${
+															person.status === "declined"
+																? "text-muted-foreground line-through"
+																: ""
+														}`}
+													>
+														<StatusMark status={person.status} />
+														<span className="truncate">{person.name}</span>
+													</span>
+												))}
+												{c && c.open > 0 ? (
+													<span className="font-semibold text-hc-accent text-xs">
+														{c.open} open
+													</span>
+												) : null}
+											</Link>
+										</td>
+									);
+								})}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			</div>
 			<p className="text-muted-foreground text-xs">
-				✓ accepted · ? waiting · ✕ can't serve
+				✓ accepted · ? waiting · ✕ can't serve. Tap a box to pick who serves.
 			</p>
-		</main>
+		</>
+	);
+}
+
+// ─── Team ──────────────────────────────────────────────────────────────────
+
+const initials = (name: string) =>
+	name
+		.split(/\s+/)
+		.filter(Boolean)
+		.slice(0, 2)
+		.map((w) => w[0]?.toUpperCase())
+		.join("");
+
+function Avatar({ name, youth }: { name: string; youth?: boolean }) {
+	return (
+		<span
+			aria-hidden="true"
+			className={`grid size-10 shrink-0 place-items-center rounded-full font-bold text-sm ${
+				youth ? "bg-black/10 dark:bg-white/15" : "bg-hc-teal text-white"
+			}`}
+		>
+			{youth ? "Y" : initials(name)}
+		</span>
+	);
+}
+
+function TeamView({
+	m,
+	here,
+	q,
+}: {
+	m: LeadTeamManage | null;
+	here: string;
+	q: string;
+}) {
+	if (!m) return null;
+	const onTeam = new Set(m.roster.map((r) => r.personId));
+	return (
+		<>
+			<section className="flex flex-col gap-3">
+				<h3 className="font-bold font-heading text-lg">
+					Asking to join{" "}
+					<span className="font-normal text-muted-foreground">
+						{m.requests.length}
+					</span>
+				</h3>
+				{m.requests.length ? (
+					m.requests.map((r) => (
+						<div key={r.id} className="hc-card flex flex-col gap-2 p-4">
+							<div className="flex items-center gap-3">
+								<Avatar name={r.personName} />
+								<div className="min-w-0 flex-1">
+									<p className="font-semibold">{r.personName}</p>
+									<p className="text-muted-foreground text-sm">
+										{r.positionName} · asked{" "}
+										{r.createdAt.toLocaleDateString("en-US", {
+											month: "short",
+											day: "numeric",
+										})}
+									</p>
+								</div>
+							</div>
+							{r.note ? <p className="text-sm">“{r.note}”</p> : null}
+							<div className="flex gap-2">
+								{(["1", "0"] as const).map((a) => (
+									<form key={a} action={decideServeRequestFormAction}>
+										<input type="hidden" name="id" value={r.id} />
+										<input type="hidden" name="approve" value={a} />
+										<input type="hidden" name="back" value={here} />
+										<Button
+											type="submit"
+											variant={a === "1" ? "default" : "outline"}
+										>
+											{a === "1" ? "Accept" : "Decline"}
+										</Button>
+									</form>
+								))}
+							</div>
+						</div>
+					))
+				) : (
+					<p className="text-muted-foreground text-sm">
+						Nobody is waiting right now.
+					</p>
+				)}
+				{m.youthRequests ? (
+					<p className="text-muted-foreground text-sm">
+						{m.youthRequests} more from{" "}
+						{m.youthRequests === 1 ? "a young person" : "young people"} — the
+						church office will look at {m.youthRequests === 1 ? "it" : "them"}.
+					</p>
+				) : null}
+			</section>
+
+			<section className="flex flex-col gap-3">
+				<h3 className="font-bold font-heading text-lg">Add someone</h3>
+				<form method="get" action="/my/serving/team" className="flex gap-2">
+					<input type="hidden" name="team" value={m.team.id} />
+					<input type="hidden" name="view" value="team" />
+					<label htmlFor="lead-q" className="sr-only">
+						Search people by name
+					</label>
+					<Input
+						id="lead-q"
+						name="q"
+						defaultValue={q}
+						placeholder="Search people by name…"
+						minLength={LEAD_SEARCH_MIN}
+						maxLength={60}
+						autoComplete="off"
+					/>
+					<Button type="submit" variant="outline" aria-label="Search">
+						<Search className="size-4" aria-hidden="true" />
+					</Button>
+				</form>
+				{!m.positions.length ? (
+					<p className="text-muted-foreground text-sm">
+						This team has no positions yet. Ask the church office to add some,
+						then you can add people.
+					</p>
+				) : q.trim().length >= LEAD_SEARCH_MIN ? (
+					m.found.length ? (
+						<ul className="flex flex-col gap-2">
+							{m.found.map((p) => (
+								<li key={p.id} className="hc-card p-3">
+									<form
+										action={leadAddVolunteerFormAction}
+										className="flex flex-wrap items-center gap-2"
+									>
+										<input type="hidden" name="personId" value={p.id} />
+										<input type="hidden" name="back" value={here} />
+										<Avatar name={p.name} />
+										<span className="min-w-0 flex-1 font-semibold">
+											{p.name}
+											{onTeam.has(p.id) ? (
+												<span className="block font-normal text-muted-foreground text-xs">
+													Already on this team
+												</span>
+											) : null}
+										</span>
+										<label htmlFor={`pos-${p.id}`} className="sr-only">
+											Position
+										</label>
+										<select
+											id={`pos-${p.id}`}
+											name="positionId"
+											className="h-11 rounded-full border border-input bg-transparent px-3 text-base"
+										>
+											{m.positions.map((pos) => (
+												<option key={pos.id} value={pos.id}>
+													{pos.name}
+												</option>
+											))}
+										</select>
+										<Button type="submit">Add</Button>
+									</form>
+								</li>
+							))}
+						</ul>
+					) : (
+						<p className="text-muted-foreground text-sm">
+							No adults found named “{q.trim()}”.
+						</p>
+					)
+				) : null}
+			</section>
+
+			<section className="flex flex-col gap-3">
+				<h3 className="font-bold font-heading text-lg">
+					{m.team.name}{" "}
+					<span className="font-normal text-muted-foreground">
+						{m.roster.length} {m.roster.length === 1 ? "person" : "people"}
+					</span>
+				</h3>
+				{m.roster.length ? (
+					<ul className="flex flex-col gap-2">
+						{m.roster.map((r) => (
+							<li
+								key={r.personId}
+								className="hc-card flex flex-wrap items-center gap-3 p-3"
+							>
+								<Avatar name={r.name} youth={r.youth} />
+								<span className="min-w-0 flex-1">
+									<span className="block font-semibold">{r.name}</span>
+									<span className="block text-muted-foreground text-sm">
+										{r.positions.map((p) => p.name).join(", ")}
+									</span>
+								</span>
+								{r.youth ? null : (
+									<details className="group relative">
+										<summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-full border border-border px-4 font-semibold text-sm [&::-webkit-details-marker]:hidden">
+											Remove
+										</summary>
+										<div className="hc-card absolute top-full right-0 z-20 mt-2 flex min-w-56 flex-col gap-1 p-2 shadow-lg">
+											{r.positions.map((p) => (
+												<form key={p.id} action={leadRemoveVolunteerFormAction}>
+													<input type="hidden" name="positionId" value={p.id} />
+													<input
+														type="hidden"
+														name="personId"
+														value={r.personId}
+													/>
+													<input type="hidden" name="back" value={here} />
+													<ConfirmSubmit
+														message={`Take ${r.name} off ${p.name}? Weeks they're already scheduled stay as they are.`}
+														variant="ghost"
+														className="w-full justify-start"
+													>
+														Off {p.name}
+													</ConfirmSubmit>
+												</form>
+											))}
+										</div>
+									</details>
+								)}
+							</li>
+						))}
+					</ul>
+				) : (
+					<p className="text-muted-foreground text-sm">
+						Nobody on this team yet. Search above to add someone.
+					</p>
+				)}
+			</section>
+		</>
 	);
 }

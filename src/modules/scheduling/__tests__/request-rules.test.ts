@@ -3,8 +3,10 @@ import {
 	decisionEmail,
 	decisionPayload,
 	joinState,
+	leadTeamPath,
 	requestAlertEmail,
 	requestAlertPayload,
+	teamJoinState,
 } from "../request-rules";
 
 describe("joinState", () => {
@@ -48,5 +50,34 @@ describe("messages", () => {
 		const no = { ...d, approved: false };
 		expect(decisionEmail(no).text).toContain("Thank you for offering");
 		expect(decisionPayload(no).url).toBe("/my/serving/join");
+	});
+});
+
+describe("teamJoinState", () => {
+	it("prefers waiting, then can ask, then on the team", () => {
+		expect(teamJoinState(["can_ask", "pending"])).toBe("pending");
+		expect(teamJoinState(["can_ask", "can_ask"])).toBe("can_ask");
+		expect(teamJoinState(["on_team", "can_ask"])).toBe("on_team");
+		expect(teamJoinState(["on_team", "on_team"])).toBe("full");
+		expect(teamJoinState([])).toBe("can_ask");
+	});
+});
+
+describe("request alerts to team leaders", () => {
+	it("links to the team's Leaders page when given", () => {
+		const r = {
+			personName: "Jo",
+			teamName: "Ushers",
+			positionName: "Door",
+			note: null,
+			origin: "https://x",
+			path: leadTeamPath("t1"),
+		};
+		expect(requestAlertEmail(r).text).toContain(
+			"https://x/my/serving/team?team=t1&view=team",
+		);
+		expect(requestAlertPayload(r).url).toBe(
+			"/my/serving/team?team=t1&view=team",
+		);
 	});
 });

@@ -21,7 +21,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
-import { signedImageUrls } from "@/lib/storage/image-url";
+import { signedImageUrl, signedImageUrls } from "@/lib/storage/image-url";
+import { isStorageConfigured } from "@/lib/storage/s3";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { PersonAvatar } from "@/modules/people/components/person-avatar";
 import {
@@ -35,7 +36,11 @@ import {
 	setServingFrequencyFormAction,
 	setTeamActiveFormAction,
 } from "@/modules/scheduling/actions";
+import { TeamBadge } from "@/modules/scheduling/components/team-badge";
+import { TeamIconChoice } from "@/modules/scheduling/components/team-icon-choice";
+import { TeamLogoPicker } from "@/modules/scheduling/components/team-logo-picker";
 import { FREQUENCY_CHOICES, frequencyLabel } from "@/modules/scheduling/fill";
+import { saveTeamLookFormAction } from "@/modules/scheduling/look-actions";
 import {
 	getTeam,
 	type TeamDetail,
@@ -54,6 +59,7 @@ import {
 	type TeamSort,
 	type TeamView,
 } from "@/modules/scheduling/team-format";
+import { TEAM_COLORS, TEAM_ICONS } from "@/modules/scheduling/team-look";
 import {
 	GAP_DAY_CHOICES,
 	gapDaysLabel,
@@ -221,7 +227,12 @@ export default async function TeamPage({
 			) : null}
 
 			{settings ? (
-				<SettingsTab team={team} canManage={canManage} here={here} />
+				<SettingsTab
+					team={team}
+					canManage={canManage}
+					here={here}
+					logoUrl={await signedImageUrl(team.iconImageKey)}
+				/>
 			) : (
 				<div className="grid gap-4 md:grid-cols-[15rem_minmax(0,1fr)]">
 					<SideNav ctx={ctx} view={view} archived={archived} />
@@ -731,10 +742,12 @@ function SettingsTab({
 	team,
 	canManage,
 	here,
+	logoUrl,
 }: {
 	team: TeamDetail;
 	canManage: boolean;
 	here: string;
+	logoUrl: string | null;
 }) {
 	if (!canManage) {
 		return (
@@ -747,6 +760,7 @@ function SettingsTab({
 	}
 	return (
 		<div className="flex w-full flex-col gap-4">
+			{team.isActive ? <LookCard team={team} logoUrl={logoUrl} /> : null}
 			{team.isActive ? <OptionsCard team={team} here={here} /> : null}
 			{team.isActive ? <DeclineCard team={team} here={here} /> : null}
 			<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4">
@@ -788,6 +802,96 @@ function SettingsTab({
 				)}
 			</section>
 		</div>
+	);
+}
+
+/** How the team looks on the members app Serving page (docs/07 § 88). */
+function LookCard({
+	team,
+	logoUrl,
+}: {
+	team: TeamDetail;
+	logoUrl: string | null;
+}) {
+	return (
+		<section className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4">
+			<div className="flex items-center gap-4">
+				<TeamBadge team={team} imageUrl={logoUrl} size={64} />
+				<div className="min-w-0">
+					<h2 className="font-semibold">How this team looks</h2>
+					<p className="text-muted-foreground text-sm">
+						Shown on Join a team in the members app. Pick an icon and a colour,
+						or upload your own logo.
+					</p>
+				</div>
+			</div>
+			{isStorageConfigured() ? (
+				<TeamLogoPicker teamId={team.id} hasImage={!!team.iconImageKey} />
+			) : null}
+			<form action={saveTeamLookFormAction} className="flex flex-col gap-4">
+				<input type="hidden" name="id" value={team.id} />
+				<fieldset className="flex flex-col gap-2">
+					<legend className="mb-2 font-medium text-sm">Icon</legend>
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-2">
+						<TeamIconChoice
+							team={team}
+							value=""
+							label="First letter"
+							checked={!team.icon}
+						/>
+						{TEAM_ICONS.map((i) => (
+							<TeamIconChoice
+								key={i.key}
+								team={team}
+								value={i.key}
+								label={i.label}
+								checked={team.icon === i.key}
+							/>
+						))}
+					</div>
+				</fieldset>
+				<fieldset className="flex flex-col gap-2">
+					<legend className="mb-2 font-medium text-sm">Colour</legend>
+					<div className="flex flex-wrap gap-2">
+						{TEAM_COLORS.map((c) => (
+							<label
+								key={c.key}
+								className="flex cursor-pointer items-center gap-2 rounded-full border border-border py-1.5 pr-4 pl-1.5 has-[:checked]:border-foreground has-[:checked]:ring-2 has-[:checked]:ring-foreground/20"
+							>
+								<input
+									type="radio"
+									name="color"
+									value={c.key}
+									defaultChecked={team.color === c.key}
+									className="sr-only"
+								/>
+								<span
+									aria-hidden="true"
+									className="size-8 rounded-full ring-1 ring-foreground/25"
+									style={{ background: c.bg }}
+								/>
+								<span className="text-sm">{c.label}</span>
+							</label>
+						))}
+					</div>
+				</fieldset>
+				<label htmlFor="team-desc" className="flex flex-col gap-1 text-sm">
+					<span className="font-medium">What this team does</span>
+					<textarea
+						id="team-desc"
+						name="description"
+						rows={2}
+						maxLength={300}
+						defaultValue={team.description ?? ""}
+						placeholder="e.g. Greet people at the doors and help them find a seat"
+						className="rounded-md border border-input bg-transparent px-3 py-2 text-base"
+					/>
+				</label>
+				<div>
+					<Button type="submit">Save look</Button>
+				</div>
+			</form>
+		</section>
 	);
 }
 

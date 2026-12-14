@@ -17,6 +17,7 @@ import {
 	_acceptAllMine,
 	_decideServeRequest,
 	_requestToServe,
+	_requestToServeAsNewPerson,
 	_setMyServingFrequency,
 	_withdrawServeRequest,
 } from "../requests-actions";
@@ -328,4 +329,62 @@ it("merging people moves their requests", async () => {
 	expect(await db.serveRequest.findMany()).toEqual([
 		expect.objectContaining({ personId: "seed-person-mike" }),
 	]);
+});
+
+describe("asking with no church record yet (docs/07 § 91)", () => {
+	const fresh: AppUser = {
+		...base,
+		id: "u-fresh",
+		role: "member",
+		personId: null,
+		firstName: "Casey",
+		lastName: "Lane",
+		email: "casey@test.local",
+	};
+	beforeEach(async () => {
+		await db.user.create({
+			data: {
+				id: "u-fresh",
+				email: "casey@test.local",
+				firstName: "Casey",
+				lastName: "Lane",
+				role: "member",
+			},
+		});
+	});
+
+	it("sees the teams and can ask; one tap makes a Visitor record + request", async () => {
+		const o = await getMyServeOverview(fresh);
+		expect(o.canAsk).toBe(true);
+		expect(o.teams.length).toBeGreaterThan(0);
+
+		const r = await _requestToServeAsNewPerson(fresh, {
+			positionId: VOCALS,
+			firstName: "Casey",
+			lastName: "Lane",
+		});
+		expect(r.created).toBe(true);
+		const person = await db.person.findFirstOrThrow({
+			where: { userId: "u-fresh" },
+			select: { id: true, firstName: true, email: true },
+		});
+		expect(person).toMatchObject({
+			firstName: "Casey",
+			email: "casey@test.local",
+		});
+		const req = await db.serveRequest.findFirstOrThrow({
+			where: { personId: person.id },
+		});
+		expect(req.status).toBe("pending");
+	});
+
+	it("can't be used once the account has a record", async () => {
+		await expect(
+			_requestToServeAsNewPerson(pat, {
+				positionId: VOCALS,
+				firstName: "P",
+				lastName: "Q",
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
+	});
 });

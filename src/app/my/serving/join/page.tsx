@@ -13,9 +13,11 @@ import {
 	ServingHeader,
 	ServingTabs,
 } from "@/modules/congregation/components/serving-tabs";
+import { MyNameFields } from "@/modules/people/components/my-name-fields";
 import { TeamBadge } from "@/modules/scheduling/components/team-badge";
 import { NOTE_MAX, teamJoinState } from "@/modules/scheduling/request-rules";
 import {
+	requestToServeAsNewPersonFormAction,
 	requestToServeFormAction,
 	withdrawServeRequestFormAction,
 } from "@/modules/scheduling/requests-actions";
@@ -40,32 +42,95 @@ function ledBy(names: string[]): string | null {
 	return `Led by ${names[0]}, ${names[1]} & others`;
 }
 
+type NewPerson = { firstName: string; lastName: string } | null;
+
+/** The request form's extras: whose name (no record yet) and a note. */
+function AskExtras({
+	t,
+	newPerson,
+}: {
+	t: JoinableTeam;
+	newPerson: NewPerson;
+}) {
+	return (
+		<>
+			{newPerson ? (
+				<MyNameFields
+					firstName={newPerson.firstName}
+					lastName={newPerson.lastName}
+					verb="Asking"
+				/>
+			) : null}
+			<details className="text-sm">
+				<summary className="cursor-pointer text-muted-foreground">
+					Add a note for the leaders (optional)
+				</summary>
+				<textarea
+					id={`note-${t.id}`}
+					name="note"
+					rows={2}
+					maxLength={NOTE_MAX}
+					aria-label="Note for the leaders"
+					placeholder="e.g. I helped with kids at my last church."
+					className="mt-2 w-full rounded-xl border border-input bg-background px-3 py-2 text-foreground text-sm"
+				/>
+			</details>
+		</>
+	);
+}
+
 function TeamCard({
 	t,
 	logo,
 	canAsk,
+	newPerson,
 }: {
 	t: JoinableTeam;
 	logo: string | null;
 	canAsk: boolean;
+	newPerson: NewPerson;
 }) {
+	const action = newPerson
+		? requestToServeAsNewPersonFormAction
+		: requestToServeFormAction;
 	const state = teamJoinState(t.positions.map((p) => p.state));
 	const askable = t.positions.filter((p) => p.state === "can_ask");
 	const waiting = t.positions.filter((p) => p.state === "pending");
 	const led = ledBy(t.leaders);
+	const oneTap = canAsk && state === "can_ask" && askable.length === 1;
+	const header = (
+		<div className="flex items-start gap-4">
+			<TeamBadge team={t} imageUrl={logo} size={54} />
+			<div className="min-w-0 flex-1">
+				<h2 className="font-bold font-heading text-lg leading-tight">
+					{t.name}
+				</h2>
+				{t.description ? (
+					<p className="text-muted-foreground text-sm">{t.description}</p>
+				) : null}
+			</div>
+		</div>
+	);
+	if (oneTap) {
+		// One spot to ask for: the button sends the request straight away.
+		return (
+			<section className="hc-card flex flex-col gap-3 p-4">
+				{header}
+				<form action={action} className="flex flex-col gap-3">
+					<input type="hidden" name="back" value={here} />
+					<input type="hidden" name="positionId" value={askable[0].id} />
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-muted-foreground text-sm">{led}</span>
+						<Button type="submit">Ask to join</Button>
+					</div>
+					<AskExtras t={t} newPerson={newPerson} />
+				</form>
+			</section>
+		);
+	}
 	return (
 		<section className="hc-card flex flex-col gap-3 p-4">
-			<div className="flex items-start gap-4">
-				<TeamBadge team={t} imageUrl={logo} size={54} />
-				<div className="min-w-0 flex-1">
-					<h2 className="font-bold font-heading text-lg leading-tight">
-						{t.name}
-					</h2>
-					{t.description ? (
-						<p className="text-muted-foreground text-sm">{t.description}</p>
-					) : null}
-				</div>
-			</div>
+			{header}
 			<details className="group">
 				<summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
 					<span className="text-muted-foreground text-sm">{led}</span>
@@ -106,10 +171,7 @@ function TeamCard({
 						</div>
 					))}
 					{askable.length && canAsk ? (
-						<form
-							action={requestToServeFormAction}
-							className="flex flex-col gap-3"
-						>
+						<form action={action} className="flex flex-col gap-3">
 							<input type="hidden" name="back" value={here} />
 							{askable.length === 1 ? (
 								<input type="hidden" name="positionId" value={askable[0].id} />
@@ -139,20 +201,7 @@ function TeamCard({
 									</div>
 								</fieldset>
 							)}
-							<label
-								htmlFor={`note-${t.id}`}
-								className="flex flex-col gap-1 text-muted-foreground text-sm"
-							>
-								Anything the leaders should know? (optional)
-								<textarea
-									id={`note-${t.id}`}
-									name="note"
-									rows={2}
-									maxLength={NOTE_MAX}
-									placeholder="e.g. I helped with kids at my last church."
-									className="w-full rounded-xl border border-input bg-background px-3 py-2 text-foreground text-sm"
-								/>
-							</label>
+							<AskExtras t={t} newPerson={newPerson} />
 							<Button type="submit" className="self-start">
 								{askable.length === 1
 									? `Ask to join${state === "on_team" ? ` as ${askable[0].name}` : ""}`
@@ -185,7 +234,11 @@ export default async function JoinServeTeamPage({
 			<ServingTabs active="join" leaders={led.length > 0} />
 		</>
 	);
-	if (!can(user, "serve.self")) {
+	const newPerson: NewPerson =
+		!user.personId && can(user, "people.create_self")
+			? { firstName: user.firstName, lastName: user.lastName }
+			: null;
+	if (!can(user, "serve.self") && !newPerson) {
 		return (
 			<main className="flex flex-col gap-5">
 				{top}
@@ -224,6 +277,7 @@ export default async function JoinServeTeamPage({
 							t={t}
 							logo={t.iconImageKey ? (logos.get(t.iconImageKey) ?? null) : null}
 							canAsk={o.canAsk}
+							newPerson={newPerson}
 						/>
 					))}
 				</div>

@@ -26,6 +26,7 @@ import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { isAdultWithRecord } from "@/modules/groups/chat-access";
+import { _createMyRecord } from "@/modules/people/self-record";
 import { _respondToAssignment } from "@/modules/service-planning/assignments/actions";
 import { serveDecisionLater, serveRequestLater } from "./notify";
 import { MAX_PENDING, NOTE_MAX } from "./request-rules";
@@ -285,6 +286,49 @@ export async function requestToServeFormAction(formData: FormData) {
 		return r.created
 			? "Thanks! A team leader will look at your request soon."
 			: "You already asked. A team leader will be in touch.";
+	});
+}
+
+/**
+ * Ask to join for someone signed in with no church record yet: their
+ * Visitor record is made from the name on their account (they can change
+ * it), then the request goes in. docs/07 § 91.
+ */
+export async function _requestToServeAsNewPerson(
+	user: AppUser,
+	input: {
+		positionId: string;
+		note?: string;
+		firstName: string;
+		lastName: string;
+		phone?: string;
+	},
+) {
+	const personId = await _createMyRecord(
+		user,
+		{
+			firstName: input.firstName,
+			lastName: input.lastName,
+			phone: input.phone,
+		},
+		"serve_request",
+	);
+	return _requestToServe(
+		{ ...user, personId },
+		{ positionId: input.positionId, note: input.note },
+	);
+}
+
+export async function requestToServeAsNewPersonFormAction(formData: FormData) {
+	return run(formData, "/my/serving/join", async (u) => {
+		await _requestToServeAsNewPerson(u, {
+			positionId: str(formData, "positionId"),
+			note: str(formData, "note") || undefined,
+			firstName: str(formData, "firstName"),
+			lastName: str(formData, "lastName"),
+			phone: str(formData, "phone") || undefined,
+		});
+		return "Thanks! A team leader will look at your request soon.";
 	});
 }
 

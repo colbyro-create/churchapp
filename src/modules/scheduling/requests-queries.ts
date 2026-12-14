@@ -37,8 +37,11 @@ export type MyServeOverview = {
 export async function getMyServeOverview(
 	user: AppUser,
 ): Promise<MyServeOverview> {
-	requirePermission(user, "serve.self");
-	const personId = user.personId as string;
+	// Signed in with no church record yet: they may still ask — the request
+	// makes their Visitor record from their account name (docs/07 § 91).
+	const personId = user.personId;
+	requirePermission(user, personId ? "serve.self" : "people.create_self");
+	const none = Promise.resolve([] as { id: string; teamPositionId: string }[]);
 	const [teams, roster, pending, pref, adult] = await Promise.all([
 		db.ministry.findMany({
 			where: { isActive: true, acceptsRequests: true },
@@ -71,19 +74,25 @@ export async function getMyServeOverview(
 				},
 			},
 		}),
-		db.positionVolunteer.findMany({
-			where: { personId },
-			select: { teamPositionId: true },
-		}),
-		db.serveRequest.findMany({
-			where: { personId, status: "pending" },
-			select: { id: true, teamPositionId: true },
-		}),
-		db.servingPreference.findUnique({
-			where: { personId },
-			select: { maxPerMonth: true },
-		}),
-		isAdultWithRecord(personId),
+		personId
+			? db.positionVolunteer.findMany({
+					where: { personId },
+					select: { id: true, teamPositionId: true },
+				})
+			: none,
+		personId
+			? db.serveRequest.findMany({
+					where: { personId, status: "pending" },
+					select: { id: true, teamPositionId: true },
+				})
+			: none,
+		personId
+			? db.servingPreference.findUnique({
+					where: { personId },
+					select: { maxPerMonth: true },
+				})
+			: null,
+		personId ? isAdultWithRecord(personId) : true,
 	]);
 	const on = new Set(roster.map((r) => r.teamPositionId));
 	const waiting = new Map(pending.map((p) => [p.teamPositionId, p.id]));

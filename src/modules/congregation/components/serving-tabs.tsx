@@ -42,30 +42,50 @@ export function ServingTabs({
 			{TILES.map((t) => {
 				const on = active === t.value;
 				const locked = t.value === "team" && !leaders;
-				return (
+				const cls = `relative flex flex-col items-start gap-3 rounded-3xl p-3 text-left font-bold font-heading leading-tight transition-colors sm:p-4 ${
+					on
+						? "bg-hc-deep text-white shadow-md dark:bg-hc-teal-dark"
+						: "hc-card text-foreground"
+				}`;
+				const inner = (
+					<>
+						<span
+							aria-hidden="true"
+							className={`grid size-10 place-items-center rounded-2xl ${
+								locked ? "bg-muted text-muted-foreground" : t.chip
+							}`}
+						>
+							{locked ? (
+								<Lock className="size-5" strokeWidth={3} />
+							) : (
+								<t.Icon className="size-5" strokeWidth={3} />
+							)}
+						</span>
+						<span className="text-[0.95rem] sm:text-base">{t.label}</span>
+						{locked ? (
+							<span className="-mt-2 font-medium font-sans text-muted-foreground text-xs">
+								Team leaders only
+							</span>
+						) : null}
+					</>
+				);
+				// Locked: not a link at all — only team leaders (and staff) get in.
+				return locked ? (
+					<div
+						key={t.value}
+						aria-disabled="true"
+						className={`${cls} cursor-not-allowed opacity-60`}
+					>
+						{inner}
+					</div>
+				) : (
 					<Link
 						key={t.value}
 						href={t.href}
 						aria-current={on ? "page" : undefined}
-						className={`relative flex flex-col items-start gap-3 rounded-3xl p-3 text-left font-bold font-heading leading-tight transition-colors sm:p-4 ${
-							on
-								? "bg-hc-deep text-white shadow-md dark:bg-hc-teal-dark"
-								: "hc-card text-foreground"
-						}`}
+						className={cls}
 					>
-						<span
-							aria-hidden="true"
-							className={`grid size-10 place-items-center rounded-2xl ${t.chip}`}
-						>
-							<t.Icon className="size-5" strokeWidth={3} />
-						</span>
-						<span className="text-[0.95rem] sm:text-base">{t.label}</span>
-						{locked ? (
-							<Lock
-								className={`absolute top-3 right-3 size-4 ${on ? "text-white/70" : "text-muted-foreground"}`}
-								aria-label="Leaders only"
-							/>
-						) : null}
+						{inner}
 					</Link>
 				);
 			})}

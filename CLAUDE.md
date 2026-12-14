@@ -241,6 +241,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Home "This Sunday" (§ 90):** members Home = Sunday card (next plan, countdown, series week; Watch live · Serve · Check kids in; optional photo / silent video from `home_hero`, set at `/admin/home`, perm `home.manage` admin only, video ≤ 30 MB via signed upload + `headObject` check) → Your week (`getMyWeek`: serving with Accept, groups, sign-ups) → quick links (+ Invite) → Featured → prayer group → Latest message (See all); Past sermons removed. `congregation/home-{rules,queries,actions}.ts`.
 
+**One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

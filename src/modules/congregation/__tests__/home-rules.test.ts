@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fromCampusLocal } from "@/lib/date/campus-tz";
 import {
 	checkHeroVideo,
 	countdownParts,
@@ -7,6 +8,7 @@ import {
 	heroVideoType,
 	isHeroVideoKey,
 	MAX_HERO_VIDEO_BYTES,
+	nextSundayService,
 	serviceDayLabel,
 	type WeekItem,
 	weekItems,
@@ -89,7 +91,7 @@ describe("day labels (Central time)", () => {
 			"This Sunday · Dec 20",
 		);
 		expect(serviceDayLabel(new Date("2026-12-27T16:00:00Z"), NOW, TZ)).toBe(
-			"Sunday · Dec 27",
+			"Next Sunday · Dec 27",
 		);
 		expect(serviceDayLabel(new Date("2026-12-16T22:00:00Z"), NOW, TZ)).toBe(
 			"Today",
@@ -120,5 +122,25 @@ describe("weekItems", () => {
 			TZ,
 		);
 		expect(out.map((i) => i.key)).toEqual(["earlier-today", "a", "b"]);
+	});
+});
+
+describe("nextSundayService", () => {
+	const at = { hour: 10, minute: 0 };
+	const sunday = (now: string) =>
+		nextSundayService(new Date(now), TZ, at, fromCampusLocal).toISOString();
+	it("finds the coming Sunday at 10 AM Central", () => {
+		// Wed Dec 16 → Sun Dec 20, 10 AM CST = 16:00Z.
+		expect(sunday("2026-12-16T15:00:00Z")).toBe("2026-12-20T16:00:00.000Z");
+		// Saturday night late (already Sunday in UTC) → still Dec 20.
+		expect(sunday("2026-12-20T04:56:00Z")).toBe("2026-12-20T16:00:00.000Z");
+	});
+	it("keeps today's while it's on, then moves to next week", () => {
+		expect(sunday("2026-12-20T17:00:00Z")).toBe("2026-12-20T16:00:00.000Z");
+		expect(sunday("2026-12-20T18:00:00Z")).toBe("2026-12-27T16:00:00.000Z");
+	});
+	it("follows daylight saving", () => {
+		// Sun Mar 14 2027 is the change day: 10 AM CDT = 15:00Z.
+		expect(sunday("2027-03-10T15:00:00Z")).toBe("2027-03-14T15:00:00.000Z");
 	});
 });

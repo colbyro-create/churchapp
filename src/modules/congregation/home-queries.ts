@@ -7,11 +7,18 @@
 
 import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
+import { fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
+import { SUNDAY_SERVICE } from "@/modules/calendar/share/church";
 import { getMyGroupHighlights } from "@/modules/groups/highlight-queries";
 import type { RegistrationRow } from "@/modules/registrations/queries";
 import { listMyAssignments } from "@/modules/service-planning/assignments/queries";
-import { LIVE_WINDOW_MS, type WeekItem, weekItems } from "./home-rules";
+import {
+	LIVE_WINDOW_MS,
+	nextSundayService,
+	type WeekItem,
+	weekItems,
+} from "./home-rules";
 
 export type NextService = {
 	startsAt: Date;
@@ -22,10 +29,20 @@ export type NextService = {
 	topic: string | null;
 };
 
-/** The next service (or the one on now), from the service plans. */
+/** How far back a past week's series still counts as "the current one". */
+const SERIES_CARRY_DAYS = 21;
+
+/**
+ * The next service (or the one on now). From the service plans when one is
+ * made; otherwise the next regular Sunday (SUNDAY_SERVICE), so the card
+ * always has a date and countdown. The series is the plan's own, else the
+ * series of a recent past week (counting on), else the newest active
+ * series in the library (no week number).
+ */
 export async function getNextService(
-	now = new Date(),
-): Promise<NextService | null> {
+	now: Date,
+	timezone: string,
+): Promise<NextService> {
 	const plan = await db.servicePlan.findFirst({
 		where: {
 			deletedAt: null,
@@ -43,23 +60,66 @@ export async function getNextService(
 			event: { select: { startsAt: true } },
 		},
 	});
-	if (!plan) return null;
-	const seriesWeek = plan.seriesId
-		? await db.servicePlan.count({
-				where: {
-					deletedAt: null,
-					seriesId: plan.seriesId,
-					event: { deletedAt: null, startsAt: { lte: plan.event.startsAt } },
-				},
-			})
-		: null;
+	const startsAt =
+		plan?.event.startsAt ??
+		nextSundayService(now, timezone, SUNDAY_SERVICE, fromCampusLocal);
+	const series = plan?.seriesId
+		? { id: plan.seriesId, title: plan.seriesTitle, isPlan: true }
+		: await currentSeries(startsAt);
+	let seriesWeek: number | null = null;
+	if (series?.id) {
+		const before = await db.servicePlan.count({
+			where: {
+				deletedAt: null,
+				seriesId: series.id,
+				event: { deletedAt: null, startsAt: { lte: startsAt } },
+			},
+		});
+		seriesWeek = series.isPlan ? before : before > 0 ? before + 1 : null;
+	}
 	return {
-		startsAt: plan.event.startsAt,
-		title: plan.title,
-		seriesTitle: plan.seriesTitle,
+		startsAt,
+		title: plan?.title ?? "Sunday service",
+		seriesTitle: series?.title ?? null,
 		seriesWeek,
-		topic: plan.topic,
+		topic: plan?.topic ?? null,
 	};
+}
+
+async function currentSeries(before: Date): Promise<{
+	id: string | null;
+	title: string | null;
+	isPlan: boolean;
+} | null> {
+	const recent = await db.servicePlan.findFirst({
+		where: {
+			deletedAt: null,
+			seriesId: { not: null },
+			series: { isActive: true },
+			event: {
+				deletedAt: null,
+				startsAt: {
+					lt: before,
+					gte: new Date(before.getTime() - SERIES_CARRY_DAYS * 86400000),
+				},
+			},
+		},
+		orderBy: { event: { startsAt: "desc" } },
+		select: { seriesId: true, series: { select: { title: true } } },
+	});
+	if (recent?.seriesId) {
+		return {
+			id: recent.seriesId,
+			title: recent.series?.title ?? null,
+			isPlan: false,
+		};
+	}
+	const newest = await db.sermonSeries.findFirst({
+		where: { isActive: true },
+		orderBy: { createdAt: "desc" },
+		select: { title: true },
+	});
+	return newest ? { id: null, title: newest.title, isPlan: false } : null;
 }
 
 export async function getHomeHero(): Promise<{

@@ -77,26 +77,19 @@ export default async function CongregationHome() {
 	const user = await getCurrentUser();
 	const now = new Date();
 	const saveData = (await headers()).get("save-data") === "on";
-	const [
-		registrations,
-		featuredEvents,
-		{ timezone },
-		sermons,
-		chats,
-		service,
-		hero,
-	] = await Promise.all([
-		listRegistrations(user, now),
-		listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
-			featured: true,
-			take: 100,
-		}),
-		getChurchPlace(),
-		getSermons(),
-		listChurchChats(user, now),
-		getNextService(now),
-		getHomeHero(),
-	]);
+	const { timezone } = await getChurchPlace();
+	const [registrations, featuredEvents, sermons, chats, service, hero] =
+		await Promise.all([
+			listRegistrations(user, now),
+			listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
+				featured: true,
+				take: 100,
+			}),
+			getSermons(),
+			listChurchChats(user, now),
+			getNextService(now, timezone),
+			getHomeHero(),
+		]);
 	const videos = sermons.videos.filter((v) => isVideoId(v.id));
 	const latest = videos[0] ?? null;
 	const featured = pickFeatured(featuredEvents, registrations, now);
@@ -140,11 +133,8 @@ export default async function CongregationHome() {
 			<h1 className="sr-only">Heart City Church</h1>
 			<SundayCard
 				service={service}
-				dayLabel={
-					service ? serviceDayLabel(service.startsAt, now, timezone) : null
-				}
-				time={service ? serviceTime(service.startsAt, timezone) : null}
-				fallbackTimes={CHURCH_INFO.serviceTimes}
+				dayLabel={serviceDayLabel(service.startsAt, now, timezone)}
+				time={serviceTime(service.startsAt, timezone)}
 				imageUrl={heroImage}
 				videoUrl={heroVideo}
 				videoType={hero.videoKey ? heroVideoType(hero.videoKey) : null}

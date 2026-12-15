@@ -98,19 +98,25 @@ export function parseYouTubeFeed(xml: string): Video[] {
 
 /**
  * The church sometimes posts the same message twice (livestream + edited
- * upload). Keep the newest of each title.
+ * upload). Keep the newest copy of each title, dated by the first upload
+ * (closest to the Sunday it was preached).
  */
 export function dedupeByTitle(videos: Video[]): Video[] {
-	const seen = new Set<string>();
-	return videos
+	const kept = new Map<string, Video>();
+	const sorted = videos
 		.slice()
-		.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime())
-		.filter((v) => {
-			const key = v.title.toLowerCase().replace(/\s+/g, " ").trim();
-			if (seen.has(key)) return false;
-			seen.add(key);
-			return true;
-		});
+		.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());
+	for (const v of sorted) {
+		const key = v.title.toLowerCase().replace(/\s+/g, " ").trim();
+		const first = kept.get(key);
+		if (!first) kept.set(key, v);
+		else if (v.publishedAt < first.publishedAt) {
+			kept.set(key, { ...first, publishedAt: v.publishedAt });
+		}
+	}
+	return [...kept.values()].sort(
+		(a, b) => b.publishedAt.getTime() - a.publishedAt.getTime(),
+	);
 }
 
 /** Series in the order of their newest message. */

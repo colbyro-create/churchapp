@@ -241,7 +241,7 @@ export const PAGE_TITLES: {
 	},
 	{
 		prefix: "/my/media",
-		title: "Media",
+		title: "Sermons",
 		icon: MonitorPlay,
 		chip: "bg-hc-coral text-hc-deep",
 	},

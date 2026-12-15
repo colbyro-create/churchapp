@@ -48,6 +48,7 @@ import {
 	serviceTime,
 } from "@/modules/congregation/home-rules";
 import { listChurchChats } from "@/modules/groups/chat-queries";
+import { buildLibrary, displayTitle } from "@/modules/media/library";
 import { getSermons } from "@/modules/media/sermons";
 import { bestThumbnail, thumbUrl } from "@/modules/media/thumbnail";
 import { isVideoId } from "@/modules/media/youtube";
@@ -91,7 +92,8 @@ export default async function CongregationHome() {
 			getHomeHero(),
 		]);
 	const videos = sermons.videos.filter((v) => isVideoId(v.id));
-	const latest = videos[0] ?? null;
+	// Newest message, not a livestream replay (docs/07 § 99).
+	const latest = buildLibrary(videos).latest;
 	const featured = pickFeatured(featuredEvents, registrations, now);
 	const [pictures, latestThumb, week, heroImage, heroVideo] = await Promise.all(
 		[
@@ -300,7 +302,7 @@ export default async function CongregationHome() {
 							</span>
 						</span>
 						<span className="block px-2 pt-3 pb-1 font-bold font-heading text-lg leading-snug">
-							{latest.title}
+							{displayTitle(latest.title)}
 						</span>
 					</Link>
 				) : (

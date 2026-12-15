@@ -96,7 +96,7 @@ export default async function PrayerInboxPage({
 								{r.personId ? (
 									<Link
 										href={`/people/${r.personId}`}
-										className="font-bold hover:underline"
+										className="inline-flex min-h-11 items-center font-bold hover:underline"
 									>
 										{r.name}
 									</Link>
@@ -118,7 +118,7 @@ export default async function PrayerInboxPage({
 									{r.phone ? (
 										<a
 											href={`tel:${r.phone}`}
-											className="flex items-center gap-1.5 text-hc-accent hover:underline"
+											className="flex min-h-11 items-center gap-1.5 text-hc-accent hover:underline"
 										>
 											<Phone className="size-4" aria-hidden="true" />
 											{r.phone}
@@ -127,7 +127,7 @@ export default async function PrayerInboxPage({
 									{r.email ? (
 										<a
 											href={`mailto:${r.email}`}
-											className="flex items-center gap-1.5 text-hc-accent hover:underline"
+											className="flex min-h-11 items-center gap-1.5 text-hc-accent hover:underline"
 										>
 											<Mail className="size-4" aria-hidden="true" />
 											{r.email}

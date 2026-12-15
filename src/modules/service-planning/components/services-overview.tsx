@@ -5,6 +5,7 @@
 
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { pillLink } from "@/components/big-tabs";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { dayOf } from "@/modules/calendar/grid";
 import { serviceDayLabel } from "@/modules/congregation/home-rules";
@@ -156,17 +157,17 @@ export function ServicesOverviewView({
 							<h3 className="flex-1 font-bold font-heading text-lg">
 								Order of service
 							</h3>
-							<Link
-								href={planHref}
-								className="font-semibold text-hc-accent text-sm underline underline-offset-4"
-							>
+							<Link href={planHref} className={pillLink}>
 								Open plan
 							</Link>
 						</div>
 						{next.items.length === 0 ? (
 							<p className="rounded-2xl border border-dashed p-5 text-center text-muted-foreground">
 								No order of service yet.{" "}
-								<Link href={planHref} className="font-semibold underline">
+								<Link
+									href={planHref}
+									className="inline-flex min-h-11 items-center font-semibold underline"
+								>
 									Build it
 								</Link>
 							</p>
@@ -204,7 +205,7 @@ export function ServicesOverviewView({
 						{next.itemCount > next.items.length ? (
 							<Link
 								href={planHref}
-								className="text-center text-muted-foreground text-sm hover:underline"
+								className="flex min-h-11 items-center justify-center rounded-2xl text-center text-muted-foreground text-sm hover:bg-muted/60"
 							>
 								+ {next.itemCount - next.items.length} more ·{" "}
 								{formatLength(next.totalSeconds)} total
@@ -306,10 +307,7 @@ export function ServicesOverviewView({
 			<section aria-label="Coming up" className="flex flex-col gap-3">
 				<div className="flex items-center gap-3">
 					<h3 className="flex-1 font-bold font-heading text-lg">Coming up</h3>
-					<Link
-						href="/services?view=plans"
-						className="font-semibold text-hc-accent text-sm underline underline-offset-4"
-					>
+					<Link href="/services?view=plans" className={pillLink}>
 						See all plans
 					</Link>
 				</div>

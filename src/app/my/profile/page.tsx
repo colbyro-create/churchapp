@@ -2,12 +2,17 @@
 
 import {
 	ArrowLeftRight,
+	Bell,
 	Cake,
+	ChevronRight,
+	HandHelping,
 	KeyRound,
+	LogOut,
 	Mail,
 	MapPin,
 	Pencil,
 	Phone,
+	UsersRound,
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -15,6 +20,8 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isStorageConfigured } from "@/lib/storage/s3";
 import { signOutAction } from "@/modules/auth/actions";
+import { getMyFamily, listMyTeams } from "@/modules/congregation/queries";
+import { listMyGroups } from "@/modules/groups/queries";
 import { PersonAvatar } from "@/modules/people/components/person-avatar";
 import { PhotoPicker } from "@/modules/people/components/photo-picker";
 import {
@@ -45,6 +52,15 @@ export default async function MyProfilePage({
 			])
 		: [null, null];
 	const canChangePhoto = editAccess !== null && isStorageConfigured();
+	const [family, groups, teams] = await Promise.all([
+		person ? getMyFamily(user) : null,
+		listMyGroups(user),
+		listMyTeams(user),
+	]);
+	const others = family?.members.filter((m) => !m.isMe) ?? [];
+	const myGroups = groups.filter(
+		(g) => g.myStatus === "member" || g.myStatus === "leader",
+	);
 	const name = person
 		? displayName(person)
 		: `${user.firstName} ${user.lastName}`.trim() || user.email;
@@ -102,7 +118,7 @@ export default async function MyProfilePage({
 				</div>
 
 				{person ? (
-					<dl className="flex flex-col gap-2.5 text-sm">
+					<dl className="flex flex-col gap-3 text-base">
 						<Item icon={Mail} label="Email">
 							{person.email ?? user.email}
 						</Item>
@@ -128,7 +144,7 @@ export default async function MyProfilePage({
 				)}
 
 				{person && editAccess ? (
-					<Button asChild className="w-fit rounded-xl">
+					<Button asChild className="w-fit">
 						<Link href="/my/profile/edit">
 							<Pencil className="size-4" aria-hidden="true" /> Edit my info
 						</Link>
@@ -136,47 +152,96 @@ export default async function MyProfilePage({
 				) : null}
 			</section>
 
-			{user.authUserId || user.role !== "member" ? (
-				<section className="hc-card flex flex-col gap-1 p-2 text-sm">
-					<h2 className="px-3 pt-2 pb-1 font-bold font-heading text-base">
-						Account
+			{person ? (
+				<Link href="/my/family" className="hc-card flex flex-col gap-3 p-5">
+					<span className="flex items-center gap-3">
+						<UsersRound className="size-6 text-hc-accent" aria-hidden="true" />
+						<span className="flex-1 font-bold font-heading text-xl">
+							My family
+						</span>
+						<ChevronRight
+							className="size-5 text-muted-foreground"
+							aria-hidden="true"
+						/>
+					</span>
+					{others.length ? (
+						<span className="flex flex-wrap gap-2">
+							{others.map((m) => (
+								<span
+									key={m.id}
+									className="rounded-full bg-muted px-3 py-1.5 font-medium text-sm"
+								>
+									{m.nickname || m.firstName}
+									{m.isChild && m.age !== null ? `, ${m.age}` : ""}
+								</span>
+							))}
+						</span>
+					) : (
+						<span className="text-muted-foreground">
+							Add your spouse or kids so you can sign them up and check them in.
+						</span>
+					)}
+				</Link>
+			) : null}
+
+			{myGroups.length || teams.length ? (
+				<section className="hc-card flex flex-col gap-1 p-2">
+					<h2 className="px-3 pt-3 pb-1 font-bold font-heading text-xl">
+						Where I belong
 					</h2>
-					{user.authUserId ? (
-						<Link
-							href="/account/password"
-							className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 hover:bg-accent"
-						>
-							<KeyRound
-								className="size-4 text-muted-foreground"
-								aria-hidden="true"
-							/>
-							Set or change password
-						</Link>
-					) : null}
-					{user.role !== "member" ? (
-						<Link
-							href="/"
-							className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 hover:bg-accent"
-						>
-							<ArrowLeftRight
-								className="size-4 text-muted-foreground"
-								aria-hidden="true"
-							/>
-							Go to the leader app
-						</Link>
-					) : null}
-					{user.authUserId ? (
-						<form action={signOutAction}>
-							<button
-								type="submit"
-								className="w-full rounded-xl px-3 py-2.5 text-left text-destructive hover:bg-accent"
-							>
-								Sign out
-							</button>
-						</form>
-					) : null}
+					{myGroups.map((g) => (
+						<Row
+							key={g.id}
+							href={`/my/groups/${g.id}`}
+							icon={UsersRound}
+							label={g.name}
+							note={g.myStatus === "leader" ? "Group leader" : "Group"}
+						/>
+					))}
+					{teams.map((t) => (
+						<Row
+							key={t.id}
+							href={t.leads ? "/my/serving/team" : "/my/serving"}
+							icon={HandHelping}
+							label={t.name}
+							note={t.leads ? "Team leader" : "Serve team"}
+						/>
+					))}
 				</section>
 			) : null}
+
+			<section className="hc-card flex flex-col gap-1 p-2">
+				<h2 className="px-3 pt-3 pb-1 font-bold font-heading text-xl">
+					Settings
+				</h2>
+				<Row
+					href="/my/notifications"
+					icon={Bell}
+					label="Notifications"
+					note="Choose what alerts this phone gets"
+				/>
+				{user.authUserId ? (
+					<Row
+						href="/account/password"
+						icon={KeyRound}
+						label="Set or change password"
+					/>
+				) : null}
+				{user.role !== "member" ? (
+					<Row href="/" icon={ArrowLeftRight} label="Go to the leader app" />
+				) : null}
+				{user.authUserId ? (
+					<form action={signOutAction}>
+						<button
+							type="submit"
+							className="flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left font-semibold text-base text-destructive hover:bg-muted"
+						>
+							<LogOut className="size-5" aria-hidden="true" />
+							Sign out
+						</button>
+					</form>
+				) : null}
+			</section>
 		</main>
 	);
 }
@@ -190,12 +255,41 @@ function Item(p: {
 	return (
 		<div className="flex gap-3">
 			<Icon
-				className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+				className="mt-1 size-5 shrink-0 text-muted-foreground"
 				aria-hidden="true"
 			/>
 			<dt className="sr-only">{p.label}</dt>
 			<dd className="flex flex-col">{p.children}</dd>
 		</div>
+	);
+}
+
+function Row(p: {
+	href: string;
+	icon: typeof Mail;
+	label: string;
+	note?: string;
+}) {
+	const Icon = p.icon;
+	return (
+		<Link
+			href={p.href}
+			className="flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2 hover:bg-muted"
+		>
+			<Icon className="size-5 shrink-0 text-hc-accent" aria-hidden="true" />
+			<span className="min-w-0 flex-1">
+				<span className="block truncate font-semibold text-base">
+					{p.label}
+				</span>
+				{p.note ? (
+					<span className="block text-muted-foreground text-sm">{p.note}</span>
+				) : null}
+			</span>
+			<ChevronRight
+				className="size-5 shrink-0 text-muted-foreground"
+				aria-hidden="true"
+			/>
+		</Link>
 	);
 }
 

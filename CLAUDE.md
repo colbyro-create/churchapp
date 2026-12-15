@@ -259,6 +259,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Sermons library (§ 99):** members `/my/media` titled Sermons = live banner, Latest (no replays), series covers (current big) + Single messages, Full services; `/my/media/series/[slug]` parts in order; message page "More in <series>"; pure `media/library.ts` (`buildLibrary`, `displayTitle`) + `components/library-ui.tsx`; duplicates dated by first upload; no new perms.
 
+**Polish round (§ 100):** leader Home "Needs you today" tiles (`components/shell/needs-you.tsx`) replace one-number cards; My schedule only when scheduled; Plans forecast warns about Sundays with no plan (`unplannedSundays`); 44 px tap targets; matrix pop-ups `alignEnd`; members profile (family, Where I belong via `listMyTeams`, Settings), Your week wraps, picture-less Featured cards get a date panel, Home streams the latest message + prayer group with `<Suspense>`. No new perms.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

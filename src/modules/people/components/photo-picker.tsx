@@ -83,9 +83,9 @@ export function PhotoPicker({
 					type="button"
 					onClick={() => input.current?.click()}
 					disabled={pending}
-					className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 font-medium text-xs hover:bg-muted/50 disabled:opacity-50"
+					className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-4 font-semibold text-sm hover:bg-muted/50 disabled:opacity-50"
 				>
-					<Camera className="size-3.5" aria-hidden />
+					<Camera className="size-4" aria-hidden />
 					{pending ? "Saving…" : hasPhoto ? "Change photo" : "Add photo"}
 				</button>
 				{hasPhoto ? (
@@ -94,7 +94,7 @@ export function PhotoPicker({
 						onClick={onRemove}
 						disabled={pending}
 						aria-label="Remove photo"
-						className="inline-flex items-center rounded-full border border-border px-2 py-1 text-destructive text-xs hover:bg-muted/50 disabled:opacity-50"
+						className="inline-flex min-h-11 items-center rounded-full border border-border px-4 text-destructive text-sm hover:bg-muted/50 disabled:opacity-50"
 					>
 						<Trash2 className="size-3.5" aria-hidden />
 					</button>

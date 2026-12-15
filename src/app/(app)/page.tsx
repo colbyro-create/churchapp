@@ -4,11 +4,12 @@ import {
 	CalendarCheck,
 	CalendarClock,
 	ClipboardList,
+	DoorOpen,
 	HandHeart,
+	ListChecks,
 	Music,
 	Ticket,
 	UserPlus,
-	UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -17,18 +18,25 @@ import {
 	PersonGrid,
 	PersonRow,
 } from "@/components/shell/dashboard-card";
+import { NeedsYou, type NeedsYouItem } from "@/components/shell/needs-you";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { listPendingApprovals } from "@/modules/calendar/queries";
-import { formatUpcomingDay, ordinal } from "@/modules/dashboard/dates";
+import {
+	formatUpcomingDay,
+	ordinal,
+	shortYmd,
+} from "@/modules/dashboard/dates";
 import {
 	listNewProfiles,
 	listPlansForecast,
+	listUnplannedSundays,
 	listUpcomingAnniversaries,
 	listUpcomingBirthdays,
 } from "@/modules/dashboard/queries";
+import { countPendingFacilityRequests } from "@/modules/facility/queries";
 import { countNewResponses } from "@/modules/forms/queries";
 import { countNewPrayerRequests } from "@/modules/prayer/queries";
 import { listRegistrations } from "@/modules/registrations/queries";
@@ -81,6 +89,7 @@ export default async function HomePage() {
 	const seesStats = leader && can(user, "people.stats");
 	const approves = leader && can(user, "event.approve");
 	const readsPrayer = can(user, "prayer.read");
+	const reviewsRooms = leader && can(user, "facility.review");
 
 	const [
 		myAssignments,
@@ -94,6 +103,8 @@ export default async function HomePage() {
 		newPrayers,
 		newResponses,
 		myTasks,
+		unplanned,
+		facility,
 	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
@@ -106,7 +117,51 @@ export default async function HomePage() {
 		readsPrayer ? countNewPrayerRequests(user) : null,
 		countNewResponses(user),
 		countMyTasks(user, now),
+		seesPlans ? listUnplannedSundays(user, { today: now }) : null,
+		reviewsRooms ? countPendingFacilityRequests(user) : null,
 	]);
+	const needsYou: NeedsYouItem[] = [
+		{
+			key: "prayer",
+			href: "/prayer",
+			icon: HandHeart,
+			count: newPrayers ?? 0,
+			label: newPrayers === 1 ? "New prayer request" : "New prayer requests",
+		},
+		{
+			key: "forms",
+			href: "/people/forms",
+			icon: ClipboardList,
+			count: newResponses,
+			label: newResponses === 1 ? "Form response" : "Form responses",
+		},
+		{
+			key: "approvals",
+			href: "/calendar/approvals",
+			icon: CalendarCheck,
+			count: pendingApprovals?.length ?? 0,
+			label: "Events to approve",
+			note: pendingApprovals?.[0]?.name,
+		},
+		{
+			key: "facility",
+			href: "/calendar/requests",
+			icon: DoorOpen,
+			count: facility ?? 0,
+			label: facility === 1 ? "Building request" : "Building requests",
+		},
+		{
+			key: "tasks",
+			href: "/tasks",
+			icon: ListChecks,
+			count: myTasks?.total ?? 0,
+			label: myTasks?.total === 1 ? "Follow-up task" : "Follow-up tasks",
+			note: myTasks?.overdue ? `${myTasks.overdue} overdue` : undefined,
+			urgent: Boolean(myTasks?.overdue),
+		},
+	];
+	const showsNeedsYou =
+		leader || readsPrayer || newResponses > 0 || Boolean(myTasks?.total);
 	// Open sign-ups, plus any your family is in (even once closed).
 	const homeSignups = signups.filter((r) => r.window.open || r.mineCount > 0);
 	const celebrations = [
@@ -143,76 +198,80 @@ export default async function HomePage() {
 				</p>
 			</section>
 
+			{showsNeedsYou ? <NeedsYou items={needsYou} /> : null}
+
 			<div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-				<DashboardCard
-					title="My schedule"
-					icon={CalendarClock}
-					tone="teal"
-					updatedLabel={updated}
-				>
-					{!user.personId || myAssignments.length === 0 ? (
-						<EmptyState>
-							Nothing on your schedule yet. When you&rsquo;re scheduled to
-							serve, it shows up here.
-						</EmptyState>
-					) : (
-						<ul className="flex flex-col divide-y">
-							{myAssignments.slice(0, 4).map((a) => (
-								<li key={a.id} className="flex flex-col gap-3 py-4 first:pt-0">
-									<div className="flex items-start gap-2">
-										<Link
-											href={`/services/${a.plan.id}`}
-											className="min-w-0 flex-1 hover:underline"
-										>
-											<span className="block truncate font-semibold text-lg">
-												{a.plan.title}
+				{user.personId && myAssignments.length > 0 ? (
+					<DashboardCard
+						title="My schedule"
+						icon={CalendarClock}
+						tone="teal"
+						updatedLabel={updated}
+					>
+						{
+							<ul className="flex flex-col divide-y">
+								{myAssignments.slice(0, 4).map((a) => (
+									<li
+										key={a.id}
+										className="flex flex-col gap-3 py-4 first:pt-0"
+									>
+										<div className="flex items-start gap-2">
+											<Link
+												href={`/services/${a.plan.id}`}
+												className="min-w-0 flex-1 hover:underline"
+											>
+												<span className="block truncate font-semibold text-lg">
+													{a.plan.title}
+												</span>
+												<span className="text-muted-foreground text-sm">
+													{formatInCampusTz(
+														a.plan.event.startsAt,
+														a.plan.event.campus.timezone,
+														"datetime",
+													)}{" "}
+													· {a.teamPosition.name}
+												</span>
+											</Link>
+											<span
+												className={`shrink-0 rounded-full px-3 py-1 font-semibold text-sm ${STATUS[a.status].cls}`}
+											>
+												{STATUS[a.status].label}
 											</span>
-											<span className="text-muted-foreground text-sm">
-												{formatInCampusTz(
-													a.plan.event.startsAt,
-													a.plan.event.campus.timezone,
-													"datetime",
-												)}{" "}
-												· {a.teamPosition.name}
-											</span>
-										</Link>
-										<span
-											className={`shrink-0 rounded-full px-3 py-1 font-semibold text-sm ${STATUS[a.status].cls}`}
-										>
-											{STATUS[a.status].label}
-										</span>
-									</div>
-									{a.status === "unconfirmed" ? (
-										<div className="flex gap-2">
-											{(["confirmed", "declined"] as const).map((r) => (
-												<form key={r} action={respondToAssignmentFormAction}>
-													<input
-														type="hidden"
-														name="assignmentId"
-														value={a.id}
-													/>
-													<input
-														type="hidden"
-														name="planId"
-														value={a.plan.id}
-													/>
-													<input type="hidden" name="response" value={r} />
-													<Button
-														type="submit"
-														variant={r === "confirmed" ? "default" : "outline"}
-														className="h-11 rounded-full px-5 text-base"
-													>
-														{r === "confirmed" ? "Accept" : "Decline"}
-													</Button>
-												</form>
-											))}
 										</div>
-									) : null}
-								</li>
-							))}
-						</ul>
-					)}
-				</DashboardCard>
+										{a.status === "unconfirmed" ? (
+											<div className="flex gap-2">
+												{(["confirmed", "declined"] as const).map((r) => (
+													<form key={r} action={respondToAssignmentFormAction}>
+														<input
+															type="hidden"
+															name="assignmentId"
+															value={a.id}
+														/>
+														<input
+															type="hidden"
+															name="planId"
+															value={a.plan.id}
+														/>
+														<input type="hidden" name="response" value={r} />
+														<Button
+															type="submit"
+															variant={
+																r === "confirmed" ? "default" : "outline"
+															}
+															className="h-11 rounded-full px-5 text-base"
+														>
+															{r === "confirmed" ? "Accept" : "Decline"}
+														</Button>
+													</form>
+												))}
+											</div>
+										) : null}
+									</li>
+								))}
+							</ul>
+						}
+					</DashboardCard>
+				) : null}
 
 				{leader && stats ? (
 					<DashboardCard
@@ -307,6 +366,22 @@ export default async function HomePage() {
 						href="/services"
 						updatedLabel={updated}
 					>
+						{unplanned?.length ? (
+							<Link
+								href="/services/new"
+								className="mb-4 flex flex-col gap-1 rounded-2xl bg-hc-coral/15 px-4 py-3 hover:bg-hc-coral/25"
+							>
+								<span className="font-semibold text-base text-red-800 dark:text-hc-coral">
+									{unplanned.length}{" "}
+									{unplanned.length === 1 ? "Sunday has" : "Sundays have"} no
+									plan yet
+								</span>
+								<span className="text-sm">
+									{unplanned.slice(0, 4).map(shortYmd).join(", ")}
+									{unplanned.length > 4 ? "…" : ""} · Add them
+								</span>
+							</Link>
+						) : null}
 						{forecast.length === 0 ? (
 							<EmptyState>No upcoming services planned yet.</EmptyState>
 						) : (
@@ -353,7 +428,7 @@ export default async function HomePage() {
 									/>
 									<Link
 										href={`/registrations/${r.id}`}
-										className="min-w-0 flex-1 truncate font-semibold hover:underline"
+										className="min-w-0 flex-1 truncate py-3 font-semibold hover:underline"
 									>
 										{r.eventName}
 									</Link>
@@ -374,121 +449,6 @@ export default async function HomePage() {
 								+{homeSignups.length - 4} more
 							</p>
 						) : null}
-					</DashboardCard>
-				) : null}
-
-				{newPrayers !== null ? (
-					<DashboardCard
-						title="Prayer requests"
-						icon={HandHeart}
-						tone="plum"
-						href="/prayer"
-						updatedLabel={updated}
-					>
-						{newPrayers === 0 ? (
-							<EmptyState>No new prayer requests.</EmptyState>
-						) : (
-							<p>
-								<span className="mr-1 font-extrabold font-heading text-5xl">
-									{newPrayers}
-								</span>{" "}
-								new {newPrayers === 1 ? "request" : "requests"} from the members
-								app.
-							</p>
-						)}
-					</DashboardCard>
-				) : null}
-
-				{newResponses > 0 ? (
-					<DashboardCard
-						title="Form responses"
-						icon={ClipboardList}
-						tone="plum"
-						href="/people/forms"
-						updatedLabel={updated}
-					>
-						<p>
-							<span className="mr-1 font-extrabold font-heading text-5xl">
-								{newResponses}
-							</span>{" "}
-							new {newResponses === 1 ? "response" : "responses"} to read.
-						</p>
-					</DashboardCard>
-				) : null}
-
-				{pendingApprovals?.length ? (
-					<DashboardCard
-						title="Waiting for approval"
-						icon={CalendarCheck}
-						tone="sun"
-						href="/calendar/approvals"
-						updatedLabel={updated}
-					>
-						<ul className="flex flex-col gap-1">
-							{pendingApprovals.slice(0, 4).map((r) => (
-								<li
-									key={r.id}
-									className="flex min-h-12 items-center gap-3 text-base"
-								>
-									<span
-										aria-hidden="true"
-										className="size-3.5 shrink-0 rounded-full"
-										style={{ background: r.color }}
-									/>
-									<span className="min-w-0 flex-1 truncate font-semibold">
-										{r.name}
-									</span>
-									<span className="shrink-0 text-muted-foreground text-sm">
-										{r.startsAt.toLocaleDateString("en-US", {
-											month: "short",
-											day: "numeric",
-											timeZone: "America/Chicago",
-										})}
-									</span>
-								</li>
-							))}
-						</ul>
-						{pendingApprovals.length > 4 ? (
-							<p className="mt-2 text-muted-foreground text-sm">
-								+{pendingApprovals.length - 4} more
-							</p>
-						) : null}
-					</DashboardCard>
-				) : null}
-
-				{myTasks ? (
-					<DashboardCard
-						title="My tasks"
-						icon={ClipboardList}
-						tone="plum"
-						href="/tasks"
-						updatedLabel={updated}
-					>
-						{myTasks.total === 0 ? (
-							<EmptyState>No follow-up tasks right now.</EmptyState>
-						) : (
-							<p>
-								<span className="mr-1 font-extrabold font-heading text-5xl">
-									{myTasks.total}
-								</span>{" "}
-								{myTasks.total === 1 ? "task" : "tasks"}
-								{myTasks.overdue > 0 ? `, ${myTasks.overdue} overdue` : ""}.
-							</p>
-						)}
-					</DashboardCard>
-				) : null}
-
-				{user.personId ? (
-					<DashboardCard
-						title="My profile"
-						icon={UserRound}
-						tone="sage"
-						href={`/people/${user.personId}`}
-						updatedLabel={updated}
-					>
-						<p className="text-muted-foreground">
-							Keep your contact info up to date so we can stay in touch.
-						</p>
 					</DashboardCard>
 				) : null}
 			</div>

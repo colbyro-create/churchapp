@@ -170,3 +170,39 @@ export async function countMyAlerts(user: AppUser): Promise<number> {
 		},
 	});
 }
+
+/**
+ * Serve teams the signed-in person is on (or leads), for their own profile
+ * (docs/07 § 100). Own record only, so no extra permission is needed.
+ */
+export async function listMyTeams(
+	user: AppUser,
+): Promise<{ id: string; name: string; leads: boolean }[]> {
+	if (!user.personId) return [];
+	const [onRoster, leading] = await Promise.all([
+		db.positionVolunteer.findMany({
+			where: {
+				personId: user.personId,
+				teamPosition: { isActive: true, defaultMinistry: { isActive: true } },
+			},
+			select: {
+				teamPosition: {
+					select: { defaultMinistry: { select: { id: true, name: true } } },
+				},
+			},
+		}),
+		db.teamLeader.findMany({
+			where: { personId: user.personId, ministry: { isActive: true } },
+			select: { ministry: { select: { id: true, name: true } } },
+		}),
+	]);
+	const teams = new Map<string, { id: string; name: string; leads: boolean }>();
+	for (const r of onRoster) {
+		const m = r.teamPosition.defaultMinistry;
+		if (m) teams.set(m.id, { id: m.id, name: m.name, leads: false });
+	}
+	for (const l of leading) {
+		teams.set(l.ministry.id, { ...l.ministry, leads: true });
+	}
+	return [...teams.values()].sort((a, b) => a.name.localeCompare(b.name));
+}

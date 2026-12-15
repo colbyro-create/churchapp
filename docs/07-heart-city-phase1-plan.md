@@ -1867,3 +1867,19 @@ Every Monday morning (the existing daily cron, 8:17 AM Central) every admin and 
 - `src/modules/staff-digest/` — pure `rules.ts` (`digestWeek`, `digestEmail`), `send.ts` (`collectDigest`, `runStaffDigest`).
 - New table `staff_digests` (one row per week, unique `week_key`; claimed before sending so it can't go twice). RLS on.
 - Off until `RESEND_API_KEY` is set. No new permissions.
+
+## 103. All sermons (optional YouTube key)
+
+The free YouTube feed only gives the newest 15 videos. With `YOUTUBE_API_KEY` set in Vercel, `getSermons()` lists every upload instead (the channel's uploads playlist through the YouTube Data API, up to 500 videos, cached 30 minutes; pure `uploadsPlaylistId` + `parsePlaylistPage` in `media/youtube.ts`, skipping private/deleted videos). With no key, or if YouTube refuses, it falls back to the feed. The key stays on the server.
+
+**Getting the key (free):** Google Cloud console → new project "Heart City app" → APIs & Services → Library → *YouTube Data API v3* → Enable → Credentials → Create credentials → API key → Edit key → API restrictions: *YouTube Data API v3* only → Save. Paste it into Vercel as `YOUTUBE_API_KEY` (Production) and redeploy.
+
+## 104. First-time welcome (members app)
+
+Linked members see a "Welcome to the Heart City app!" card at the top of Home until they finish or tap **Not now** (`users.welcomed_at`). **Get started** opens `/my/welcome`, three steps with ticks for what's already on file (pure `congregation/welcome-rules.ts`):
+
+1. **You** — the own-profile form (phone, birthday, address…), Save and continue / Skip.
+2. **Family** — who's in the household, Add a child (grown-ups only, comes back here), Open my family.
+3. **Alerts** — turn on app alerts on this phone (when VAPID keys are set).
+
+**Finish** / **Not now** → `finishWelcomeFormAction` → `_finishWelcome` (`congregation/welcome.ts`; sets your own `welcomed_at` once). New perm `account.welcome` (every role). People without a church record never see it.

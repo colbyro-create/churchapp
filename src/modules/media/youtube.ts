@@ -132,3 +132,63 @@ export function groupBySeries(
 	}
 	return [...groups.values()];
 }
+
+// ─── YouTube Data API (optional, docs/07 § 103) ────────────────────────────
+// With YOUTUBE_API_KEY set, every upload is listed (not just the feed's
+// newest 15) from the channel's uploads playlist.
+
+/** The channel's uploads playlist: "UC…" → "UU…". */
+export function uploadsPlaylistId(channelId: string): string {
+	return channelId.startsWith("UC") ? `UU${channelId.slice(2)}` : channelId;
+}
+
+type PlaylistJson = {
+	nextPageToken?: unknown;
+	items?: Array<{
+		snippet?: {
+			title?: unknown;
+			description?: unknown;
+			publishedAt?: unknown;
+			resourceId?: { videoId?: unknown };
+		};
+		contentDetails?: { videoId?: unknown; videoPublishedAt?: unknown };
+	}>;
+};
+
+/** One page of playlistItems; skips private / deleted videos and bad rows. */
+export function parsePlaylistPage(json: unknown): {
+	videos: Video[];
+	next: string | null;
+} {
+	const page = (json ?? {}) as PlaylistJson;
+	const videos: Video[] = [];
+	for (const item of page.items ?? []) {
+		const s = item.snippet ?? {};
+		const rawId = item.contentDetails?.videoId ?? s.resourceId?.videoId;
+		const id = typeof rawId === "string" ? rawId : "";
+		const title = typeof s.title === "string" ? s.title.trim() : "";
+		const when =
+			typeof item.contentDetails?.videoPublishedAt === "string"
+				? item.contentDetails.videoPublishedAt
+				: typeof s.publishedAt === "string"
+					? s.publishedAt
+					: "";
+		if (!isVideoId(id) || !title || !when) continue;
+		if (/^(private|deleted) video$/i.test(title)) continue;
+		const publishedAt = new Date(when);
+		if (Number.isNaN(publishedAt.getTime())) continue;
+		videos.push({
+			id,
+			title,
+			publishedAt,
+			thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+			description: typeof s.description === "string" ? s.description : "",
+			series: seriesOf(title),
+		});
+	}
+	const next =
+		typeof page.nextPageToken === "string" && page.nextPageToken
+			? page.nextPageToken
+			: null;
+	return { videos, next };
+}

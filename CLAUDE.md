@@ -263,6 +263,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Run sheet + staff email (§§ 101–102):** `/services/run` (`run-sheet.ts`, pure `run-rules.ts`, `AutoRefresh`; perm `serviceplan.assign`); Monday staff email from the daily cron (`src/modules/staff-digest/`, table `staff_digests`, counts only for prayer + children).
 
+**All sermons + welcome (§§ 103–104):** optional `YOUTUBE_API_KEY` lists every upload (`parsePlaylistPage`, falls back to the 15-video feed); members first-time welcome `/my/welcome` (You · Family · Alerts) + Home card until Finish / Not now (`users.welcomed_at`, `congregation/welcome*.ts`, perm `account.welcome`).
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

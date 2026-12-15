@@ -84,6 +84,7 @@ export function PersonForm({
 	statuses,
 	submitLabel,
 	cancelHref,
+	cancelLabel = "Cancel",
 	returnTo,
 }: {
 	mode: "full" | "own";
@@ -93,6 +94,8 @@ export function PersonForm({
 	statuses: Array<{ id: string; name: string }>;
 	submitLabel: string;
 	cancelHref: string;
+	/** Words on the cancel link (default "Cancel"). */
+	cancelLabel?: string;
 	/** Congregation app page to go back to after saving (/my/…). */
 	returnTo?: string;
 }) {
@@ -345,7 +348,7 @@ export function PersonForm({
 					asChild
 					className="h-11 rounded-full"
 				>
-					<Link href={cancelHref}>Cancel</Link>
+					<Link href={cancelHref}>{cancelLabel}</Link>
 				</Button>
 			</div>
 		</form>

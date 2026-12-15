@@ -6,8 +6,10 @@ import {
 	dedupeByTitle,
 	groupBySeries,
 	isVideoId,
+	parsePlaylistPage,
 	parseYouTubeFeed,
 	seriesOf,
+	uploadsPlaylistId,
 } from "../youtube";
 
 // A real copy of the church channel's feed (Dec 10, 2026).
@@ -99,5 +101,57 @@ describe("helpers", () => {
 			"a & b <3 'hi' —",
 		);
 		expect(decodeXml("&bogus; &#0;")).toBe("&bogus; &#0;");
+	});
+});
+
+describe("YouTube Data API pages", () => {
+	it("finds the uploads playlist", () => {
+		expect(uploadsPlaylistId("UC-I0bKTZ2gvvHpTj89P9jVg")).toBe(
+			"UU-I0bKTZ2gvvHpTj89P9jVg",
+		);
+	});
+	it("parses a page, skipping private, deleted and bad rows", () => {
+		const page = parsePlaylistPage({
+			nextPageToken: "abc",
+			items: [
+				{
+					snippet: {
+						title: "The Table | pt 1",
+						description: "d",
+						publishedAt: "2026-11-02T00:00:00Z",
+					},
+					contentDetails: {
+						videoId: "AAAAAAAAAAA",
+						videoPublishedAt: "2026-11-01T15:00:00Z",
+					},
+				},
+				{
+					snippet: { title: "Private video" },
+					contentDetails: {
+						videoId: "BBBBBBBBBBB",
+						videoPublishedAt: "2026-11-01T15:00:00Z",
+					},
+				},
+				{
+					snippet: { title: "Bad id" },
+					contentDetails: {
+						videoId: "x",
+						videoPublishedAt: "2026-11-01T15:00:00Z",
+					},
+				},
+				{
+					snippet: { title: "No date" },
+					contentDetails: { videoId: "CCCCCCCCCCC" },
+				},
+			],
+		});
+		expect(page.next).toBe("abc");
+		expect(page.videos).toHaveLength(1);
+		expect(page.videos[0]).toMatchObject({
+			id: "AAAAAAAAAAA",
+			series: "The Table",
+			publishedAt: new Date("2026-11-01T15:00:00Z"),
+		});
+		expect(parsePlaylistPage(null)).toEqual({ videos: [], next: null });
 	});
 });

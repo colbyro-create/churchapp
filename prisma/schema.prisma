@@ -205,6 +205,8 @@ model User {
   campusId       String?        @map("campus_id")
   createdAt      DateTime       @default(now()) @map("created_at")
   updatedAt      DateTime       @updatedAt @map("updated_at")
+  /// Finished or skipped the members app welcome steps (docs/07 § 104).
+  welcomedAt     DateTime?      @map("welcomed_at")
   deletedAt      DateTime?      @map("deleted_at")
 
   campus                  Campus?                    @relation(fields: [campusId], references: [id])

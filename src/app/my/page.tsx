@@ -48,6 +48,8 @@ import {
 	serviceDayLabel,
 	serviceTime,
 } from "@/modules/congregation/home-rules";
+import { needsWelcome } from "@/modules/congregation/welcome";
+import { finishWelcomeFormAction } from "@/modules/congregation/welcome-actions";
 import { listChurchChats } from "@/modules/groups/chat-queries";
 import { buildLibrary, displayTitle } from "@/modules/media/library";
 import { getSermons } from "@/modules/media/sermons";
@@ -82,15 +84,17 @@ export default async function CongregationHome() {
 	const { timezone } = await getChurchPlace();
 	// The sermon feed and prayer group stream in below (docs/07 § 100), so
 	// the Sunday card and your week show without waiting for YouTube.
-	const [registrations, featuredEvents, service, hero] = await Promise.all([
-		listRegistrations(user, now),
-		listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
-			featured: true,
-			take: 100,
-		}),
-		getNextService(now, timezone),
-		getHomeHero(),
-	]);
+	const [registrations, featuredEvents, service, hero, welcome] =
+		await Promise.all([
+			listRegistrations(user, now),
+			listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
+				featured: true,
+				take: 100,
+			}),
+			getNextService(now, timezone),
+			getHomeHero(),
+			needsWelcome(user),
+		]);
 	const featured = pickFeatured(featuredEvents, registrations, now);
 	const [pictures, week, heroImage, heroVideo] = await Promise.all([
 		signedImageUrls(featured.map((f) => f.imageKey)),
@@ -135,6 +139,40 @@ export default async function CongregationHome() {
 				videoUrl={heroVideo}
 				videoType={hero.videoKey ? heroVideoType(hero.videoKey) : null}
 			/>
+
+			{welcome ? (
+				<section
+					aria-labelledby="welcome"
+					className="hc-card flex flex-col gap-3 border-2 border-hc-teal p-5"
+				>
+					<h2
+						id="welcome"
+						className="font-extrabold font-heading text-2xl tracking-tight"
+					>
+						Welcome to the Heart City app!
+					</h2>
+					<p className="text-muted-foreground">
+						Three quick steps: your info, your family and app alerts. About two
+						minutes.
+					</p>
+					<div className="flex flex-wrap gap-2">
+						<Link
+							href="/my/welcome"
+							className="inline-flex h-12 items-center rounded-full bg-hc-teal-dark px-6 font-semibold text-white hover:bg-hc-teal-dark/90"
+						>
+							Get started
+						</Link>
+						<form action={finishWelcomeFormAction}>
+							<button
+								type="submit"
+								className="inline-flex h-12 items-center rounded-full px-5 font-semibold text-muted-foreground hover:bg-muted"
+							>
+								Not now
+							</button>
+						</form>
+					</div>
+				</section>
+			) : null}
 
 			<YourWeek items={week} dayOf={(d) => dayShort(d, now, timezone)} />
 

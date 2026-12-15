@@ -1,5 +1,5 @@
 // Vercel Cron → daily group reminders (docs/07 § 39), serving reminders
-// two days ahead (docs/07 § 47), serve-team gap alerts (docs/07 § 63), registration reminders (docs/07 § 58) workflow email steps (docs/07 § 65) and church emails — birthdays, anniversaries, unfinished list emails (docs/07 § 67). Vercel sends
+// two days ahead (docs/07 § 47), serve-team gap alerts (docs/07 § 63), registration reminders (docs/07 § 58) workflow email steps (docs/07 § 65) and church emails — birthdays, anniversaries, unfinished list emails (docs/07 § 67) — and the Monday staff email (§ 102). Vercel sends
 // "Authorization: Bearer $CRON_SECRET"; anything else is refused, and the
 // job is off entirely until CRON_SECRET is set.
 import { timingSafeEqual } from "node:crypto";
@@ -11,6 +11,7 @@ import {
 import { runGroupReminders } from "@/modules/groups/reminders";
 import { runRegistrationReminders } from "@/modules/registrations/automations";
 import { runGapAlerts, runServingReminders } from "@/modules/scheduling/notify";
+import { runStaffDigest } from "@/modules/staff-digest/send";
 import { runWorkflowEmails } from "@/modules/workflows/engine";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +40,8 @@ export async function GET(request: Request) {
 	// Birthday / anniversary greetings + list emails a deploy cut short (§ 67).
 	const greetings = await runGreetings({ origin });
 	const listEmails = await runPendingListEmails({ origin });
+	// Monday-morning staff email (docs/07 § 102).
+	const digest = await runStaffDigest({ origin });
 	return Response.json({
 		...groups,
 		serving: serving.reminders,
@@ -47,5 +50,6 @@ export async function GET(request: Request) {
 		workflowEmails: workflows,
 		greetings,
 		listEmails,
+		...digest,
 	});
 }

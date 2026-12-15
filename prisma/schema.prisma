@@ -2721,3 +2721,14 @@ model HomeHero {
 
   @@map("home_hero")
 }
+
+/// Weekly staff email (docs/07 § 102): one row per week it was sent.
+model StaffDigest {
+  id         String   @id @default(cuid())
+  /// Monday's date in the church's time zone, "2026-12-14".
+  weekKey    String   @unique @map("week_key")
+  recipients Int      @default(0)
+  sentAt     DateTime @default(now()) @map("sent_at")
+
+  @@map("staff_digests")
+}

@@ -261,6 +261,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Polish round (§ 100):** leader Home "Needs you today" tiles (`components/shell/needs-you.tsx`) replace one-number cards; My schedule only when scheduled; Plans forecast warns about Sundays with no plan (`unplannedSundays`); 44 px tap targets; matrix pop-ups `alignEnd`; members profile (family, Where I belong via `listMyTeams`, Settings), Your week wraps, picture-less Featured cards get a date panel, Home streams the latest message + prayer group with `<Suspense>`. No new perms.
 
+**Run sheet + staff email (§§ 101–102):** `/services/run` (`run-sheet.ts`, pure `run-rules.ts`, `AutoRefresh`; perm `serviceplan.assign`); Monday staff email from the daily cron (`src/modules/staff-digest/`, table `staff_digests`, counts only for prayer + children).
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

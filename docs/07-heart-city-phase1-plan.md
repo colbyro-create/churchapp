@@ -1848,3 +1848,22 @@ From a page-by-page review on phone and iPad.
 - **Faster Home:** the latest message (YouTube feed + thumbnail check) and the prayer group stream in with `<Suspense>`, so the Sunday card and your week show first.
 
 No new tables or permissions.
+
+## 101. Sunday run sheet
+
+`/services/run` (`?plan=` for another service): one iPad screen for whoever runs the service. Opens on today's / the next plan (still "today's" for 3 hours after it starts) and refreshes every 30 seconds (`src/components/auto-refresh.tsx`).
+
+- Teal header: plan, date, "in 2 hr 5 min" (`untilText`), **Now** and **Up next** items.
+- **Order of service** with each item's start time; the item on now is teal, finished ones fade (`currentItemIndex`, headers never "on").
+- Tiles: team accepted (n/total), open spots (→ plan Team tab), kids checked in (+ pre-checked not at the desk), headcount so far by group; kids per room.
+- **Team** grouped by team, people who said no first, then waiting, then accepted (`groupByTeam`); a call button beside anyone not accepted.
+- Children on a team show as "Youth volunteer" with no phone unless the viewer has `people.read_minors`.
+- Code: `service-planning/run-sheet.ts` (`getRunSheet`), pure `run-rules.ts`. Perm `serviceplan.assign` (existing). Buttons: plan page header and the Services overview card.
+
+## 102. Monday staff email
+
+Every Monday morning (the existing daily cron, 8:17 AM Central) every admin and staff account gets one plain email: new people in the last 7 days (adults named, up to 10; children only counted), this week's services (people scheduled, waiting, said no), Sundays in the next 4 weeks with no plan, sign-ups in the last 7 days by registration, and what's waiting (prayer requests — count only, never the words — form responses, events to approve, building requests, overdue follow-up tasks), with a link to the leader app.
+
+- `src/modules/staff-digest/` — pure `rules.ts` (`digestWeek`, `digestEmail`), `send.ts` (`collectDigest`, `runStaffDigest`).
+- New table `staff_digests` (one row per week, unique `week_key`; claimed before sending so it can't go twice). RLS on.
+- Off until `RESEND_API_KEY` is set. No new permissions.

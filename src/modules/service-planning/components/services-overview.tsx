@@ -141,6 +141,14 @@ export function ServicesOverviewView({
 								<span className="rounded-full bg-hc-deep px-3 py-1.5 font-semibold text-sm">
 									{daysUntil(next.startsAt, now, tz)}
 								</span>
+								{data.canAssign ? (
+									<Link
+										href={`/services/run?plan=${next.id}`}
+										className="inline-flex h-9 items-center rounded-full bg-white px-4 font-semibold text-hc-deep text-sm hover:bg-white/90"
+									>
+										Run sheet
+									</Link>
+								) : null}
 								{next.totalSeconds > 0 ? (
 									<span className="rounded-full bg-hc-deep px-3 py-1.5 font-semibold text-sm">
 										Order: {minutes(next.totalSeconds)}

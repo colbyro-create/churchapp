@@ -73,12 +73,15 @@ function Cell({
 	positionId,
 	label,
 	back,
+	alignEnd = false,
 }: {
 	cell: MatrixCell;
 	planId: string;
 	positionId: string;
 	label: string;
 	back: string;
+	/** Last columns open their box toward the left so it stays on screen. */
+	alignEnd?: boolean;
 }) {
 	const empty = cell.needed === 0 && cell.people.length === 0;
 	return (
@@ -117,7 +120,9 @@ function Cell({
 					</span>
 				) : null}
 			</summary>
-			<div className="absolute top-full left-0 z-30 mt-1 flex w-72 flex-col gap-3 rounded-3xl border bg-popover p-4 text-popover-foreground shadow-lg">
+			<div
+				className={`absolute top-full ${alignEnd ? "right-0" : "left-0"} z-30 mt-1 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-3 rounded-3xl border bg-popover p-4 text-popover-foreground shadow-lg`}
+			>
 				<p className="font-bold font-heading">{label}</p>
 				{cell.people.length ? (
 					<ul className="flex flex-col gap-1">
@@ -180,7 +185,7 @@ function Cell({
 						No one else on this position's team.{" "}
 						<Link
 							href={`/services/${planId}?tab=teams`}
-							className="font-semibold underline"
+							className="inline-flex min-h-11 items-center font-semibold underline"
 						>
 							Open the plan
 						</Link>{" "}
@@ -202,11 +207,13 @@ function SeriesCell({
 	week,
 	choices,
 	back,
+	alignEnd = false,
 }: {
 	plan: MatrixPlan;
 	week: number | null;
 	choices: { id: string; title: string }[] | null;
 	back: string;
+	alignEnd?: boolean;
 }) {
 	const face = (
 		<span className="flex min-w-0 flex-col">
@@ -232,7 +239,7 @@ function SeriesCell({
 			</summary>
 			<form
 				action={setPlanSeriesFormAction}
-				className="absolute top-full left-0 z-30 mt-2 flex w-72 flex-col gap-2 rounded-3xl border bg-popover p-4 text-left font-normal text-popover-foreground shadow-lg"
+				className={`absolute top-full ${alignEnd ? "right-0" : "left-0"} z-30 mt-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-3xl border bg-popover p-4 text-left font-normal text-popover-foreground shadow-lg`}
 			>
 				<input type="hidden" name="planId" value={plan.id} />
 				<input type="hidden" name="back" value={back} />
@@ -482,6 +489,7 @@ export default async function SchedulePage({
 										week={weeks.week.get(p.id) ?? null}
 										choices={choices}
 										back={back}
+										alignEnd={i >= m.plans.length - 2}
 									/>
 									<span
 										className={`mt-1 h-1.5 overflow-hidden rounded-full ${isNext ? "bg-hc-deep" : "bg-background"}`}
@@ -528,6 +536,7 @@ export default async function SchedulePage({
 															positionId={pos.id}
 															label={`${pos.name}, ${formatInCampusTz(plan.startsAt, plan.timezone, "date")}`}
 															back={back}
+															alignEnd={i >= m.plans.length - 2}
 														/>
 													</div>
 												);

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { churchLink } from "@/lib/church-links";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -47,6 +48,8 @@ import {
 	serviceDayLabel,
 	serviceTime,
 } from "@/modules/congregation/home-rules";
+import { needsWelcome } from "@/modules/congregation/welcome";
+import { finishWelcomeFormAction } from "@/modules/congregation/welcome-actions";
 import { listChurchChats } from "@/modules/groups/chat-queries";
 import { buildLibrary, displayTitle } from "@/modules/media/library";
 import { getSermons } from "@/modules/media/sermons";
@@ -79,31 +82,26 @@ export default async function CongregationHome() {
 	const now = new Date();
 	const saveData = (await headers()).get("save-data") === "on";
 	const { timezone } = await getChurchPlace();
-	const [registrations, featuredEvents, sermons, chats, service, hero] =
+	// The sermon feed and prayer group stream in below (docs/07 § 100), so
+	// the Sunday card and your week show without waiting for YouTube.
+	const [registrations, featuredEvents, service, hero, welcome] =
 		await Promise.all([
 			listRegistrations(user, now),
 			listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
 				featured: true,
 				take: 100,
 			}),
-			getSermons(),
-			listChurchChats(user, now),
 			getNextService(now, timezone),
 			getHomeHero(),
+			needsWelcome(user),
 		]);
-	const videos = sermons.videos.filter((v) => isVideoId(v.id));
-	// Newest message, not a livestream replay (docs/07 § 99).
-	const latest = buildLibrary(videos).latest;
 	const featured = pickFeatured(featuredEvents, registrations, now);
-	const [pictures, latestThumb, week, heroImage, heroVideo] = await Promise.all(
-		[
-			signedImageUrls(featured.map((f) => f.imageKey)),
-			latest ? bestThumbnail(latest.id, "maxresdefault") : null,
-			getMyWeek(user, registrations, timezone, now),
-			signedImageUrl(hero.imageKey),
-			saveData ? null : videoLink(hero.videoKey),
-		],
-	);
+	const [pictures, week, heroImage, heroVideo] = await Promise.all([
+		signedImageUrls(featured.map((f) => f.imageKey)),
+		getMyWeek(user, registrations, timezone, now),
+		signedImageUrl(hero.imageKey),
+		saveData ? null : videoLink(hero.videoKey),
+	]);
 	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 	const links = [
 		{
@@ -141,6 +139,40 @@ export default async function CongregationHome() {
 				videoUrl={heroVideo}
 				videoType={hero.videoKey ? heroVideoType(hero.videoKey) : null}
 			/>
+
+			{welcome ? (
+				<section
+					aria-labelledby="welcome"
+					className="hc-card flex flex-col gap-3 border-2 border-hc-teal p-5"
+				>
+					<h2
+						id="welcome"
+						className="font-extrabold font-heading text-2xl tracking-tight"
+					>
+						Welcome to the Heart City app!
+					</h2>
+					<p className="text-muted-foreground">
+						Three quick steps: your info, your family and app alerts. About two
+						minutes.
+					</p>
+					<div className="flex flex-wrap gap-2">
+						<Link
+							href="/my/welcome"
+							className="inline-flex h-12 items-center rounded-full bg-hc-teal-dark px-6 font-semibold text-white hover:bg-hc-teal-dark/90"
+						>
+							Get started
+						</Link>
+						<form action={finishWelcomeFormAction}>
+							<button
+								type="submit"
+								className="inline-flex h-12 items-center rounded-full px-5 font-semibold text-muted-foreground hover:bg-muted"
+							>
+								Not now
+							</button>
+						</form>
+					</div>
+				</section>
+			) : null}
 
 			<YourWeek items={week} dayOf={(d) => dayShort(d, now, timezone)} />
 
@@ -279,38 +311,67 @@ export default async function CongregationHome() {
 				</Section>
 			) : null}
 
-			{chats.map((c) => (
-				<ChurchChatCard key={c.groupId} chat={c} />
-			))}
+			<Suspense fallback={null}>
+				<PrayerGroups />
+			</Suspense>
 
-			<Section title="Latest message" href="/my/media" linkLabel="See all">
-				{latest ? (
-					<Link
-						href={`/my/media/${latest.id}`}
-						className="hc-card group block max-w-3xl p-3 transition hover:-translate-y-0.5 sm:p-4"
-					>
-						<span className="relative block aspect-video overflow-hidden rounded-2xl bg-hc-deep">
-							{/* biome-ignore lint/performance/noImgElement: YouTube's thumbnail CDN */}
-							<img
-								src={latestThumb ?? thumbUrl(latest.id, "hqdefault")}
-								alt=""
-								className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
-							/>
-							<span className="absolute right-3 bottom-3 flex h-11 items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-hc-deep text-sm shadow-lg">
-								<Play className="size-4 fill-current" aria-hidden="true" />
-								Watch
-							</span>
-						</span>
-						<span className="block px-2 pt-3 pb-1 font-bold font-heading text-lg leading-snug">
-							{displayTitle(latest.title)}
-						</span>
-					</Link>
-				) : (
-					<p className="hc-card p-5 text-muted-foreground">
-						Sermons will show here soon.
-					</p>
-				)}
-			</Section>
+			<Suspense fallback={<LatestFallback />}>
+				<LatestMessage />
+			</Suspense>
 		</div>
+	);
+}
+
+async function PrayerGroups() {
+	const user = await getCurrentUser();
+	const chats = await listChurchChats(user, new Date());
+	return chats.map((c) => <ChurchChatCard key={c.groupId} chat={c} />);
+}
+
+function LatestFallback() {
+	return (
+		<Section title="Latest message" href="/my/media" linkLabel="See all">
+			<div className="hc-card aspect-video max-w-3xl animate-pulse" />
+		</Section>
+	);
+}
+
+async function LatestMessage() {
+	const sermons = await getSermons();
+	const videos = sermons.videos.filter((v) => isVideoId(v.id));
+	// Newest message, not a livestream replay (docs/07 § 99).
+	const latest = buildLibrary(videos).latest;
+	const latestThumb = latest
+		? await bestThumbnail(latest.id, "maxresdefault")
+		: null;
+	return (
+		<Section title="Latest message" href="/my/media" linkLabel="See all">
+			{latest ? (
+				<Link
+					href={`/my/media/${latest.id}`}
+					className="hc-card group block max-w-3xl p-3 transition hover:-translate-y-0.5 sm:p-4"
+				>
+					<span className="relative block aspect-video overflow-hidden rounded-2xl bg-hc-deep">
+						{/* biome-ignore lint/performance/noImgElement: YouTube's thumbnail CDN */}
+						<img
+							src={latestThumb ?? thumbUrl(latest.id, "hqdefault")}
+							alt=""
+							className="absolute inset-0 size-full object-cover transition duration-500 group-hover:scale-105"
+						/>
+						<span className="absolute right-3 bottom-3 flex h-11 items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-hc-deep text-sm shadow-lg">
+							<Play className="size-4 fill-current" aria-hidden="true" />
+							Watch
+						</span>
+					</span>
+					<span className="block px-2 pt-3 pb-1 font-bold font-heading text-lg leading-snug">
+						{displayTitle(latest.title)}
+					</span>
+				</Link>
+			) : (
+				<p className="hc-card p-5 text-muted-foreground">
+					Sermons will show here soon.
+				</p>
+			)}
+		</Section>
 	);
 }

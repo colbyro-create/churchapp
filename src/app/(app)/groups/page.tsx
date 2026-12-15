@@ -243,7 +243,7 @@ export default async function GroupsPage({
 										<td className="py-3 pr-3 pl-3">
 											<Link
 												href={`/groups/${g.id}`}
-												className="font-semibold text-base hover:underline"
+												className="inline-flex min-h-11 items-center font-semibold text-base hover:underline"
 											>
 												{g.name}
 											</Link>

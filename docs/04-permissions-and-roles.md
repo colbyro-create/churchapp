@@ -110,6 +110,7 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `group.join` | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 | 🔒 = yourself plus people in a household where you're a grown-up (same rule as `registration.signup`). Also covers leaving. |
 | `group.chat_oversee` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Read any group's chat (audited `group.chat_viewed`) and remove any message; resolve reports. Group chat itself (docs/07 § 42) is open to the group's own members/leaders and parents of members — no grant needed. |
 | `notifications.subscribe` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Turn app notifications on/off for your own devices; mute a chat you can read (docs/07 § 43). |
+| `account.welcome` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Finish or skip your own first-time welcome steps in the members app (docs/07 § 104). |
 | `notifications.setup` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Make the church's notification keys (shown once, never stored; audited `notifications.keys_made`). |
 | `people.create_self` | own* | own* | own* | own* | own* | own* | *Only while your account has no church record: make your own Visitor record (QR join, docs/07 § 45). Audited `person.self_created`. |
 | `people.merge` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Find duplicate records and merge two into one; mark pairs "not the same person". Audited `person.merged`. |

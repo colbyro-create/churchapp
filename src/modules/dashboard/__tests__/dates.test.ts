@@ -5,6 +5,8 @@ import {
 	formatUpcomingDay,
 	isProtectedMinor,
 	ordinal,
+	shortYmd,
+	unplannedSundays,
 } from "../dates";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -56,5 +58,25 @@ describe("ordinal", () => {
 				"111th",
 			],
 		);
+	});
+});
+
+describe("unplannedSundays", () => {
+	const tz = "America/Chicago";
+	it("lists Sundays with no plan, starting this week", () => {
+		// Tue Dec 15 2026; plan on Sun Dec 20 10am local only.
+		const today = new Date("2026-12-15T15:00:00Z");
+		const plans = [new Date("2026-12-20T16:00:00Z")];
+		expect(unplannedSundays(plans, today, tz, 4)).toEqual([
+			"2026-12-27",
+			"2027-01-03",
+			"2027-01-10",
+		]);
+	});
+	it("counts today when it is Sunday, using the local date", () => {
+		// Sun Dec 20, 11pm local = Dec 21 05:00 UTC.
+		const today = new Date("2026-12-21T05:00:00Z");
+		expect(unplannedSundays([], today, tz, 1)).toEqual(["2026-12-20"]);
+		expect(shortYmd("2026-12-20")).toBe("Dec 20");
 	});
 });

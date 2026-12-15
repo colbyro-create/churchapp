@@ -261,15 +261,15 @@ export default async function AttendancePage({
 							href={href({ groups: null })}
 							className={
 								p.groups === null
-									? "pointer-events-none text-muted-foreground"
-									: "text-hc-accent hover:underline"
+									? "pointer-events-none inline-flex min-h-11 items-center px-2 text-muted-foreground"
+									: "inline-flex min-h-11 items-center px-2 text-hc-accent hover:underline"
 							}
 						>
 							Select all
 						</Link>
 						<Link
 							href={href({ groups: "none" })}
-							className="text-hc-accent hover:underline"
+							className="inline-flex min-h-11 items-center px-2 text-hc-accent hover:underline"
 						>
 							Clear all
 						</Link>

@@ -8,7 +8,12 @@ import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { daysUntilNextBirthday, isProtectedMinor } from "./dates";
+import { getChurchPlace } from "@/modules/calendar/queries";
+import {
+	daysUntilNextBirthday,
+	isProtectedMinor,
+	unplannedSundays,
+} from "./dates";
 
 export type BirthdayRow = {
 	personId: string;
@@ -154,4 +159,33 @@ export async function listPlansForecast(
 		timezone: p.event.campus.timezone,
 		assignmentCount: p._count.assignments,
 	}));
+}
+
+/** Sundays in the next 10 weeks with no service plan ("YYYY-MM-DD"). */
+export async function listUnplannedSundays(
+	user: AppUser,
+	{ today = new Date(), weeks = 10 } = {},
+): Promise<string[]> {
+	requirePermission(user, "dashboard.leader_cards");
+	requirePermission(user, "serviceplan.read");
+	const { timezone } = await getChurchPlace();
+	const plans = await db.servicePlan.findMany({
+		where: {
+			deletedAt: null,
+			event: {
+				deletedAt: null,
+				startsAt: {
+					gte: new Date(today.getTime() - 86_400_000),
+					lte: new Date(today.getTime() + (weeks * 7 + 1) * 86_400_000),
+				},
+			},
+		},
+		select: { event: { select: { startsAt: true } } },
+	});
+	return unplannedSundays(
+		plans.map((p) => p.event.startsAt),
+		today,
+		timezone,
+		weeks,
+	);
 }

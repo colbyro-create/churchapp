@@ -91,7 +91,7 @@ export function ShellHeader({
 					<Link
 						href={home}
 						aria-label="Heart City Church home"
-						className="flex min-w-0 items-center gap-2.5"
+						className="flex min-h-11 min-w-0 items-center gap-2.5"
 					>
 						<HcMark className="h-6 w-auto shrink-0 text-hc-teal" title="" />
 						<span className="truncate font-extrabold font-heading text-base tracking-tight">
@@ -103,7 +103,7 @@ export function ShellHeader({
 						<Link
 							href={home}
 							aria-label="Heart City Church home"
-							className="shrink-0"
+							className="-m-2.5 shrink-0 p-2.5"
 						>
 							<HcMark className="h-6 w-auto text-hc-teal" title="" />
 						</Link>

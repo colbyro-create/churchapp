@@ -86,6 +86,8 @@ export type Permission =
 	| "group.chat_oversee"
 	/** Turn app notifications on/off on your own devices; mute chats (everyone). */
 	| "notifications.subscribe"
+	/** Finish or skip your own first-time welcome steps (everyone, docs/07 § 104). */
+	| "account.welcome"
 	/** Make your own Visitor record when the church has none for you (QR join, docs/07 § 45). */
 	| "people.create_self"
 	/** Find duplicate records and merge two into one (docs/07 § 46). */
@@ -374,6 +376,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
+		"account.welcome": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
 		"team.manage": true,
@@ -463,6 +466,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
+		"account.welcome": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
 		"team.manage": true,
@@ -551,6 +555,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"account.welcome": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
@@ -644,6 +649,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"account.welcome": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": grant("services", "manage"),
@@ -739,6 +745,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"account.welcome": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
@@ -831,6 +838,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.join": isOwnFamilySignup,
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
+		"account.welcome": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,

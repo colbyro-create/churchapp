@@ -199,22 +199,39 @@ export function EventCard({
 	);
 	const cls =
 		"hc-card flex h-full flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg";
+	const md = date ? monthDay(date, timezone) : null;
 	if (!imageUrl) {
+		// No picture: a colored panel the same shape as a picture, with the
+		// date large, so every card in a row lines up (docs/07 § 100).
 		return (
 			<Link href={href} className={cls}>
 				<span
 					aria-hidden="true"
-					className="h-1.5"
-					style={{ background: color }}
-				/>
-				<span className="flex flex-1 gap-3 p-3">
-					<DateBlock date={date} timezone={timezone} color={color} />
-					<span className="flex min-w-0 flex-1 flex-col gap-1">{text}</span>
+					className="relative flex aspect-video items-center justify-center overflow-hidden"
+					style={{
+						background: `linear-gradient(135deg, ${color}33, ${color}14)`,
+					}}
+				>
+					{md ? (
+						<span
+							className="flex flex-col items-center leading-none"
+							style={{ color }}
+						>
+							<span className="font-bold font-heading text-sm tracking-widest">
+								{md.month}
+							</span>
+							<span className="font-extrabold font-heading text-5xl">
+								{md.day}
+							</span>
+						</span>
+					) : (
+						<Ticket className="size-10" style={{ color }} />
+					)}
 				</span>
+				<span className="flex flex-1 flex-col gap-1 p-3">{text}</span>
 			</Link>
 		);
 	}
-	const md = date ? monthDay(date, timezone) : null;
 	return (
 		<Link href={href} className={cls}>
 			<span className="relative block">

@@ -14,6 +14,7 @@ import {
 	FileText,
 	Images,
 	LayoutGrid,
+	ListChecks,
 	MoreHorizontal,
 	Pencil,
 	Printer,
@@ -255,6 +256,15 @@ export default async function ServicePlanDetailPage({
 							<ChevronRight className="size-5" />
 						</span>
 					)}
+					{canAssign ? (
+						<Link
+							href={`/services/run?plan=${plan.id}`}
+							className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 font-semibold text-hc-deep hover:bg-white/90"
+						>
+							<ListChecks className="size-4" aria-hidden="true" />
+							Run sheet
+						</Link>
+					) : null}
 					<Link
 						href={`${here}/print`}
 						className="inline-flex h-12 items-center gap-2 rounded-full border-2 border-white px-5 font-semibold hover:bg-white/10"

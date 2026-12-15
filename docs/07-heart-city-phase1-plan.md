@@ -1829,3 +1829,57 @@ The pastor picked Option B from three layouts. Members app only; the route stays
 - **Other pages:** members Home "Latest message" and the Invite page use the same "latest" (no replays) and the tidy title. The podcast "coming soon" card is gone.
 - **Code:** pure `src/modules/media/library.ts` (`buildLibrary`, `displayTitle`, `partNumber`, `isFullService`, `findCollection`, `collectionOf`, `nextSunday`, `spanText`) and `components/library-ui.tsx`. Tests are in `__tests__/library.test.ts` and run against the real feed fixture.
 - **Limit:** YouTube's free feed lists only the newest 15 videos. Older series parts show only while they're in that feed, so the "Older messages" link covers the rest. Showing every part of older series would need a YouTube API key (later, if wanted). No schema change and no new permissions.
+
+## 100. Polish round — both apps (quick fixes)
+
+From a page-by-page review on phone and iPad.
+
+**Leader app**
+- **Home "Needs you today"** (`src/components/shell/needs-you.tsx`): one tile per list with something waiting — new prayer requests (`prayer.read`), form responses, events to approve (`event.approve`), building requests (`facility.review`), follow-up tasks (coral when overdue). Only tiles with a count show; otherwise "You're all caught up." Replaces the tall one-number cards (Prayer requests, Form responses, Waiting for approval, My tasks).
+- **My schedule** shows only when you're scheduled; **My profile** card removed (it's in the account menu).
+- **Sundays with no plan:** Plans forecast warns "N Sundays have no plan yet" for the next 10 Sundays (pure `unplannedSundays` / `shortYmd` in `dashboard/dates.ts`, `listUnplannedSundays` in `dashboard/queries.ts`), linking to `/services/new`.
+- **Tap targets:** remaining small links grown to 44 px (Services overview links → `pillLink`, matrix "Open the plan", attendance Select/Clear all, groups table names, prayer inbox names/emails, header logo, Home registration rows).
+- **Matrix pop-ups** in the last two columns open toward the left (`alignEnd`) and never exceed the screen width.
+
+**Members app**
+- **My profile:** bigger Add photo, contact rows, "My family" card (who's in it, or a nudge to add them), "Where I belong" (groups + serve teams; `listMyTeams` in `congregation/queries.ts`, own record only), Settings (Notifications, password, leader app, Sign out).
+- **Your week:** titles and notes wrap to two lines instead of cutting off.
+- **Featured cards without a picture** get a colored panel the same shape as a picture with the date large, so a row lines up.
+- **Faster Home:** the latest message (YouTube feed + thumbnail check) and the prayer group stream in with `<Suspense>`, so the Sunday card and your week show first.
+
+No new tables or permissions.
+
+## 101. Sunday run sheet
+
+`/services/run` (`?plan=` for another service): one iPad screen for whoever runs the service. Opens on today's / the next plan (still "today's" for 3 hours after it starts) and refreshes every 30 seconds (`src/components/auto-refresh.tsx`).
+
+- Teal header: plan, date, "in 2 hr 5 min" (`untilText`), **Now** and **Up next** items.
+- **Order of service** with each item's start time; the item on now is teal, finished ones fade (`currentItemIndex`, headers never "on").
+- Tiles: team accepted (n/total), open spots (→ plan Team tab), kids checked in (+ pre-checked not at the desk), headcount so far by group; kids per room.
+- **Team** grouped by team, people who said no first, then waiting, then accepted (`groupByTeam`); a call button beside anyone not accepted.
+- Children on a team show as "Youth volunteer" with no phone unless the viewer has `people.read_minors`.
+- Code: `service-planning/run-sheet.ts` (`getRunSheet`), pure `run-rules.ts`. Perm `serviceplan.assign` (existing). Buttons: plan page header and the Services overview card.
+
+## 102. Monday staff email
+
+Every Monday morning (the existing daily cron, 8:17 AM Central) every admin and staff account gets one plain email: new people in the last 7 days (adults named, up to 10; children only counted), this week's services (people scheduled, waiting, said no), Sundays in the next 4 weeks with no plan, sign-ups in the last 7 days by registration, and what's waiting (prayer requests — count only, never the words — form responses, events to approve, building requests, overdue follow-up tasks), with a link to the leader app.
+
+- `src/modules/staff-digest/` — pure `rules.ts` (`digestWeek`, `digestEmail`), `send.ts` (`collectDigest`, `runStaffDigest`).
+- New table `staff_digests` (one row per week, unique `week_key`; claimed before sending so it can't go twice). RLS on.
+- Off until `RESEND_API_KEY` is set. No new permissions.
+
+## 103. All sermons (optional YouTube key)
+
+The free YouTube feed only gives the newest 15 videos. With `YOUTUBE_API_KEY` set in Vercel, `getSermons()` lists every upload instead (the channel's uploads playlist through the YouTube Data API, up to 500 videos, cached 30 minutes; pure `uploadsPlaylistId` + `parsePlaylistPage` in `media/youtube.ts`, skipping private/deleted videos). With no key, or if YouTube refuses, it falls back to the feed. The key stays on the server.
+
+**Getting the key (free):** Google Cloud console → new project "Heart City app" → APIs & Services → Library → *YouTube Data API v3* → Enable → Credentials → Create credentials → API key → Edit key → API restrictions: *YouTube Data API v3* only → Save. Paste it into Vercel as `YOUTUBE_API_KEY` (Production) and redeploy.
+
+## 104. First-time welcome (members app)
+
+Linked members see a "Welcome to the Heart City app!" card at the top of Home until they finish or tap **Not now** (`users.welcomed_at`). **Get started** opens `/my/welcome`, three steps with ticks for what's already on file (pure `congregation/welcome-rules.ts`):
+
+1. **You** — the own-profile form (phone, birthday, address…), Save and continue / Skip.
+2. **Family** — who's in the household, Add a child (grown-ups only, comes back here), Open my family.
+3. **Alerts** — turn on app alerts on this phone (when VAPID keys are set).
+
+**Finish** / **Not now** → `finishWelcomeFormAction` → `_finishWelcome` (`congregation/welcome.ts`; sets your own `welcomed_at` once). New perm `account.welcome` (every role). People without a church record never see it.

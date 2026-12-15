@@ -62,3 +62,46 @@ export function ordinal(n: number): string {
 	const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
 	return `${n}${suffix}`;
 }
+
+/** "2026-12-20" for `d` as seen in `timezone`. */
+export function localYmd(d: Date, timezone: string): string {
+	return new Intl.DateTimeFormat("en-CA", {
+		timeZone: timezone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).format(d);
+}
+
+/**
+ * The next `weeks` Sundays (from today, today included if it is Sunday) that
+ * have no plan, as "YYYY-MM-DD" local dates. Pure; the Home card uses it to
+ * warn about gaps in the service plans.
+ */
+export function unplannedSundays(
+	planStarts: Date[],
+	today: Date,
+	timezone: string,
+	weeks = 10,
+): string[] {
+	const planned = new Set(planStarts.map((d) => localYmd(d, timezone)));
+	const [y, m, d] = localYmd(today, timezone).split("-").map(Number);
+	const start = new Date(Date.UTC(y, m - 1, d));
+	start.setUTCDate(start.getUTCDate() + ((7 - start.getUTCDay()) % 7));
+	const out: string[] = [];
+	for (let i = 0; i < weeks; i++) {
+		const day = new Date(start.getTime() + i * 7 * DAY_MS);
+		const ymd = day.toISOString().slice(0, 10);
+		if (!planned.has(ymd)) out.push(ymd);
+	}
+	return out;
+}
+
+/** "Dec 27" for a "YYYY-MM-DD" date. */
+export function shortYmd(ymd: string): string {
+	return new Date(`${ymd}T12:00:00Z`).toLocaleDateString("en-US", {
+		month: "short",
+		day: "numeric",
+		timeZone: "UTC",
+	});
+}

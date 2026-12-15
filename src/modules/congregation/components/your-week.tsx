@@ -45,11 +45,11 @@ export function YourWeek({
 								className={`size-2.5 shrink-0 rounded-full ${DOT[i.tone]}`}
 							/>
 							<Link href={i.href} className="min-w-0 flex-1">
-								<span className="block truncate font-bold font-heading">
+								<span className="line-clamp-2 font-bold font-heading leading-snug">
 									{i.title}
 								</span>
 								<span
-									className={`block truncate text-sm ${i.tone === "coral" ? "font-semibold text-[#b5452d] dark:text-hc-coral" : "text-muted-foreground"}`}
+									className={`line-clamp-2 text-sm ${i.tone === "coral" ? "font-semibold text-[#b5452d] dark:text-hc-coral" : "text-muted-foreground"}`}
 								>
 									{i.detail}
 								</span>

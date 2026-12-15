@@ -1811,3 +1811,21 @@ Pastor picked Option A from three looks. Every feature stays; only the layout ch
 - **Month:** a clean card (no sand, no Sunday shading or teal Sunday circle), with today in coral. Tapping a day picks it (`?date=`); its events list underneath (`components/day-panel.tsx`) with time, place, calendar, sign-ups and pending, plus Day view and **Add on this day**. Long events are thin bars. Phones show coloured dots instead of cut-off names.
 - Week/Day (drag to move, now line) and List keep working, now on the same clean card.
 - Pure helpers in `nav.ts` (`calendarHref`, `viewHref`, `jumpHref`, `parseCalParam`, `toggleCal`, `yearOptions`, `sameDayIn`) with tests in `__tests__/nav.test.ts`. No schema change, no new permissions.
+
+## 99. Members Sermons page — series library (Option B)
+
+The pastor picked Option B from three layouts. Members app only; the route stays `/my/media`, but the page is now called **Sermons** (title, nav, back links).
+
+- **Order of the page:**
+  1. Live banner: "Live Sundays · 10 AM" (`LIVE_TIME`), "Next: Sun, Dec 20" or "Today", and **Watch live**.
+  2. **Latest:** the newest message (never a livestream replay), with its picture and a **Play** button. The video loads only on its own page, so there's no black player box on the list.
+  3. **Series:** covers for each series, newest first. The newest series is shown big, with a "Current series" pill if it ran in the last 28 days. Other series and "Single messages" follow.
+  4. **Full services:** the livestream replays ("Heart City Live | 10AM").
+  5. **Older messages:** a link to YouTube.
+- **Series page** `/my/media/series/[slug]`: the cover, "N messages · Nov 8 – Dec 6", and the parts in order (Part 1 first, "New here? Start with the first one."). The `messages` slug shows single messages and `services` shows full services.
+- **Message page:** links to its series with "Part N · Series", has "More in <series>" with the current one marked Playing, plus Share / Open in YouTube.
+- **Titles are tidied** by `displayTitle`: "The Table | pt 5" → "The Table, pt 5"; "Culture setters pt 10 | Excellence" → "Culture Setters, pt 10: Excellence".
+- **Dates:** when a message is posted twice, the newest copy is kept but dated by the **first** upload, which is closest to the Sunday it was preached (`dedupeByTitle`).
+- **Other pages:** members Home "Latest message" and the Invite page use the same "latest" (no replays) and the tidy title. The podcast "coming soon" card is gone.
+- **Code:** pure `src/modules/media/library.ts` (`buildLibrary`, `displayTitle`, `partNumber`, `isFullService`, `findCollection`, `collectionOf`, `nextSunday`, `spanText`) and `components/library-ui.tsx`. Tests are in `__tests__/library.test.ts` and run against the real feed fixture.
+- **Limit:** YouTube's free feed lists only the newest 15 videos. Older series parts show only while they're in that feed, so the "Older messages" link covers the rest. Showing every part of older series would need a YouTube API key (later, if wanted). No schema change and no new permissions.

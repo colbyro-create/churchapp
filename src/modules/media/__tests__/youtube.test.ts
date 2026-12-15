@@ -73,6 +73,10 @@ describe("dedupeByTitle and groupBySeries", () => {
 		const table5 = videos.filter((v) => /table \| pt 5/i.test(v.title));
 		expect(table5).toHaveLength(1);
 		expect(table5[0].id).toBe("RK5AVjD05hc");
+		// Dated by the first upload (Sunday morning), not the re-uploads.
+		expect(table5[0].publishedAt.toISOString()).toBe(
+			"2026-12-06T15:33:50.000Z",
+		);
 	});
 
 	it("groups by series, newest series first", () => {

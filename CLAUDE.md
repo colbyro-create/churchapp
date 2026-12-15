@@ -257,6 +257,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Calendar Option A (§ 98):** leader `/calendar` = one-row toolbar (Today ‹ › Month ▾ Year ▾ jump drop-downs `month-year-jump.tsx`, view switch, Create) + left side panel (`side-panel.tsx`: mini month, multi-tick calendars `?cal=a,b`, Needs you, Tools; folds on phones) + clean month card with picked-day list (`day-panel.tsx`, `?date=`), phone dots; pure `calendar/nav.ts`; no new perms.
 
+**Sermons library (§ 99):** members `/my/media` titled Sermons = live banner, Latest (no replays), series covers (current big) + Single messages, Full services; `/my/media/series/[slug]` parts in order; message page "More in <series>"; pure `media/library.ts` (`buildLibrary`, `displayTitle`) + `components/library-ui.tsx`; duplicates dated by first upload; no new perms.
+
 **Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).

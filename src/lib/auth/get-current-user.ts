@@ -78,6 +78,11 @@ export type AppUser = {
 	 * Services. Ignored for admins.
 	 */
 	servicesAccess?: ServicesAccessLevel;
+	/**
+	 * Set when Claude is acting for this person through the leader-app
+	 * connector (docs/07 § 105): `can()` then refuses ASSISTANT_BLOCKED.
+	 */
+	via?: "assistant";
 };
 
 // IDs match prisma/seed-fixtures.ts so the dev-stub user resolves to a real
@@ -303,6 +308,21 @@ function toAppUser(row: UserRow): AppUser {
 export async function appUserById(id: string): Promise<AppUser | null> {
 	const row = await db.user.findFirst({
 		where: { id, deletedAt: null },
+		select: USER_SELECT,
+	});
+	return row ? toAppUser(row) : null;
+}
+
+/**
+ * The account linked to a Supabase Auth user, loaded like sign-in does.
+ * Only already-linked, not-deleted accounts — never links or creates one.
+ * For the Claude connector (docs/07 § 105).
+ */
+export async function appUserByAuthId(
+	authUserId: string,
+): Promise<AppUser | null> {
+	const row = await db.user.findFirst({
+		where: { authUserId, deletedAt: null },
 		select: USER_SELECT,
 	});
 	return row ? toAppUser(row) : null;

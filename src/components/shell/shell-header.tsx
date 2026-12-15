@@ -8,6 +8,7 @@ import {
 	MoreHorizontal,
 	Settings,
 	ShieldCheck,
+	Sparkles,
 	Sun,
 	UserRound,
 	UsersRound,
@@ -30,6 +31,8 @@ export type ShellUser = {
 	personId: string | null;
 	canSignOut: boolean;
 	showTwoStep: boolean;
+	/** Admins + staff: "Connect Claude" (docs/07 § 105). */
+	canConnectClaude?: boolean;
 };
 
 function setTheme(theme: "light" | "dark") {
@@ -193,6 +196,11 @@ export function ShellHeader({
 											</MenuLink>
 										) : null}
 									</>
+								) : null}
+								{user.canConnectClaude && !congregation ? (
+									<MenuLink href="/claude" icon={Sparkles}>
+										Connect Claude
+									</MenuLink>
 								) : null}
 								{user.isAdmin && !congregation ? (
 									<MenuLink href="/admin" icon={Settings}>

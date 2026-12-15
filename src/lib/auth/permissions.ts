@@ -88,6 +88,8 @@ export type Permission =
 	| "notifications.subscribe"
 	/** Finish or skip your own first-time welcome steps (everyone, docs/07 § 104). */
 	| "account.welcome"
+	/** Connect Claude to the leader app (docs/07 § 105). Admin + staff. */
+	| "assistant.connect"
 	/** Make your own Visitor record when the church has none for you (QR join, docs/07 § 45). */
 	| "people.create_self"
 	/** Find duplicate records and merge two into one (docs/07 § 46). */
@@ -377,6 +379,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
 		"team.manage": true,
@@ -467,6 +470,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": true,
 		"people.create_self": hasNoRecord,
 		"people.merge": true,
 		"team.manage": true,
@@ -556,6 +560,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
@@ -650,6 +655,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": grant("services", "manage"),
@@ -746,6 +752,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
@@ -839,6 +846,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"people.merge": false,
 		"team.manage": false,
@@ -929,11 +937,43 @@ function evaluate(
 	return entry(user, resource);
 }
 
+/**
+ * Never allowed when Claude acts for someone through the leader-app
+ * connector (docs/07 § 105), whatever their role: children's records and
+ * medical notes stay out of it, and so do account, export and admin powers.
+ */
+export const ASSISTANT_BLOCKED: ReadonlySet<Permission> = new Set([
+	"people.read_minors",
+	"medical.read",
+	"medical.edit",
+	"people.import",
+	"people.export",
+	"people.delete",
+	"people.merge",
+	"notes.delete_any",
+	"group.chat_oversee",
+	"checkin.run",
+	"checkin.precheck",
+	"calendar.require_approval",
+	"calendar.publish",
+	"home.manage",
+	"notifications.setup",
+	"user.role_change",
+	"user.invite",
+	"audit.read",
+	"account.password_change",
+	"account.two_step",
+	"assistant.connect",
+]);
+
 export function can(
 	user: AppUser,
 	permission: Permission,
 	resource?: unknown,
 ): boolean {
+	if (user.via === "assistant" && ASSISTANT_BLOCKED.has(permission)) {
+		return false;
+	}
 	const level = user.servicesAccess ?? "auto";
 	if (
 		level !== "auto" &&

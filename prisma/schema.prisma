@@ -2734,3 +2734,22 @@ model StaffDigest {
 
   @@map("staff_digests")
 }
+
+/// An email Claude drafted for a saved list through the leader-app connector
+/// (docs/07 § 105). Claude shows it, and only a matching draft, not yet
+/// sent and under an hour old, can be sent — "show me, then send".
+model AssistantEmailDraft {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  listId         String    @map("list_id")
+  subject        String
+  body           String
+  recipientCount Int       @map("recipient_count")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  sentAt         DateTime? @map("sent_at")
+  /// The list email it became.
+  listEmailId    String?   @map("list_email_id")
+
+  @@index([userId, createdAt])
+  @@map("assistant_email_drafts")
+}

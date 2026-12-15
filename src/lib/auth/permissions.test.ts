@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 import type { AppRole, AppUser } from "./get-current-user";
 import {
+	ASSISTANT_BLOCKED,
 	type AssignmentResource,
 	can,
 	ForbiddenError,
@@ -94,6 +95,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": true,
 		"people.create_self": "scoped",
 		"people.merge": true,
 		"team.manage": true,
@@ -182,6 +184,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": true,
 		"people.create_self": "scoped",
 		"people.merge": true,
 		"team.manage": true,
@@ -270,6 +273,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": "scoped",
 		"people.merge": false,
 		"team.manage": false,
@@ -358,6 +362,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": "scoped",
 		"people.merge": false,
 		"team.manage": "scoped",
@@ -446,6 +451,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": "scoped",
 		"people.merge": false,
 		"team.manage": false,
@@ -534,6 +540,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"assistant.connect": false,
 		"people.create_self": "scoped",
 		"people.merge": false,
 		"team.manage": false,
@@ -1575,5 +1582,25 @@ describe("hand-set Services access (docs/07 § 96)", () => {
 			const b = fixtureUser(role, { servicesAccess: "auto" });
 			expect(can(b, "serviceplan.assign")).toBe(can(a, "serviceplan.assign"));
 		}
+	});
+});
+
+describe("Claude connector (docs/07 § 105)", () => {
+	it("only admins and staff may connect", () => {
+		expect(can(fixtureUser("admin"), "assistant.connect")).toBe(true);
+		expect(can(fixtureUser("staff"), "assistant.connect")).toBe(true);
+		for (const role of ["planner", "leader", "volunteer", "member"] as const) {
+			expect(can(fixtureUser(role), "assistant.connect")).toBe(false);
+		}
+	});
+	it("through Claude, children, medical notes and admin powers are off", () => {
+		const viaClaude = { ...fixtureUser("admin"), via: "assistant" as const };
+		for (const p of ASSISTANT_BLOCKED) {
+			expect(can(viaClaude, p)).toBe(false);
+		}
+		expect(can(viaClaude, "people.read")).toBe(true);
+		expect(can(viaClaude, "event.create")).toBe(true);
+		expect(can(viaClaude, "email.send")).toBe(true);
+		expect(() => requirePermission(viaClaude, "people.read_minors")).toThrow();
 	});
 });

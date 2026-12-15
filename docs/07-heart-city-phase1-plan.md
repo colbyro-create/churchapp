@@ -1883,3 +1883,23 @@ Linked members see a "Welcome to the Heart City app!" card at the top of Home un
 3. **Alerts** — turn on app alerts on this phone (when VAPID keys are set).
 
 **Finish** / **Not now** → `finishWelcomeFormAction` → `_finishWelcome` (`congregation/welcome.ts`; sets your own `welcomed_at` once). New perm `account.welcome` (every role). People without a church record never see it.
+
+## 105. Claude connector (leader app)
+
+Admins and staff can add the leader app to Claude (Claude app or claude.ai → Settings → Connectors → **Add custom connector**) and ask for jobs in plain words. Claude acts **as that person**, with their own permissions, minus a blocked list. The members app is not connected.
+
+**How it works**
+- Remote MCP server at `POST /api/mcp` (`@modelcontextprotocol/sdk`, stateless, JSON responses). This is a deliberate new kind of route handler: it is not CRUD for the app's own pages, but every tool calls the same `_verbNoun` functions and permission checks as the screens do.
+- Sign-in is the **Supabase Auth OAuth 2.1 server**. Claude finds it through `/.well-known/oauth-protected-resource`. The person signs in to the leader app as usual and sees our consent page `/oauth/consent` ("Let Claude use the leader app?", with Allow / Don't allow). Only accounts with `assistant.connect` (admin + staff) can Allow. Each answer is audited as `assistant.connected` / `assistant.declined`. When two-step is turned on, the consent page needs it like every other leader page.
+- Each call checks the bearer token with Supabase (`/auth/v1/user`), loads the `users` row and marks it `via: "assistant"`. `can()` then refuses everything in `ASSISTANT_BLOCKED`: children (18 and under), medical/allergies, imports, exports, merges, deletes of people, chat oversight, check-in station, approval/publish settings, home settings, roles, invites, the audit log, password and two-step.
+- Every tool call is audited as `assistant.tool_used` (tool name + ok). Limit: 60 calls a minute per person.
+
+**Tools (25):** who_am_i; find_people, get_person (adults only; household children counted, never named), get_person_notes, add_person_note; list_calendars_and_rooms, list_events, get_event, check_rooms, create_event, update_event, cancel_event (room clashes are refused unless the person agrees and Claude sends `book_anyway`); list_services, get_service, remind_unaccepted, schedule_volunteer (adults only); list_registrations; list_prayer_requests; list_saved_lists, preview_email, send_email; list_my_tasks, list_workflows, add_to_workflow, complete_task.
+
+**Email is always two steps.** `preview_email` saves a draft (`assistant_email_drafts`: who, list, subject, body, recipient count) and returns the exact text and how many people it will reach. `send_email` sends only that draft: it must be yours, unsent and under 1 hour old, and is claimed once so it can never go twice. Sending uses the normal list email (`_sendListEmail`: 3 an hour, children never emailed, opt-outs respected) and needs `RESEND_API_KEY`.
+
+**Code:** `src/modules/assistant/` (`auth.ts`, `consent.ts`, `consent-actions.ts`, `tools.ts`, `server.ts`, `queries.ts`, `email-drafts.ts`, pure `format.ts`); `src/app/api/mcp/route.ts`; `src/app/.well-known/oauth-protected-resource/`; `src/app/oauth/consent/`; setup page `/claude` (account menu → **Connect Claude**, and Admin). New perm `assistant.connect` (admin + staff). New table `assistant_email_drafts` (RLS on, no `person_id`).
+
+**One-time setup (admin, about 2 minutes):** Supabase dashboard → your project → **Authentication → OAuth Server** → turn on **Enable the OAuth server** → **Authorization path** `/oauth/consent` (site URL = the leader app's address) → turn on **Allow dynamic client registration** → Save. The `/claude` page shows ✅ once it's on.
+
+**Each person:** Claude → Settings → Connectors → Add custom connector → name "Heart City", URL `https://<leader app address>/api/mcp` → Add → Connect → sign in → **Allow**. In a chat, turn on Heart City from the tools menu.

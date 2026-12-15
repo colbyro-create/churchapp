@@ -8,6 +8,7 @@ import { allowedModules } from "@/components/shell/module-access";
 import { ShellHeader } from "@/components/shell/shell-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isMfaEnforced } from "@/lib/auth/mfa";
+import { can } from "@/lib/auth/permissions";
 import {
 	isServicesPath,
 	leadsATeam,
@@ -50,6 +51,7 @@ export default async function AppLayout({
 					personId: user.personId,
 					canSignOut: Boolean(user.authUserId),
 					showTwoStep: isMfaEnforced(),
+					canConnectClaude: can(user, "assistant.connect"),
 				}}
 				app="leader"
 				sections={

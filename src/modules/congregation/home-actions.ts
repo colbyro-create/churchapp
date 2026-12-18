@@ -53,6 +53,10 @@ const startSchema = z.object({
 });
 const saveSchema = z.object({ key: z.string().min(1).max(200) });
 const kindSchema = z.enum(["photo", "video"]);
+const focusSchema = z.object({
+	x: z.number().int().min(0).max(100),
+	y: z.number().int().min(0).max(100),
+});
 
 function isJpeg(b: Uint8Array): boolean {
 	return b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
@@ -67,7 +71,12 @@ async function current() {
 
 async function save(
 	user: AppUser,
-	data: { imageKey?: string | null; videoKey?: string | null },
+	data: {
+		imageKey?: string | null;
+		videoKey?: string | null;
+		focusX?: number;
+		focusY?: number;
+	},
 	what: string,
 ) {
 	await db.$transaction(async (tx) => {
@@ -111,7 +120,8 @@ export async function _setHomePhoto(
 	const old = await current();
 	const key = heroKey("photo", randomUUID(), "jpg");
 	await storage.put(key, bytes, "image/jpeg");
-	await save(user, { imageKey: key }, "photo added");
+	// A new photo starts centred; the old spot was for the old photo.
+	await save(user, { imageKey: key, focusX: 50, focusY: 50 }, "photo added");
 	if (old?.imageKey) await storage.remove(old.imageKey);
 	return { key };
 }
@@ -177,6 +187,17 @@ export async function _removeHomeMedia(
 		`${k} removed`,
 	);
 	await storage.remove(key);
+}
+
+/** The spot kept in view when the Sunday card crops the photo / video. */
+export async function _setHomeFocus(
+	user: AppUser,
+	input: unknown,
+): Promise<{ x: number; y: number }> {
+	requirePermission(user, "home.manage");
+	const f = focusSchema.parse(input);
+	await save(user, { focusX: f.x, focusY: f.y }, "focus moved");
+	return f;
 }
 
 function refresh() {
@@ -245,4 +266,11 @@ export async function removeHomeVideoAction(): Promise<ActionResult<null>> {
 		await _removeHomeMedia(await getCurrentUser(), "video");
 		return null;
 	});
+}
+
+export async function setHomeFocusAction(input: {
+	x: number;
+	y: number;
+}): Promise<ActionResult<{ x: number; y: number }>> {
+	return wrap(async () => _setHomeFocus(await getCurrentUser(), input));
 }

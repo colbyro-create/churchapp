@@ -1903,3 +1903,12 @@ Admins and staff can add the leader app to Claude (Claude app or claude.ai → S
 **One-time setup (admin, about 2 minutes):** Supabase dashboard → your project → **Authentication → OAuth Server** → turn on **Enable the OAuth server** → **Authorization path** `/oauth/consent` (site URL = the leader app's address) → turn on **Allow dynamic client registration** → Save. The `/claude` page shows ✅ once it's on.
 
 **Each person:** Claude → Settings → Connectors → Add custom connector → name "Heart City", URL `https://<leader app address>/api/mcp` → Add → Connect → sign in → **Allow**. In a chat, turn on Heart City from the tools menu.
+
+## 106. Home picture: choose what shows
+
+The Sunday card is a different shape on a phone (about square) and on an iPad / computer (about 3:1), so it always crops the picture. Before this, the photo was also cut to 16:9 around its middle when uploaded, which could cut off a head.
+
+- The Home photo upload now keeps the **whole picture** (`WideImagePicker keepWhole`: shrunk to 2,000 px on its longest side, JPEG ≤ 1.5 MB, still redrawn on the device so hidden data like GPS is stripped).
+- `home_hero.focus_x` / `focus_y` (0–100, default 50 / 50): the spot that stays in view. The card uses it as `object-position` for the photo and the video.
+- Settings → Home picture → **Choose what shows**: tap or drag on the whole picture (arrow keys work too), with Phone and iPad/computer previews, then Save. "Back to the middle" resets. A new photo starts centred.
+- `_setHomeFocus` (`home.manage`, admin only), audited as `home.hero_changed` ("focus moved"). No new permissions.

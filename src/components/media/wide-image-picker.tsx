@@ -16,9 +16,30 @@ import {
 
 /** Square logos (team icons, docs/07 § 88) are small. */
 const SQUARE_SIDE = 512;
+/** Longest side of a whole (uncropped) picture. */
+const WHOLE_SIDE = 2000;
 
-async function shrinkToJpeg(file: File, square = false): Promise<Blob> {
+async function shrinkToJpeg(
+	file: File,
+	square = false,
+	whole = false,
+): Promise<Blob> {
 	const bitmap = await createImageBitmap(file);
+	if (whole) {
+		const scale = Math.min(
+			1,
+			WHOLE_SIDE / Math.max(bitmap.width, bitmap.height),
+		);
+		return toJpeg(
+			bitmap,
+			0,
+			0,
+			bitmap.width,
+			bitmap.height,
+			Math.round(bitmap.width * scale),
+			Math.round(bitmap.height * scale),
+		);
+	}
 	const ratio = square ? 1 : EVENT_IMAGE_WIDTH / EVENT_IMAGE_HEIGHT;
 	let sw = bitmap.width;
 	let sh = sw / ratio;
@@ -32,6 +53,18 @@ async function shrinkToJpeg(file: File, square = false): Promise<Blob> {
 		Math.min(square ? SQUARE_SIDE : EVENT_IMAGE_WIDTH, sw),
 	);
 	const outH = Math.round(outW / ratio);
+	return toJpeg(bitmap, sx, sy, sw, sh, outW, outH);
+}
+
+async function toJpeg(
+	bitmap: ImageBitmap,
+	sx: number,
+	sy: number,
+	sw: number,
+	sh: number,
+	outW: number,
+	outH: number,
+): Promise<Blob> {
 	const canvas = document.createElement("canvas");
 	canvas.width = outW;
 	canvas.height = outH;
@@ -59,6 +92,7 @@ export function WideImagePicker({
 	upload,
 	remove,
 	square = false,
+	keepWhole = false,
 }: {
 	id: string;
 	/** Form field the upload action reads the id from. */
@@ -70,6 +104,8 @@ export function WideImagePicker({
 	remove: (id: string) => Promise<ActionResult<null>>;
 	/** Crop to a square (logos) instead of 16:9. */
 	square?: boolean;
+	/** Keep the whole picture (no crop); the page picks what shows. */
+	keepWhole?: boolean;
 }) {
 	const input = useRef<HTMLInputElement>(null);
 	const router = useRouter();
@@ -82,7 +118,7 @@ export function WideImagePicker({
 		startTransition(async () => {
 			let blob: Blob;
 			try {
-				blob = await shrinkToJpeg(file, square);
+				blob = await shrinkToJpeg(file, square, keepWhole);
 			} catch {
 				setMessage("That picture couldn't be opened. Try a different one.");
 				return;
@@ -133,7 +169,9 @@ export function WideImagePicker({
 			<p className="text-muted-foreground text-xs">
 				{square
 					? "Square pictures work best."
-					: "Wide pictures work best (16:9, like a slide)."}
+					: keepWhole
+						? "Any shape works — the whole picture is kept."
+						: "Wide pictures work best (16:9, like a slide)."}
 				{note ? ` ${note}` : ""}
 			</p>
 			<input

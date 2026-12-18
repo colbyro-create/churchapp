@@ -241,6 +241,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Home "This Sunday" (§ 90):** members Home = Sunday card (next plan, countdown, series week; Watch live · Serve · Check kids in; optional photo / silent video from `home_hero`, set at `/admin/home`, perm `home.manage` admin only, video ≤ 30 MB via signed upload + `headObject` check) → Your week (`getMyWeek`: serving with Accept, groups, sign-ups) → quick links (+ Invite) → Featured → prayer group → Latest message (See all); Past sermons removed. `congregation/home-{rules,queries,actions}.ts`.
 
+**Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
+
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.
 
 **Household picker (§ 92):** `HouseholdPicker` (`congregation/components/household-picker.tsx`) for group joins and serve-team requests (`_requestToServe` optional `personId`, household grown-ups only, adults only); events attendee step + `/my/family/add-child?back=`.

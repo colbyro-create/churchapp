@@ -122,15 +122,25 @@ async function currentSeries(before: Date): Promise<{
 	return newest ? { id: null, title: newest.title, isPlan: false } : null;
 }
 
-export async function getHomeHero(): Promise<{
+export type HomeHero = {
 	imageKey: string | null;
 	videoKey: string | null;
-}> {
+	/** Spot kept in view when the card crops it, 0–100 (docs/07 § 106). */
+	focusX: number;
+	focusY: number;
+};
+
+export async function getHomeHero(): Promise<HomeHero> {
 	const row = await db.homeHero.findUnique({
 		where: { id: "main" },
-		select: { imageKey: true, videoKey: true },
+		select: { imageKey: true, videoKey: true, focusX: true, focusY: true },
 	});
-	return { imageKey: row?.imageKey ?? null, videoKey: row?.videoKey ?? null };
+	return {
+		imageKey: row?.imageKey ?? null,
+		videoKey: row?.videoKey ?? null,
+		focusX: row?.focusX ?? 50,
+		focusY: row?.focusY ?? 50,
+	};
 }
 
 function timeText(d: Date, timezone: string) {

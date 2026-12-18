@@ -772,7 +772,11 @@ function SettingsTab({
 			<p className="text-muted-foreground text-sm">
 				When someone can't serve: {declineModeLabel(team.declineMode)}.
 				{team.signupsOn ? " Sign-up sheets are on." : ""}
-				{team.acceptsRequests ? " People can ask to join." : ""}
+				{!team.showInApp
+					? " Hidden from the members app."
+					: team.acceptsRequests
+						? " People can ask to join."
+						: ""}
 			</p>
 		);
 	}
@@ -1002,6 +1006,24 @@ function DeclineCard({ team, here }: { team: TeamDetail; here: string }) {
 				<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3">
 					<input
 						type="checkbox"
+						name="showInApp"
+						defaultChecked={team.showInApp}
+						className="mt-1"
+					/>
+					<span>
+						<span className="block font-medium text-sm">
+							Show this team in the members app
+						</span>
+						<span className="block text-muted-foreground text-xs">
+							Listed under Serving → Join a team for everyone to see. Turn off
+							for teams like Preaching or Hosts: only the people on the team see
+							it (in their own schedule), and nobody can ask to join.
+						</span>
+					</span>
+				</label>
+				<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3">
+					<input
+						type="checkbox"
 						name="acceptsRequests"
 						defaultChecked={team.acceptsRequests}
 						className="mt-1"
@@ -1011,8 +1033,9 @@ function DeclineCard({ team, here }: { team: TeamDetail; here: string }) {
 							Let people ask to join
 						</span>
 						<span className="block text-muted-foreground text-xs">
-							Adults can ask to serve on this team in the members app (Serving →
-							Join a serve team). A leader approves each ask.
+							Adults can ask to serve on this team in the members app. A leader
+							approves each ask. Off: the team is still shown (if shown above),
+							with "Talk to a leader to join" instead of a button.
 						</span>
 					</span>
 				</label>

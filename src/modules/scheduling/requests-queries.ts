@@ -16,6 +16,8 @@ export type JoinableTeam = {
 	icon: string | null;
 	color: string | null;
 	iconImageKey: string | null;
+	/** Off: shown, but people talk to a leader instead of asking here. */
+	acceptsRequests: boolean;
 	/** Leaders' names (adults only). */
 	leaders: string[];
 	positions: {
@@ -44,7 +46,8 @@ export async function getMyServeOverview(
 	const none = Promise.resolve([] as { id: string; teamPositionId: string }[]);
 	const [teams, roster, pending, pref, adult] = await Promise.all([
 		db.ministry.findMany({
-			where: { isActive: true, acceptsRequests: true },
+			// Hidden teams (docs/07 § 107) are never listed to the congregation.
+			where: { isActive: true, showInApp: true },
 			orderBy: { name: "asc" },
 			select: {
 				id: true,
@@ -53,6 +56,7 @@ export async function getMyServeOverview(
 				icon: true,
 				color: true,
 				iconImageKey: true,
+				acceptsRequests: true,
 				leaders: {
 					where: { person: { deletedAt: null } },
 					orderBy: { createdAt: "asc" },
@@ -108,6 +112,7 @@ export async function getMyServeOverview(
 				icon: t.icon,
 				color: t.color,
 				iconImageKey: t.iconImageKey,
+				acceptsRequests: t.acceptsRequests,
 				leaders: t.leaders
 					.filter((l) => !isProtectedMinor(l.person.birthdate, new Date()))
 					.map((l) =>

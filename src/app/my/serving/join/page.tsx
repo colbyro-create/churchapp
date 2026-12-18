@@ -112,7 +112,14 @@ function TeamCard({
 	const askable = t.positions.filter((p) => p.state === "can_ask");
 	const waiting = t.positions.filter((p) => p.state === "pending");
 	const led = ledBy(t.leaders);
-	const oneTap = canAsk && state === "can_ask" && askable.length === 1;
+	// People can't ask here: talk to a leader instead (docs/07 § 107).
+	const askHere = canAsk && t.acceptsRequests;
+	// One tap only when there's nothing to fill in. Name boxes that still
+	// need typing fold behind the button, like on every other card.
+	const nameToType =
+		!!newPerson && !(newPerson.firstName.trim() && newPerson.lastName.trim());
+	const oneTap =
+		askHere && state === "can_ask" && askable.length === 1 && !nameToType;
 	const header = (
 		<div className="flex items-start gap-4">
 			<TeamBadge team={t} imageUrl={logo} size={54} />
@@ -172,11 +179,15 @@ function TeamCard({
 						<span className={`${pill} border border-border`}>
 							On the team ✓
 						</span>
-					) : canAsk ? (
+					) : askHere ? (
 						<span
 							className={`${pill} bg-hc-teal-dark text-white group-open:hidden`}
 						>
 							Ask to join
+						</span>
+					) : canAsk ? (
+						<span className="text-muted-foreground text-sm">
+							Talk to a leader to join
 						</span>
 					) : null}
 				</summary>
@@ -198,7 +209,7 @@ function TeamCard({
 							) : null}
 						</div>
 					))}
-					{askable.length && canAsk ? (
+					{askable.length && askHere ? (
 						<form action={action} className="flex flex-col gap-3">
 							<input type="hidden" name="back" value={here} />
 							{askable.length === 1 ? (

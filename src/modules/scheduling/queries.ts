@@ -165,6 +165,8 @@ export type TeamDetail = {
 	declineMode: DeclineMode;
 	signupsOn: boolean;
 	acceptsRequests: boolean;
+	/** Listed in the members app (docs/07 § 107). */
+	showInApp: boolean;
 	/** Leaders of this team may edit the order of service (docs/07 § 95). */
 	editsPlans: boolean;
 	/** Team look (docs/07 § 88). */
@@ -253,6 +255,7 @@ export async function getTeam(
 				declineMode: true,
 				signupsOn: true,
 				acceptsRequests: true,
+				showInApp: true,
 				editsPlans: true,
 				description: true,
 				icon: true,
@@ -325,6 +328,7 @@ export async function getTeam(
 		declineMode: team.declineMode,
 		signupsOn: team.signupsOn,
 		acceptsRequests: team.acceptsRequests,
+		showInApp: team.showInApp,
 		editsPlans: team.editsPlans,
 		description: team.description,
 		icon: team.icon,

@@ -441,8 +441,11 @@ model Ministry {
   declineMode      DeclineMode      @default(leader) @map("decline_mode")
   /// Sign-up sheets: team members may take open spots themselves.
   signupsOn        Boolean          @default(false) @map("signups_on")
-  /// Shown in the members app so people can ask to join (docs/07 § 61).
+  /// People can ask to join from the members app (docs/07 § 61).
   acceptsRequests  Boolean          @default(true) @map("accepts_requests")
+  /// Listed in the members app's Join a team (docs/07 § 107). Off = only
+  /// the people on it see it (their schedule); nobody can ask to join.
+  showInApp        Boolean          @default(true) @map("show_in_app")
   /// Team leaders may change the order of service (e.g. Worship) — docs/07 § 95.
   editsPlans       Boolean          @default(false) @map("edits_plans")
   /// New spots start Confirmed instead of asking (docs/07 § 63).

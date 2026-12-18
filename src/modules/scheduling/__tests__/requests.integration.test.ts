@@ -146,10 +146,22 @@ describe("asking to join", () => {
 		expect((await getMyServeOverview(ellie)).canAsk).toBe(false);
 	});
 
-	it("a team that turned asking off is hidden and refuses", async () => {
+	it("a team that turned asking off is shown without asking, and refuses", async () => {
 		await db.ministry.update({
 			where: { id: TEAM },
 			data: { acceptsRequests: false },
+		});
+		const mine = await getMyServeOverview(pat);
+		expect(mine.teams.find((t) => t.id === TEAM)?.acceptsRequests).toBe(false);
+		await expect(_requestToServe(pat, { positionId: VOCALS })).rejects.toThrow(
+			NotFoundError,
+		);
+	});
+
+	it("a team hidden from the members app isn't listed and refuses asks (§ 107)", async () => {
+		await db.ministry.update({
+			where: { id: TEAM },
+			data: { showInApp: false },
 		});
 		const mine = await getMyServeOverview(pat);
 		expect(mine.teams.find((t) => t.id === TEAM)).toBeUndefined();

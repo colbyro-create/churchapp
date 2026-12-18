@@ -105,6 +105,10 @@ describe("groups", () => {
 		const list = await run(u, "list_groups");
 		const names = (list.groups as { name: string }[]).map((x) => x.name);
 		expect(names.filter((n) => n === "Men's Breakfast")).toHaveLength(1);
+		const row = (list.groups as { name: string; schedule: string }[]).find(
+			(x) => x.name === "Men's Breakfast",
+		);
+		expect(row?.schedule).toBe("Meets weekly on Saturdays from 8–9 AM");
 	});
 
 	it("checks every detail before saving anything", async () => {

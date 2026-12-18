@@ -2717,6 +2717,10 @@ model HomeHero {
   id              String   @id @default("main")
   imageKey        String?  @map("image_key")
   videoKey        String?  @map("video_key")
+  /// The spot of the photo/video kept in view when the card crops it
+  /// (docs/07 § 106), 0–100 from the left / top. 50, 50 = middle.
+  focusX          Int      @default(50) @map("focus_x")
+  focusY          Int      @default(50) @map("focus_y")
   updatedByUserId String?  @map("updated_by_user_id")
   updatedBy       User?    @relation("HomeHeroUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
   updatedAt       DateTime @updatedAt @map("updated_at")

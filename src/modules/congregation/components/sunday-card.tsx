@@ -22,6 +22,7 @@ export function SundayCard({
 	imageUrl,
 	videoUrl,
 	videoType,
+	focus = { x: 50, y: 50 },
 }: {
 	service: NextService;
 	dayLabel: string;
@@ -29,7 +30,10 @@ export function SundayCard({
 	imageUrl: string | null;
 	videoUrl: string | null;
 	videoType: string | null;
+	/** Spot kept in view when the picture is cropped (docs/07 § 106). */
+	focus?: { x: number; y: number };
 }) {
+	const position = { objectPosition: `${focus.x}% ${focus.y}%` };
 	const hasMedia = !!(imageUrl || videoUrl);
 	const series = service.seriesTitle
 		? `Series: ${service.seriesTitle}${service.seriesWeek ? ` · Week ${service.seriesWeek}` : ""}`
@@ -55,6 +59,7 @@ export function SundayCard({
 					src={imageUrl}
 					alt=""
 					className="-z-20 absolute inset-0 size-full object-cover"
+					style={position}
 				/>
 			) : null}
 			{videoUrl ? (
@@ -67,6 +72,7 @@ export function SundayCard({
 					preload="metadata"
 					aria-hidden="true"
 					tabIndex={-1}
+					style={position}
 					{...(imageUrl ? { poster: imageUrl } : {})}
 				>
 					<source src={videoUrl} type={videoType ?? undefined} />

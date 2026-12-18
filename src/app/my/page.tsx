@@ -138,6 +138,7 @@ export default async function CongregationHome() {
 				imageUrl={heroImage}
 				videoUrl={heroVideo}
 				videoType={hero.videoKey ? heroVideoType(hero.videoKey) : null}
+				focus={{ x: hero.focusX, y: hero.focusY }}
 			/>
 
 			{welcome ? (

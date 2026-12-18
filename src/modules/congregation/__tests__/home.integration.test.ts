@@ -10,6 +10,7 @@ import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import {
 	_removeHomeMedia,
 	_saveHomeVideo,
+	_setHomeFocus,
 	_setHomePhoto,
 	_startHomeVideoUpload,
 	type HeroStorage,
@@ -89,6 +90,24 @@ describe("Home photo / video", () => {
 			where: { action: "home.hero_changed" },
 		});
 		expect(audits).toBe(3);
+	});
+
+	it("saves the spot to keep in view; a new photo starts centred", async () => {
+		const s = fakeStorage();
+		await _setHomePhoto(admin, JPEG, s.storage);
+		expect(await getHomeHero()).toMatchObject({ focusX: 50, focusY: 50 });
+		await _setHomeFocus(admin, { x: 40, y: 12 });
+		expect(await getHomeHero()).toMatchObject({ focusX: 40, focusY: 12 });
+		await expect(_setHomeFocus(admin, { x: 101, y: 0 })).rejects.toBeTruthy();
+		await expect(
+			_setHomeFocus(member, { x: 10, y: 10 }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(_setHomeFocus(staff, { x: 10, y: 10 })).rejects.toBeInstanceOf(
+			ForbiddenError,
+		);
+		expect(await getHomeHero()).toMatchObject({ focusX: 40, focusY: 12 });
+		await _setHomePhoto(admin, JPEG, s.storage);
+		expect(await getHomeHero()).toMatchObject({ focusX: 50, focusY: 50 });
 	});
 
 	it("refuses a file that isn't a JPEG", async () => {

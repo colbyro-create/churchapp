@@ -8,6 +8,7 @@ import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { isStorageConfigured, signDownload } from "@/lib/storage/s3";
 import {
+	HomeFocusPicker,
 	HomePhotoPicker,
 	HomeVideoPicker,
 } from "@/modules/congregation/components/home-hero-forms";
@@ -59,11 +60,20 @@ export default async function HomePicturePage() {
 						<img
 							src={imageUrl}
 							alt="Current Home background"
-							className="aspect-video w-full rounded-2xl object-cover"
+							className="max-h-72 w-full rounded-2xl bg-black object-contain"
 						/>
 					) : null}
 					{storageOn ? <HomePhotoPicker hasImage={!!hero.imageKey} /> : null}
 				</section>
+				{imageUrl ? (
+					<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-5 lg:col-span-2">
+						<HomeFocusPicker
+							key={hero.imageKey}
+							imageUrl={imageUrl}
+							initial={{ x: hero.focusX, y: hero.focusY }}
+						/>
+					</section>
+				) : null}
 				<section className="flex flex-col gap-3 rounded-3xl border border-border bg-card p-5">
 					<h2 className="font-extrabold font-heading text-xl">Silent video</h2>
 					<p className="text-muted-foreground text-sm">

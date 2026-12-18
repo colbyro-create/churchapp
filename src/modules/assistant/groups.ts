@@ -4,6 +4,7 @@
 // safe to repeat: a type or group whose name already exists is reused,
 // never doubled.
 
+import { type MeetingFields, scheduleText } from "@/modules/groups/rules";
 import "server-only";
 import { z } from "zod";
 import type { AppUser } from "@/lib/auth/get-current-user";
@@ -43,6 +44,10 @@ export async function listGroupsForAssistant(user: AppUser) {
 				visibility: true,
 				joinMode: true,
 				schedule: true,
+				meetsEvery: true,
+				meetsDay: true,
+				meetsStart: true,
+				meetsEnd: true,
 				location: true,
 				_count: {
 					select: { members: { where: { status: "active" } } },
@@ -58,7 +63,13 @@ export async function listGroupsForAssistant(user: AppUser) {
 			type: g.groupType?.name ?? null,
 			visibility: g.visibility,
 			whoCanJoin: g.joinMode,
-			schedule: g.schedule,
+			schedule: scheduleText({
+				meetsEvery: g.meetsEvery as MeetingFields["meetsEvery"],
+				meetsDay: g.meetsDay,
+				meetsStart: g.meetsStart,
+				meetsEnd: g.meetsEnd,
+				schedule: g.schedule,
+			}),
 			location: g.location,
 			members: g._count.members,
 		})),

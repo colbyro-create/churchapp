@@ -194,6 +194,19 @@ async function seedSampleCalendar(db: PrismaClient): Promise<void> {
 		where: { id: { in: ["seed-calendar-church", "seed-calendar-services"] } },
 		data: { isPublic: true },
 	});
+	// Events on the other calendars start Private (docs/07 § 108).
+	await db.event.updateMany({
+		where: {
+			calendarId: {
+				notIn: ["seed-calendar-church", "seed-calendar-services"],
+			},
+		},
+		data: { visibility: "private", hideFromPublic: true },
+	});
+	await db.event.updateMany({
+		where: { id: "seed-event-sunday" },
+		data: { visibility: "public", hideFromPublic: false },
+	});
 }
 
 // Dev only: two events that take sign-ups (docs/07 § 31).

@@ -259,7 +259,7 @@ const getEventTool = tool({
 			repeats: Boolean(e.seriesId),
 			servicePlanId: e.servicePlanId,
 			createdBy: e.createdBy,
-			hiddenFromPublic: e.hideFromPublic,
+			visibility: e.visibility,
 		};
 	},
 });
@@ -384,7 +384,7 @@ const updateEventTool = tool({
 			repeat: "none",
 			resourceIds: a.room_ids ?? e.resources.map((x) => x.id),
 			allowConflicts: a.book_anyway ?? false,
-			hideFromPublic: e.hideFromPublic,
+			visibility: e.visibility,
 			featured: e.featured,
 		});
 		return describeSaved(user, r.id, tz, "updated");

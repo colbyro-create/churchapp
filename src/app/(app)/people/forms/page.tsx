@@ -61,7 +61,7 @@ export default async function FormsPage({
 								<div className="min-w-0 flex-1">
 									<p className="truncate font-medium">{f.title}</p>
 									<p className="truncate text-muted-foreground text-xs">
-										{f.isOpen ? "Open" : "Closed"}
+										{f.isOpen ? "Link only" : "Private"}
 										{f.requireSignIn ? " · Sign-in needed" : ""} · {f.total}{" "}
 										{f.total === 1 ? "response" : "responses"}
 									</p>

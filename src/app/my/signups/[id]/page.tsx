@@ -6,7 +6,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
+import { PreviewBanner } from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { cancelRegistrantFormAction } from "@/modules/registrations/actions";
@@ -37,6 +39,9 @@ export default async function MySignupPage({
 	return (
 		<div className="flex flex-col gap-4">
 			<BackLink href="/my/events">Events</BackLink>
+			{can(user, "registration.view") ? (
+				<PreviewBanner value={s.visibility} what="this sign-up" />
+			) : null}
 			<RegistrationOverview
 				d={s}
 				timezone={timezone}

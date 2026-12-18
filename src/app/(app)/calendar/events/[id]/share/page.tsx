@@ -64,6 +64,9 @@ export default async function ShareEventPage({
 							Anyone with this link can see the event — no sign-in needed. When
 							you paste it into a text or Facebook, the square picture shows
 							with it.
+							{e.visibility === "link"
+								? " It's Link only, so it isn't listed in the members app, website or feeds."
+								: ""}
 						</p>
 						<CopyField value={link} label="Public event link" />
 						<div className="flex flex-wrap gap-2">

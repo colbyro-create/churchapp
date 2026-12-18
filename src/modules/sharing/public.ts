@@ -1,29 +1,35 @@
-// Public reads (docs/07 § 32) — no sign-in. An event is public only when:
-//   • it isn't deleted, is approved, and isn't marked "hide from public";
-//   • its calendar is public and active (old services with no calendar
-//     follow the Services calendar).
+// Public reads (docs/07 § 32, § 108) — no sign-in. Each event says who sees
+// it: Public (listed in the members app, website and feeds), Link only
+// (opens from its link, never listed) or Private (leaders only). Also it
+// must not be deleted, must be approved, and its calendar must be active.
+// The calendar's own public setting is only the starting choice for new
+// events.
 // Only event basics leave: name, time, place, description, calendar name.
 // Never who added it, rooms, sign-up lists or anything about people.
 
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import type { Prisma, Visibility } from "@prisma/client";
 import { db } from "@/lib/db";
 import { SERVICES_CALENDAR_ID } from "@/modules/calendar/constants";
 
-export async function publicEventWhere(): Promise<Prisma.EventWhereInput> {
+/**
+ * Events anyone may see. Lists use the default (Public only); opening one
+ * event by its link also allows Link only.
+ */
+export async function publicEventWhere(
+	opts: { byLink?: boolean } = {},
+): Promise<Prisma.EventWhereInput> {
 	const services = await db.calendar.findUnique({
 		where: { id: SERVICES_CALENDAR_ID },
-		select: { isPublic: true, isActive: true },
+		select: { isActive: true },
 	});
 	return {
 		deletedAt: null,
 		approvalStatus: "approved",
-		hideFromPublic: false,
+		visibility: opts.byLink ? { in: ["public", "link"] } : "public",
 		OR: [
-			{ calendar: { isPublic: true, isActive: true } },
-			...(services?.isPublic && services.isActive
-				? [{ calendarId: null }]
-				: []),
+			{ calendar: { isActive: true } },
+			...(services?.isActive !== false ? [{ calendarId: null }] : []),
 		],
 	};
 }
@@ -103,12 +109,27 @@ function toPublic(r: Row): PublicEvent {
 	};
 }
 
+/** One event by its link: Public or Link only. */
 export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
 	const row = await db.event.findFirst({
-		where: { AND: [{ id }, await publicEventWhere()] },
+		where: { AND: [{ id }, await publicEventWhere({ byLink: true })] },
 		select: publicSelect,
 	});
 	return row ? toPublic(row) : null;
+}
+
+/**
+ * Leaders' preview (docs/07 § 108): any event that isn't deleted, whatever
+ * its setting, with how it's set. Callers check calendar.view first.
+ */
+export async function getEventPreview(
+	id: string,
+): Promise<{ event: PublicEvent; visibility: Visibility } | null> {
+	const row = await db.event.findFirst({
+		where: { id, deletedAt: null },
+		select: { ...publicSelect, visibility: true },
+	});
+	return row ? { event: toPublic(row), visibility: row.visibility } : null;
 }
 
 /** Public events overlapping [from, to), optionally one calendar. */
@@ -155,32 +176,24 @@ export async function listPublicCalendars(): Promise<PublicCalendar[]> {
 }
 
 /**
- * Why an event isn't public — shown to leaders on the Share page.
- * Null when it is public.
+ * Why an event can't be opened from its link — shown to leaders on the
+ * Share page. Null when it can (Public or Link only).
  */
 export async function whyNotPublic(id: string): Promise<string | null> {
 	const e = await db.event.findFirst({
 		where: { id, deletedAt: null },
 		select: {
 			approvalStatus: true,
-			hideFromPublic: true,
-			calendarId: true,
-			calendar: { select: { name: true, isPublic: true, isActive: true } },
+			visibility: true,
+			calendar: { select: { name: true, isActive: true } },
 		},
 	});
 	if (!e) return "This event no longer exists.";
 	if (e.approvalStatus !== "approved")
 		return "It isn't approved yet. It goes public once it's approved.";
-	if (e.hideFromPublic)
-		return "It's set to “Hide from the public page”. Edit the event to change that.";
-	const cal =
-		e.calendar ??
-		(await db.calendar.findUnique({
-			where: { id: SERVICES_CALENDAR_ID },
-			select: { name: true, isPublic: true, isActive: true },
-		}));
-	if (!cal?.isPublic)
-		return `The “${cal?.name ?? "Services"}” calendar is private. An admin or staff member can make it public in Calendar → Calendars.`;
-	if (!cal.isActive) return `The “${cal.name}” calendar is archived.`;
+	if (e.visibility === "private")
+		return "It's set to Private, so only leaders can see it. Edit the event and pick Public or Link only.";
+	if (e.calendar && !e.calendar.isActive)
+		return `The “${e.calendar.name}” calendar is archived.`;
 	return null;
 }

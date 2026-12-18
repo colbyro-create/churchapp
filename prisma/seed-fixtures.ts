@@ -403,6 +403,9 @@ export async function seedDatabase(
 			location: "Sanctuary",
 			startsAt,
 			createdByUserId: plannerUser.id,
+			// The Services calendar isn't public here (docs/07 § 108).
+			visibility: "private",
+			hideFromPublic: true,
 		},
 	});
 

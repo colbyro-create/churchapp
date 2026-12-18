@@ -3,6 +3,10 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
+import {
+	VisibilityChoice,
+	VisibilityPill,
+} from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import {
@@ -93,8 +97,11 @@ export default async function FormBuilderPage({
 			<div className="flex flex-wrap items-start gap-3">
 				<div className="min-w-0 flex-1">
 					<h1 className="font-bold font-heading text-2xl">{form.title}</h1>
-					<p className="text-muted-foreground text-sm">
-						{form.isOpen ? "Open" : "Closed — nobody can fill it in yet"}
+					<p className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
+						<VisibilityPill value={form.isOpen ? "link" : "private"} />
+						{form.isOpen
+							? "Anyone with the link can fill it in."
+							: "Only staff can open it — try it out, then pick Link only."}
 					</p>
 				</div>
 				{can(user, "forms.submissions") ? (
@@ -196,11 +203,15 @@ export default async function FormBuilderPage({
 							there&rsquo;s a record for them).
 						</span>
 					</label>
-					<Toggle
-						name="isOpen"
-						label="Open"
-						hint="People can fill it in."
-						checked={form.isOpen}
+					<VisibilityChoice
+						name="visibility"
+						defaultValue={form.isOpen ? "link" : "private"}
+						choices={["private", "link"]}
+						help={{
+							private:
+								"A draft. Staff can open the link and send a test; nobody else can.",
+							link: "Anyone you send the link to can fill it in. Forms aren't listed in the members app.",
+						}}
 					/>
 					<Toggle
 						name="requireSignIn"

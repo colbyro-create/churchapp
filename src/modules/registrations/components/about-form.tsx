@@ -111,10 +111,6 @@ export function AboutForm({
 				<input type="hidden" name="parts" value={parts.join(",")} />
 			) : null}
 			{back ? <input type="hidden" name="back" value={back} /> : null}
-			{isNew && !show("visibility") ? (
-				// New ones are listed in the members app once published.
-				<input type="hidden" name="showInApp" value="on" />
-			) : null}
 			{state.error ? (
 				<p
 					role="alert"
@@ -237,15 +233,7 @@ export function AboutForm({
 
 					{show("visibility") ? (
 						<fieldset className="flex min-w-0 flex-col gap-3">
-							<legend className="mb-1 font-semibold text-base">
-								Who can see it
-							</legend>
-							<Check
-								name="showInApp"
-								defaultChecked={box("showInApp")}
-								label="Show it in the members app"
-								hint="Listed under sign-ups in my.heartcitychurch. Off = only people with the link."
-							/>
+							<legend className="mb-1 font-semibold text-base">Guests</legend>
 							<Check
 								name="guestsAllowed"
 								defaultChecked={box("guestsAllowed")}

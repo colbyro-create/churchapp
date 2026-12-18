@@ -338,6 +338,15 @@ describe("sending", () => {
 		await expect(
 			_submitForm(member, { formId: f.id, answers }),
 		).rejects.toThrow(ConflictError);
+		// Private (docs/07 § 108): staff can open it and send a test.
+		expect((await getPublicForm(f.id))?.state).toBe("closed");
+		expect(await getPublicForm(f.id, { preview: true })).toMatchObject({
+			state: "open",
+			isPrivate: true,
+		});
+		await expect(
+			_submitForm(admin, { formId: f.id, answers }),
+		).resolves.toMatchObject({ id: expect.any(String) });
 		await _deleteForm(admin, { id: f.id });
 		expect(await getPublicForm(f.id)).toBeNull();
 	});

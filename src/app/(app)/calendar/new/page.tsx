@@ -105,6 +105,7 @@ export default async function NewEventPage({
 					calendars={calendars}
 					resources={resources}
 					canApprove={can(user, "event.approve")}
+					canPublish={can(user, "calendar.publish")}
 					canTakeSignups={can(user, "registration.manage")}
 					registration={fromReg ? fromReg.id : sp.signups === "1" ? "new" : ""}
 					registrations={registrations}

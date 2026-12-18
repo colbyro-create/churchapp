@@ -6,6 +6,7 @@
 
 "use server";
 
+import type { Visibility } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ZodError } from "zod";
@@ -25,6 +26,7 @@ import { _connectEventRegistration } from "@/modules/connections/actions";
 import { detachRegistrationsFrom } from "@/modules/connections/core";
 import { _createRegistration } from "@/modules/registrations/actions";
 import { type ApprovalStatus, approvalColumns, statusOnSave } from "./approval";
+import { SERVICES_CALENDAR_ID } from "./constants";
 import { addDays, dayOf, daysCovered, startOfDay, type Ymd } from "./grid";
 import {
 	isPlanError,
@@ -75,7 +77,7 @@ function planOrThrow(f: EventForm, tz: string): Plan {
 async function assertCalendarOpen(calendarId: string) {
 	const cal = await db.calendar.findUnique({
 		where: { id: calendarId },
-		select: { isActive: true, requiresApproval: true },
+		select: { isActive: true, requiresApproval: true, isPublic: true },
 	});
 	if (!cal?.isActive) {
 		throw new ValidationError("Pick a calendar.", [
@@ -103,6 +105,40 @@ async function checkRooms(
 	return { resourceIds, overridden: conflicts.length };
 }
 
+/**
+ * Private / Link only / Public for a save (docs/07 § 108). Old callers send
+ * only hideFromPublic. Making an event Public on a calendar that isn't
+ * public needs calendar.publish (admin + staff), as making a calendar
+ * public does.
+ */
+function visibilityFor(
+	user: AppUser,
+	f: EventForm,
+	cal: { isPublic: boolean },
+	/** The event's setting before this save (already Public stays allowed). */
+	previous?: Visibility,
+): { visibility: Visibility; hideFromPublic: boolean } {
+	// Not chosen: the old "hide" box, else keep what it was, else follow the
+	// calendar (public calendar → Public, otherwise Private).
+	const visibility: Visibility =
+		f.visibility ??
+		(f.hideFromPublic
+			? "private"
+			: (previous ?? (cal.isPublic ? "public" : "private")));
+	if (
+		visibility === "public" &&
+		previous !== "public" &&
+		!cal.isPublic &&
+		!can(user, "calendar.publish")
+	) {
+		throw new ValidationError(
+			"Only admins and staff can make an event on this calendar Public. Pick Link only, or ask them.",
+			[{ path: ["visibility"], message: "Pick Link only or Private." }],
+		);
+	}
+	return { visibility, hideFromPublic: visibility !== "public" };
+}
+
 /** Save the planned occurrences; returns the first one's id. */
 async function writeSeries(
 	tx: Tx,
@@ -115,6 +151,7 @@ async function writeSeries(
 		status: ApprovalStatus;
 		/** Keep the event graphic when a series is rebuilt (docs/07 § 36). */
 		imageKey?: string | null;
+		visibility: { visibility: Visibility; hideFromPublic: boolean };
 	},
 ): Promise<string> {
 	const common = {
@@ -126,7 +163,7 @@ async function writeSeries(
 		calendarId: f.calendarId,
 		createdByUserId: user.id,
 		approvalStatus: extra.status,
-		hideFromPublic: f.hideFromPublic,
+		...extra.visibility,
 		featured: f.featured,
 		imageKey: extra.imageKey ?? null,
 	};
@@ -170,6 +207,7 @@ export async function _createEvent(
 	const f = eventFormSchema.parse(input);
 	requirePermission(user, "event.create");
 	const cal = await assertCalendarOpen(f.calendarId);
+	const vis = visibilityFor(user, f, cal);
 	const place = await getChurchPlace();
 	const plan = planOrThrow(f, place.timezone);
 	const rooms = await checkRooms(f, plan);
@@ -181,6 +219,7 @@ export async function _createEvent(
 		const id = await writeSeries(tx, user, f, place.campusId, plan, {
 			resourceIds: rooms.resourceIds,
 			status,
+			visibility: vis,
 		});
 		await audit(
 			{
@@ -216,6 +255,7 @@ async function loadEditable(id: string) {
 			recurrenceParentId: true,
 			approvalStatus: true,
 			imageKey: true,
+			visibility: true,
 			servicePlan: { select: { id: true } },
 			calendar: { select: { requiresApproval: true } },
 			resources: { select: { resourceId: true } },
@@ -266,6 +306,7 @@ export async function _updateEvent(
 	requirePermission(user, "event.update");
 	const e = await loadEditable(id);
 	const cal = await assertCalendarOpen(f.calendarId);
+	const vis = visibilityFor(user, f, cal, e.visibility);
 	const place = await getChurchPlace();
 	const tz = place.timezone;
 	const status = statusOnSave({
@@ -287,7 +328,7 @@ export async function _updateEvent(
 					description: f.description ?? null,
 					location: f.location ?? null,
 					calendarId: f.calendarId,
-					hideFromPublic: f.hideFromPublic,
+					...vis,
 					featured: f.featured,
 					...one,
 					...approvalColumns(status),
@@ -357,6 +398,7 @@ export async function _updateEvent(
 			resourceIds: rooms.resourceIds,
 			status,
 			imageKey: e.imageKey,
+			visibility: vis,
 		});
 		await audit(
 			{
@@ -609,24 +651,51 @@ export async function _setCalendarApproval(
 	});
 }
 
-/** Make a calendar's events public (page + feed) or private again. */
+/** Make a calendar public or private. That sets what its new events start
+ * as; with `alsoUpcoming` its upcoming events change too (docs/07 § 108). */
 export async function _setCalendarPublic(
 	user: AppUser,
 	input: unknown,
 ): Promise<void> {
-	const { id, isPublic } = setCalendarPublicSchema.parse(input);
+	const { id, isPublic, alsoUpcoming } = setCalendarPublicSchema.parse(input);
 	requirePermission(user, "calendar.publish");
 	const cal = await db.calendar.findUnique({ where: { id } });
 	if (!cal) throw new NotFoundError("Calendar", id);
 	await db.$transaction(async (tx) => {
 		await tx.calendar.update({ where: { id }, data: { isPublic } });
+		let changed = 0;
+		if (alsoUpcoming) {
+			const now = new Date();
+			const res = await tx.event.updateMany({
+				where: {
+					deletedAt: null,
+					visibility: isPublic ? "private" : "public",
+					OR: [
+						{ calendarId: id },
+						...(id === SERVICES_CALENDAR_ID ? [{ calendarId: null }] : []),
+					],
+					AND: [
+						{
+							OR: [
+								{ endsAt: { gte: now } },
+								{ endsAt: null, startsAt: { gte: now } },
+							],
+						},
+					],
+				},
+				data: isPublic
+					? { visibility: "public", hideFromPublic: false }
+					: { visibility: "private", hideFromPublic: true },
+			});
+			changed = res.count;
+		}
 		await audit(
 			{
 				actorUserId: user.id,
 				action: isPublic ? "calendar.made_public" : "calendar.made_private",
 				entityType: "Calendar",
 				entityId: id,
-				metadata: { name: cal.name },
+				metadata: { name: cal.name, upcomingChanged: changed },
 			},
 			tx,
 		);
@@ -714,6 +783,7 @@ function readEventForm(formData: FormData) {
 	values.registration =
 		str(formData, "registration") || (formData.get("takeSignups") ? "new" : "");
 	values.hideFromPublic = formData.get("hideFromPublic") ? "on" : "";
+	values.visibility = str(formData, "visibility");
 	values.featured = formData.get("featured") ? "on" : "";
 	const days = formData
 		.getAll("days")
@@ -735,6 +805,7 @@ function readEventForm(formData: FormData) {
 			resourceIds,
 			allowConflicts: values.allowConflicts === "on",
 			hideFromPublic: values.hideFromPublic === "on",
+			visibility: values.visibility || undefined,
 			featured: values.featured === "on",
 		},
 	};
@@ -911,6 +982,7 @@ export async function setCalendarPublicFormAction(
 	await _setCalendarPublic(user, {
 		id: str(formData, "id"),
 		isPublic: str(formData, "isPublic") === "true",
+		alsoUpcoming: formData.get("alsoUpcoming") === "on",
 	});
 	revalidatePath("/calendar");
 	redirect("/calendar/calendars");

@@ -1921,3 +1921,21 @@ Some teams (Preaching, Hosts) shouldn't be offered to the congregation at all.
 - **Let people ask to join** is now separate: off (with the team shown) lists the team with "Talk to a leader to join" instead of a button.
 - Join a team cards: Ask to join is one tap only when nothing needs typing. When an account has no church record and no name yet, the name boxes fold behind the button like on every other card (before, one-position teams showed the boxes open).
 - No new permissions; `team.manage` / team leaders save it with the other team settings (audited `team.settings_changed`).
+
+## 108. Private / Link only / Public everywhere
+
+One control (`src/components/visibility-choice.tsx`: `VisibilityChoice`, `VisibilityPill`, `PreviewBanner`) for everything members can see:
+
+- **Private** — leaders only. Works as a draft: leaders can open it in the members app (with a sun-colored banner) and test it.
+- **Link only** — not listed anywhere; anyone with the link can open it (and sign up, where that applies).
+- **Public** — listed in the members app (events also on the website and calendar feeds).
+
+Where it applies:
+
+- **Events** — new `events.visibility` (enum `Visibility`; `hide_from_public` kept in step as `visibility <> 'public'`). The migration made events Private where they were hidden, or their calendar wasn't public. New events follow the calendar: public calendar → Public, otherwise Private, until someone picks. Making an event Public on a calendar that isn't public needs `calendar.publish` (admin + staff) unless it was already Public; Link only is open to anyone who can edit events. `publicEventWhere({ byLink })`: lists and feeds show Public only; `getPublicEvent` (event pages, guest sign-ups) also opens Link only; `getEventPreview` lets people with `calendar.view` open a Private event at `/my/events/<id>`. Service plans' events follow the Services calendar. Calendars page: Make public / Make private sets what new events start as; the box beside it also changes the calendar's upcoming events (Private → Public, or Public → Private; Link only left alone; audited with the count).
+- **Registrations** — no new columns: Private = draft (`published_at` null), Link only = published + `show_in_app` off, Public = published + listed (`regVisibility` in `info.ts`). Set up → Publish has the three choices (`_setRegistrationVisibility`, `registration.manage`, audited `registration.visibility_changed`). Leaders with `registration.view` can sign up while it's Private to test; back to Private only while nobody has signed up (remove test sign-ups on the roster first). Members' lists now leave out Link only registrations on calendar events too.
+- **Forms** — Private (closed, `is_open` off) / Link only (open). Forms aren't listed in the members app, so there's no Public. Staff with `forms.manage` can open a Private form's link and send a test.
+- **Groups** — already had public / link / private (§ 38); the group form uses the same control.
+- **Serve teams** — Private / Public only (§ 107's `show_in_app`), same control.
+
+No new permissions.

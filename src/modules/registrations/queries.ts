@@ -21,7 +21,9 @@ import {
 	liveRegistration,
 	ownSelect,
 	type RegInfo,
+	type RegVisibility,
 	regInfo,
+	regVisibility,
 	sortKey,
 } from "./info";
 import {
@@ -242,6 +244,8 @@ export type SignupPage = {
 	closesAt: Date | null;
 	isClosed: boolean;
 	window: WindowState;
+	/** Private / Link only / Public (docs/07 § 108) — for the leader banner. */
+	visibility: RegVisibility;
 	/** Asked for each person. */
 	questions: Question[];
 	/** Asked once per sign-up (docs/07 § 56). */
@@ -349,7 +353,9 @@ export async function getSignupPage(
 		opensAt: r.opensAt,
 		closesAt: r.closesAt,
 		isClosed: r.isClosed,
-		window: windowOf(r, info, now),
+		// Leaders can test a Private one (docs/07 § 108).
+		window: windowOf(r, leader ? { ...info, draft: false } : info, now),
+		visibility: regVisibility(r),
 		questions: r.questions.filter((q) => q.scope === "attendee"),
 		registrationQuestions: r.questions.filter(
 			(q) => q.scope === "registration",
@@ -580,8 +586,9 @@ export async function listRegistrations(
 			: {
 					deletedAt: null,
 					archivedAt: null,
-					// Drafts (docs/07 § 97): leaders only.
-					...(leader ? {} : { publishedAt: { not: null } }),
+					// Private (drafts) and Link only stay off members' lists
+					// (docs/07 §§ 97, 108).
+					...(leader ? {} : { publishedAt: { not: null }, showInApp: true }),
 					OR: [
 						{
 							event: {
@@ -594,7 +601,6 @@ export async function listRegistrations(
 						},
 						{
 							eventId: null,
-							...(leader ? {} : { showInApp: true }),
 							OR: [
 								{ startsAt: null, closesAt: null },
 								{ startsAt: null, closesAt: { gte: since } },

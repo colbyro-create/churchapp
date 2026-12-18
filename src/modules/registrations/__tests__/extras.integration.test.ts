@@ -348,7 +348,12 @@ describe("forms (waivers)", () => {
 			where: { id: "seed-calendar-church" },
 			data: { isPublic: true },
 		});
-		void ev;
+		// Events pick their own Private / Link only / Public (docs/07 § 108).
+		if (ev.eventId)
+			await db.event.update({
+				where: { id: ev.eventId },
+				data: { visibility: "public", hideFromPublic: false },
+			});
 		const f = await _addAgreement(admin, {
 			registrationId: regId,
 			title: "Photo release",

@@ -596,8 +596,12 @@ model Event {
   approvedAt         DateTime?     @map("approved_at")
   /// Why it was turned down (shown to the person who asked).
   approvalNote       String?       @map("approval_note")
-  /// Keep off the public page and feed even on a public calendar.
+  /// Old switch, kept in step with `visibility` (true unless public).
   hideFromPublic     Boolean       @default(false) @map("hide_from_public")
+  /// Who sees it (docs/07 § 108): public = listed in the members app, the
+  /// website and feeds; link = anyone with the link, never listed;
+  /// private = leaders only (a draft they can preview).
+  visibility         Visibility    @default(public)
   /// Shown in "Featured" on the members app Home (docs/07 § 85).
   featured           Boolean       @default(false)
   /// Event graphic (docs/07 § 36): storage object key of a 16:9 JPEG.
@@ -1709,6 +1713,13 @@ model Group {
   @@index([groupTypeId])
   @@index([deletedAt])
   @@map("groups")
+}
+
+/// Private / Link only / Public for events (docs/07 § 108).
+enum Visibility {
+  public
+  link
+  private
 }
 
 enum GroupVisibility {

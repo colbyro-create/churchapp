@@ -5,7 +5,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PreviewBanner } from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { isSignedIn } from "@/lib/auth/signed-in";
 import { FormFill } from "@/modules/forms/components/form-fill";
 import { getPublicForm, myPrefill } from "@/modules/forms/queries";
@@ -19,7 +21,11 @@ export default async function PublicFormPage({
 	params: Promise<{ id: string }>;
 }) {
 	const { id } = await params;
-	const form = await getPublicForm(id);
+	const signedIn = await isSignedIn();
+	const user = signedIn ? await getCurrentUser() : null;
+	// Staff can open and test a Private form (docs/07 § 108).
+	const preview = user ? can(user, "forms.manage") : false;
+	const form = await getPublicForm(id, { preview });
 	if (!form) notFound();
 	if (form.state === "closed") {
 		return (
@@ -34,11 +40,12 @@ export default async function PublicFormPage({
 			</main>
 		);
 	}
-	const signedIn = await isSignedIn();
-	const user = signedIn ? await getCurrentUser() : null;
 	const prefill = user ? await myPrefill(user) : {};
 	return (
 		<main className="flex flex-col gap-6">
+			{form.isPrivate ? (
+				<PreviewBanner value="private" what="this form" />
+			) : null}
 			<header className="flex flex-col gap-2">
 				<h1 className="font-extrabold font-heading text-3xl tracking-tight sm:text-4xl">
 					{form.title}

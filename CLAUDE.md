@@ -243,6 +243,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Hidden serve teams (§ 107):** `ministries.show_in_app` (team Settings → Show this team in the members app; off = not in Join a team, asks refused, members on it still see it); "Let people ask to join" is separate (off = shown with "Talk to a leader to join"); Join cards fold name boxes behind the button; no new perms.
 
+**Private / Link only / Public (§ 108):** one control (`src/components/visibility-choice.tsx`) for events (`events.visibility`; new events follow the calendar; Public on a non-public calendar needs `calendar.publish`; leaders preview Private at `/my/events/<id>`), registrations (draft / not listed / listed via `regVisibility`; leaders test-sign-up while Private; `_setRegistrationVisibility`), forms (Private / Link only; staff test), groups and serve teams; no new perms.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

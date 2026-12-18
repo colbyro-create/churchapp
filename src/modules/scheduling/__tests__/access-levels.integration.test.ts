@@ -155,7 +155,11 @@ describe("team leaders run their own team", () => {
 			id: WORSHIP,
 			declineMode: "leader",
 			signupsOn: true,
+			showInApp: false,
 		});
+		expect(
+			(await db.ministry.findUnique({ where: { id: WORSHIP } }))?.showInApp,
+		).toBe(false);
 		await _saveTeamOptions(pat, {
 			id: WORSHIP,
 			autoConfirm: true,

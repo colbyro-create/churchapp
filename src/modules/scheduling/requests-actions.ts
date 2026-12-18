@@ -78,7 +78,11 @@ export async function _requestToServe(user: AppUser, input: unknown) {
 		where: {
 			id: v.positionId,
 			isActive: true,
-			defaultMinistry: { isActive: true, acceptsRequests: true },
+			defaultMinistry: {
+				isActive: true,
+				showInApp: true,
+				acceptsRequests: true,
+			},
 		},
 		select: { id: true, defaultMinistryId: true },
 	});

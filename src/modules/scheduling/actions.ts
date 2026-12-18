@@ -129,7 +129,7 @@ export async function _setTeamActive(user: AppUser, input: unknown) {
 }
 
 export async function _saveTeamSettings(user: AppUser, input: unknown) {
-	const { id, declineMode, signupsOn, acceptsRequests } =
+	const { id, declineMode, signupsOn, acceptsRequests, showInApp } =
 		teamSettingsSchema.parse(input);
 	await requireTeamAccess(user, "team.manage", id);
 	const r = await db.ministry.updateMany({
@@ -138,6 +138,7 @@ export async function _saveTeamSettings(user: AppUser, input: unknown) {
 			declineMode,
 			signupsOn,
 			...(acceptsRequests === undefined ? {} : { acceptsRequests }),
+			...(showInApp === undefined ? {} : { showInApp }),
 		},
 	});
 	if (r.count === 0) throw new NotFoundError("Team", id);
@@ -146,7 +147,7 @@ export async function _saveTeamSettings(user: AppUser, input: unknown) {
 		action: "team.settings_changed",
 		entityType: "Ministry",
 		entityId: id,
-		metadata: { declineMode, signupsOn, acceptsRequests },
+		metadata: { declineMode, signupsOn, acceptsRequests, showInApp },
 	});
 	return { id };
 }
@@ -811,6 +812,9 @@ export async function saveTeamSettingsFormAction(formData: FormData) {
 			signupsOn: formData.get("signupsOn") === "on",
 			acceptsRequests: formData.has("acceptsRequestsShown")
 				? formData.get("acceptsRequests") === "on"
+				: undefined,
+			showInApp: formData.has("acceptsRequestsShown")
+				? formData.get("showInApp") === "on"
 				: undefined,
 		}),
 	);

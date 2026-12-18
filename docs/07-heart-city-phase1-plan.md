@@ -1912,3 +1912,12 @@ The Sunday card is a different shape on a phone (about square) and on an iPad / 
 - `home_hero.focus_x` / `focus_y` (0–100, default 50 / 50): the spot that stays in view. The card uses it as `object-position` for the photo and the video.
 - Settings → Home picture → **Choose what shows**: tap or drag on the whole picture (arrow keys work too), with Phone and iPad/computer previews, then Save. "Back to the middle" resets. A new photo starts centred.
 - `_setHomeFocus` (`home.manage`, admin only), audited as `home.hero_changed` ("focus moved"). No new permissions.
+
+## 107. Serve teams: hide from the members app
+
+Some teams (Preaching, Hosts) shouldn't be offered to the congregation at all.
+
+- `ministries.show_in_app` (default on). Team Settings → **Show this team in the members app**. Off: the team isn't listed in Serving → Join a team, and asks are refused (`_requestToServe` needs `showInApp` and `acceptsRequests`). People already on the team still see it in their own schedule and My team. The migration turns it off for teams that had "Let people ask to join" off, since those were hidden before.
+- **Let people ask to join** is now separate: off (with the team shown) lists the team with "Talk to a leader to join" instead of a button.
+- Join a team cards: Ask to join is one tap only when nothing needs typing. When an account has no church record and no name yet, the name boxes fold behind the button like on every other card (before, one-position teams showed the boxes open).
+- No new permissions; `team.manage` / team leaders save it with the other team settings (audited `team.settings_changed`).

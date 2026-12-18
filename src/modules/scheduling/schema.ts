@@ -42,6 +42,8 @@ export const teamSettingsSchema = z.object({
 	signupsOn: z.boolean(),
 	/** Show this team in the members app for sign-ups (docs/07 § 61). */
 	acceptsRequests: z.boolean().optional(),
+	/** List this team in the members app at all (docs/07 § 107). */
+	showInApp: z.boolean().optional(),
 });
 export const replacementSchema = z.object({
 	assignmentId: id,

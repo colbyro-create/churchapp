@@ -38,6 +38,12 @@ import { _addToWorkflow, _completeStep } from "@/modules/workflows/actions";
 import { listMyTasks, workflowChoices } from "@/modules/workflows/queries";
 import { draftListEmail, sendDraftedEmail } from "./email-drafts";
 import { dayRange, localDay, whenText } from "./format";
+import {
+	addGroup,
+	addGroupType,
+	groupTypeInput,
+	listGroupsForAssistant,
+} from "./groups";
 import { findPeople, personProfile } from "./queries";
 
 export type ToolContext = { user: AppUser; now: Date; tz: string };
@@ -710,6 +716,92 @@ const completeTaskTool = tool({
 	},
 });
 
+// ─── Groups ────────────────────────────────────────────────────────────────
+
+const listGroupsTool = tool({
+	name: "list_groups",
+	title: "List groups",
+	description:
+		"Every group type and group in the leader app, with type, who can see and join it, schedule, place and member count.",
+	input: {},
+	write: false,
+	run: ({ user }) => listGroupsForAssistant(user),
+});
+
+const addGroupTypeTool = tool({
+	name: "add_group_type",
+	title: "Add a group type",
+	description:
+		"Add a group type (e.g. Small Groups). If a type with this name already exists, it is reused and nothing new is made.",
+	input: groupTypeInput,
+	write: true,
+	run: async ({ user }, a) => addGroupType(user, a),
+});
+
+const addGroupTool = tool({
+	name: "add_group",
+	title: "Add a group",
+	description:
+		"Add a group with its details. If a group with this name already exists, nothing new is made (created: false). Leaders and members are added in the app.",
+	input: {
+		name: z.string().trim().min(1).max(120),
+		group_type_id: id.optional().describe("From list_groups or add_group_type"),
+		description: z.string().trim().max(4000).optional(),
+		contact_email: z.string().trim().max(200).optional(),
+		who_can_join: z
+			.enum(["open", "request", "closed"])
+			.optional()
+			.describe(
+				"open = anyone joins; request = a leader approves (default); closed",
+			),
+		visibility: z
+			.enum(["public", "link", "private"])
+			.optional()
+			.describe(
+				"public = listed in Find a group (default); link = link only; private = members only",
+			),
+		meets_every: z.enum(["weekly", "biweekly", "monthly"]).optional(),
+		meets_day: z
+			.number()
+			.int()
+			.min(0)
+			.max(6)
+			.optional()
+			.describe("0 = Sunday … 6 = Saturday; needed with meets_every"),
+		starts_at: hm.optional(),
+		ends_at: hm.optional(),
+		schedule_note: z
+			.string()
+			.trim()
+			.max(200)
+			.optional()
+			.describe("Extra words, or the schedule when it isn't a set day/time"),
+		online: z.boolean().optional(),
+		place_name: z.string().trim().max(200).optional(),
+		address: z.string().trim().max(300).optional(),
+		online_link: z.string().trim().max(500).optional(),
+	},
+	write: true,
+	run: async ({ user }, a) =>
+		addGroup(user, {
+			name: a.name,
+			groupTypeId: a.group_type_id,
+			description: a.description,
+			contactEmail: a.contact_email,
+			joinMode: a.who_can_join,
+			visibility: a.visibility,
+			meetsEvery: a.meets_every,
+			meetsDay: a.meets_day,
+			meetsStart: a.starts_at,
+			meetsEnd: a.ends_at,
+			schedule: a.schedule_note,
+			locationType: a.online ? "virtual" : "physical",
+			location: a.place_name,
+			address: a.address,
+			virtualUrl: a.online_link,
+		}),
+});
+
 export const ASSISTANT_TOOLS: AssistantTool[] = [
 	whoAmI,
 	findPeopleTool,
@@ -736,6 +828,9 @@ export const ASSISTANT_TOOLS: AssistantTool[] = [
 	workflowsTool,
 	addToWorkflowTool,
 	completeTaskTool,
+	listGroupsTool,
+	addGroupTypeTool,
+	addGroupTool,
 ];
 
 /** Run one tool for this person. Throws the app's usual errors. */

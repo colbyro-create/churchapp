@@ -1,21 +1,24 @@
-// Set up → Publish (docs/07 § 97): who can see it, then one button that
-// puts it in the members app. Until then it's a draft only leaders see.
-// Once live: close or reopen sign-ups, or take it back to a draft while
-// nobody has signed up. Turning sign-ups off / deleting sits at the bottom.
+// Set up → Publish (docs/07 §§ 97, 108): Private (a draft only leaders see
+// and can test), Link only (not listed; anyone with the link) or Public
+// (listed in the members app). Once live: close or reopen sign-ups; back to
+// Private only while nobody has signed up. Turning sign-ups off / deleting
+// sits at the bottom.
 
-import { CheckCircle2, Circle, Rocket } from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { VisibilityChoice } from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import {
 	deleteRegistrationFormAction,
-	publishRegistrationFormAction,
 	setRegistrationClosedFormAction,
+	setRegistrationVisibilityFormAction,
 } from "@/modules/registrations/actions";
 import { AboutForm } from "@/modules/registrations/components/about-form";
+import { regVisibility } from "@/modules/registrations/info";
 import { getRegistrationConfig } from "@/modules/registrations/queries";
 import { getSetupOverview } from "@/modules/registrations/setup-queries";
 import { whenFields } from "@/modules/registrations/when";
@@ -43,20 +46,32 @@ export default async function PublishPage({
 	const here = `${base}/publish`;
 	const todo = o.steps.filter((s) => s.key !== "publish" && !s.done);
 	const draft = o.facts.draft;
+	const vis = regVisibility({
+		publishedAt: draft ? null : new Date(0),
+		showInApp: r.showInApp,
+	});
 
 	return (
 		<>
-			{sp.done === "published" ? (
+			{sp.done === "public" || sp.done === "published" ? (
 				<p
 					role="status"
 					className="flex items-center gap-2 rounded-2xl bg-hc-teal/15 p-3"
 				>
-					<CheckCircle2 className="size-5" aria-hidden /> Published. People can
-					sign up in the members app now.
+					<CheckCircle2 className="size-5" aria-hidden /> Public. It's listed in
+					the members app and people can sign up.
 				</p>
-			) : sp.done === "draft" ? (
+			) : sp.done === "link" ? (
+				<p
+					role="status"
+					className="flex items-center gap-2 rounded-2xl bg-hc-teal/15 p-3"
+				>
+					<CheckCircle2 className="size-5" aria-hidden /> Link only. Send the
+					link to the people you want; it isn't listed in the members app.
+				</p>
+			) : sp.done === "private" || sp.done === "draft" ? (
 				<p role="status" className="rounded-2xl bg-hc-sun/30 p-3">
-					Back to a draft. Only leaders can see it.
+					Private. Only leaders can see it.
 				</p>
 			) : null}
 			{sp.msg ? (
@@ -83,10 +98,12 @@ export default async function PublishPage({
 			>
 				<h3 className="font-bold font-heading text-xl">
 					{draft
-						? "Ready to open sign-ups?"
+						? "Private — ready to open sign-ups?"
 						: o.facts.isClosed
 							? "Sign-ups are closed"
-							: "It's live in the members app"}
+							: vis === "link"
+								? "Link only — open to anyone with the link"
+								: "It's live in the members app"}
 				</h3>
 				{draft ? (
 					todo.length ? (
@@ -124,46 +141,64 @@ export default async function PublishPage({
 							: `${o.taken} people have signed up.`}
 					</p>
 				)}
-				<div className="flex flex-wrap gap-2">
-					{draft ? (
-						<form action={publishRegistrationFormAction}>
-							<input type="hidden" name="id" value={id} />
-							<input type="hidden" name="published" value="true" />
-							<Button
-								type="submit"
-								size="lg"
-								className="bg-hc-coral text-white hover:bg-hc-coral/90"
-							>
-								<Rocket className="size-5" aria-hidden /> Publish to the members
-								app
-							</Button>
-						</form>
-					) : (
-						<>
-							<form action={setRegistrationClosedFormAction}>
-								<input type="hidden" name="id" value={id} />
-								<input
-									type="hidden"
-									name="isClosed"
-									value={o.facts.isClosed ? "false" : "true"}
-								/>
-								<input type="hidden" name="back" value={here} />
-								<Button type="submit" size="lg" variant="outline">
-									{o.facts.isClosed ? "Reopen sign-ups" : "Close sign-ups"}
-								</Button>
-							</form>
-							{o.taken === 0 ? (
-								<form action={publishRegistrationFormAction}>
-									<input type="hidden" name="id" value={id} />
-									<input type="hidden" name="published" value="false" />
-									<Button type="submit" size="lg" variant="ghost">
-										Back to a draft
-									</Button>
-								</form>
-							) : null}
-						</>
-					)}
-				</div>
+				<form
+					action={setRegistrationVisibilityFormAction}
+					className="flex flex-col gap-3"
+				>
+					<input type="hidden" name="id" value={id} />
+					<VisibilityChoice
+						name="visibility"
+						defaultValue={vis}
+						help={{
+							private:
+								"Only leaders see it. Open it in the members app and do a test sign-up.",
+							link: "Not listed in the members app. Anyone with the link can sign up.",
+							public: "Listed under sign-ups in the members app.",
+						}}
+						disabled={
+							o.taken > 0 && !draft
+								? [
+										{
+											value: "private",
+											why: "People have signed up. Remove test sign-ups on the roster first, or close sign-ups.",
+										},
+									]
+								: []
+						}
+					/>
+					<div className="flex flex-wrap gap-2">
+						<Button
+							type="submit"
+							size="lg"
+							className={
+								draft ? "bg-hc-coral text-white hover:bg-hc-coral/90" : ""
+							}
+						>
+							Save
+						</Button>
+						<Link
+							href={`/my/signups/${id}`}
+							className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-5 font-semibold hover:bg-muted"
+						>
+							<ExternalLink className="size-4" aria-hidden />
+							Open in the members app
+						</Link>
+					</div>
+				</form>
+				{draft ? null : (
+					<form action={setRegistrationClosedFormAction}>
+						<input type="hidden" name="id" value={id} />
+						<input
+							type="hidden"
+							name="isClosed"
+							value={o.facts.isClosed ? "false" : "true"}
+						/>
+						<input type="hidden" name="back" value={here} />
+						<Button type="submit" size="lg" variant="outline">
+							{o.facts.isClosed ? "Reopen sign-ups" : "Close sign-ups"}
+						</Button>
+					</form>
+				)}
 			</section>
 
 			<section className="flex flex-col gap-3">

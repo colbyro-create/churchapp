@@ -73,8 +73,9 @@ export default async function CalendarsPage() {
 					<Link href="/events" className="underline">
 						public events page
 					</Link>{" "}
-					and in a calendar feed people can subscribe to. Everything else stays
-					private. Only approved events go public, and any event can be hidden.
+					and in a calendar feed people can subscribe to. Each event picks
+					Private, Link only or Public; on a public calendar new events start
+					Public, otherwise Private. Only approved events go public.
 				</p>
 			</div>
 
@@ -185,9 +186,22 @@ export default async function CalendarsPage() {
 										name="isPublic"
 										value={c.isPublic ? "false" : "true"}
 									/>
-									<Button type="submit" size="sm" variant="outline">
-										{c.isPublic ? "Make private" : "Make public"}
-									</Button>
+									<div className="flex flex-wrap items-center gap-3">
+										<Button type="submit" size="sm" variant="outline">
+											{c.isPublic ? "Make private" : "Make public"}
+										</Button>
+										<label className="flex items-center gap-2 text-sm">
+											<input
+												type="checkbox"
+												name="alsoUpcoming"
+												defaultChecked={c.isPublic}
+												className="size-4 accent-[var(--color-hc-teal)]"
+											/>
+											{c.isPublic
+												? "Also make its upcoming public events Private"
+												: "Also make its upcoming private events Public"}
+										</label>
+									</div>
 								</form>
 							) : null}
 							{canSetApproval && c.isActive ? (

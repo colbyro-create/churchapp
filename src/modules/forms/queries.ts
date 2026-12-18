@@ -154,9 +154,15 @@ export type PublicForm =
 			fields: (FieldDef & { help: string | null })[];
 			/** Has name + email questions, so a signed-out adult gets a record. */
 			makesRecord: boolean;
+			/** Still Private: only staff are seeing it (docs/07 § 108). */
+			isPrivate: boolean;
 	  };
 
-export async function getPublicForm(id: string): Promise<PublicForm | null> {
+/** `preview`: staff opening a Private form to try it (docs/07 § 108). */
+export async function getPublicForm(
+	id: string,
+	opts: { preview?: boolean } = {},
+): Promise<PublicForm | null> {
 	const f = await db.form.findFirst({
 		where: { id, deletedAt: null },
 		select: {
@@ -170,7 +176,7 @@ export async function getPublicForm(id: string): Promise<PublicForm | null> {
 		},
 	});
 	if (!f) return null;
-	if (!f.isOpen) return { state: "closed", title: f.title };
+	if (!f.isOpen && !opts.preview) return { state: "closed", title: f.title };
 	const maps = new Set(f.fields.map((x) => x.mapsTo));
 	return {
 		state: "open",
@@ -182,6 +188,7 @@ export async function getPublicForm(id: string): Promise<PublicForm | null> {
 		fields: f.fields,
 		makesRecord:
 			maps.has("first_name") && maps.has("last_name") && maps.has("email"),
+		isPrivate: !f.isOpen,
 	};
 }
 

@@ -46,8 +46,10 @@ export const eventFormSchema = z.object({
 	resourceIds: z.array(z.string().min(1)).max(30).default([]),
 	/** Save even though a room is already booked then. */
 	allowConflicts: z.boolean().default(false),
-	/** Keep off the public page and feed (docs/07 § 32). */
+	/** Old switch: true = Private (used when `visibility` isn't given). */
 	hideFromPublic: z.boolean().default(false),
+	/** Private / Link only / Public (docs/07 § 108). */
+	visibility: z.enum(["private", "link", "public"]).optional(),
 	/** Show in "Featured" on the members app Home (docs/07 § 85). */
 	featured: z.boolean().default(false),
 });
@@ -99,6 +101,10 @@ export const setCalendarActiveSchema = z.object({
 export const setCalendarPublicSchema = z.object({
 	id: z.string().min(1),
 	isPublic: z.boolean(),
+	/** Also change its upcoming events (docs/07 § 108): Private → Public when
+	 * making it public, Public → Private when making it private. Link only
+	 * events are left alone. */
+	alsoUpcoming: z.boolean().optional(),
 });
 
 export const setCalendarApprovalSchema = z.object({

@@ -36,7 +36,12 @@ import { type EmailEvent, promotedEmail, signupEmail } from "./emails";
 import { type AgreementInput, checkAgreements } from "./extras-rules";
 import { familyFor } from "./family";
 import { failure, type RegFormState, str } from "./form-helpers";
-import { infoEventSelect, liveRegistration, regInfo } from "./info";
+import {
+	infoEventSelect,
+	liveRegistration,
+	regInfo,
+	regVisibility,
+} from "./info";
 import {
 	addOnLeft,
 	checkCode,
@@ -77,6 +82,7 @@ import {
 	selectionTypeIdSchema,
 	selectionTypeSchema,
 	setRegistrationClosedSchema,
+	setRegistrationVisibilitySchema,
 	signUpSchema,
 	splitOptions,
 	updateQuestionSchema,
@@ -258,6 +264,58 @@ export async function _publishRegistration(
 				entityType: "Registration",
 				entityId: id,
 				metadata: { name: r.info.name },
+			},
+			tx,
+		);
+	});
+}
+
+/**
+ * Private / Link only / Public in one step (docs/07 § 108). Private is a
+ * draft only leaders see (and can test); Link only is published but not
+ * listed in the members app; Public is published and listed. Back to
+ * Private only while nobody has signed up — leaders remove test sign-ups
+ * from the roster first.
+ */
+export async function _setRegistrationVisibility(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id, visibility } = setRegistrationVisibilitySchema.parse(input);
+	requirePermission(user, "registration.manage");
+	const row = await db.registration.findFirst({
+		where: { id, ...liveRegistration },
+		select: { publishedAt: true, showInApp: true, name: true },
+	});
+	if (!row) throw new NotFoundError("Registration", id);
+	const before = regVisibility(row);
+	if (before === visibility) return;
+	if (visibility === "private") {
+		const taken = await db.registrant.count({ where: { registrationId: id } });
+		if (taken > 0) {
+			throw new ConflictError(
+				"People have already signed up, so it can't go back to Private. Remove test sign-ups on the roster first, or close sign-ups instead.",
+			);
+		}
+	}
+	await db.$transaction(async (tx) => {
+		await tx.registration.update({
+			where: { id },
+			data:
+				visibility === "private"
+					? { publishedAt: null }
+					: {
+							publishedAt: row.publishedAt ?? new Date(),
+							showInApp: visibility === "public",
+						},
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.visibility_changed",
+				entityType: "Registration",
+				entityId: id,
+				metadata: { from: before, to: visibility },
 			},
 			tx,
 		);
@@ -1236,7 +1294,8 @@ export async function _signUp(
 			closesAt: r.closesAt,
 			eventStartsAt: r.info.startsAt,
 			eventApproved: r.info.approved,
-			draft: r.info.draft,
+			// Leaders may test a Private one (docs/07 § 108).
+			draft: r.info.draft && !can(user, "registration.view"),
 		},
 		new Date(),
 	);
@@ -1726,6 +1785,30 @@ export async function publishRegistrationFormAction(
 		msg
 			? `${base}?msg=${encodeURIComponent(msg)}`
 			: `${base}?done=${published ? "published" : "draft"}`,
+	);
+}
+
+export async function setRegistrationVisibilityFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	const visibility = str(formData, "visibility");
+	let msg = "";
+	try {
+		await _setRegistrationVisibility(user, { id, visibility });
+	} catch (err) {
+		if (!(err instanceof ConflictError)) throw err;
+		msg = err.message;
+	}
+	revalidatePath("/registrations");
+	revalidatePath("/calendar");
+	revalidatePath("/my");
+	const base = `/registrations/${id}/configuration/publish`;
+	redirect(
+		msg
+			? `${base}?msg=${encodeURIComponent(msg)}`
+			: `${base}?done=${visibility}`,
 	);
 }
 

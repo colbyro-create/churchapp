@@ -21,6 +21,7 @@ import {
 	_deleteRegistration,
 	_publishRegistration,
 	_setRegistrationClosed,
+	_setRegistrationVisibility,
 	_signUp,
 	_updateRegistration,
 } from "../actions";
@@ -280,6 +281,64 @@ describe("drafts and publishing (docs/07 § 97)", () => {
 		await expect(
 			_publishRegistration(admin, { id, published: false }),
 		).rejects.toBeInstanceOf(ConflictError);
+	});
+});
+
+describe("Private / Link only / Public (docs/07 § 108)", () => {
+	it("leaders test a Private one; members can't", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const id = (await _createRegistration(admin, { eventId: other })).id;
+		const page = await getSignupPage(admin, id);
+		expect(page?.visibility).toBe("private");
+		expect(page?.window.open).toBe(true);
+		expect(await getSignupPage(mike, id)).toBeNull();
+		await _signUp(admin, {
+			registrationId: id,
+			personIds: ["seed-person-admin"],
+			answers: {},
+		});
+		await expect(
+			_signUp(mike, {
+				registrationId: id,
+				personIds: ["seed-person-mike"],
+				answers: {},
+			}),
+		).rejects.toBeInstanceOf(ConflictError);
+		// A test sign-up blocks going back to Private until it's removed.
+		await _setRegistrationVisibility(admin, { id, visibility: "link" });
+		await expect(
+			_setRegistrationVisibility(admin, { id, visibility: "private" }),
+		).rejects.toBeInstanceOf(ConflictError);
+	});
+
+	it("Link only opens by link but isn't listed; Public is listed; audited", async () => {
+		const other = await newEvent("Youth Camp", "2027-01-20");
+		const id = (await _createRegistration(admin, { eventId: other })).id;
+		await expect(
+			_setRegistrationVisibility(leaderEdit, { id, visibility: "public" }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _setRegistrationVisibility(leaderManage, { id, visibility: "link" });
+		expect((await getSignupPage(mike, id))?.visibility).toBe("link");
+		expect(
+			(await listRegistrations(mike, new Date())).some((r) => r.id === id),
+		).toBe(false);
+		await _setRegistrationVisibility(admin, { id, visibility: "public" });
+		expect(
+			(await listRegistrations(mike, new Date())).some((r) => r.id === id),
+		).toBe(true);
+		await _setRegistrationVisibility(admin, { id, visibility: "private" });
+		expect(
+			(await db.registration.findUnique({ where: { id } }))?.publishedAt,
+		).toBeNull();
+		const log = await db.auditLog.findMany({
+			where: { entityId: id, action: "registration.visibility_changed" },
+			orderBy: { createdAt: "asc" },
+		});
+		expect(log.map((l) => (l.metadata as { to: string }).to)).toEqual([
+			"link",
+			"public",
+			"private",
+		]);
 	});
 });
 

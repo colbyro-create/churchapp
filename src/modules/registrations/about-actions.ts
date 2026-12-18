@@ -107,8 +107,9 @@ export async function _updateRegistrationAbout(
 			: {}),
 		...(has("dates") && !connected ? await whenOf(f) : {}),
 		...(has("visibility") ? { featured: f.featured } : {}),
+		// Listed or not is set with Private / Link only / Public (§ 108).
 		...(has("visibility") && !connected
-			? { showInApp: f.showInApp, guestsAllowed: f.guestsAllowed }
+			? { guestsAllowed: f.guestsAllowed }
 			: {}),
 	};
 	await db.$transaction(async (tx) => {
@@ -148,7 +149,6 @@ function aboutFields(formData: FormData) {
 		startTime: str(formData, "startTime"),
 		endDate: str(formData, "endDate"),
 		endTime: str(formData, "endTime"),
-		showInApp: formData.get("showInApp") === "on",
 		guestsAllowed: formData.get("guestsAllowed") === "on",
 		featured: formData.get("featured") === "on",
 	};

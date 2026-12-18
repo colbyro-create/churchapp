@@ -814,7 +814,7 @@ export async function saveTeamSettingsFormAction(formData: FormData) {
 				? formData.get("acceptsRequests") === "on"
 				: undefined,
 			showInApp: formData.has("acceptsRequestsShown")
-				? formData.get("showInApp") === "on"
+				? formData.get("showInApp") === "public"
 				: undefined,
 		}),
 	);

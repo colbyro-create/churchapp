@@ -4,7 +4,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
+import { PreviewBanner } from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { addChildHref } from "@/modules/congregation/components/household-picker";
 import { RegisterFlow } from "@/modules/registrations/components/register-flow";
 import { getSignupPage } from "@/modules/registrations/queries";
@@ -32,6 +34,9 @@ export default async function MyRegisterPage({
 	return (
 		<div className="flex flex-col gap-4">
 			<BackLink href={back}>{s.event.name}</BackLink>
+			{can(user, "registration.view") && s.visibility === "private" ? (
+				<PreviewBanner value="private" what="this sign-up" />
+			) : null}
 			<div className="-mx-4 border-border border-b bg-muted/40 px-4 py-3 sm:mx-0 sm:rounded-2xl">
 				<p className="font-medium text-sm">{s.event.name}</p>
 			</div>

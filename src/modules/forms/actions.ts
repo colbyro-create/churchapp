@@ -23,7 +23,7 @@ import {
 	ValidationError,
 } from "@/lib/auth/errors";
 import { type AppUser, getCurrentUser } from "@/lib/auth/get-current-user";
-import { requirePermission } from "@/lib/auth/permissions";
+import { can, requirePermission } from "@/lib/auth/permissions";
 import { isSignedIn } from "@/lib/auth/signed-in";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
@@ -307,7 +307,10 @@ export async function _submitForm(
 		},
 	});
 	if (!form) throw new NotFoundError("Form", v.formId);
-	if (!form.isOpen) throw new ConflictError("This form is closed right now.");
+	// Private forms (docs/07 § 108): staff who build forms may send a test.
+	if (!form.isOpen && !(user && can(user, "forms.manage"))) {
+		throw new ConflictError("This form is closed right now.");
+	}
 	if (form.requireSignIn && !user) {
 		throw new ForbiddenError("forms.signin");
 	}
@@ -518,7 +521,8 @@ export async function saveFormSettingsFormAction(formData: FormData) {
 				title: str(formData, "title"),
 				description: str(formData, "description"),
 				confirmationMessage: str(formData, "confirmationMessage"),
-				isOpen: formData.get("isOpen") === "on",
+				// Private / Link only (docs/07 § 108).
+				isOpen: str(formData, "visibility") === "link",
 				requireSignIn: formData.get("requireSignIn") === "on",
 				notifyStaff: formData.get("notifyStaff") === "on",
 				tagId: str(formData, "tagId") || null,

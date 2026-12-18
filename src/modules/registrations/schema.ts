@@ -36,6 +36,12 @@ export const setRegistrationClosedSchema = z.object({
 	isClosed: z.boolean(),
 });
 
+/** Private / Link only / Public (docs/07 § 108). */
+export const setRegistrationVisibilitySchema = z.object({
+	id: z.string().min(1),
+	visibility: z.enum(["private", "link", "public"]),
+});
+
 /** Publish a draft, or take it back to a draft (docs/07 § 97). */
 export const publishRegistrationSchema = z.object({
 	id,

@@ -124,3 +124,17 @@ export function regInfo(r: RegOwn & { event: RegEvent | null }): RegInfo {
 export function sortKey(i: { startsAt: Date | null }): number {
 	return i.startsAt ? i.startsAt.getTime() : Number.MAX_SAFE_INTEGER;
 }
+
+/**
+ * Private / Link only / Public for a registration (docs/07 § 108), from
+ * the two fields it already has: a draft (never published) is Private; a
+ * published one is Public when listed in the members app, else Link only.
+ */
+export type RegVisibility = "private" | "link" | "public";
+export function regVisibility(r: {
+	publishedAt: Date | null;
+	showInApp: boolean;
+}): RegVisibility {
+	if (r.publishedAt === null) return "private";
+	return r.showInApp ? "public" : "link";
+}

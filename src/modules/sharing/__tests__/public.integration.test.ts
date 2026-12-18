@@ -13,6 +13,7 @@ import {
 } from "@/modules/calendar/actions";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import {
+	getEventPreview,
 	getPublicEvent,
 	listPublicCalendars,
 	listPublicEvents,
@@ -95,11 +96,18 @@ describe("making a calendar public", () => {
 });
 
 describe("what goes public", () => {
-	it("nothing is public until its calendar is", async () => {
+	it("events on a private calendar start Private; making it public can bring them along", async () => {
 		const id = await make();
 		expect(await getPublicEvent(id)).toBeNull();
-		expect(await whyNotPublic(id)).toMatch(/private/);
+		expect(await whyNotPublic(id)).toMatch(/Private/);
+		// Just the calendar: new events start Public, this one stays Private.
 		await _setCalendarPublic(admin, { id: CHURCH, isPublic: true });
+		expect(await getPublicEvent(id)).toBeNull();
+		await _setCalendarPublic(admin, {
+			id: CHURCH,
+			isPublic: true,
+			alsoUpcoming: true,
+		});
 		const e = await getPublicEvent(id);
 		expect(e?.name).toBe("Family Picnic");
 		expect(await whyNotPublic(id)).toBeNull();
@@ -143,14 +151,57 @@ describe("what goes public", () => {
 		expect(names).not.toContain("Team meeting");
 		expect(names).not.toContain("Asked for");
 		expect(names).not.toContain("Deleted");
-		expect(await whyNotPublic(hidden)).toMatch(/Hide from the public/);
+		expect(await whyNotPublic(hidden)).toMatch(/Private/);
 		expect(await whyNotPublic(pending)).toMatch(/approved/);
 
 		await _setCalendarActive(admin, { id: CHURCH, isActive: false });
 		expect(await getPublicEvent(shown)).toBeNull();
 	});
 
-	it("unhiding from the event form makes it public", async () => {
+	it("Link only opens by link but isn't listed", async () => {
+		await _setCalendarPublic(admin, { id: CHURCH, isPublic: true });
+		const id = await make({ name: "Leaders retreat", visibility: "link" });
+		expect((await getPublicEvent(id))?.name).toBe("Leaders retreat");
+		expect(await whyNotPublic(id)).toBeNull();
+		const names = (
+			await listPublicEvents(
+				new Date("2027-01-01T00:00:00Z"),
+				new Date("2027-02-01T00:00:00Z"),
+			)
+		).map((e) => e.name);
+		expect(names).not.toContain("Leaders retreat");
+		const preview = await getEventPreview(id);
+		expect(preview?.visibility).toBe("link");
+	});
+
+	it("only admins and staff make events Public on a private calendar", async () => {
+		await expect(
+			make({ name: "Try public", visibility: "public" }, leaderManage),
+		).rejects.toThrow(/Public/);
+		const link = await make(
+			{ name: "By link", visibility: "link" },
+			leaderManage,
+		);
+		expect(await getPublicEvent(link)).not.toBeNull();
+		const pub = await make(
+			{ name: "Staff public", visibility: "public" },
+			staff,
+		);
+		expect(await getPublicEvent(pub)).not.toBeNull();
+		// An event that's already Public stays editable by the leader.
+		await _updateEvent(leaderManage, {
+			id: pub,
+			name: "Staff public (moved)",
+			calendarId: CHURCH,
+			allDay: false,
+			startDate: "2027-01-09",
+			startTime: "12:00",
+			endTime: "14:00",
+		});
+		expect((await getPublicEvent(pub))?.name).toBe("Staff public (moved)");
+	});
+
+	it("choosing Public on the event form makes it public", async () => {
 		await _setCalendarPublic(admin, { id: CHURCH, isPublic: true });
 		const id = await make({ hideFromPublic: true });
 		expect(await getPublicEvent(id)).toBeNull();
@@ -162,7 +213,7 @@ describe("what goes public", () => {
 			startDate: "2027-01-09",
 			startTime: "11:00",
 			endTime: "14:00",
-			hideFromPublic: false,
+			visibility: "public",
 		});
 		expect(await getPublicEvent(id)).not.toBeNull();
 	});
@@ -179,6 +230,7 @@ describe("what goes public", () => {
 		await _setCalendarPublic(admin, {
 			id: "seed-calendar-services",
 			isPublic: true,
+			alsoUpcoming: true,
 		});
 		const services = await listPublicEvents(
 			new Date("2026-12-01T00:00:00Z"),

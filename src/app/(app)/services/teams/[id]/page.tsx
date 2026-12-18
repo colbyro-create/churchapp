@@ -2,6 +2,7 @@
 // (All team members, Team leaders, then each position with its count and
 // Add position) and, on the right, a people table for what's picked.
 // Settings tab: scheduling defaults, "can't serve" rules, name/archive.
+
 import {
 	CalendarRange,
 	Inbox,
@@ -19,6 +20,7 @@ import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VisibilityChoice } from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl, signedImageUrls } from "@/lib/storage/image-url";
@@ -1003,24 +1005,17 @@ function DeclineCard({ team, here }: { team: TeamDetail; here: string }) {
 					</span>
 				</label>
 				<input type="hidden" name="acceptsRequestsShown" value="1" />
-				<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3">
-					<input
-						type="checkbox"
-						name="showInApp"
-						defaultChecked={team.showInApp}
-						className="mt-1"
-					/>
-					<span>
-						<span className="block font-medium text-sm">
-							Show this team in the members app
-						</span>
-						<span className="block text-muted-foreground text-xs">
-							Listed under Serving → Join a team for everyone to see. Turn off
-							for teams like Preaching or Hosts: only the people on the team see
-							it (in their own schedule), and nobody can ask to join.
-						</span>
-					</span>
-				</label>
+				<VisibilityChoice
+					name="showInApp"
+					defaultValue={team.showInApp ? "public" : "private"}
+					choices={["private", "public"]}
+					legend="Members app"
+					help={{
+						private:
+							"Hidden, for teams like Preaching or Hosts. Only people on the team see it (in their own schedule), and nobody can ask to join.",
+						public: "Listed under Serving → Join a team for everyone to see.",
+					}}
+				/>
 				<label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-border p-3">
 					<input
 						type="checkbox"

@@ -4,6 +4,10 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+	VisibilityChoice,
+	type VisibilityValue,
+} from "@/components/visibility-choice";
 import { type EventFormState, saveEventFormAction } from "../actions";
 import { addDays, isYmd } from "../grid";
 import { type RepeatChoice, repeatOptions } from "../recurrence";
@@ -28,6 +32,9 @@ export type EventFormValues = {
 	seriesRule?: string;
 	resourceIds: string[];
 	hideFromPublic?: boolean;
+	/** Private / Link only / Public (docs/07 § 108). Unset on a new event =
+	 * follow the chosen calendar. */
+	visibility?: VisibilityValue;
 	/** In "Featured" on the members app Home (docs/07 § 85). */
 	featured?: boolean;
 };
@@ -66,6 +73,8 @@ export function EventForm(p: {
 	resources?: FormResource[];
 	/** Can approve events (their events skip the approval wait). */
 	canApprove?: boolean;
+	/** Can make events Public on a calendar that isn't public. */
+	canPublish?: boolean;
 	/** Can turn on sign-ups (registration.manage) — new events only. */
 	canTakeSignups?: boolean;
 	/** Registration picked to start with: "", "new" or a registration id. */
@@ -90,6 +99,12 @@ export function EventForm(p: {
 				days: sv.days ? sv.days.split(",").map(Number) : [],
 				resourceIds: sv.resourceIds ? sv.resourceIds.split(",") : [],
 				hideFromPublic: sv.hideFromPublic === "on",
+				visibility:
+					sv.visibility === "private" ||
+					sv.visibility === "link" ||
+					sv.visibility === "public"
+						? sv.visibility
+						: p.initial.visibility,
 				featured: sv.featured === "on",
 			}
 		: p.initial;
@@ -103,6 +118,7 @@ export function EventForm(p: {
 			calendars={p.calendars}
 			resources={p.resources ?? []}
 			canApprove={p.canApprove ?? false}
+			canPublish={p.canPublish ?? false}
 			canTakeSignups={p.canTakeSignups ?? false}
 			registration={p.registration ?? ""}
 			registrations={p.registrations ?? []}
@@ -119,6 +135,7 @@ function Fields(p: {
 	calendars: FormCalendar[];
 	resources: FormResource[];
 	canApprove: boolean;
+	canPublish: boolean;
 	canTakeSignups: boolean;
 	registration: string;
 	registrations: { id: string; label: string }[];
@@ -129,6 +146,24 @@ function Fields(p: {
 	const [calId, setCalId] = useState(v.calendarId);
 	const chosen = p.calendars.find((c) => c.id === calId);
 	const color = chosen?.color;
+	// New events follow the calendar (public calendar → Public, else
+	// Private) until someone picks a choice by hand.
+	const calDefault = (c?: FormCalendar): VisibilityValue =>
+		c?.isPublic ? "public" : "private";
+	const [visTouched, setVisTouched] = useState(v.visibility !== undefined);
+	const [vis, setVis] = useState<VisibilityValue>(
+		v.visibility ?? calDefault(chosen),
+	);
+	const startVis = p.v.visibility;
+	const publishOff =
+		!p.canPublish && !chosen?.isPublic && startVis !== "public"
+			? [
+					{
+						value: "public" as const,
+						why: "This calendar isn't public. Ask an admin or staff member to make it Public.",
+					},
+				]
+			: [];
 	const [start, setStart] = useState(v.startDate);
 	const [repeat, setRepeat] = useState<RepeatChoice>(v.repeat);
 	const [ends, setEnds] = useState(v.ends);
@@ -198,7 +233,13 @@ function Fields(p: {
 						name="calendarId"
 						required
 						value={calId}
-						onChange={(e) => setCalId(e.target.value)}
+						onChange={(e) => {
+							setCalId(e.target.value);
+							if (!visTouched)
+								setVis(
+									calDefault(p.calendars.find((c) => c.id === e.target.value)),
+								);
+						}}
 						className={selectClass}
 					>
 						{p.calendars.map((c) => (
@@ -215,25 +256,21 @@ function Fields(p: {
 						&ldquo;Pending&rdquo; until it&rsquo;s approved.
 					</p>
 				) : null}
-				{chosen?.isPublic ? (
-					<label className="mt-1 flex items-start gap-2 text-sm">
-						<input
-							type="checkbox"
-							name="hideFromPublic"
-							defaultChecked={v.hideFromPublic}
-							className="mt-0.5 size-4 accent-[var(--color-hc-teal)]"
-						/>
-						<span>
-							Hide from the public page
-							<span className="block text-muted-foreground text-xs">
-								This calendar is public. Tick to keep just this event private
-								(e.g. a team meeting).
-							</span>
-						</span>
-					</label>
-				) : v.hideFromPublic ? (
-					<input type="hidden" name="hideFromPublic" value="on" />
-				) : null}
+				<div className="mt-2">
+					<VisibilityChoice
+						name="visibility"
+						value={publishOff.length > 0 && vis === "public" ? "private" : vis}
+						onChange={(x) => {
+							setVis(x);
+							setVisTouched(true);
+						}}
+						disabled={publishOff}
+						help={{
+							public:
+								"Listed in the members app, on the website and in calendar feeds.",
+						}}
+					/>
+				</div>
 			</div>
 
 			<FeaturedBox defaultChecked={v.featured} />

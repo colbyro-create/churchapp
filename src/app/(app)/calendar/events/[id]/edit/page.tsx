@@ -50,6 +50,7 @@ export default async function EditEventPage({
 				calendars={calendars}
 				resources={resources}
 				canApprove={can(user, "event.approve")}
+				canPublish={can(user, "calendar.publish")}
 				cancelHref={`/calendar/events/${e.id}`}
 				initial={{
 					id: e.id,
@@ -66,6 +67,7 @@ export default async function EditEventPage({
 					seriesRule: e.seriesId ? (e.seriesRule ?? undefined) : undefined,
 					resourceIds: e.resources.map((r) => r.id),
 					hideFromPublic: e.hideFromPublic,
+					visibility: e.visibility,
 					featured: e.featured,
 				}}
 			/>

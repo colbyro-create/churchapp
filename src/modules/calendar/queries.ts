@@ -1,6 +1,7 @@
 // Calendar reads (docs/07 § 27). Page access needs calendar.view.
 
 import "server-only";
+import type { Visibility } from "@prisma/client";
 import { cache } from "react";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
@@ -193,6 +194,8 @@ export type EventDetail = CalendarEvent & {
 	approvalNote: string | null;
 	/** Kept off the public page/feed (docs/07 § 32). */
 	hideFromPublic: boolean;
+	/** Private / Link only / Public (docs/07 § 108). */
+	visibility: Visibility;
 	/** In "Featured" on the members app Home (docs/07 § 85). */
 	featured: boolean;
 	/** Event graphic object key (docs/07 § 36). */
@@ -220,6 +223,7 @@ export async function getEvent(
 			createdBy: { select: { firstName: true, lastName: true } },
 			approvalNote: true,
 			hideFromPublic: true,
+			visibility: true,
 			featured: true,
 			imageKey: true,
 			approvedBy: { select: { firstName: true, lastName: true } },
@@ -242,6 +246,7 @@ export async function getEvent(
 		approvalStatus: e.approvalStatus,
 		approvalNote: e.approvalNote,
 		hideFromPublic: e.hideFromPublic,
+		visibility: e.visibility,
 		featured: e.featured,
 		imageKey: e.imageKey,
 		decidedBy: e.approvedBy

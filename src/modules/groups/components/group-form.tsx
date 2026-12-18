@@ -8,6 +8,7 @@ import { Check } from "lucide-react";
 import { useActionState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VisibilityChoice } from "@/components/visibility-choice";
 import {
 	createGroupFormAction,
 	type GroupFormState,
@@ -16,7 +17,7 @@ import {
 	setGroupTagsFormAction,
 	updateGroupAsLeaderFormAction,
 } from "../actions";
-import { type JoinMode, VISIBILITIES, VISIBILITY_LABEL } from "../schema";
+import type { JoinMode } from "../schema";
 import {
 	areaClass,
 	checkClass,
@@ -93,23 +94,20 @@ export function NewGroupForm({
 	);
 }
 
+// The same Private / Link only / Public look as events, sign-ups and
+// forms (docs/07 § 108).
 function VisibilityFields({ value }: { value: "public" | "link" | "private" }) {
 	return (
-		<fieldset className="flex flex-col gap-2">
-			<legend className="mb-1 font-semibold text-sm">Who can find it</legend>
-			{VISIBILITIES.map((v) => (
-				<label key={v} className="flex items-center gap-2 text-sm">
-					<input
-						type="radio"
-						name="visibility"
-						value={v}
-						defaultChecked={value === v}
-						className={checkClass}
-					/>
-					{VISIBILITY_LABEL[v]}
-				</label>
-			))}
-		</fieldset>
+		<VisibilityChoice
+			name="visibility"
+			defaultValue={value}
+			legend="Who can find it"
+			help={{
+				private: "Only people in the group see it.",
+				link: "Not listed in Find a group. Anyone with the link can see it and ask to join.",
+				public: "Listed in Find a group in the members app.",
+			}}
+		/>
 	);
 }
 

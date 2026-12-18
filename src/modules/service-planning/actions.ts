@@ -109,14 +109,18 @@ export async function _createService(
 		// New services land on the Services calendar (docs/07 § 27).
 		const servicesCal = await tx.calendar.findFirst({
 			where: { OR: [{ id: SERVICES_CALENDAR_ID }, { name: "Services" }] },
-			select: { id: true },
+			select: { id: true, isPublic: true },
 		});
+		// Public or Private from the Services calendar (docs/07 § 108).
+		const servicePublic = servicesCal?.isPublic ?? false;
 
 		const event = await tx.event.create({
 			data: {
 				name: parsed.name,
 				eventType: "service",
 				calendarId: servicesCal?.id ?? null,
+				visibility: servicePublic ? "public" : "private",
+				hideFromPublic: !servicePublic,
 				campusId: parsed.campusId,
 				location: parsed.location ?? null,
 				startsAt: startsAtUtc,

@@ -106,6 +106,7 @@ export default async function ConnectClaudePage() {
 						</li>
 						<li>Remind and schedule volunteers.</li>
 						<li>Add follow-up tasks and notes.</li>
+						<li>List groups and add new groups with their details.</li>
 						<li>
 							<b>Never</b>: children (18 and under), medical notes, exports,
 							roles or settings.

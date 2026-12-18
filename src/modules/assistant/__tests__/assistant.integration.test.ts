@@ -62,6 +62,75 @@ beforeEach(async () => {
 	mail.on = true;
 	mail.sent = [];
 });
+describe("groups", () => {
+	it("adds types and groups with details, never twice", async () => {
+		const u = await claude();
+		const t = await run(u, "add_group_type", { name: "Small Groups" });
+		expect(t.created).toBe(true);
+		const again = await run(u, "add_group_type", { name: "small groups" });
+		expect(again).toEqual({ id: t.id, created: false });
+
+		const g = await run(u, "add_group", {
+			name: "Men's Breakfast",
+			group_type_id: t.id,
+			description: "Food and fellowship.",
+			contact_email: "men@example.test",
+			who_can_join: "open",
+			meets_every: "weekly",
+			meets_day: 6,
+			starts_at: "08:00",
+			ends_at: "09:00",
+			place_name: "Church",
+			address: "1280 Hospital Dr, Angleton, TX 77515",
+		});
+		expect(g.created).toBe(true);
+		const row = await db.group.findUniqueOrThrow({
+			where: { id: g.id as string },
+		});
+		expect(row).toMatchObject({
+			groupTypeId: t.id,
+			joinMode: "open",
+			visibility: "public",
+			contactEmail: "men@example.test",
+			meetsEvery: "weekly",
+			meetsDay: 6,
+			meetsStart: "08:00",
+			meetsEnd: "09:00",
+			location: "Church",
+		});
+
+		const dup = await run(u, "add_group", { name: "men's breakfast" });
+		expect(dup).toEqual({ id: g.id, created: false });
+
+		const list = await run(u, "list_groups");
+		const names = (list.groups as { name: string }[]).map((x) => x.name);
+		expect(names.filter((n) => n === "Men's Breakfast")).toHaveLength(1);
+	});
+
+	it("checks every detail before saving anything", async () => {
+		const u = await claude();
+		await expect(
+			run(u, "add_group", {
+				name: "Bad times",
+				meets_every: "weekly",
+				meets_day: 2,
+				starts_at: "19:00",
+				ends_at: "18:00",
+			}),
+		).rejects.toThrow();
+		expect(await db.group.count({ where: { name: "Bad times" } })).toBe(0);
+	});
+
+	it("needs group.manage", async () => {
+		const planner = asAssistant(await appUserById("seed-user-planner"));
+		if (planner && !can(planner, "group.manage")) {
+			await expect(
+				run(planner, "add_group", { name: "Nope" }),
+			).rejects.toThrow();
+		}
+	});
+});
+
 afterAll(disconnectTestDb);
 
 describe("who may connect", () => {

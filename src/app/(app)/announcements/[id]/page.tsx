@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { isStorageConfigured } from "@/lib/storage/s3";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { InviteSection } from "@/modules/invites/components/invite-section";
 import { dayKey } from "@/modules/page-views/keys";
 import {
 	deletePageFormAction,
@@ -61,17 +62,6 @@ export default async function EditPagePage({
 					<ExternalLink aria-hidden="true" />
 					Open in the members app
 				</a>
-				{page.visibility !== "private" ? (
-					<a
-						href={`/news/${page.slug}`}
-						target="_blank"
-						rel="noopener noreferrer"
-						className={pillLink}
-					>
-						<ExternalLink aria-hidden="true" />
-						Link to share
-					</a>
-				) : null}
 			</div>
 
 			{isStorageConfigured() ? (
@@ -103,6 +93,21 @@ export default async function EditPagePage({
 					sortOrder: String(page.sortOrder),
 				}}
 			/>
+
+			<div className="max-w-3xl">
+				<InviteSection
+					kind="page"
+					id={page.id}
+					title={page.title}
+					detail={page.summary}
+					note="Anyone with the link can read it, even without the app."
+					blocked={
+						page.visibility === "private"
+							? "This page is Private. Pick Link only or Public above and save to share it."
+							: null
+					}
+				/>
+			</div>
 
 			<form
 				action={deletePageFormAction}

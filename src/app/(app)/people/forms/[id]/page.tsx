@@ -17,7 +17,6 @@ import {
 	saveFormSettingsFormAction,
 	updateFieldFormAction,
 } from "@/modules/forms/actions";
-import { CopyFormLink } from "@/modules/forms/components/copy-form-link";
 import { FieldInputs } from "@/modules/forms/components/field-inputs";
 import { getForm, tagChoices } from "@/modules/forms/queries";
 import {
@@ -26,6 +25,7 @@ import {
 	PERSON_FIELDS,
 } from "@/modules/forms/rules";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { InviteSection } from "@/modules/invites/components/invite-section";
 import {
 	areaCls,
 	Done,
@@ -116,26 +116,30 @@ export default async function FormBuilderPage({
 			<Msg msg={msg} />
 			<Done msg={done} />
 
-			<section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4">
-				<h2 className="font-semibold">Share</h2>
-				<p className="text-muted-foreground text-sm">
-					Put this link on the website, in an email or behind a QR code.
-				</p>
-				<div className="flex flex-wrap items-center gap-2">
-					<CopyFormLink formId={form.id} />
-					<Button asChild size="sm" variant="ghost">
-						<Link href={`/forms/${form.id}`} target="_blank">
-							Preview
-						</Link>
-					</Button>
-				</div>
+			<InviteSection
+				kind="form"
+				id={form.id}
+				title={form.title}
+				note="Put it on the website, in an email, on a slide or a poster."
+				blocked={
+					form.isOpen
+						? null
+						: "This form is Private, so only staff can open it. Try it out with Preview, then pick Link only under Settings to share it."
+				}
+			/>
+			<div className="flex flex-wrap items-center gap-2">
+				<Button asChild variant="outline">
+					<Link href={`/forms/${form.id}`} target="_blank">
+						Preview
+					</Link>
+				</Button>
 				{!makesRecord && !form.requireSignIn ? (
 					<p className="text-muted-foreground text-xs">
 						Tip: with first name, last name and email questions saved to the
 						profile, a new person who fills this in gets a Visitor record.
 					</p>
 				) : null}
-			</section>
+			</div>
 
 			<section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
 				<h2 className="font-semibold">Settings</h2>

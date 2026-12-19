@@ -29,7 +29,10 @@ import { getChurchPlace } from "@/modules/calendar/queries";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { describeTiming } from "@/modules/calendar/timing";
 import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
-import { SundayCard } from "@/modules/congregation/components/sunday-card";
+import {
+	GLASS,
+	SundayCard,
+} from "@/modules/congregation/components/sunday-card";
 import {
 	Badge,
 	EventCard,
@@ -51,6 +54,9 @@ import {
 import { needsWelcome } from "@/modules/congregation/welcome";
 import { finishWelcomeFormAction } from "@/modules/congregation/welcome-actions";
 import { listChurchChats } from "@/modules/groups/chat-queries";
+import { InviteButton } from "@/modules/invites/components/invite-button";
+import { memberInvite } from "@/modules/invites/links";
+import { INVITE_KICKER } from "@/modules/invites/rules";
 import { buildLibrary, displayTitle } from "@/modules/media/library";
 import { getSermons } from "@/modules/media/sermons";
 import { bestThumbnail, thumbUrl } from "@/modules/media/thumbnail";
@@ -99,15 +105,17 @@ export default async function CongregationHome() {
 			listHomeAnnouncements(now),
 		]);
 	const featured = pickFeatured(featuredEvents, registrations, now);
-	const [pictures, week, heroImage, heroVideo] = await Promise.all([
-		signedImageUrls([
-			...featured.map((f) => f.imageKey),
-			...news.map((n) => n.imageKey),
-		]),
-		getMyWeek(user, registrations, timezone, now),
-		signedImageUrl(hero.imageKey),
-		saveData ? null : videoLink(hero.videoKey),
-	]);
+	const [pictures, week, heroImage, heroVideo, sundayInvite] =
+		await Promise.all([
+			signedImageUrls([
+				...featured.map((f) => f.imageKey),
+				...news.map((n) => n.imageKey),
+			]),
+			getMyWeek(user, registrations, timezone, now),
+			signedImageUrl(hero.imageKey),
+			saveData ? null : videoLink(hero.videoKey),
+			memberInvite("sunday", service.planId ?? "next"),
+		]);
 	const pic = (key: string | null) => (key ? pictures.get(key) : null);
 	const links = [
 		{
@@ -145,6 +153,16 @@ export default async function CongregationHome() {
 				videoUrl={heroVideo}
 				videoType={hero.videoKey ? heroVideoType(hero.videoKey) : null}
 				focus={{ x: hero.focusX, y: hero.focusY }}
+				invite={
+					<InviteButton
+						{...sundayInvite}
+						title="Join us Sunday"
+						kicker={INVITE_KICKER.sunday}
+						detail={`${serviceDayLabel(service.startsAt, now, timezone)} · ${serviceTime(service.startsAt, timezone)}`}
+						label="Invite"
+						className={GLASS}
+					/>
+				}
 			/>
 
 			{welcome ? (

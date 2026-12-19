@@ -2834,3 +2834,18 @@ model AppVisitDay {
   @@id([day, userId])
   @@map("app_visit_days")
 }
+
+/// Short invite links (docs/07 § 111): my.heartcitychurch.net/i/<code>.
+/// One per thing; the address it opens is worked out on each visit, so a
+/// renamed page or changed web address keeps working. `opens` = times used.
+model InviteLink {
+  code      String   @id @db.VarChar(12)
+  /// event | signup | group | team | form | page | sunday
+  kind      String   @db.VarChar(16)
+  targetId  String   @map("target_id")
+  opens     Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([kind, targetId])
+  @@map("invite_links")
+}

@@ -31,6 +31,8 @@ export function EventDetail(p: {
 	signedIn: boolean;
 	/** Signed event picture link (docs/07 § 36). */
 	imageUrl?: string | null;
+	/** Members app: the "Invite a friend" button in place of Share. */
+	invite?: React.ReactNode;
 }) {
 	const { e, timezone, origin, signups } = p;
 	const day = formatInCampusTz(e.startsAt, timezone, "long").replace(
@@ -129,7 +131,9 @@ export function EventDetail(p: {
 						</a>
 					</Button>
 				) : null}
-				<ShareLink url={`${origin}/events/${e.id}`} title={e.name} />
+				{p.invite ?? (
+					<ShareLink url={`${origin}/events/${e.id}`} title={e.name} />
+				)}
 				{!past ? (
 					<Button asChild variant="outline">
 						<a

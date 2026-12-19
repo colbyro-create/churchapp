@@ -26,6 +26,7 @@ import { can } from "@/lib/auth/permissions";
 import { signedImageUrl, signedImageUrls } from "@/lib/storage/image-url";
 import { isStorageConfigured } from "@/lib/storage/s3";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { InviteSection } from "@/modules/invites/components/invite-section";
 import { PersonAvatar } from "@/modules/people/components/person-avatar";
 import {
 	addPositionFormAction,
@@ -117,6 +118,7 @@ export default async function TeamPage({
 	if (!team) notFound();
 
 	const settings = sp.tab === "settings";
+	const inviteTab = sp.tab === "invite";
 	const active = team.positions.filter((p) => p.isActive);
 	const archived = team.positions.filter((p) => !p.isActive);
 	// Old links used ?tab=leaders.
@@ -130,9 +132,11 @@ export default async function TeamPage({
 		view.kind === "all" ? "" : view.kind === "leaders" ? "leaders" : view.id;
 	const here = settings
 		? `${base}?tab=settings`
-		: viewQs || sort === "last"
-			? `${base}?${[viewQs && `view=${viewQs}`, sort === "last" && "sort=last"].filter(Boolean).join("&")}`
-			: base;
+		: inviteTab
+			? `${base}?tab=invite`
+			: viewQs || sort === "last"
+				? `${base}?${[viewQs && `view=${viewQs}`, sort === "last" && "sort=last"].filter(Boolean).join("&")}`
+				: base;
 
 	const shown = [
 		...team.members,
@@ -212,7 +216,8 @@ export default async function TeamPage({
 
 			<nav aria-label="Team sections" className={bigTabsRow}>
 				{[
-					{ href: base, label: "Members", on: !settings },
+					{ href: base, label: "Members", on: !settings && !inviteTab },
+					{ href: `${base}?tab=invite`, label: "Invite", on: inviteTab },
 					{ href: `${base}?tab=settings`, label: "Settings", on: settings },
 				].map((t) => (
 					<Link
@@ -243,7 +248,23 @@ export default async function TeamPage({
 				</p>
 			) : null}
 
-			{settings ? (
+			{inviteTab ? (
+				<InviteSection
+					kind="team"
+					id={team.id}
+					title={team.name}
+					note={`It opens ${team.name} in the members app with an Ask to join button; the request goes to the team's leaders. People sign in or make an account first.`}
+					blocked={
+						!team.isActive
+							? "This team is archived, so it can't be shared."
+							: !team.showInApp
+								? "This team is Private (hidden from the members app), so it can't be shared. Change it under Settings → Show this team in the members app."
+								: !team.acceptsRequests
+									? "This team doesn't take join requests (Settings → Let people ask to join), so the link would only say “Talk to a leader”. Turn requests on to share it."
+									: null
+					}
+				/>
+			) : settings ? (
 				<SettingsTab
 					team={team}
 					canManage={canManage}

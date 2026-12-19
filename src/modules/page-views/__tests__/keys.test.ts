@@ -8,6 +8,7 @@ describe("viewKeyFor", () => {
 		expect(viewKeyFor("/my/events/abc123")).toBe("event:abc123");
 		expect(viewKeyFor("/events/abc123")).toBe("event:abc123");
 		expect(viewKeyFor("/my/media/series/romans")).toBe("sermon");
+		expect(viewKeyFor("/sunday/plan_1")).toBe("sunday");
 		expect(viewKeyFor("/my/media/xYz_12abcde")).toBe("sermon");
 		expect(viewKeyFor("/my/groups/g1/chat")).toBe("group:g1");
 		expect(viewKeyFor("/join/g1")).toBe("group:g1");

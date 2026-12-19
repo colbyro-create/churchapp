@@ -247,6 +247,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **News & pages + page views (§§ 109–110):** no Giving or Publishing tiles; `church_pages` + `src/modules/pages/` (leader `/announcements`, members `/my/news` + Home News, website `/news/<slug>`; Private / Link only / Public; perm `pages.manage`); `page_view_days` + `app_visit_days` counted by `ViewBeacon` → `recordViewAction` (daily counts only), report `/announcements/views` (perm `views.read`); both admin + staff.
 
+**Invite links + QR (§ 111):** `invite_links` short links `/i/<code>` (`src/modules/invites/`: `getInvite`, `openInvite`, `InviteCard` / `InviteSection` / `InviteButton`); Invite tab/section on groups, registrations, events (Invite & share), plans, serve teams, forms, News; members "Invite a friend" sheets + Home Sunday "Invite"; public "Join us Sunday" `/sunday/[planId]`; Private things show why instead of a code; no new perms.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

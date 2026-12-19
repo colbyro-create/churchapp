@@ -296,7 +296,8 @@ export default async function EventPage({
 				{e.approvalStatus !== "rejected" ? (
 					<Button asChild variant="outline">
 						<Link href={`/calendar/events/${e.id}/share`}>
-							<Share2 className="size-4" aria-hidden="true" /> Share
+							<Share2 className="size-4" aria-hidden="true" /> Invite &amp;
+							share
 						</Link>
 					</Button>
 				) : null}

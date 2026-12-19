@@ -98,10 +98,13 @@ function TeamCard({
 	canAsk,
 	newPerson,
 	family,
+	open = false,
 }: {
 	t: JoinableTeam;
 	logo: string | null;
 	canAsk: boolean;
+	/** Opened from an invite link (docs/07 § 111). */
+	open?: boolean;
 	newPerson: NewPerson;
 	family: PickPerson[];
 }) {
@@ -136,7 +139,10 @@ function TeamCard({
 	if (oneTap) {
 		// One spot to ask for: the button sends the request straight away.
 		return (
-			<section className="hc-card flex flex-col gap-3 p-4">
+			<section
+				id={`team-${t.id}`}
+				className={`hc-card flex flex-col gap-3 p-4 ${open ? "ring-2 ring-hc-teal" : ""}`}
+			>
 				{header}
 				<form action={action} className="flex flex-col gap-3">
 					<input type="hidden" name="back" value={here} />
@@ -164,9 +170,12 @@ function TeamCard({
 		);
 	}
 	return (
-		<section className="hc-card flex flex-col gap-3 p-4">
+		<section
+			id={`team-${t.id}`}
+			className={`hc-card flex flex-col gap-3 p-4 ${open ? "ring-2 ring-hc-teal" : ""}`}
+		>
 			{header}
-			<details className="group">
+			<details className="group" open={open || undefined}>
 				<summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
 					<span className="text-muted-foreground text-sm">{led}</span>
 					{state === "pending" ? (
@@ -262,10 +271,11 @@ function TeamCard({
 export default async function JoinServeTeamPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ msg?: string; done?: string }>;
+	searchParams: Promise<{ msg?: string; done?: string; team?: string }>;
 }) {
 	const user = await getCurrentUser();
 	const sp = await searchParams;
+	const invited = sp.team ?? null;
 	const led = await leaderTeams(user);
 	const top = (
 		<>
@@ -302,6 +312,13 @@ export default async function JoinServeTeamPage({
 		blocked: f.isChild ? "Under 18 — a team leader adds them" : null,
 	}));
 	const logos = await signedImageUrls(o.teams.map((t) => t.iconImageKey));
+	// From an invite link: that team first, opened.
+	const teams = invited
+		? [
+				...o.teams.filter((t) => t.id === invited),
+				...o.teams.filter((t) => t.id !== invited),
+			]
+		: o.teams;
 	return (
 		<main className="flex flex-col gap-5">
 			{top}
@@ -322,9 +339,10 @@ export default async function JoinServeTeamPage({
 				</div>
 			) : (
 				<div className="grid gap-4 md:grid-cols-2">
-					{o.teams.map((t) => (
+					{teams.map((t) => (
 						<TeamCard
 							key={t.id}
+							open={t.id === invited}
 							t={t}
 							logo={t.iconImageKey ? (logos.get(t.iconImageKey) ?? null) : null}
 							canAsk={o.canAsk}

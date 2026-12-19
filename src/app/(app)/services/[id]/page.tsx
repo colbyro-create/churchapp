@@ -37,6 +37,7 @@ import {
 	ConnectionsIntro,
 	EventConnections,
 } from "@/modules/connections/components/panels";
+import { InviteSection } from "@/modules/invites/components/invite-section";
 import { SchedulingBoardView } from "@/modules/scheduling/components/board";
 import { matrixQuery } from "@/modules/scheduling/matrix-params";
 import { getSchedulingBoard } from "@/modules/scheduling/queries";
@@ -116,7 +117,10 @@ export default async function ServicePlanDetailPage({
 	const canLead = (user.ledTeamIds?.length ?? 0) > 0;
 	const canOrder = can(user, "serviceplan.edit_order");
 	const tz = plan.event.campus.timezone;
-	const tab = sp.tab === "teams" || sp.tab === "connections" ? sp.tab : "order";
+	const tab =
+		sp.tab === "teams" || sp.tab === "connections" || sp.tab === "invite"
+			? sp.tab
+			: "order";
 	const [header, board, series, attendance, checkins] = await Promise.all([
 		getPlanHeader(plan.id),
 		(canAssign || canLead) && tab === "teams"
@@ -350,6 +354,7 @@ export default async function ServicePlanDetailPage({
 						["order", "Order", here],
 						["teams", "Team", `${here}?tab=teams`],
 						["connections", "Connections", `${here}?tab=connections`],
+						["invite", "Invite", `${here}?tab=invite`],
 					] as const
 				).map(([key, label, href]) => (
 					<Link
@@ -698,6 +703,14 @@ export default async function ServicePlanDetailPage({
 						) : null}
 					</aside>
 				</div>
+			) : tab === "invite" ? (
+				<InviteSection
+					kind="sunday"
+					id={plan.id}
+					title="Join us Sunday"
+					detail={[when, series.seriesTitle].filter(Boolean).join(" · ")}
+					note="It opens a public “Join us Sunday” page with the date, time, series, directions and a Plan your visit button. Nothing from the order of service or the team is shown. After this service, the link shows the next one."
+				/>
 			) : tab === "connections" ? (
 				<div className="flex flex-col gap-4">
 					<ConnectionsIntro what="service" />

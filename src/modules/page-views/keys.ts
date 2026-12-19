@@ -27,6 +27,8 @@ const RULES: [RegExp, (m: RegExpExecArray) => string][] = [
 	[new RegExp(`^/(?:my/)?news/${ID}/?$`), (m) => `news:${m[1]}`],
 	[/^\/my\/(?:profile|family)(?:\/.*)?$/, () => "profile"],
 	[/^\/my\/notifications\/?$/, () => "alerts"],
+	// "Join us Sunday" invite page (docs/07 § 111).
+	[/^\/sunday(?:\/[\w-]{1,64})?\/?$/, () => "sunday"],
 ];
 
 /** The page a path is, or null for pages we don't count. */
@@ -57,6 +59,7 @@ export const SECTION_LABELS: Record<string, string> = {
 	page: "News & pages",
 	profile: "Profile & family",
 	alerts: "Alerts",
+	sunday: "Join us Sunday",
 };
 
 /** "event:abc" → "Events"; unknown → "Other". */

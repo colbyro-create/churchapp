@@ -23,6 +23,7 @@ const TABLES = [
 	"assistant_email_drafts",
 	"staff_digests",
 	"home_hero",
+	"invite_links",
 	"church_pages",
 	"page_view_days",
 	"app_visit_days",

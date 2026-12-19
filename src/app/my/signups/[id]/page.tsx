@@ -11,6 +11,9 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { InviteButton } from "@/modules/invites/components/invite-button";
+import { memberInvite } from "@/modules/invites/links";
+import { INVITE_KICKER } from "@/modules/invites/rules";
 import { cancelRegistrantFormAction } from "@/modules/registrations/actions";
 import { RegistrationOverview } from "@/modules/registrations/components/registration-overview";
 import { getSignupPage } from "@/modules/registrations/queries";
@@ -28,9 +31,10 @@ export default async function MySignupPage({
 	const { id } = await params;
 	const s = await getSignupPage(user, id);
 	if (!s) notFound();
-	const [{ timezone }, imageUrl] = await Promise.all([
+	const [{ timezone }, imageUrl, invite] = await Promise.all([
 		getChurchPlace(),
 		signedImageUrl(s.event.imageKey),
+		s.visibility === "private" ? null : memberInvite("signup", s.id),
 	]);
 	const inIds = new Set(s.mine.map((m) => m.personId));
 	const left = s.family.filter((m) => !inIds.has(m.id)).length;
@@ -38,7 +42,16 @@ export default async function MySignupPage({
 
 	return (
 		<div className="flex flex-col gap-4">
-			<BackLink href="/my/events">Events</BackLink>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<BackLink href="/my/events">Events</BackLink>
+				{invite ? (
+					<InviteButton
+						{...invite}
+						title={s.event.name}
+						kicker={INVITE_KICKER.signup}
+					/>
+				) : null}
+			</div>
 			{can(user, "registration.view") ? (
 				<PreviewBanner value={s.visibility} what="this sign-up" />
 			) : null}

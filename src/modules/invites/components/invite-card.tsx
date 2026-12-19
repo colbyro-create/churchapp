@@ -1,25 +1,38 @@
 "use client";
 
-// A group's QR code (docs/07 § 45): shown on screen, and downloadable as a
-// letter-size poster or as the code alone (PNG) for bulletins and slides.
+// Invite card (docs/07 § 111): the same everywhere — a branded QR code,
+// the short link with Copy and Share (the phone's share sheet), and
+// downloads: a letter-size poster and the code alone for slides.
 
-import { Check, Copy, Download, FileImage } from "lucide-react";
-import { useState } from "react";
+import { Check, Copy, Download, FileImage, Share } from "lucide-react";
+import { useEffect, useState } from "react";
 import { HC_PATH, HcMark } from "@/components/brand/hc-mark";
 import { Button } from "@/components/ui/button";
-import { qrPath, wrapWords } from "../qr-rules";
+import { qrPath, wrapWords } from "../rules";
 
 const DEEP = "#0B2E36";
 const TEAL = "#0197B2";
 const TEAL_TEXT = "#016E82";
 const QUIET = 4; // blank modules around the code, so phones can read it
 
-function slug(name: string) {
+export type InviteCardProps = {
+	url: string;
+	size: number;
+	bits: string;
+	title: string;
+	kicker: string;
+	/** A line under the title: date, time, meeting schedule… */
+	detail?: string | null;
+	/** Times the short link was used (leaders only). */
+	opens?: number | null;
+};
+
+function fileSlug(name: string) {
 	return (
 		name
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, "-")
-			.replace(/^-|-$/g, "") || "group"
+			.replace(/^-|-$/g, "") || "invite"
 	);
 }
 
@@ -61,21 +74,23 @@ function save(canvas: HTMLCanvasElement, filename: string) {
 	}, "image/png");
 }
 
-export function GroupQrCode({
+export function InviteCard({
 	url,
 	size,
 	bits,
-	groupName,
-	scheduleText,
-}: {
-	url: string;
-	size: number;
-	bits: string;
-	groupName: string;
-	scheduleText: string | null;
-}) {
+	title,
+	kicker,
+	detail,
+	opens,
+}: InviteCardProps) {
 	const [copied, setCopied] = useState(false);
+	const [canShare, setCanShare] = useState(false);
 	const full = size + QUIET * 2;
+	const shortUrl = url.replace(/^https?:\/\//, "");
+
+	useEffect(() => {
+		setCanShare(typeof navigator !== "undefined" && "share" in navigator);
+	}, []);
 
 	function downloadCode() {
 		const px = Math.max(8, Math.floor(1200 / full));
@@ -84,7 +99,7 @@ export function GroupQrCode({
 		const ctx = canvas.getContext("2d");
 		if (!ctx) return;
 		drawCode(ctx, size, bits, 0, 0, px);
-		save(canvas, `${slug(groupName)}-qr.png`);
+		save(canvas, `${fileSlug(title)}-qr.png`);
 	}
 
 	function downloadPoster() {
@@ -103,7 +118,6 @@ export function GroupQrCode({
 		ctx.fillStyle = TEAL;
 		ctx.fillRect(0, 0, W, 24);
 
-		// HC mark
 		const markW = 190;
 		const scale = markW / 472;
 		ctx.save();
@@ -117,21 +131,23 @@ export function GroupQrCode({
 		ctx.textBaseline = "alphabetic";
 		ctx.fillStyle = TEAL_TEXT;
 		ctx.font = `700 34px ${heading}`;
-		ctx.fillText("SCAN TO JOIN", W / 2, 300);
+		ctx.fillText(kicker.toUpperCase(), W / 2, 300);
 
 		ctx.fillStyle = DEEP;
 		ctx.font = `800 84px ${heading}`;
-		const lines = wrapWords(groupName, 22);
 		let y = 400;
-		for (const line of lines) {
+		for (const line of wrapWords(title, 22)) {
 			ctx.fillText(line, W / 2, y);
 			y += 96;
 		}
-		if (scheduleText) {
+		if (detail) {
 			ctx.fillStyle = "#3d5a61";
 			ctx.font = `500 38px ${body}`;
-			ctx.fillText(scheduleText, W / 2, y + 4);
-			y += 60;
+			for (const line of wrapWords(detail, 44, 2)) {
+				ctx.fillText(line, W / 2, y + 4);
+				y += 52;
+			}
+			y += 8;
 		}
 
 		const codeTop = y + 30;
@@ -148,12 +164,12 @@ export function GroupQrCode({
 			codeTop + codeW + 70,
 		);
 		ctx.fillStyle = "#3d5a61";
-		ctx.font = `400 24px ${body}`;
-		ctx.fillText(url.replace(/^https?:\/\//, ""), W / 2, codeTop + codeW + 115);
+		ctx.font = `500 30px ${body}`;
+		ctx.fillText(shortUrl, W / 2, codeTop + codeW + 118);
 		ctx.fillStyle = TEAL_TEXT;
 		ctx.font = `700 30px ${heading}`;
 		ctx.fillText("Heart City Church", W / 2, H - 70);
-		save(canvas, `${slug(groupName)}-poster.png`);
+		save(canvas, `${fileSlug(title)}-poster.png`);
 	}
 
 	async function copy() {
@@ -166,46 +182,79 @@ export function GroupQrCode({
 		}
 	}
 
+	async function share() {
+		try {
+			await navigator.share({ title, text: `${kicker}: ${title}`, url });
+		} catch {
+			// Closed the share sheet, or sharing isn't allowed here.
+		}
+	}
+
 	return (
-		<div className="flex flex-col items-center gap-4">
-			<div className="flex w-full max-w-xs flex-col items-center gap-3 rounded-3xl bg-white p-5 text-center text-[#0B2E36] shadow-sm ring-1 ring-black/10">
+		<div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start sm:gap-6">
+			<div className="flex w-full max-w-[17rem] shrink-0 flex-col items-center gap-2 rounded-3xl bg-white p-5 text-center text-[#0B2E36] shadow-sm ring-1 ring-black/10">
 				<HcMark className="h-7 text-[#0197B2]" title="" />
 				<p className="font-bold font-heading text-[#016E82] text-xs uppercase tracking-widest">
-					Scan to join
+					{kicker}
 				</p>
 				<p className="font-extrabold font-heading text-lg leading-tight">
-					{groupName}
+					{title}
 				</p>
+				{detail ? <p className="text-[#3d5a61] text-sm">{detail}</p> : null}
 				<svg
 					viewBox={`${-QUIET} ${-QUIET} ${full} ${full}`}
-					className="w-full max-w-[240px]"
+					className="mt-1 w-full max-w-[220px]"
 					role="img"
 					shapeRendering="crispEdges"
 				>
-					<title>{`QR code that opens ${groupName}`}</title>
+					<title>{`QR code that opens ${title}`}</title>
 					<rect x={-QUIET} y={-QUIET} width={full} height={full} fill="#fff" />
 					<path d={qrPath(size, bits)} fill="#000" />
 				</svg>
+				<p className="font-semibold text-sm">{shortUrl}</p>
 			</div>
-			<div className="flex flex-wrap justify-center gap-2">
-				<Button type="button" onClick={downloadPoster}>
-					<FileImage className="size-4" aria-hidden /> Download poster
-				</Button>
-				<Button type="button" variant="outline" onClick={downloadCode}>
-					<Download className="size-4" aria-hidden /> QR code only
-				</Button>
-				<Button type="button" variant="outline" onClick={copy}>
-					{copied ? (
-						<Check className="size-4" aria-hidden />
-					) : (
-						<Copy className="size-4" aria-hidden />
-					)}
-					{copied ? "Copied" : "Copy link"}
-				</Button>
+			<div className="flex w-full min-w-0 flex-col gap-3">
+				<div className="flex min-w-0 items-center gap-2 rounded-full border border-border bg-background py-1 pr-1 pl-4">
+					<span className="min-w-0 flex-1 truncate font-semibold text-sm">
+						{shortUrl}
+					</span>
+					<Button type="button" size="sm" variant="outline" onClick={copy}>
+						{copied ? (
+							<Check className="size-4" aria-hidden />
+						) : (
+							<Copy className="size-4" aria-hidden />
+						)}
+						{copied ? "Copied" : "Copy"}
+					</Button>
+				</div>
+				<div className="flex flex-wrap gap-2">
+					{canShare ? (
+						<Button type="button" onClick={share}>
+							<Share className="size-4" aria-hidden /> Share
+						</Button>
+					) : null}
+					<Button
+						type="button"
+						variant={canShare ? "outline" : "default"}
+						onClick={downloadPoster}
+					>
+						<FileImage className="size-4" aria-hidden /> Download poster
+					</Button>
+					<Button type="button" variant="outline" onClick={downloadCode}>
+						<Download className="size-4" aria-hidden /> QR code only
+					</Button>
+				</div>
+				<p className="text-muted-foreground text-sm">
+					Share sends the link by text, email or AirDrop. Print the poster or
+					put the QR code on a slide — people open their phone&rsquo;s camera
+					and point it at the code.
+				</p>
+				{opens != null ? (
+					<p className="text-muted-foreground text-sm">
+						This link has been opened {opens} {opens === 1 ? "time" : "times"}.
+					</p>
+				) : null}
 			</div>
-			<p className="break-all text-center text-muted-foreground text-xs">
-				{url}
-			</p>
 		</div>
 	);
 }

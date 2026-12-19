@@ -1939,3 +1939,7 @@ Where it applies:
 - **Serve teams** — Private / Public only (§ 107's `show_in_app`), same control.
 
 No new permissions.
+
+## 109. No Giving tile in the leader app
+
+Giving stays in Planning Center, so the leader app's Browse page no longer shows a "Giving — coming soon" tile. The members app keeps its Give now button (§ 82), which opens Planning Center Giving.

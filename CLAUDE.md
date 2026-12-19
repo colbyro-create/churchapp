@@ -245,6 +245,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Private / Link only / Public (§ 108):** one control (`src/components/visibility-choice.tsx`) for events (`events.visibility`; new events follow the calendar; Public on a non-public calendar needs `calendar.publish`; leaders preview Private at `/my/events/<id>`), registrations (draft / not listed / listed via `regVisibility`; leaders test-sign-up while Private; `_setRegistrationVisibility`), forms (Private / Link only; staff test), groups and serve teams; no new perms.
 
+**News & pages + page views (§§ 109–110):** no Giving or Publishing tiles; `church_pages` + `src/modules/pages/` (leader `/announcements`, members `/my/news` + Home News, website `/news/<slug>`; Private / Link only / Public; perm `pages.manage`); `page_view_days` + `app_visit_days` counted by `ViewBeacon` → `recordViewAction` (daily counts only), report `/announcements/views` (perm `views.read`); both admin + staff.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

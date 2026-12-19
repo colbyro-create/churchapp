@@ -1943,3 +1943,20 @@ No new permissions.
 ## 109. No Giving tile in the leader app
 
 Giving stays in Planning Center, so the leader app's Browse page no longer shows a "Giving — coming soon" tile. The members app keeps its Give now button (§ 82), which opens Planning Center Giving.
+
+## 110. News & pages (no Publishing) + page views
+
+Planning Center's Publishing section isn't needed: sermons come from YouTube (§ 34/§ 99) and the look of the app changes through code. The "Publishing — coming soon" tile is gone; in its place:
+
+**News & pages** — announcements and simple pages staff write themselves, so weekly content doesn't need a developer.
+
+- Table `church_pages` (title, web address `slug`, short line, plain-text words, picture `image_key`, optional button, `visibility` Private / Link only / Public (§ 108), `on_home` + optional first/last day, order, soft delete). `src/modules/pages/` (pure `rules.ts`: `slugify`, `freeSlug`, `parseBody` — blank line = paragraph, http(s) addresses become links, no HTML; `isSafeLink` for buttons).
+- Leader app `/announcements` (top-bar section **News**, Browse tile **News & pages**): card list with Private/Link/Public + "On Home" + 30-day views, `/announcements/new`, `/announcements/[id]` (editor, picture via `WideImagePicker`, Open in the members app, Link to share, Delete). New pages start Private.
+- Members app: **News** on Home (Public + Home ticked + inside its dates, up to 6), `/my/news` (all Public), `/my/news/<slug>`, menu link. Website `/news/<slug>` (no sign-in; Link only pages aren't indexed). Signed-out `/my/news/<slug>` goes to `/news/<slug>`. Staff see Private pages with the preview banner.
+- Perm `pages.manage` (admin + staff). Audited `page.created/updated/deleted/image_changed`. Deleting renames the address so it can be reused.
+
+**Page views** — how often members app pages are opened, like Planning Center's analytics but simpler.
+
+- Tables `page_view_days` (day + page key → count) and `app_visit_days` (day + account, only to count unique people — never listed). No record of who looked at what.
+- `ViewBeacon` in the `/my` and website layouts calls `recordViewAction(path)` on every page change; `page-views/keys.ts` maps a path to a key (home, events, event:<id>, groups, group:<id>, signup:<id>, sermon, news, page:<id>, …). Unknown paths aren't counted; events, groups and sign-ups must exist; pages are counted by id.
+- Report at `/announcements/views` (tab **Page views**): last 7 / 30 / 90 days, total with change from the period before, people who opened the app, daily bars, by part of the app, most opened (events, groups, sign-ups, pages). Perm `views.read` (admin + staff).

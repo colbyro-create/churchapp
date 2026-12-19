@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { HcLogo } from "@/components/brand/hc-mark";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
+import { ViewBeacon } from "@/modules/page-views/components/view-beacon";
 
 export default function PublicLayout({
 	children,
@@ -25,6 +26,7 @@ export default function PublicLayout({
 			</header>
 			<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col px-4 py-6">
 				{children}
+				<ViewBeacon />
 			</div>
 			<footer className="border-border border-t px-4 py-5 text-center text-muted-foreground text-sm">
 				Heart City Church · {CHURCH_INFO.address} · {CHURCH_INFO.serviceTimes}

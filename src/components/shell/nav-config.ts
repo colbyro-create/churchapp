@@ -94,6 +94,13 @@ export const SECTIONS: {
 		match: ["/registrations"],
 	},
 	{
+		key: "news",
+		label: "News",
+		href: "/announcements",
+		icon: Megaphone,
+		match: ["/announcements"],
+	},
+	{
 		key: "account",
 		label: "Settings",
 		href: "/admin",
@@ -154,11 +161,12 @@ export const MODULE_TILES: ModuleTile[] = [
 		href: "/people/overview",
 	},
 	{
-		key: "publishing",
-		label: "Publishing",
-		description: "Sermons, pages and announcements",
+		key: "news",
+		label: "News & pages",
+		description: "Announcements, pages and page views",
 		icon: Megaphone,
 		chip: "bg-hc-teal-dark text-white",
+		href: "/announcements",
 	},
 	{
 		key: "registrations",
@@ -218,6 +226,12 @@ export const PAGE_TITLES: {
 		title: "Groups",
 		icon: GroupsIcon,
 		chip: "bg-hc-coral text-hc-deep",
+	},
+	{
+		prefix: "/my/news",
+		title: "News",
+		icon: Megaphone,
+		chip: "bg-hc-teal-dark text-white",
 	},
 	{
 		prefix: "/my/prayer",
@@ -314,6 +328,12 @@ export const PAGE_TITLES: {
 		title: "Calendar",
 		icon: CalendarDays,
 		chip: "bg-hc-teal text-hc-deep",
+	},
+	{
+		prefix: "/announcements",
+		title: "News & pages",
+		icon: Megaphone,
+		chip: "bg-hc-teal-dark text-white",
 	},
 	{
 		prefix: "/registrations",

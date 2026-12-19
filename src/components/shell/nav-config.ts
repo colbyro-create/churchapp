@@ -1,7 +1,6 @@
 import {
 	Bell,
 	CalendarDays,
-	HandCoins,
 	HandHeart,
 	Heart,
 	House,
@@ -120,7 +119,7 @@ export type ModuleTile = {
 	href?: string;
 };
 
-/** Browse → 3×3 module tiles. Tiles without href show "Coming soon". */
+/** Browse → module tiles (no Giving: that stays in Planning Center). Tiles without href show "Coming soon". */
 export const MODULE_TILES: ModuleTile[] = [
 	{
 		key: "calendar",
@@ -137,13 +136,6 @@ export const MODULE_TILES: ModuleTile[] = [
 		icon: QrCode,
 		chip: "bg-hc-sun text-hc-deep",
 		href: "/checkins",
-	},
-	{
-		key: "giving",
-		label: "Giving",
-		description: "Gifts and statements via Planning Center",
-		icon: HandCoins,
-		chip: "bg-hc-sage text-hc-deep",
 	},
 	{
 		key: "groups",

@@ -10,6 +10,7 @@ describe("guestPathFor", () => {
 			"/signup/r_1/register",
 		);
 		expect(guestPathFor("/my/news/christmas-eve")).toBe("/news/christmas-eve");
+		expect(guestPathFor("/my/events/e_1")).toBe("/events/e_1");
 	});
 
 	it("leaves everything else to the sign-in page", () => {

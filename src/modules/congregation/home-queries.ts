@@ -21,6 +21,8 @@ import {
 } from "./home-rules";
 
 export type NextService = {
+	/** Null when no plan is made yet (the usual Sunday time is shown). */
+	planId: string | null;
 	startsAt: Date;
 	title: string;
 	seriesTitle: string | null;
@@ -53,6 +55,7 @@ export async function getNextService(
 		},
 		orderBy: { event: { startsAt: "asc" } },
 		select: {
+			id: true,
 			title: true,
 			seriesId: true,
 			seriesTitle: true,
@@ -78,6 +81,7 @@ export async function getNextService(
 		seriesWeek = series.isPlan ? before : before > 0 ? before + 1 : null;
 	}
 	return {
+		planId: plan?.id ?? null,
 		startsAt,
 		title: plan?.title ?? "Sunday service",
 		seriesTitle: series?.title ?? null,

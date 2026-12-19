@@ -79,6 +79,7 @@ export default async function RegistrationLayout({
 			: []),
 		{ href: `${base}/assignments`, label: "Assignments" },
 		...(edit ? [{ href: `${base}/check-in`, label: "Check-in" }] : []),
+		{ href: `${base}/invite`, label: "Invite" },
 		// Managers connect things in Set up → Date & calendar.
 		...(manage ? [] : [{ href: `${base}/connections`, label: "Connections" }]),
 	];

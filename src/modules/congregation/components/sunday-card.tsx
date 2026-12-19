@@ -12,7 +12,7 @@ import { Countdown } from "./countdown";
 
 const WHITE =
 	"inline-flex h-12 items-center justify-center rounded-full bg-white px-5 font-bold font-heading text-base text-hc-deep shadow-lg transition hover:bg-hc-sand active:scale-[0.98]";
-const GLASS =
+export const GLASS =
 	"inline-flex h-12 items-center justify-center rounded-full bg-white/15 px-5 font-bold font-heading text-base text-white ring-1 ring-white/40 backdrop-blur-sm transition hover:bg-white/25";
 
 export function SundayCard({
@@ -23,6 +23,7 @@ export function SundayCard({
 	videoUrl,
 	videoType,
 	focus = { x: 50, y: 50 },
+	invite,
 }: {
 	service: NextService;
 	dayLabel: string;
@@ -32,6 +33,8 @@ export function SundayCard({
 	videoType: string | null;
 	/** Spot kept in view when the picture is cropped (docs/07 § 106). */
 	focus?: { x: number; y: number };
+	/** "Invite a friend" to this Sunday (docs/07 § 111). */
+	invite?: React.ReactNode;
 }) {
 	const position = { objectPosition: `${focus.x}% ${focus.y}%` };
 	const hasMedia = !!(imageUrl || videoUrl);
@@ -116,6 +119,7 @@ export function SundayCard({
 				<Link href="/my/check-in" className={GLASS}>
 					Check kids in
 				</Link>
+				{invite}
 			</div>
 		</section>
 	);

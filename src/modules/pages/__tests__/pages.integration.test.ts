@@ -114,14 +114,8 @@ describe("who sees what", () => {
 	});
 
 	it("Home follows the first and last days", async () => {
-		await _savePage(
-			admin,
-			page({ title: "Later", homeFrom: "2999-01-01" }),
-		);
-		await _savePage(
-			admin,
-			page({ title: "Done", homeUntil: "2000-01-02" }),
-		);
+		await _savePage(admin, page({ title: "Later", homeFrom: "2999-01-01" }));
+		await _savePage(admin, page({ title: "Done", homeUntil: "2000-01-02" }));
 		await _savePage(admin, page({ title: "Off home", onHome: false }));
 		expect(await listHomeAnnouncements()).toEqual([]);
 		expect((await listPublicPages()).length).toBe(3);

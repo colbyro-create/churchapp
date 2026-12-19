@@ -60,6 +60,9 @@ import {
 } from "@/modules/groups/queries";
 import { listGroupResources } from "@/modules/groups/resource-queries";
 import { defaultUpdateUntil, timeAgo } from "@/modules/groups/update-rules";
+import { InviteButton } from "@/modules/invites/components/invite-button";
+import { memberInvite } from "@/modules/invites/links";
+import { INVITE_KICKER } from "@/modules/invites/rules";
 import { MyNameFields } from "@/modules/people/components/my-name-fields";
 import { myGrownUpHouseholdId } from "@/modules/registrations/family";
 
@@ -105,6 +108,9 @@ export default async function MyGroupPage({
 		myGrownUpHouseholdId(user.personId),
 	]);
 	const back = `/my/groups/${g.id}`;
+	// Anyone who can see a group that isn't Private can invite a friend.
+	const invite =
+		g.visibility !== "private" ? await memberInvite("group", g.id) : null;
 	const canAddChild = !!myHousehold;
 	// The members app shows management only to this group's real leaders
 	// (not to staff browsing it), and the inside view only to people in it.
@@ -177,6 +183,15 @@ export default async function MyGroupPage({
 					) : null}
 				</div>
 			</header>
+
+			{invite ? (
+				<InviteButton
+					{...invite}
+					title={g.name}
+					kicker={INVITE_KICKER.group}
+					detail={g.scheduleText}
+				/>
+			) : null}
 
 			{staffLink && churchWide ? (
 				<Link
@@ -581,7 +596,7 @@ export default async function MyGroupPage({
 							href={`/my/groups/${g.id}/qr`}
 							className="self-start rounded-xl border border-border px-3 py-1.5 font-semibold text-hc-accent text-sm hover:bg-accent"
 						>
-							Show QR code to join
+							Invite link &amp; QR code
 						</Link>
 					) : null}
 					<LeaderGroupForm

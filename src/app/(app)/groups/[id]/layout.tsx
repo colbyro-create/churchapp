@@ -51,7 +51,7 @@ export default async function GroupLayout({
 			? [
 					{ href: `${base}/automations`, label: "Automations" },
 					...(g.visibility !== "private"
-						? [{ href: `${base}/qr`, label: "QR code" }]
+						? [{ href: `${base}/qr`, label: "Invite" }]
 						: []),
 				]
 			: []),
@@ -146,7 +146,8 @@ export default async function GroupLayout({
 							) : null}
 							{g.canLead && g.visibility !== "private" ? (
 								<Link href={`${base}/qr`} className={menuItem}>
-									<QrCode className="size-4" aria-hidden /> QR code to join
+									<QrCode className="size-4" aria-hidden /> Invite link & QR
+									code
 								</Link>
 							) : null}
 							{g.canManage ? (

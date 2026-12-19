@@ -1,17 +1,18 @@
-// QR code for a group's own leaders (members app, docs/07 § 45).
+// Invite to a group, for its own leaders (members app, docs/07 §§ 45, 111).
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { GroupQrCode } from "@/modules/groups/components/group-qr";
-import { groupQr } from "@/modules/groups/qr";
 import { getGroupForMember } from "@/modules/groups/queries";
+import { InviteCard } from "@/modules/invites/components/invite-card";
+import { getInvite } from "@/modules/invites/links";
+import { INVITE_KICKER } from "@/modules/invites/rules";
 
-export const metadata: Metadata = { title: "Group QR code" };
+export const metadata: Metadata = { title: "Invite to a group" };
 export const dynamic = "force-dynamic";
 
-export default async function MyGroupQrPage({
+export default async function MyGroupInvitePage({
 	params,
 }: {
 	params: Promise<{ id: string }>;
@@ -20,21 +21,23 @@ export default async function MyGroupQrPage({
 	const user = await getCurrentUser();
 	const g = await getGroupForMember(user, id);
 	if (!g?.canLead || g.visibility === "private") notFound();
+	const { code: _c, ...inv } = await getInvite("group", g.id);
 	return (
 		<main className="flex flex-col gap-6">
 			<BackLink href={`/my/groups/${g.id}`}>{g.name}</BackLink>
 			<header>
-				<h1 className="font-extrabold font-heading text-3xl">QR code</h1>
+				<h1 className="font-extrabold font-heading text-3xl">Invite</h1>
 				<p className="text-muted-foreground text-sm">
-					Show it at church or print the poster. People scan it with their
-					phone&apos;s camera to join (or ask to join) {g.name}.
+					Show it at church, print the poster or send the link. People scan it
+					with their phone&apos;s camera to join (or ask to join) {g.name}.
 				</p>
 			</header>
 			<section className="hc-card p-5">
-				<GroupQrCode
-					{...(await groupQr(g.id))}
-					groupName={g.name}
-					scheduleText={g.scheduleText}
+				<InviteCard
+					{...inv}
+					title={g.name}
+					kicker={INVITE_KICKER.group}
+					detail={g.scheduleText}
 				/>
 			</section>
 		</main>

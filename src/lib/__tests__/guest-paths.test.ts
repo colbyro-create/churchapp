@@ -9,6 +9,7 @@ describe("guestPathFor", () => {
 		expect(guestPathFor("/my/signups/r_1/register")).toBe(
 			"/signup/r_1/register",
 		);
+		expect(guestPathFor("/my/news/christmas-eve")).toBe("/news/christmas-eve");
 	});
 
 	it("leaves everything else to the sign-in page", () => {
@@ -17,5 +18,7 @@ describe("guestPathFor", () => {
 		expect(guestPathFor("/my")).toBeNull();
 		expect(guestPathFor("/groups/abc")).toBeNull();
 		expect(guestPathFor("/my/groups/../admin")).toBeNull();
+		expect(guestPathFor("/my/news")).toBeNull();
+		expect(guestPathFor("/my/news/Bad_Slug")).toBeNull();
 	});
 });

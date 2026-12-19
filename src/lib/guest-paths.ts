@@ -9,5 +9,8 @@ export function guestPathFor(pathname: string): string | null {
 		pathname,
 	);
 	if (signup) return `/signup/${signup[1]}${signup[2] ?? ""}`;
+	// Announcements & pages (docs/07 § 110).
+	const news = /^\/my\/news\/([a-z0-9-]{1,80})\/?$/.exec(pathname);
+	if (news) return `/news/${news[1]}`;
 	return null;
 }

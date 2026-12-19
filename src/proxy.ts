@@ -36,6 +36,7 @@ const PUBLIC_PREFIXES = [
 	"/email-settings/",
 	"/signup/",
 	"/join/",
+	"/news/",
 	// Claude connector sign-in info (docs/07 § 105); /api/mcp checks its own token.
 	"/.well-known/",
 ];

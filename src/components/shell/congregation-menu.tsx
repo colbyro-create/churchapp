@@ -38,6 +38,7 @@ const BIG_LINKS = [
 	{ href: "/my/serving", label: "Serving" },
 	{ href: "/my/giving", label: "Giving" },
 	{ href: "/my/prayer", label: "Prayer" },
+	{ href: "/my/news", label: "News" },
 	{ href: "/my/invite", label: "Invite" },
 	{ href: "/my/check-in", label: "Check-in" },
 ] as const;

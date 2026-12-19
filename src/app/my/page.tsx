@@ -55,6 +55,8 @@ import { buildLibrary, displayTitle } from "@/modules/media/library";
 import { getSermons } from "@/modules/media/sermons";
 import { bestThumbnail, thumbUrl } from "@/modules/media/thumbnail";
 import { isVideoId } from "@/modules/media/youtube";
+import { AnnouncementCard } from "@/modules/pages/components/page-view";
+import { listHomeAnnouncements } from "@/modules/pages/queries";
 import { listRegistrations } from "@/modules/registrations/queries";
 import { listPublicEvents } from "@/modules/sharing/public";
 
@@ -84,7 +86,7 @@ export default async function CongregationHome() {
 	const { timezone } = await getChurchPlace();
 	// The sermon feed and prayer group stream in below (docs/07 § 100), so
 	// the Sunday card and your week show without waiting for YouTube.
-	const [registrations, featuredEvents, service, hero, welcome] =
+	const [registrations, featuredEvents, service, hero, welcome, news] =
 		await Promise.all([
 			listRegistrations(user, now),
 			listPublicEvents(now, new Date(now.getTime() + 365 * DAY), {
@@ -94,10 +96,14 @@ export default async function CongregationHome() {
 			getNextService(now, timezone),
 			getHomeHero(),
 			needsWelcome(user),
+			listHomeAnnouncements(now),
 		]);
 	const featured = pickFeatured(featuredEvents, registrations, now);
 	const [pictures, week, heroImage, heroVideo] = await Promise.all([
-		signedImageUrls(featured.map((f) => f.imageKey)),
+		signedImageUrls([
+			...featured.map((f) => f.imageKey),
+			...news.map((n) => n.imageKey),
+		]),
 		getMyWeek(user, registrations, timezone, now),
 		signedImageUrl(hero.imageKey),
 		saveData ? null : videoLink(hero.videoKey),
@@ -173,6 +179,25 @@ export default async function CongregationHome() {
 						</form>
 					</div>
 				</section>
+			) : null}
+
+			{news.length > 0 ? (
+				<Section title="News" href="/my/news" linkLabel="All news">
+					<ul
+						className={`hc-scroll-row pb-2 ${WIDE_GRID} md:grid-cols-2 lg:grid-cols-3`}
+					>
+						{news.map((n) => (
+							<li key={n.id} className="w-72 shrink-0 md:w-auto">
+								<AnnouncementCard
+									href={`/my/news/${n.slug}`}
+									title={n.title}
+									summary={n.summary}
+									imageUrl={pic(n.imageKey) ?? null}
+								/>
+							</li>
+						))}
+					</ul>
+				</Section>
 			) : null}
 
 			<YourWeek items={week} dayOf={(d) => dayShort(d, now, timezone)} />

@@ -239,6 +239,9 @@ model User {
   groupsCreated           Group[]                    @relation("GroupCreator")
   groupUpdatesPosted      Group[]                    @relation("GroupUpdateBy")
   homeHeroUpdates         HomeHero[]                 @relation("HomeHeroUpdatedBy")
+  churchPagesCreated      ChurchPage[]               @relation("ChurchPageCreatedBy")
+  churchPagesUpdated      ChurchPage[]               @relation("ChurchPageUpdatedBy")
+  appVisitDays            AppVisitDay[]
   groupEventsCreated      GroupEvent[]               @relation("GroupEventCreator")
   groupResourcesAdded     GroupResource[]            @relation("GroupResourceCreator")
   groupMessages           GroupMessage[]             @relation("GroupMessageAuthor")
@@ -2770,4 +2773,64 @@ model AssistantEmailDraft {
 
   @@index([userId, createdAt])
   @@map("assistant_email_drafts")
+}
+
+/// Announcements & pages staff write themselves (docs/07 § 110). Public =
+/// listed in the members app (and on Home while `onHome` and in its dates);
+/// Link only = opens by link, even signed out; Private = staff draft.
+model ChurchPage {
+  id              String     @id @default(cuid())
+  /// Short web address: /my/pages/<slug>.
+  slug            String     @unique
+  title           String
+  /// One line for the Home card and the list.
+  summary         String?
+  /// Plain text; blank lines start paragraphs, web addresses become links.
+  body            String     @default("")
+  imageKey        String?    @map("image_key")
+  buttonLabel     String?    @map("button_label")
+  buttonUrl       String?    @map("button_url")
+  visibility      Visibility @default(private)
+  /// Show it on the members app Home as an announcement.
+  onHome          Boolean    @default(true) @map("on_home")
+  /// Home only between these (either may be empty).
+  homeFrom        DateTime?  @map("home_from")
+  homeUntil       DateTime?  @map("home_until")
+  /// Lower first on Home and in the list.
+  sortOrder       Int        @default(0) @map("sort_order")
+  createdByUserId String?    @map("created_by_user_id")
+  createdBy       User?      @relation("ChurchPageCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  updatedByUserId String?    @map("updated_by_user_id")
+  updatedBy       User?      @relation("ChurchPageUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  deletedAt       DateTime?  @map("deleted_at")
+
+  @@index([deletedAt, visibility])
+  @@map("church_pages")
+}
+
+/// Members app page views (docs/07 § 110): a count per page per day.
+/// Never who looked.
+model PageViewDay {
+  /// Church-time date, "2026-12-19".
+  day   String
+  /// What was opened: "home", "events", "event:<id>", "page:<id>"…
+  key   String
+  views Int    @default(0)
+
+  @@id([day, key])
+  @@index([key])
+  @@map("page_view_days")
+}
+
+/// One row per account per day it opened the members app — only ever
+/// counted, never listed (docs/07 § 110).
+model AppVisitDay {
+  day    String
+  userId String @map("user_id")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([day, userId])
+  @@map("app_visit_days")
 }

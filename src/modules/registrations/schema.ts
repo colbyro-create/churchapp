@@ -58,7 +58,20 @@ export const archiveRegistrationSchema = z.object({
 export const questionSchema = z.object({
 	registrationId: id,
 	label: z.string().trim().min(1, "Write the question.").max(200),
-	kind: z.enum(["text", "choice", "yesno"]).default("text"),
+	kind: z
+		.enum([
+			"text",
+			"long_text",
+			"choice",
+			"checkboxes",
+			"yesno",
+			"number",
+			"date",
+			"phone",
+			"email",
+			"address",
+		])
+		.default("text"),
 	/** Choices, one per line (or comma-separated). */
 	options: z.string().max(2000).default(""),
 	required: z.boolean().default(false),
@@ -163,6 +176,11 @@ export const selectionTypeSchema = z.object({
 			.max(100000),
 	),
 	leadersOnly: z.boolean().default(false),
+	/** Typed like "12" (age) or "K" / "6" (grade); checked with parseLimit. */
+	minAge: z.string().trim().max(10).default(""),
+	maxAge: z.string().trim().max(10).default(""),
+	minGrade: z.string().trim().max(15).default(""),
+	maxGrade: z.string().trim().max(15).default(""),
 });
 
 export const updateSelectionTypeSchema = selectionTypeSchema
@@ -213,4 +231,20 @@ export const updateRegistrationAboutSchema = registrationAboutSchema.extend({
 		.array(z.enum(ABOUT_PARTS))
 		.min(1)
 		.default([...ABOUT_PARTS]),
+});
+
+// ─── Approval (docs/07 § 114) ──────────────────────────────────────────────
+
+export const submissionIdSchema = z.object({ id });
+
+export const declineSubmissionSchema = z.object({
+	id,
+	note: optional(z.string().trim().max(1000)),
+});
+
+export const requiresApprovalSchema = z.object({ id, on: z.boolean() });
+
+export const ticketCheckInSchema = z.object({
+	code: z.string().trim().min(1).max(20),
+	registrantIds: z.array(id).max(50).optional(),
 });

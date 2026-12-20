@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	doneCount,
+	moreStep,
 	price,
 	type SetupFacts,
 	setupSteps,
@@ -38,20 +39,19 @@ describe("price", () => {
 });
 
 describe("setupSteps", () => {
-	it("seven steps in order, nothing done on a fresh draft", () => {
+	it("six steps in order, nothing done on a fresh draft", () => {
 		const steps = setupSteps(empty);
 		expect(steps.map((s) => s.key)).toEqual([
 			"basics",
 			"calendar",
 			"tickets",
 			"questions",
-			"forms",
 			"messages",
 			"publish",
 		]);
-		expect(steps.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+		expect(steps.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6]);
 		expect(doneCount(steps)).toBe(0);
-		expect(steps[6]?.summary).toBe("Draft · not live");
+		expect(steps[5]?.summary).toBe("Draft · not live");
 		expect(steps[2]?.summary).toBe("Free · No limit");
 		expect(steps[1]?.summary).toBe("No date · not on the calendar");
 	});
@@ -75,7 +75,7 @@ describe("setupSteps", () => {
 			checkinConnected: true,
 			draft: false,
 		});
-		expect(doneCount(steps)).toBe(7);
+		expect(doneCount(steps)).toBe(6);
 		const by = Object.fromEntries(steps.map((s) => [s.key, s.summary]));
 		expect(by.calendar).toBe("Jun 14 – Jun 18 · on the calendar · check-in");
 		expect(by.tickets).toBe("Student $85 · Leader free · +1 more · 40 spots");
@@ -100,10 +100,26 @@ describe("stepForPath", () => {
 		expect(stepForPath("")).toBe("basics");
 		expect(stepForPath("/calendar")).toBe("calendar");
 		expect(stepForPath("/selections")).toBe("tickets");
-		expect(stepForPath("/assignments")).toBe("tickets");
+		expect(stepForPath("/assignments")).toBe("more");
+		expect(stepForPath("/approval")).toBe("more");
 		expect(stepForPath("/registration-questions")).toBe("questions");
-		expect(stepForPath("/automations")).toBe("messages");
+		expect(stepForPath("/automations")).toBe("more");
+		expect(stepForPath("/reminders")).toBe("messages");
 		expect(stepForPath("/publish")).toBe("publish");
 		expect(stepForPath("/nope")).toBe("basics");
+	});
+});
+
+describe("moreStep", () => {
+	it("says what's turned on, or what's there", () => {
+		expect(moreStep(empty).summary).toBe("Add-ons, discounts, waivers…");
+		expect(
+			moreStep({
+				...empty,
+				discounts: 2,
+				forms: 1,
+				requiresApproval: true,
+			}).summary,
+		).toBe("2 discounts · 1 form · Approval");
 	});
 });

@@ -99,6 +99,15 @@ enum QuestionKind {
   text
   choice
   yesno
+  /// docs/07 § 114: pick several, long answer, number, date, phone,
+  /// email, mailing address.
+  checkboxes
+  long_text
+  number
+  date
+  phone
+  email
+  address
 }
 
 /// attendee: asked for each person; registration: asked once per sign-up
@@ -1275,6 +1284,11 @@ model Registration {
   isClosed            Boolean          @default(false) @map("is_closed")
   /// Shown after signing up and in the confirmation email (docs/07 § 56).
   confirmationMessage String?          @map("confirmation_message")
+  /// A leader approves each sign-up before it's confirmed (docs/07 § 114).
+  /// Waiting sign-ups hold their spots.
+  requiresApproval    Boolean          @default(false) @map("requires_approval")
+  /// Pay by card online through Stripe (docs/07 § 114). Only works once
+  /// STRIPE_SECRET_KEY is set.
   /// How to pay (cash at the door, the office, a link…). Shown at review,
   /// after registering and in the email (docs/07 § 57).
   paymentInstructions String?          @map("payment_instructions")
@@ -1394,6 +1408,12 @@ model RegistrationSelectionType {
   capacity       Int?
   /// Only leaders can sign people up for it (e.g. staff comps).
   leadersOnly    Boolean  @default(false) @map("leaders_only")
+  /// Who can pick it (docs/07 § 114): age on the event's first day, and
+  /// school grade (0 = Kindergarten, 1–12), Texas cut-off from birthday.
+  minAge         Int?     @map("min_age")
+  maxAge         Int?     @map("max_age")
+  minGrade       Int?     @map("min_grade")
+  maxGrade       Int?     @map("max_grade")
   sortOrder      Int      @default(0) @map("sort_order")
   isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at")
@@ -1409,17 +1429,25 @@ model RegistrationSelectionType {
 /// One sign-up form sent in (docs/07 § 56): who registered, a short number
 /// (#1001…), the once-per-sign-up answers, and the people on it.
 model RegistrationSubmission {
-  id                   String   @id @default(cuid())
-  number               Int      @unique @default(autoincrement())
-  registrationId       String   @map("registration_id")
+  id                    String    @id @default(cuid())
+  number                Int       @unique @default(autoincrement())
+  registrationId        String    @map("registration_id")
   /// The person who filled it in (the contact). Null if their record is gone.
-  contactPersonId      String?  @map("contact_person_id")
+  contactPersonId       String?   @map("contact_person_id")
   /// Null for a guest (no account).
-  signedUpByUserId     String?  @map("signed_up_by_user_id")
+  signedUpByUserId      String?   @map("signed_up_by_user_id")
   /// They asked for help paying (docs/07 § 57). Seen by payment handlers only.
-  scholarshipRequested Boolean  @default(false) @map("scholarship_requested")
-  scholarshipNote      String?  @map("scholarship_note")
-  createdAt            DateTime @default(now()) @map("created_at")
+  scholarshipRequested  Boolean   @default(false) @map("scholarship_requested")
+  scholarshipNote       String?   @map("scholarship_note")
+  /// Waiting for a leader to approve (docs/07 § 114). Null = no approval
+  /// needed, or already approved / declined.
+  awaitingApprovalSince DateTime? @map("awaiting_approval_since")
+  approvedAt            DateTime? @map("approved_at")
+  declinedAt            DateTime? @map("declined_at")
+  approvedByUserId      String?   @map("approved_by_user_id")
+  /// Code on the ticket / QR (docs/07 § 114). Scanned at the door.
+  ticketCode            String?   @unique @map("ticket_code")
+  createdAt             DateTime  @default(now()) @map("created_at")
 
   registration  Registration                     @relation(fields: [registrationId], references: [id])
   contactPerson Person?                          @relation(fields: [contactPersonId], references: [id], onDelete: SetNull)
@@ -1573,6 +1601,8 @@ model RegistrationPayment {
   receivedOn       DateTime      @map("received_on") @db.Date
   /// Check number, receipt number…
   reference        String?
+  /// Paid online (docs/07 § 114): the Stripe Checkout session, so a
+  /// payment is never recorded twice.
   note             String?
   recordedByUserId String?       @map("recorded_by_user_id")
   createdAt        DateTime      @default(now()) @map("created_at")

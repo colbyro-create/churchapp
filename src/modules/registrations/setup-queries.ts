@@ -9,7 +9,12 @@ import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { infoEventSelect, liveRegistration, regInfo } from "./info";
-import { type SetupFacts, type SetupStep, setupSteps } from "./setup-rules";
+import {
+	moreStep,
+	type SetupFacts,
+	type SetupStep,
+	setupSteps,
+} from "./setup-rules";
 
 export type SetupPreview = {
 	name: string;
@@ -27,6 +32,8 @@ export type SetupPreview = {
 export type SetupOverview = {
 	id: string;
 	steps: SetupStep[];
+	/** "More options" (docs/07 § 114), after the numbered steps. */
+	more: SetupStep;
 	preview: SetupPreview;
 	facts: SetupFacts;
 	/** People signed up (confirmed or waitlisted). */
@@ -110,6 +117,8 @@ export const getSetupOverview = cache(async function getSetupOverview(
 		hasConfirmation: Boolean(r.confirmationMessage?.trim()),
 		reminders: r._count.reminders,
 		hasAutomations: Boolean(r.confirmTagId || r.alertEmails?.trim()),
+		scholarships: r.scholarshipsEnabled,
+		requiresApproval: r.requiresApproval,
 		checkinConnected: Boolean(r.checkinEventId),
 		draft: info.draft,
 		isClosed: r.isClosed,
@@ -117,6 +126,7 @@ export const getSetupOverview = cache(async function getSetupOverview(
 	return {
 		id: r.id,
 		steps: setupSteps(facts),
+		more: moreStep(facts),
 		facts,
 		taken: r._count.registrants,
 		showInApp: r.showInApp,

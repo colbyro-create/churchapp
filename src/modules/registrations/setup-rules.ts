@@ -1,16 +1,18 @@
-// The leader app's "Set up" checklist (docs/07 § 97). Pure; unit-tested.
-// Seven steps, each with a tick and a one-line summary of what's set. The
-// last step publishes the registration to the members app — until then
-// it's a draft that only leaders can see.
+// The leader app's "Set up" checklist (docs/07 §§ 97, 114). Pure;
+// unit-tested. Six steps, each with a tick and a one-line summary of
+// what's set; the last publishes it to the members app — until then it's a
+// draft only leaders see. Everything most events don't need (add-ons,
+// discounts, scholarships, rooms, forms, automations, approval)
+// live under "More options", shown after the steps.
 
 export type StepKey =
 	| "basics"
 	| "calendar"
 	| "tickets"
 	| "questions"
-	| "forms"
 	| "messages"
-	| "publish";
+	| "publish"
+	| "more";
 
 export type SetupFacts = {
 	name: string;
@@ -31,6 +33,8 @@ export type SetupFacts = {
 	hasConfirmation: boolean;
 	reminders: number;
 	hasAutomations: boolean;
+	scholarships?: boolean;
+	requiresApproval?: boolean;
 	checkinConnected: boolean;
 	draft: boolean;
 	isClosed: boolean;
@@ -51,9 +55,9 @@ export const STEP_PATH: Record<StepKey, string> = {
 	calendar: "/calendar",
 	tickets: "/settings",
 	questions: "/attendee-questions",
-	forms: "/forms",
 	messages: "/confirmation",
 	publish: "/publish",
+	more: "/more",
 };
 
 /** $85, or $85.50 when it has cents. */
@@ -87,7 +91,6 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
 	const messageBits = [
 		f.hasConfirmation ? "Confirmation" : null,
 		f.reminders ? plural(f.reminders, "reminder") : null,
-		f.hasAutomations ? "automations" : null,
 	].filter(Boolean);
 	const rows: Omit<SetupStep, "n" | "path">[] = [
 		{
@@ -121,12 +124,6 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
 			summary: questions ? plural(questions, "question") : "None yet",
 		},
 		{
-			key: "forms",
-			label: "Forms & waivers",
-			done: f.forms > 0,
-			summary: f.forms ? plural(f.forms, "form") : "None yet",
-		},
-		{
 			key: "messages",
 			label: "Messages",
 			done: messageBits.length > 0,
@@ -148,6 +145,32 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
 	return rows.map((r, i) => ({ ...r, n: i + 1, path: STEP_PATH[r.key] }));
 }
 
+/** What's turned on under More options ("2 discounts · Approval"). */
+export function moreBits(f: SetupFacts): string[] {
+	return [
+		f.addOns ? plural(f.addOns, "add-on") : null,
+		f.discounts ? plural(f.discounts, "discount") : null,
+		f.scholarships ? "Scholarships" : null,
+		f.assignmentTypes ? "Rooms & groups" : null,
+		f.forms ? plural(f.forms, "form") : null,
+		f.hasAutomations ? "Automations" : null,
+		f.requiresApproval ? "Approval" : null,
+	].filter((x): x is string => Boolean(x));
+}
+
+/** "More options": not a numbered step, never needed to publish. */
+export function moreStep(f: SetupFacts): SetupStep {
+	const bits = moreBits(f);
+	return {
+		key: "more",
+		n: 0,
+		label: "More options",
+		path: STEP_PATH.more,
+		done: false,
+		summary: bits.length ? bits.join(" · ") : "Add-ons, discounts, waivers…",
+	};
+}
+
 /** Which step a Set up page belongs to, from its path after /configuration. */
 export function stepForPath(rest: string): StepKey {
 	const seg = rest.replace(/^\//, "").split("/")[0] ?? "";
@@ -156,17 +179,19 @@ export function stepForPath(rest: string): StepKey {
 		calendar: "calendar",
 		settings: "tickets",
 		selections: "tickets",
-		"add-ons": "tickets",
-		discounts: "tickets",
-		scholarships: "tickets",
-		assignments: "tickets",
 		"attendee-questions": "questions",
 		"registration-questions": "questions",
-		forms: "forms",
 		confirmation: "messages",
 		reminders: "messages",
-		automations: "messages",
 		publish: "publish",
+		more: "more",
+		"add-ons": "more",
+		discounts: "more",
+		scholarships: "more",
+		assignments: "more",
+		forms: "more",
+		automations: "more",
+		approval: "more",
 	};
 	return map[seg] ?? "basics";
 }
@@ -178,22 +203,26 @@ export const STEP_PAGES: Record<StepKey, { path: string; label: string }[]> = {
 	tickets: [
 		{ path: "/settings", label: "Spots & dates" },
 		{ path: "/selections", label: "Ticket types" },
-		{ path: "/add-ons", label: "Add-ons" },
-		{ path: "/discounts", label: "Discounts" },
-		{ path: "/scholarships", label: "Scholarships" },
-		{ path: "/assignments", label: "Rooms & groups" },
 	],
 	questions: [
 		{ path: "/attendee-questions", label: "About each person" },
 		{ path: "/registration-questions", label: "Once per sign-up" },
 	],
-	forms: [],
 	messages: [
 		{ path: "/confirmation", label: "Confirmation" },
 		{ path: "/reminders", label: "Reminders" },
-		{ path: "/automations", label: "Automations" },
 	],
 	publish: [],
+	more: [
+		{ path: "/more", label: "All options" },
+		{ path: "/approval", label: "Approval" },
+		{ path: "/add-ons", label: "Add-ons" },
+		{ path: "/discounts", label: "Discounts" },
+		{ path: "/scholarships", label: "Scholarships" },
+		{ path: "/assignments", label: "Rooms & groups" },
+		{ path: "/forms", label: "Forms & waivers" },
+		{ path: "/automations", label: "Automations" },
+	],
 };
 
 export function doneCount(steps: SetupStep[]): number {

@@ -32,7 +32,9 @@ import {
 	type SignupMoney,
 	signupMoney,
 } from "./money-queries";
+import { type AgeLimits, limitsText } from "./options-rules";
 import {
+	answerText,
 	type Question,
 	STANDARD,
 	selectionSpotsLeft,
@@ -42,6 +44,7 @@ import {
 	type WindowState,
 	waitlistPositions,
 } from "./rules";
+import { ensureTicketCode } from "./tickets";
 
 const personName = (p: {
 	firstName: string;
@@ -127,6 +130,9 @@ export type SelectionOption = {
 	/** Counting the registration's own limit too. Null = no limit. */
 	spotsLeft: number | null;
 	leadersOnly: boolean;
+	/** Age / grade limits (docs/07 § 114). */
+	limits?: AgeLimits;
+	limitsText?: string | null;
 };
 
 const questionSelect = {
@@ -199,6 +205,13 @@ export async function selectionOptions(
 					confirmed: n,
 				}),
 				leadersOnly: t.leadersOnly,
+				limits: {
+					minAge: t.minAge,
+					maxAge: t.maxAge,
+					minGrade: t.minGrade,
+					maxGrade: t.maxGrade,
+				},
+				limitsText: limitsText(t),
 			};
 		});
 }
@@ -214,6 +227,17 @@ export type MySignup = {
 	status: "confirmed" | "waitlisted";
 	/** Place in line when waitlisted. */
 	position: number | null;
+	/** Waiting for a leader's yes (docs/07 § 114). */
+	awaiting?: boolean;
+};
+
+/** The family's tickets: one QR per registration (docs/07 § 114). */
+export type MyTicket = {
+	submissionId: string;
+	number: number;
+	code: string;
+	awaiting: boolean;
+	names: string[];
 };
 
 export type SignupPage = {
@@ -266,6 +290,7 @@ export type SignupPage = {
 	forms: SignupForm[];
 	/** personId → places shown to families ("Cabin: Cabin A"). */
 	assignments: Record<string, string[]>;
+	tickets: MyTicket[];
 };
 
 const FALLBACK = { name: "Events", color: "#0197B2" };
@@ -310,6 +335,14 @@ export async function getSignupPage(
 					status: true,
 					groupId: true,
 					selectionType: { select: { name: true } },
+					submission: {
+						select: {
+							id: true,
+							number: true,
+							ticketCode: true,
+							awaitingApprovalSince: true,
+						},
+					},
 				},
 			})
 		: [];
@@ -376,6 +409,7 @@ export async function getSignupPage(
 			r.id,
 			rows.map((x) => x.personId),
 		),
+		tickets: await ticketsFor(rows, names),
 		mine: rows.map((x) => ({
 			registrantId: x.id,
 			personId: x.personId,
@@ -384,8 +418,40 @@ export async function getSignupPage(
 			status: x.status as "confirmed" | "waitlisted",
 			position:
 				x.status === "waitlisted" ? (line.get(x.groupId) ?? null) : null,
+			awaiting: Boolean(x.submission?.awaitingApprovalSince),
 		})),
 	};
+}
+
+/** Group a family's rows by registration; older ones get a code now. */
+async function ticketsFor(
+	rows: {
+		personId: string;
+		status: string;
+		submission: {
+			id: string;
+			number: number;
+			ticketCode: string | null;
+			awaitingApprovalSince: Date | null;
+		} | null;
+	}[],
+	names: Map<string, string>,
+): Promise<MyTicket[]> {
+	const by = new Map<string, MyTicket>();
+	for (const x of rows) {
+		const sub = x.submission;
+		if (!sub || x.status !== "confirmed") continue;
+		const t = by.get(sub.id) ?? {
+			submissionId: sub.id,
+			number: sub.number,
+			code: sub.ticketCode ?? (await ensureTicketCode(sub.id)),
+			awaiting: Boolean(sub.awaitingApprovalSince),
+			names: [],
+		};
+		t.names.push(names.get(x.personId) ?? "");
+		by.set(sub.id, t);
+	}
+	return [...by.values()].sort((a, b) => a.number - b.number);
 }
 
 // ─── On the calendar event page ────────────────────────────────────────────
@@ -817,7 +883,13 @@ export async function getRoster(
 				},
 			},
 			answers: showAnswers
-				? { select: { questionId: true, value: true } }
+				? {
+						select: {
+							questionId: true,
+							value: true,
+							question: { select: { kind: true } },
+						},
+					}
 				: false,
 		},
 	});
@@ -851,9 +923,16 @@ export async function getRoster(
 			answers:
 				showAnswers && !hidden && "answers" in x && Array.isArray(x.answers)
 					? Object.fromEntries(
-							(x.answers as { questionId: string; value: string }[]).map(
-								(a) => [a.questionId, a.value],
-							),
+							(
+								x.answers as unknown as {
+									questionId: string;
+									value: string;
+									question: { kind: string };
+								}[]
+							).map((a) => [
+								a.questionId,
+								answerText(a.question?.kind ?? "text", a.value),
+							]),
 						)
 					: {},
 		};
@@ -1002,7 +1081,7 @@ export async function getSubmission(
 			answers: {
 				select: {
 					value: true,
-					question: { select: { label: true, sortOrder: true } },
+					question: { select: { label: true, sortOrder: true, kind: true } },
 				},
 			},
 		},
@@ -1040,7 +1119,10 @@ export async function getSubmission(
 			registrationAnswers: showAnswers
 				? [...sub.answers]
 						.sort((a, b) => a.question.sortOrder - b.question.sortOrder)
-						.map((a) => ({ label: a.question.label, value: a.value }))
+						.map((a) => ({
+							label: a.question.label,
+							value: answerText(a.question.kind, a.value),
+						}))
 				: [],
 			people,
 		},

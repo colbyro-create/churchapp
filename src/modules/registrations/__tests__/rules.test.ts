@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	answerText,
 	checkAnswers,
 	formatCost,
 	parseCost,
@@ -154,6 +155,68 @@ describe("checkAnswers", () => {
 	it("rejects made-up choices", () => {
 		const r = checkAnswers(qs, ["a"], { a: { shirt: "XXL", first: "maybe" } });
 		expect(r.errors.map((e) => e.questionId)).toEqual(["shirt", "first"]);
+	});
+});
+
+describe("more question types (docs/07 § 114)", () => {
+	const q = (id: string, kind: string, options: string[] = []) => ({
+		id,
+		label: id,
+		kind: kind as "text",
+		options,
+		required: false,
+	});
+	const qs = [
+		q("picks", "checkboxes", ["Pizza", "Tacos", "Salad"]),
+		q("count", "number"),
+		q("day", "date"),
+		q("phone", "phone"),
+		q("email", "email"),
+		q("addr", "address"),
+		q("story", "long_text"),
+	];
+	it("accepts good answers and tidies them", () => {
+		const r = checkAnswers(qs, ["a"], {
+			a: {
+				picks: "Tacos\nPizza\nTacos",
+				count: "3",
+				day: "2027-03-04",
+				phone: "(979) 555-0100",
+				email: "sam@example.com",
+				addr: "1 Main St\nAngleton TX",
+				story: "Line one\n\nLine two",
+			},
+		});
+		expect(r.errors).toEqual([]);
+		expect(r.values.a?.picks).toBe("Tacos\nPizza");
+		expect(r.values.a?.story).toContain("\n");
+	});
+	it("rejects bad ones", () => {
+		const r = checkAnswers(qs, ["a"], {
+			a: {
+				picks: "Burgers",
+				count: "lots",
+				day: "2027-02-30",
+				phone: "12",
+				email: "not-an-email",
+			},
+		});
+		expect(r.errors.map((e) => e.questionId)).toEqual([
+			"picks",
+			"count",
+			"day",
+			"phone",
+			"email",
+		]);
+	});
+	it("shows answers in plain words", () => {
+		expect(answerText("yesno", "yes")).toBe("Yes");
+		expect(answerText("checkboxes", "Pizza\nTacos")).toBe("Pizza, Tacos");
+		expect(answerText("date", "2027-03-04")).toBe("Mar 4, 2027");
+		expect(answerText("address", "1 Main St\nAngleton TX")).toBe(
+			"1 Main St, Angleton TX",
+		);
+		expect(answerText("text", "hi")).toBe("hi");
 	});
 });
 

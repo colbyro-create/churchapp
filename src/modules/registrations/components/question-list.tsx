@@ -4,13 +4,8 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { moveQuestionFormAction, removeQuestionFormAction } from "../actions";
+import { hasOptions, kindLabel, type QuestionKindName } from "../rules";
 import { QuestionForm } from "./settings-form";
-
-const KIND_LABEL = {
-	text: "Short answer",
-	choice: "Pick one",
-	yesno: "Yes / No",
-} as const;
 
 export function QuestionList(p: {
 	registrationId: string;
@@ -18,7 +13,7 @@ export function QuestionList(p: {
 	questions: {
 		id: string;
 		label: string;
-		kind: "text" | "choice" | "yesno";
+		kind: QuestionKindName;
 		options: string[];
 		required: boolean;
 	}[];
@@ -42,8 +37,8 @@ export function QuestionList(p: {
 										) : null}
 									</p>
 									<p className="text-muted-foreground text-xs">
-										{KIND_LABEL[q.kind]}
-										{q.kind === "choice" ? `: ${q.options.join(", ")}` : ""}
+										{kindLabel(q.kind)}
+										{hasOptions(q.kind) ? `: ${q.options.join(", ")}` : ""}
 									</p>
 								</div>
 								<div className="flex shrink-0 gap-1">

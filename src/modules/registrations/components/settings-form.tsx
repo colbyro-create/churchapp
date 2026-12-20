@@ -9,6 +9,7 @@ import {
 	updateQuestionFormAction,
 } from "../actions";
 import type { RegFormState } from "../form-helpers";
+import { hasOptions, QUESTION_KINDS, type QuestionKindName } from "../rules";
 
 const selectClass =
 	"h-11 w-full rounded-xl border border-input bg-transparent px-3 text-base focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
@@ -206,7 +207,7 @@ export function SettingsForm({
 export type QuestionValues = {
 	id?: string;
 	label: string;
-	kind: "text" | "choice" | "yesno";
+	kind: QuestionKindName;
 	options: string;
 	required: boolean;
 };
@@ -280,12 +281,14 @@ function QuestionFields(p: {
 					onChange={(e) => setKind(e.target.value as QuestionValues["kind"])}
 					className={selectClass}
 				>
-					<option value="text">Short answer</option>
-					<option value="choice">Pick one</option>
-					<option value="yesno">Yes / No</option>
+					{QUESTION_KINDS.map((k) => (
+						<option key={k.kind} value={k.kind}>
+							{k.label}
+						</option>
+					))}
 				</select>
 			</div>
-			{kind === "choice" ? (
+			{hasOptions(kind) ? (
 				<div className="flex flex-col gap-1">
 					<label htmlFor={`${k}-opts`} className="font-medium text-sm">
 						Choices, one per line

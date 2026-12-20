@@ -18,7 +18,9 @@ import {
 	cancelRegistrantFormAction,
 	confirmRegistrantFormAction,
 } from "@/modules/registrations/actions";
+import { listWaitingApproval } from "@/modules/registrations/approval-queries";
 import { AddPeopleForm } from "@/modules/registrations/components/add-people-form";
+import { ApprovalQueue } from "@/modules/registrations/components/approval-queue";
 import { signupMoney } from "@/modules/registrations/money-queries";
 import {
 	getRoster,
@@ -58,7 +60,10 @@ export default async function RegistrationRosterPage({
 	const q = (sp.q ?? "").trim();
 	const r = await getRoster(user, id);
 	if (!r) notFound();
-	const { timezone } = await getChurchPlace();
+	const [{ timezone }, waitingOk] = await Promise.all([
+		getChurchPlace(),
+		listWaitingApproval(user, id),
+	]);
 	const canEdit = can(user, "registration.edit");
 	const canLink = can(user, "people.read");
 	const base = `/registrations/${r.id}`;
@@ -121,6 +126,12 @@ export default async function RegistrationRosterPage({
 			</nav>
 
 			<div className="flex min-w-0 flex-1 flex-col gap-4">
+				<ApprovalQueue
+					registrationId={r.id}
+					rows={waitingOk}
+					timezone={timezone}
+					canEdit={canEdit}
+				/>
 				{adding ? (
 					<section
 						id="add"

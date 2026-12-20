@@ -253,6 +253,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Connections + connect once + drag order (§ 113):** Connections = Planning Center-style card grid (Calendar · Registrations · Services · Check-ins · Groups) with one "Connect …" button each (`ConnectMenu`); a connected registration is never offered again and can't be moved by connecting it elsewhere; registrations get a Services card (`_makePlanForRegistration`, `plansWithoutRegistration`); featured events fall back to the registration's picture; plan items drag to reorder (`_movePlanItem`, `sortable-order.tsx`, arrows kept); no new perms.
 
+**Registrations extras (§ 114):** Set up = 6 steps + More options (`/configuration/more`); question kinds checkboxes/long_text/number/date/phone/email/address (`answerProblem`, `answerText`); ticket-type age/grade limits (`options-rules.ts`); leader approval (`registrations.requires_approval`, `registration_submissions.awaiting_approval_since/approved_at/declined_at`, queue on the Registrations tab); QR tickets (`registration_submissions.ticket_code`, `/t/<code>`, `tickets.ts`); no card payments (declined); no new perms.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

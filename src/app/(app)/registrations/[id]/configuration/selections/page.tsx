@@ -12,6 +12,7 @@ import {
 	removeSelectionTypeFormAction,
 } from "@/modules/registrations/actions";
 import { SelectionTypeForm } from "@/modules/registrations/components/config-forms";
+import { limitValue } from "@/modules/registrations/options-rules";
 import { getRegistrationConfig } from "@/modules/registrations/queries";
 import { formatCost } from "@/modules/registrations/rules";
 
@@ -58,6 +59,11 @@ export default async function SelectionTypesPage({
 										{t.leadersOnly ? (
 											<span className="ml-2 rounded-full bg-muted px-2 py-0.5 font-normal font-sans text-muted-foreground text-xs">
 												Leaders only
+											</span>
+										) : null}
+										{t.limitsText ? (
+											<span className="ml-2 rounded-full bg-hc-teal/15 px-2 py-0.5 font-normal font-sans text-hc-accent text-xs">
+												{t.limitsText}
 											</span>
 										) : null}
 									</p>
@@ -115,6 +121,10 @@ export default async function SelectionTypesPage({
 											price: money(t.priceCents),
 											capacity: t.capacity ? String(t.capacity) : "",
 											leadersOnly: t.leadersOnly,
+											minAge: limitValue(t.limits?.minAge ?? null, "age"),
+											maxAge: limitValue(t.limits?.maxAge ?? null, "age"),
+											minGrade: limitValue(t.limits?.minGrade ?? null, "grade"),
+											maxGrade: limitValue(t.limits?.maxGrade ?? null, "grade"),
 										}}
 									/>
 									<form action={removeSelectionTypeFormAction}>

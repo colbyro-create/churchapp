@@ -100,7 +100,13 @@ export async function getGroupEventConnections(
 			: [],
 		manageRegistration && !reg
 			? db.registration.findMany({
-					where: { deletedAt: null, archivedAt: null, groupEventId: null },
+					// Only ones not connected to anything yet (docs/07 § 113).
+					where: {
+						deletedAt: null,
+						archivedAt: null,
+						groupEventId: null,
+						eventId: null,
+					},
 					orderBy: { createdAt: "desc" },
 					take: 200,
 					select: { id: true, name: true, event: { select: { name: true } } },

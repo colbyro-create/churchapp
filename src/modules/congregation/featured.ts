@@ -55,6 +55,17 @@ export function pickFeatured(
 			event: e,
 		});
 	}
+	// A featured event shows its registration's picture when the event has
+	// none (the picture is often added on the registration, docs/07 § 97).
+	for (const r of registrations) {
+		if (r.archivedAt || !r.imageKey) continue;
+		const item = out.find(
+			(i) =>
+				i.registrationId === r.id ||
+				(r.eventId !== null && i.event?.id === r.eventId),
+		);
+		if (item && !item.imageKey) item.imageKey = r.imageKey;
+	}
 	for (const r of registrations) {
 		if (!r.featured || r.archivedAt) continue;
 		if (!r.window.open && r.mineCount === 0) continue;

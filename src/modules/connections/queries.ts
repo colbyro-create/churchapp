@@ -372,20 +372,75 @@ export async function eventsWithoutRegistration(
 	}));
 }
 
-/** Registrations not on any calendar event (registration.manage). */
+/**
+ * Registrations free to connect (registration.manage): not on a calendar
+ * event and not made for a group event. A connected one never shows up
+ * here again until it's disconnected (docs/07 § 113).
+ */
 export async function registrationsOnTheirOwn(
 	user: AppUser,
 ): Promise<Choice[]> {
 	if (!can(user, "registration.manage")) return [];
+	const { timezone } = await getChurchPlace();
 	const rows = await db.registration.findMany({
-		where: { deletedAt: null, eventId: null, archivedAt: null },
+		where: {
+			deletedAt: null,
+			eventId: null,
+			groupEventId: null,
+			archivedAt: null,
+		},
 		orderBy: { createdAt: "desc" },
 		take: 200,
-		select: { id: true, name: true },
+		select: { id: true, name: true, startsAt: true, createdAt: true },
 	});
 	return rows.map((r) => ({
 		id: r.id,
-		label: r.name?.trim() || "Registration",
+		label: `${r.name?.trim() || "Untitled registration"} — ${
+			r.startsAt
+				? dayLabel(r.startsAt, timezone)
+				: `made ${dayLabel(r.createdAt, timezone)}`
+		}`,
+	}));
+}
+
+/**
+ * Upcoming service plans with no registration, to connect one to
+ * (registration.manage + serviceplan.read). The choice id is the plan's
+ * calendar event.
+ */
+export async function plansWithoutRegistration(
+	user: AppUser,
+	now = new Date(),
+): Promise<Choice[]> {
+	if (!can(user, "registration.manage") || !can(user, "serviceplan.read")) {
+		return [];
+	}
+	const { timezone } = await getChurchPlace();
+	const rows = await db.servicePlan.findMany({
+		where: {
+			deletedAt: null,
+			event: {
+				deletedAt: null,
+				startsAt: { gte: new Date(now.getTime() - 86_400_000) },
+				OR: [
+					{ registration: null },
+					{ registration: { deletedAt: { not: null } } },
+				],
+			},
+		},
+		orderBy: { event: { startsAt: "asc" } },
+		take: 120,
+		select: {
+			title: true,
+			serviceType: { select: { name: true } },
+			event: { select: { id: true, startsAt: true } },
+		},
+	});
+	return rows.map((p) => ({
+		id: p.event.id,
+		label: `${p.title} — ${dayLabel(p.event.startsAt, timezone)}${
+			p.serviceType ? ` · ${p.serviceType.name}` : ""
+		}`,
 	}));
 }
 
@@ -448,4 +503,40 @@ export async function registrationForNewEvent(user: AppUser, id: string) {
 			allDay: true,
 		},
 	});
+}
+
+/**
+ * Upcoming group events with no registration, to connect a registration to
+ * (registration.manage + group.edit, i.e. staff who look after groups).
+ */
+export async function groupEventsWithoutRegistration(
+	user: AppUser,
+	now = new Date(),
+): Promise<Choice[]> {
+	if (!can(user, "registration.manage") || !can(user, "group.edit")) return [];
+	const { timezone } = await getChurchPlace();
+	const rows = await db.groupEvent.findMany({
+		where: {
+			deletedAt: null,
+			canceledAt: null,
+			startsAt: { gte: new Date(now.getTime() - 86_400_000) },
+			group: { deletedAt: null },
+			OR: [
+				{ registration: null },
+				{ registration: { deletedAt: { not: null } } },
+			],
+		},
+		orderBy: { startsAt: "asc" },
+		take: 120,
+		select: {
+			id: true,
+			name: true,
+			startsAt: true,
+			group: { select: { name: true } },
+		},
+	});
+	return rows.map((g) => ({
+		id: g.id,
+		label: `${g.group.name}: ${g.name} — ${dayLabel(g.startsAt, timezone)}`,
+	}));
 }

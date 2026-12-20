@@ -1,7 +1,7 @@
 // Set up → Date & calendar (docs/07 § 97): is it on the church calendar?
 // Connect an event that's already there, make a new one, or keep it off
-// the calendar with its own dates. Check-in and (through the event) the
-// service plan are connected here too.
+// the calendar with its own dates. Services (a plan for serve teams),
+// check-in and a group event are connected here too (docs/07 § 113).
 
 import { CheckCircle2 } from "lucide-react";
 import type { Metadata } from "next";
@@ -21,11 +21,11 @@ export default async function DateAndCalendarPage({
 	searchParams,
 }: {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ saved?: string; new?: string }>;
+	searchParams: Promise<{ saved?: string; new?: string; msg?: string }>;
 }) {
 	const user = await getCurrentUser();
 	const { id } = await params;
-	const { saved, new: isNew } = await searchParams;
+	const { saved, new: isNew, msg } = await searchParams;
 	const r = await getRegistrationConfig(user, id);
 	if (!r) notFound();
 	const { timezone } = await getChurchPlace();
@@ -44,6 +44,14 @@ export default async function DateAndCalendarPage({
 					when is it? Put it on the church calendar, or give it its own dates.
 				</p>
 			) : null}
+			{msg ? (
+				<p
+					role="alert"
+					className="rounded-2xl bg-destructive/10 p-3 text-destructive text-sm"
+				>
+					{msg.slice(0, 300)}
+				</p>
+			) : null}
 			{saved ? (
 				<p
 					role="status"
@@ -55,7 +63,7 @@ export default async function DateAndCalendarPage({
 			<p className="text-muted-foreground">
 				{r.event
 					? "It's on the church calendar. Its dates, place and picture come from the event."
-					: "Pick an event that's already on the calendar, make a new one, or keep it off the calendar and give it its own dates below."}
+					: "Connect it to the calendar, Services, a check-in or a group event — or keep it on its own with its own dates below."}
 			</p>
 			{panel}
 			{r.event ? null : (

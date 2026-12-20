@@ -168,3 +168,15 @@ export function planDates(
 		new Date(base + i * step * 86_400_000).toISOString().slice(0, 10),
 	);
 }
+
+/** The ids after moving `id` to place `toIndex` (clamped), docs/07 § 113. */
+export function moveInOrder(
+	ids: string[],
+	id: string,
+	toIndex: number,
+): string[] {
+	if (!ids.includes(id)) return ids;
+	const rest = ids.filter((x) => x !== id);
+	const at = Math.max(0, Math.min(toIndex, rest.length));
+	return [...rest.slice(0, at), id, ...rest.slice(at)];
+}

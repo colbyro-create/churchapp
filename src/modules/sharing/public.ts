@@ -56,6 +56,7 @@ const publicSelect = {
 			isClosed: true,
 			opensAt: true,
 			closesAt: true,
+			imageKey: true,
 		},
 	},
 } as const;
@@ -98,7 +99,12 @@ function toPublic(r: Row): PublicEvent {
 		updatedAt: r.updatedAt,
 		calendarName: cal.name,
 		color: cal.color,
-		imageKey: r.imageKey,
+		// No picture on the event: use its registration's (docs/07 § 97).
+		imageKey:
+			r.imageKey ??
+			(r.registration && !r.registration.deletedAt
+				? r.registration.imageKey
+				: null),
 		// Drafts (docs/07 § 97) aren't shown to anyone outside the leader app.
 		registrationId:
 			r.registration && !r.registration.deletedAt && r.registration.publishedAt

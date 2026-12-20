@@ -13,6 +13,8 @@
 //   • Reorder: swaps a pair via a temporary negative index to avoid the
 //     (planId, orderIndex) unique-constraint conflict. "up" means swap
 //     with the nearest lower orderIndex; "down" with the nearest higher.
+//   • Move (drag, docs/07 § 113): puts one item at a new place and
+//     renumbers the plan 1..n, parking every row on a negative first.
 //
 // See docs/05 § 1.Service Planning for the UX and docs/02 for schema.
 
@@ -25,10 +27,11 @@ import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { parseLength } from "../plan-rules";
+import { moveInOrder, parseLength } from "../plan-rules";
 import {
 	type AddPlanItemInput,
 	addPlanItemSchema,
+	movePlanItemSchema,
 	type RemovePlanItemInput,
 	type ReorderPlanItemInput,
 	removePlanItemSchema,
@@ -269,6 +272,74 @@ export async function _reorderPlanItem(
 
 		return { id: current.id, swappedWith: adjacent.id };
 	});
+}
+
+/** Drag an item to a new place in its plan (docs/07 § 113). */
+export async function _movePlanItem(
+	user: AppUser,
+	input: unknown,
+): Promise<{ id: string; planId: string; moved: boolean }> {
+	requirePermission(user, "serviceplan.edit_order");
+	const v = movePlanItemSchema.parse(input);
+	return db.$transaction(async (tx) => {
+		const item = await tx.servicePlanItem.findFirst({
+			where: { id: v.id },
+			select: { id: true, planId: true },
+		});
+		if (!item) throw new NotFoundError("ServicePlanItem", v.id);
+		// Lock the plan so two drags at once can't interleave.
+		await tx.$executeRaw`SELECT id FROM service_plans WHERE id = ${item.planId} FOR UPDATE`;
+		const rows = await tx.servicePlanItem.findMany({
+			where: { planId: item.planId },
+			orderBy: { orderIndex: "asc" },
+			select: { id: true, orderIndex: true },
+		});
+		const before = rows.map((r) => r.id);
+		const after = moveInOrder(before, item.id, v.toIndex);
+		if (after.join() === before.join()) {
+			return { id: item.id, planId: item.planId, moved: false };
+		}
+		// Park everything out of the way, then number 1..n.
+		await tx.servicePlanItem.updateMany({
+			where: { planId: item.planId },
+			data: { orderIndex: { multiply: -1 } },
+		});
+		for (const [i, id] of after.entries()) {
+			await tx.servicePlanItem.update({
+				where: { id },
+				data: { orderIndex: i + 1 },
+			});
+		}
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "serviceplan.item_reordered",
+				entityType: "ServicePlanItem",
+				entityId: item.id,
+				metadata: { planId: item.planId, toIndex: after.indexOf(item.id) },
+			},
+			tx,
+		);
+		return { id: item.id, planId: item.planId, moved: true };
+	});
+}
+
+/** Called by the drag handle on the plan's Order tab. */
+export async function movePlanItemAction(input: {
+	id: string;
+	toIndex: number;
+}): Promise<{ ok: boolean; message?: string }> {
+	const user = await getCurrentUser();
+	try {
+		const r = await _movePlanItem(user, input);
+		revalidatePath(`/services/${r.planId}`);
+		return { ok: true };
+	} catch (err) {
+		if (err instanceof NotFoundError) {
+			return { ok: false, message: "That item is gone. Refresh the page." };
+		}
+		throw err;
+	}
 }
 
 /** "length" typed as 5:00 (docs/07 § 59), else the older seconds field. */

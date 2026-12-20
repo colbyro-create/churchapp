@@ -5,6 +5,7 @@ import {
 	formatLength,
 	itemStarts,
 	localStart,
+	moveInOrder,
 	neededFor,
 	needLabel,
 	openCount,
@@ -127,5 +128,17 @@ describe("planDates (docs/07 § 81)", () => {
 	});
 	it("rejects a bad date", () => {
 		expect(planDates("soon", 3, 1)).toEqual([]);
+	});
+});
+
+describe("moveInOrder (drag, docs/07 § 113)", () => {
+	const ids = ["a", "b", "c", "d"];
+	it("moves to the top, middle and end", () => {
+		expect(moveInOrder(ids, "d", 0)).toEqual(["d", "a", "b", "c"]);
+		expect(moveInOrder(ids, "a", 2)).toEqual(["b", "c", "a", "d"]);
+		expect(moveInOrder(ids, "b", 99)).toEqual(["a", "c", "d", "b"]);
+	});
+	it("ignores an unknown id", () => {
+		expect(moveInOrder(ids, "z", 0)).toEqual(ids);
 	});
 });

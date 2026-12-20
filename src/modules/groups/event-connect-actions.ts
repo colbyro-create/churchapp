@@ -240,10 +240,16 @@ export async function _connectRegistrationToGroupEvent(
 	await db.$transaction(async (tx) => {
 		const r = await tx.registration.findFirst({
 			where: { id: v.registrationId, deletedAt: null, archivedAt: null },
-			select: { id: true, groupEventId: true },
+			select: { id: true, groupEventId: true, eventId: true },
 		});
 		if (!r) throw new NotFoundError("Registration", v.registrationId);
 		if (r.groupEventId === e.id) return;
+		// Once connected, a registration can't be picked again elsewhere.
+		if (r.groupEventId || (r.eventId && r.eventId !== e.calendarEventId)) {
+			throw new ConflictError(
+				"That registration is already connected to something else. Disconnect it there first.",
+			);
+		}
 		const taken = await tx.registration.findUnique({
 			where: { groupEventId: e.id },
 			select: { id: true, deletedAt: true },

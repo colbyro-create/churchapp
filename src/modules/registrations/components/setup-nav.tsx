@@ -1,12 +1,12 @@
 "use client";
 
-// The Set up checklist (docs/07 § 97): seven steps with a tick and what's
+// The Set up checklist (docs/07 §§ 97, 114): six steps plus More options with a tick and what's
 // set. On a phone it's one swipeable row; from iPad up, a list on the left.
 // Under the current step's heading, small pills switch between the pages
 // inside it (e.g. Tickets & prices → Spots & dates, Ticket types, …), and
 // a "Next" button at the bottom moves on.
 
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,15 +24,19 @@ function currentStep(pathname: string, base: string): StepKey {
 
 export function SetupNav({
 	steps,
+	more,
 	base,
 }: {
 	steps: SetupStep[];
+	/** "More options" (docs/07 § 114), shown after a gap. */
+	more?: SetupStep;
 	base: string;
 }) {
 	const pathname = usePathname();
 	const cur = currentStep(pathname, base);
+	const moreOn = cur === "more";
 	return (
-		<nav aria-label="Set up steps">
+		<nav aria-label="Set up steps" className="flex flex-col gap-2 md:gap-4">
 			<ol className="flex gap-2 overflow-x-auto pb-1 md:flex-col md:overflow-visible md:pb-0">
 				{steps.map((s) => {
 					const on = s.key === cur;
@@ -77,6 +81,33 @@ export function SetupNav({
 					);
 				})}
 			</ol>
+			{more ? (
+				<Link
+					href={`${base}${more.path}`}
+					aria-current={moreOn ? "step" : undefined}
+					className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 border-dashed px-3 py-2.5 ${
+						moreOn
+							? "border-transparent bg-hc-deep text-white dark:bg-hc-teal dark:text-hc-deep"
+							: "border-border hover:bg-muted"
+					}`}
+				>
+					<span
+						className={`flex size-8 shrink-0 items-center justify-center rounded-full ${moreOn ? "bg-white/20" : "bg-muted"}`}
+					>
+						<SlidersHorizontal className="size-4" aria-hidden />
+					</span>
+					<span className="flex min-w-0 flex-col">
+						<span className="whitespace-nowrap font-semibold">
+							{more.label}
+						</span>
+						<span
+							className={`truncate text-sm ${moreOn ? "opacity-80" : "text-muted-foreground"}`}
+						>
+							{more.summary}
+						</span>
+					</span>
+				</Link>
+			) : null}
 		</nav>
 	);
 }
@@ -84,20 +115,24 @@ export function SetupNav({
 /** Heading + the pages inside this step, above the step's form. */
 export function StepHeader({
 	steps,
+	more,
 	base,
 }: {
 	steps: SetupStep[];
+	more?: SetupStep;
 	base: string;
 }) {
 	const pathname = usePathname();
 	const cur = currentStep(pathname, base);
-	const step = steps.find((s) => s.key === cur);
+	const step = cur === "more" ? more : steps.find((s) => s.key === cur);
 	if (!step) return null;
 	const pages = STEP_PAGES[cur];
 	return (
 		<div className="flex flex-col gap-3">
 			<p className="font-semibold text-hc-teal-dark text-sm dark:text-hc-teal">
-				Step {step.n} of {steps.length}
+				{cur === "more"
+					? "Optional — only if this event needs it"
+					: `Step ${step.n} of ${steps.length}`}
 			</p>
 			<h2 className="-mt-2 font-extrabold font-heading text-2xl">
 				{step.label}
@@ -141,6 +176,7 @@ export function StepNext({
 }) {
 	const pathname = usePathname();
 	const cur = currentStep(pathname, base);
+	if (cur === "more") return null;
 	const i = steps.findIndex((s) => s.key === cur);
 	const next = steps[i + 1];
 	if (!next) return null;

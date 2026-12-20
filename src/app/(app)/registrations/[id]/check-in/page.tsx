@@ -1,7 +1,7 @@
 // Check-in tab (docs/07 § 58): on event day, tap people in as they arrive.
 // Confirmed people only. Needs registration.edit.
 
-import { CheckCircle2, Search } from "lucide-react";
+import { CheckCircle2, Search, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { checkInFormAction } from "@/modules/registrations/extras-actions";
 import { getCheckIn } from "@/modules/registrations/extras-queries";
+import { findTicketFormAction } from "@/modules/registrations/ticket-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Check-in · Registration" };
@@ -20,12 +21,12 @@ export default async function CheckInPage({
 	searchParams,
 }: {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ q?: string; show?: string }>;
+	searchParams: Promise<{ q?: string; show?: string; ticket?: string }>;
 }) {
 	const user = await getCurrentUser();
 	if (!can(user, "registration.edit")) notFound();
 	const { id } = await params;
-	const { q = "", show = "" } = await searchParams;
+	const { q = "", show = "", ticket = "" } = await searchParams;
 	const [c, { timezone }] = await Promise.all([
 		getCheckIn(user, id, { q }),
 		getChurchPlace(),
@@ -59,6 +60,38 @@ export default async function CheckInPage({
 					<div className="h-full bg-hc-teal" style={{ width: `${pct}%` }} />
 				</div>
 			</section>
+			<form
+				action={findTicketFormAction}
+				className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4"
+			>
+				<input type="hidden" name="registrationId" value={id} />
+				<label htmlFor="ticket-code" className="font-semibold">
+					<Ticket className="mr-1.5 inline size-5 text-hc-accent" aria-hidden />
+					Scan or type a ticket
+				</label>
+				<p className="text-muted-foreground text-sm">
+					Point the iPad camera at someone's ticket QR and tap the link — or
+					type the 8-letter code here.
+				</p>
+				{ticket === "bad" ? (
+					<p role="alert" className="text-destructive text-sm">
+						That doesn't look like a ticket code (8 letters and numbers).
+					</p>
+				) : null}
+				<div className="flex gap-2">
+					<input
+						id="ticket-code"
+						name="code"
+						placeholder="ABCD-2345"
+						autoComplete="off"
+						autoCapitalize="characters"
+						className="h-11 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-base uppercase tracking-widest"
+					/>
+					<Button type="submit" className="h-11 rounded-full px-5">
+						Find
+					</Button>
+				</div>
+			</form>
 			<search className="block">
 				<form className="flex gap-2">
 					{show ? <input type="hidden" name="show" value={show} /> : null}

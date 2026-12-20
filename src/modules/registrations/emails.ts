@@ -38,10 +38,26 @@ export function signupEmail(
 	e: EmailEvent,
 	confirmed: string[],
 	waitlisted: string[],
-	extra: { number?: number | null; totalLabel?: string | null } = {},
+	extra: {
+		number?: number | null;
+		totalLabel?: string | null;
+		/** Waiting for a leader's yes (docs/07 § 114). */
+		awaiting?: boolean;
+		ticketCode?: string | null;
+	} = {},
 ): { subject: string; text: string } {
 	const lines: string[] = [];
 	if (extra.number) lines.push(`Registration #${extra.number}`);
+	if (extra.awaiting) {
+		const all = [...confirmed, ...waitlisted];
+		lines.push(
+			`We got your registration for ${e.name} (${list(all)}). A leader will look it over and email you once it's approved.`,
+		);
+		return {
+			subject: `Registration received: ${e.name}`,
+			text: `${lines.join("\n\n")}\n\n${details(e)}${SIGN_OFF}`,
+		};
+	}
 	if (confirmed.length) {
 		lines.push(`You're signed up for ${e.name}: ${list(confirmed)}.`);
 	}
@@ -56,6 +72,8 @@ export function signupEmail(
 		);
 	}
 	if (e.confirmationMessage) lines.push(e.confirmationMessage);
+	if (extra.ticketCode && confirmed.length)
+		lines.push(ticketLine(extra.ticketCode));
 	return {
 		subject: confirmed.length
 			? `You're signed up: ${e.name}`
@@ -71,5 +89,42 @@ export function promotedEmail(
 	return {
 		subject: `A spot opened: ${e.name}`,
 		text: `Good news — a spot opened and ${list(names)} ${names.length === 1 ? "is" : "are"} now signed up for ${e.name}.\n\n${details(e)}${SIGN_OFF}`,
+	};
+}
+
+function ticketLine(code: string): string {
+	return `Your ticket code: ${code.slice(0, 4)}-${code.slice(4)}. Show the QR code on your sign-up page (or say this code) when you check in.`;
+}
+
+/** A leader said yes (docs/07 § 114). */
+export function approvedEmail(
+	e: EmailEvent,
+	names: string[],
+	ticketCode?: string | null,
+): { subject: string; text: string } {
+	const lines = [
+		`Good news — your registration for ${e.name} is approved: ${list(names)}.`,
+	];
+	if (e.confirmationMessage) lines.push(e.confirmationMessage);
+	if (ticketCode) lines.push(ticketLine(ticketCode));
+	return {
+		subject: `You're approved: ${e.name}`,
+		text: `${lines.join("\n\n")}\n\n${details(e)}${SIGN_OFF}`,
+	};
+}
+
+/** A leader said no; the note is theirs (docs/07 § 114). */
+export function declinedEmail(
+	e: EmailEvent,
+	note?: string | null,
+): { subject: string; text: string } {
+	const lines = [
+		`Thanks for registering for ${e.name}. We're not able to take this registration.`,
+	];
+	if (note) lines.push(note);
+	lines.push("Questions? Just reply to this email.");
+	return {
+		subject: `About your registration: ${e.name}`,
+		text: `${lines.join("\n\n")}${SIGN_OFF}`,
 	};
 }

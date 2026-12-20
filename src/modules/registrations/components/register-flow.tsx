@@ -206,8 +206,10 @@ export function RegisterFlow(p: Props) {
 	};
 
 	if (result) {
+		const awaiting = Boolean(result.awaiting);
 		const waiting =
-			result.waitlisted.length > 0 && result.confirmed.length === 0;
+			awaiting ||
+			(result.waitlisted.length > 0 && result.confirmed.length === 0);
 		return (
 			<div className="flex flex-col gap-4">
 				<div
@@ -220,8 +222,17 @@ export function RegisterFlow(p: Props) {
 						) : (
 							<CheckCircle2 className="size-6 text-hc-accent" aria-hidden />
 						)}
-						{waiting ? "You're on the waitlist" : "You're registered!"}
+						{awaiting
+							? "Registration received"
+							: waiting
+								? "You're on the waitlist"
+								: "You're registered!"}
 					</p>
+					{awaiting ? (
+						<p className="text-sm">
+							A leader will look it over and email you once it's approved.
+						</p>
+					) : null}
 					{result.number ? (
 						<p className="text-sm">Registration #{result.number}</p>
 					) : null}
@@ -245,6 +256,15 @@ export function RegisterFlow(p: Props) {
 						<p className="text-sm">
 							<strong>Total: {formatCost(result.totalCents)}</strong> —{" "}
 							{payNote}
+						</p>
+					) : null}
+					{result.ticketCode && !awaiting && result.confirmed.length ? (
+						<p className="text-sm">
+							Your ticket code:{" "}
+							<strong className="tracking-widest">
+								{result.ticketCode.slice(0, 4)}-{result.ticketCode.slice(4)}
+							</strong>
+							{member ? " — the QR code is on the event page." : ""}
 						</p>
 					) : null}
 					{!member && gState.done?.email ? (
@@ -407,6 +427,7 @@ export function RegisterFlow(p: Props) {
 														: s.spotsLeft !== null && s.spotsLeft <= 10
 															? ` · ${s.spotsLeft} left`
 															: ""}
+													{s.limitsText ? ` · ${s.limitsText}` : ""}
 												</span>
 											</span>
 											<span className="flex shrink-0 items-center overflow-hidden rounded-xl border border-border bg-background">

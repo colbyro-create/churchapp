@@ -35,6 +35,11 @@ export type SelectionValues = {
 	price: string;
 	capacity: string;
 	leadersOnly: boolean;
+	/** Age / grade boxes (docs/07 § 114): "" = no limit, grade "K" = 0. */
+	minAge?: string;
+	maxAge?: string;
+	minGrade?: string;
+	maxGrade?: string;
 };
 
 /** Add a selection type (pass registrationId) or edit one (initial.id). */
@@ -129,6 +134,44 @@ export function SelectionTypeForm(p: {
 					className={areaClass}
 				/>
 			</div>
+			<details
+				className="rounded-2xl border border-border p-3"
+				open={Boolean(v.minAge || v.maxAge || v.minGrade || v.maxGrade)}
+			>
+				<summary className="cursor-pointer font-medium text-sm">
+					Age or grade limit (optional)
+				</summary>
+				<p className="mt-2 text-muted-foreground text-sm">
+					Only people this age (on the event's first day) or in these school
+					grades can pick it. Grades follow the Texas cut-off from their
+					birthday; type K for kindergarten. Leaders can still add anyone.
+				</p>
+				<div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+					{(
+						[
+							["minAge", "Youngest age", "e.g. 12", v.minAge],
+							["maxAge", "Oldest age", "e.g. 18", v.maxAge],
+							["minGrade", "Lowest grade", "e.g. 6", v.minGrade],
+							["maxGrade", "Highest grade", "e.g. 12", v.maxGrade],
+						] as const
+					).map(([name, label, hint, value]) => (
+						<div key={name} className="flex min-w-0 flex-col gap-1">
+							<label htmlFor={`${k}-${name}`} className="font-medium text-sm">
+								{label}
+							</label>
+							<Input
+								id={`${k}-${name}`}
+								name={name}
+								inputMode={name.endsWith("Grade") ? "text" : "numeric"}
+								maxLength={3}
+								defaultValue={value ?? ""}
+								placeholder={hint}
+								aria-invalid={state.field === name}
+							/>
+						</div>
+					))}
+				</div>
+			</details>
 			<label className="flex items-start gap-3 text-sm">
 				<input
 					type="checkbox"

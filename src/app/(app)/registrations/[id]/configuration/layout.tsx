@@ -1,6 +1,7 @@
-// Set up (docs/07 § 97, was Configuration § 56): seven steps — Basics,
-// Date & calendar, Tickets & prices, Questions, Forms & waivers, Messages,
-// Publish — on the left with a tick and what's set, a small phone under
+// Set up (docs/07 §§ 97, 114, was Configuration § 56): six steps — Basics,
+// Date & calendar, Tickets & prices, Questions, Messages, Publish — plus
+// More options (add-ons, discounts, waivers, approval…) on
+// the left with a tick and what's set, a small phone under
 // them showing what members will see, and the current step's page on the
 // right. Every older Configuration page lives inside one of the steps.
 
@@ -40,7 +41,7 @@ export default async function SetupLayout({
 						{doneCount(o.steps)} of {o.steps.length} done
 					</p>
 				</div>
-				<SetupNav steps={o.steps} base={base} />
+				<SetupNav steps={o.steps} more={o.more} base={base} />
 				<div className="hidden md:block md:pt-2">
 					<SetupPreview
 						p={o.preview}
@@ -50,7 +51,7 @@ export default async function SetupLayout({
 				</div>
 			</aside>
 			<section className="flex min-w-0 flex-col gap-4 rounded-3xl border border-border bg-card p-4 sm:p-5">
-				<StepHeader steps={o.steps} base={base} />
+				<StepHeader steps={o.steps} more={o.more} base={base} />
 				{children}
 				<StepNext steps={o.steps} base={base} />
 			</section>

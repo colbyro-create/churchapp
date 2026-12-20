@@ -181,10 +181,45 @@ export function waitlistPositions(
 
 // ─── Questions ─────────────────────────────────────────────────────────────
 
+export type QuestionKindName =
+	| "text"
+	| "long_text"
+	| "choice"
+	| "checkboxes"
+	| "yesno"
+	| "number"
+	| "date"
+	| "phone"
+	| "email"
+	| "address";
+
+/** The kinds a leader can pick, in the builder's order (docs/07 § 114). */
+export const QUESTION_KINDS: { kind: QuestionKindName; label: string }[] = [
+	{ kind: "text", label: "Short answer" },
+	{ kind: "long_text", label: "Long answer" },
+	{ kind: "choice", label: "Pick one" },
+	{ kind: "checkboxes", label: "Pick several" },
+	{ kind: "yesno", label: "Yes / no" },
+	{ kind: "number", label: "Number" },
+	{ kind: "date", label: "Date" },
+	{ kind: "phone", label: "Phone" },
+	{ kind: "email", label: "Email" },
+	{ kind: "address", label: "Mailing address" },
+];
+
+export function kindLabel(kind: string): string {
+	return QUESTION_KINDS.find((k) => k.kind === kind)?.label ?? "Short answer";
+}
+
+/** Kinds that need a list of choices. */
+export function hasOptions(kind: string): boolean {
+	return kind === "choice" || kind === "checkboxes";
+}
+
 export type Question = {
 	id: string;
 	label: string;
-	kind: "text" | "choice" | "yesno";
+	kind: QuestionKindName;
 	options: string[];
 	required: boolean;
 };
@@ -195,9 +230,70 @@ export type AnswerError = {
 	message: string;
 };
 
+/** Several picks are stored one per line. */
+export const MULTI_SEP = "\n";
+
+/** Why one answer isn't right for its kind, or null when it's fine. */
+export function answerProblem(q: Question, v: string): string | null {
+	switch (q.kind) {
+		case "yesno":
+			return v === "yes" || v === "no" ? null : "Pick yes or no.";
+		case "choice":
+			return q.options.includes(v) ? null : "Pick one of the choices.";
+		case "checkboxes":
+			return v.split(MULTI_SEP).every((x) => q.options.includes(x))
+				? null
+				: "Pick from the choices.";
+		case "number":
+			return /^-?\d+(\.\d+)?$/.test(v) ? null : "Type a number.";
+		case "date": {
+			const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+			if (!m) return "Pick a date.";
+			const d = new Date(`${v}T12:00:00Z`);
+			return Number.isNaN(d.getTime()) || d.getUTCMonth() + 1 !== Number(m[2])
+				? "Pick a date."
+				: null;
+		}
+		case "phone": {
+			const digits = v.replace(/\D/g, "").length;
+			return digits >= 7 && digits <= 15 ? null : "Type a phone number.";
+		}
+		case "email":
+			return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)
+				? null
+				: "Type an email address.";
+		default:
+			return null;
+	}
+}
+
+function maxLength(kind: QuestionKindName): number {
+	return kind === "long_text" ? 4000 : kind === "address" ? 500 : 1000;
+}
+
+/** Tidy one raw answer: trim, drop blank picks, one line unless long. */
+function tidy(kind: QuestionKindName, raw: string): string {
+	if (kind === "checkboxes") {
+		return [
+			...new Set(
+				raw
+					.split(MULTI_SEP)
+					.map((x) => x.trim())
+					.filter(Boolean),
+			),
+		].join(MULTI_SEP);
+	}
+	const t = raw.trim();
+	if (kind === "long_text" || kind === "address") {
+		return t.replace(/\r\n?/g, "\n");
+	}
+	return t.replace(/\s+/g, " ");
+}
+
 /**
  * Clean the answers for each person; returns errors for missing required
- * answers or choices that aren't on the list. Blank optional answers drop.
+ * answers or answers that don't fit the question (a choice not on the list,
+ * a date that isn't one…). Blank optional answers drop.
  */
 export function checkAnswers(
 	questions: Question[],
@@ -209,7 +305,10 @@ export function checkAnswers(
 	for (const personId of personIds) {
 		values[personId] = {};
 		for (const q of questions) {
-			const v = (raw[personId]?.[q.id] ?? "").trim().slice(0, 1000);
+			const v = tidy(q.kind, raw[personId]?.[q.id] ?? "").slice(
+				0,
+				maxLength(q.kind),
+			);
 			if (!v) {
 				if (q.required) {
 					errors.push({
@@ -220,22 +319,32 @@ export function checkAnswers(
 				}
 				continue;
 			}
-			if (q.kind === "yesno" && v !== "yes" && v !== "no") {
-				errors.push({ personId, questionId: q.id, message: "Pick yes or no." });
-				continue;
-			}
-			if (q.kind === "choice" && !q.options.includes(v)) {
-				errors.push({
-					personId,
-					questionId: q.id,
-					message: "Pick one of the choices.",
-				});
+			const problem = answerProblem(q, v);
+			if (problem) {
+				errors.push({ personId, questionId: q.id, message: problem });
 				continue;
 			}
 			values[personId][q.id] = v;
 		}
 	}
 	return { values, errors };
+}
+
+/** An answer as people read it: "Yes", "Small, Large", "Mar 3, 2027". */
+export function answerText(kind: string, value: string): string {
+	if (kind === "yesno")
+		return value === "yes" ? "Yes" : value === "no" ? "No" : value;
+	if (kind === "checkboxes") return value.split(MULTI_SEP).join(", ");
+	if (kind === "date" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+		return new Date(`${value}T12:00:00Z`).toLocaleDateString("en-US", {
+			timeZone: "UTC",
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+		});
+	}
+	if (kind === "address") return value.split("\n").join(", ");
+	return value;
 }
 
 /** "$25" / "$12.50" / "Free". */

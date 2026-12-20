@@ -45,7 +45,7 @@ import {
 } from "./extras-schema";
 import { failure, ok, type RegFormState, str } from "./form-helpers";
 import { ledgerOf, ledgerSelect } from "./money-queries";
-import { formatCost } from "./rules";
+import { answerText, formatCost } from "./rules";
 
 async function loadRegistration(id: string) {
 	const r = await db.registration.findFirst({
@@ -248,11 +248,18 @@ export async function _checkIn(user: AppUser, input: unknown) {
 	requirePermission(user, "registration.edit");
 	const x = await db.registrant.findFirst({
 		where: { id: f.id, registration: { deletedAt: null } },
-		select: { id: true, status: true },
+		select: {
+			id: true,
+			status: true,
+			submission: { select: { awaitingApprovalSince: true } },
+		},
 	});
 	if (!x) throw new NotFoundError("Registrant", f.id);
 	if (f.checkedIn && x.status !== "confirmed") {
 		throw new ConflictError("Only confirmed people can be checked in.");
+	}
+	if (f.checkedIn && x.submission?.awaitingApprovalSince) {
+		throw new ConflictError("This registration is still waiting for approval.");
 	}
 	await db.registrant.update({
 		where: { id: x.id },
@@ -555,7 +562,13 @@ export async function _exportRoster(
 			assignments: {
 				select: { typeId: true, option: { select: { name: true } } },
 			},
-			answers: { select: { questionId: true, value: true } },
+			answers: {
+				select: {
+					questionId: true,
+					value: true,
+					question: { select: { kind: true } },
+				},
+			},
 			submission: {
 				select: {
 					id: true,
@@ -569,7 +582,13 @@ export async function _exportRoster(
 							birthdate: true,
 						},
 					},
-					answers: { select: { questionId: true, value: true } },
+					answers: {
+						select: {
+							questionId: true,
+							value: true,
+							question: { select: { kind: true } },
+						},
+					},
 					signatures: { select: { signedName: true } },
 				},
 			},
@@ -610,9 +629,17 @@ export async function _exportRoster(
 		const contactHidden = c
 			? isProtectedMinor(c.birthdate, now) && !seeMinors
 			: false;
-		const ans = new Map(x.answers.map((a) => [a.questionId, a.value]));
+		const ans = new Map(
+			x.answers.map((a) => [
+				a.questionId,
+				answerText(a.question.kind, a.value),
+			]),
+		);
 		const sAns = new Map(
-			(x.submission?.answers ?? []).map((a) => [a.questionId, a.value]),
+			(x.submission?.answers ?? []).map((a) => [
+				a.questionId,
+				answerText(a.question.kind, a.value),
+			]),
 		);
 		const where = new Map(x.assignments.map((a) => [a.typeId, a.option.name]));
 		const l = x.submission ? money.get(x.submission.id) : undefined;

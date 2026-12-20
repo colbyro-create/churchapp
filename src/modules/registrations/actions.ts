@@ -7,7 +7,7 @@
 
 "use server";
 
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -32,7 +32,13 @@ import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { guestPersonId, parseGuest } from "@/modules/guests/record";
 import { getPublicEvent } from "@/modules/sharing/public";
 import { alertStaff, applyConfirmTag, releaseConfirmTag } from "./automations";
-import { type EmailEvent, promotedEmail, signupEmail } from "./emails";
+import {
+	approvedEmail,
+	declinedEmail,
+	type EmailEvent,
+	promotedEmail,
+	signupEmail,
+} from "./emails";
 import { type AgreementInput, checkAgreements } from "./extras-rules";
 import { familyFor } from "./family";
 import { failure, type RegFormState, str } from "./form-helpers";
@@ -50,8 +56,16 @@ import {
 	normalizeCode,
 } from "./ledger";
 import {
+	dayKeyIn,
+	limitProblem,
+	makeTicketCode,
+	parseLimit,
+} from "./options-rules";
+import {
 	checkAnswers,
 	formatCost,
+	hasOptions,
+	MULTI_SEP,
 	needOf,
 	parseCost,
 	placeGroup,
@@ -70,6 +84,7 @@ import {
 	changeSelectionSchema,
 	confirmationMessageSchema,
 	createRegistrationSchema,
+	declineSubmissionSchema,
 	deleteRegistrationSchema,
 	guestSignUpSchema,
 	moveQuestionSchema,
@@ -79,12 +94,14 @@ import {
 	questionSchema,
 	registrantIdSchema,
 	registrationSettingsSchema,
+	requiresApprovalSchema,
 	selectionTypeIdSchema,
 	selectionTypeSchema,
 	setRegistrationClosedSchema,
 	setRegistrationVisibilitySchema,
 	signUpSchema,
 	splitOptions,
+	submissionIdSchema,
 	updateQuestionSchema,
 	updateSelectionTypeSchema,
 } from "./schema";
@@ -384,7 +401,7 @@ export async function _archiveRegistration(
 // ─── Questions ─────────────────────────────────────────────────────────────
 
 function optionsFor(kind: string, text: string): string[] {
-	if (kind !== "choice") return [];
+	if (!hasOptions(kind)) return [];
 	const options = splitOptions(text);
 	if (options.length < 2) {
 		throw new ValidationError("Give at least two choices.", [
@@ -498,6 +515,44 @@ function priceCents(text: string): number | null {
 	return c;
 }
 
+/** The four limit boxes → numbers, with a friendly error. */
+function limitsFrom(f: {
+	minAge: string;
+	maxAge: string;
+	minGrade: string;
+	maxGrade: string;
+}) {
+	const out: Record<string, number | null> = {};
+	for (const [k, kind] of [
+		["minAge", "age"],
+		["maxAge", "age"],
+		["minGrade", "grade"],
+		["maxGrade", "grade"],
+	] as const) {
+		const v = parseLimit(f[k], kind);
+		if (v === "invalid") {
+			const message =
+				kind === "age"
+					? "Write an age like 12."
+					: "Write a grade like K, 1 or 12.";
+			throw new ValidationError(message, [{ path: [k], message }]);
+		}
+		out[k] = v;
+	}
+	const bad = (a: number | null, b: number | null) =>
+		a !== null && b !== null && a > b;
+	if (bad(out.minAge, out.maxAge) || bad(out.minGrade, out.maxGrade)) {
+		const message = "The lowest has to come before the highest.";
+		throw new ValidationError(message, [{ path: ["maxAge"], message }]);
+	}
+	return out as {
+		minAge: number | null;
+		maxAge: number | null;
+		minGrade: number | null;
+		maxGrade: number | null;
+	};
+}
+
 export async function _addSelectionType(
 	user: AppUser,
 	input: unknown,
@@ -506,6 +561,7 @@ export async function _addSelectionType(
 	requirePermission(user, "registration.manage");
 	await loadRegistration(f.registrationId);
 	const price = priceCents(f.price);
+	const limits = limitsFrom(f);
 	const last = await db.registrationSelectionType.aggregate({
 		where: { registrationId: f.registrationId },
 		_max: { sortOrder: true },
@@ -519,6 +575,7 @@ export async function _addSelectionType(
 				priceCents: price,
 				capacity: f.capacity ?? null,
 				leadersOnly: f.leadersOnly,
+				...limits,
 				sortOrder: (last._max.sortOrder ?? 0) + 1,
 			},
 			select: { id: true },
@@ -555,6 +612,7 @@ export async function _updateSelectionType(
 	requirePermission(user, "registration.manage");
 	const t = await loadSelectionType(id);
 	const price = priceCents(f.price);
+	const limits = limitsFrom(f);
 	const promoted = await db.$transaction(async (tx) => {
 		await lock(tx, t.registrationId);
 		await tx.registrationSelectionType.update({
@@ -565,6 +623,7 @@ export async function _updateSelectionType(
 				priceCents: price,
 				capacity: f.capacity ?? null,
 				leadersOnly: f.leadersOnly,
+				...limits,
 			},
 		});
 		const moved = await promoteWaitlist(
@@ -787,6 +846,7 @@ async function promoteWaitlist(
 			personId: true,
 			selectionTypeId: true,
 			signedUpByUserId: true,
+			submission: { select: { awaitingApprovalSince: true } },
 			person: {
 				select: {
 					firstName: true,
@@ -832,7 +892,10 @@ async function promoteWaitlist(
 		where: { registrationId, status: "waitlisted", groupId: { in: ids } },
 		data: { status: "confirmed", queuedAt: null },
 	});
-	const moved = waiting.filter((w) => ids.includes(w.groupId));
+	// Still waiting for a leader's yes: no tag or email until approved.
+	const moved = waiting.filter(
+		(w) => ids.includes(w.groupId) && !w.submission?.awaitingApprovalSince,
+	);
 	await applyConfirmTag(
 		tx,
 		registrationId,
@@ -858,6 +921,9 @@ type SaveResult = {
 	/** What waiting people would add (docs/07 § 57). */
 	pendingCents?: number;
 	discountCents?: number;
+	/** Waiting for a leader's yes (docs/07 § 114). */
+	awaiting?: boolean;
+	ticketCode?: string;
 };
 
 const questionPick = {
@@ -961,7 +1027,16 @@ async function saveSignup(
 	const types = await db.registrationSelectionType.findMany({
 		where: { registrationId, isActive: true },
 		orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-		select: { id: true, name: true, priceCents: true, leadersOnly: true },
+		select: {
+			id: true,
+			name: true,
+			priceCents: true,
+			leadersOnly: true,
+			minAge: true,
+			maxAge: true,
+			minGrade: true,
+			maxGrade: true,
+		},
 	});
 	const picked = resolveSelections(types, personIds, extras.selections ?? {}, {
 		byLeader: opts.byLeader,
@@ -972,6 +1047,27 @@ async function saveSignup(
 		]);
 	}
 	const selOf = picked.byPerson;
+	// Age / grade limits (docs/07 § 114); leaders may add anyone.
+	if (!opts.byLeader && types.length) {
+		const { timezone } = await getChurchPlace();
+		const day = dayKeyIn(r.info.startsAt ?? new Date(), timezone);
+		for (const p of people) {
+			const t = types.find((x) => x.id === selOf[p.id]);
+			if (!t) continue;
+			const problem = limitProblem(
+				t,
+				p.nickname || p.firstName,
+				p.birthdate ? p.birthdate.toISOString().slice(0, 10) : null,
+				day,
+			);
+			if (problem) {
+				throw new ValidationError(problem, [
+					{ path: ["selections", p.id], message: problem },
+				]);
+			}
+		}
+	}
+	const awaiting = r.requiresApproval && !opts.byLeader;
 	const priceOf = (personId: string) =>
 		priceFor(types, selOf[personId] ?? null, r.costCents);
 	const submissionValues = checkRegistrationAnswers(
@@ -1086,8 +1182,10 @@ async function saveSignup(
 				signedUpByUserId: actorUserId,
 				scholarshipRequested: askHelp,
 				scholarshipNote: askHelp ? (extras.scholarshipNote ?? null) : null,
+				ticketCode: makeTicketCode(randomInt),
+				awaitingApprovalSince: awaiting ? new Date() : null,
 			},
-			select: { id: true, number: true },
+			select: { id: true, number: true, ticketCode: true },
 		});
 		if (discount) {
 			await tx.registrationAdjustment.create({
@@ -1129,6 +1227,8 @@ async function saveSignup(
 			confirmed: [],
 			waitlisted: [],
 			number: submission.number,
+			awaiting,
+			ticketCode: submission.ticketCode ?? undefined,
 		};
 		const confirmedIds: string[] = [];
 		const placed: LedgerPerson[] = [];
@@ -1250,7 +1350,10 @@ async function saveSignup(
 					]
 				: [],
 		);
-		await applyConfirmTag(tx, registrationId, confirmedIds, actorUserId);
+		// Waiting for approval: the tag comes with the leader's yes.
+		if (!awaiting) {
+			await applyConfirmTag(tx, registrationId, confirmedIds, actorUserId);
+		}
 		out.totalCents = money.totalCents;
 		out.pendingCents = money.pendingCents;
 		out.discountCents = money.discountCents;
@@ -1469,6 +1572,8 @@ export async function _guestSignUp(
 				{
 					number: result.number,
 					totalLabel: result.totalCents ? formatCost(result.totalCents) : null,
+					awaiting: result.awaiting,
+					ticketCode: result.ticketCode,
 				},
 			);
 			after(() => sendEmail({ to: guest.email, ...m }));
@@ -1671,6 +1776,8 @@ async function notifySignup(
 	const m = signupEmail(e, res.confirmed, res.waitlisted, {
 		number: res.number,
 		totalLabel: res.totalCents ? formatCost(res.totalCents) : null,
+		awaiting: res.awaiting,
+		ticketCode: res.ticketCode,
 	});
 	after(() => sendEmail({ to: user.email, ...m }));
 }
@@ -1910,6 +2017,10 @@ function selectionFormFields(formData: FormData) {
 		price: str(formData, "price"),
 		capacity: str(formData, "capacity"),
 		leadersOnly: formData.get("leadersOnly") === "on",
+		minAge: str(formData, "minAge"),
+		maxAge: str(formData, "maxAge"),
+		minGrade: str(formData, "minGrade"),
+		maxGrade: str(formData, "maxGrade"),
 	};
 }
 
@@ -1998,6 +2109,11 @@ export async function changeRegistrantSelectionFormAction(
 	if (back.startsWith("/registrations/")) redirect(back);
 }
 
+/** "Pick several" sends one field per tick: keep them all, one per line. */
+function put(map: Record<string, string>, k: string, v: string) {
+	map[k] = map[k] !== undefined ? `${map[k]}${MULTI_SEP}${v}` : v;
+}
+
 /** Selections come in as `sel:<personId>`; once-per-sign-up answers as `r:<questionId>`. */
 function readSelections(formData: FormData) {
 	const out: Record<string, string> = {};
@@ -2009,7 +2125,7 @@ function readSelections(formData: FormData) {
 	for (const [k, v] of formData.entries()) {
 		if (typeof v !== "string") continue;
 		if (k.startsWith("sel:")) out[k.slice(4)] = v;
-		else if (k.startsWith("r:")) answers[k.slice(2)] = v;
+		else if (k.startsWith("r:")) put(answers, k.slice(2), v);
 		else if (k.startsWith("agree:") && v === "on") agreed.push(k.slice(6));
 		else if (k.startsWith("addon:")) {
 			const [, personId, addOnId] = k.split(":");
@@ -2040,7 +2156,7 @@ function readAnswers(formData: FormData) {
 		const [, personId, questionId] = k.split(":");
 		if (!personId || !questionId) continue;
 		answers[personId] ??= {};
-		answers[personId][questionId] = v;
+		put(answers[personId], questionId, v);
 	}
 	return answers;
 }
@@ -2062,7 +2178,7 @@ export async function signUpFormAction(
 		.filter((v): v is string => typeof v === "string");
 	const values: Record<string, string> = {};
 	for (const [k, v] of formData.entries())
-		if (typeof v === "string" && KEPT_FIELD.test(k)) values[k] = v;
+		if (typeof v === "string" && KEPT_FIELD.test(k)) put(values, k, v);
 	try {
 		const result = await _signUp(user, {
 			registrationId,
@@ -2091,7 +2207,7 @@ export async function guestSignUpFormAction(
 ): Promise<GuestSignupState> {
 	const values: Record<string, string> = {};
 	for (const [k, v] of formData.entries())
-		if (typeof v === "string" && k !== "website") values[k] = v;
+		if (typeof v === "string" && k !== "website") put(values, k, v);
 	// A filled-in hidden field means a bot: pretend it worked, save nothing.
 	if (str(formData, "website")) {
 		return {
@@ -2182,4 +2298,202 @@ export async function confirmRegistrantFormAction(
 	revalidatePath("/registrations", "layout");
 	const back = str(formData, "back");
 	if (back.startsWith("/registrations/")) redirect(back);
+}
+
+// ─── Approval (docs/07 § 114) ──────────────────────────────────────────────
+
+async function loadSubmissionForApproval(id: string) {
+	const sub = await db.registrationSubmission.findFirst({
+		where: { id, registration: { deletedAt: null } },
+		select: {
+			id: true,
+			number: true,
+			registrationId: true,
+			awaitingApprovalSince: true,
+			ticketCode: true,
+			signedUpByUserId: true,
+			registration: { select: { capacity: true } },
+			contactPerson: { select: { email: true } },
+			registrants: {
+				where: { status: { in: ["confirmed", "waitlisted"] } },
+				select: {
+					id: true,
+					personId: true,
+					status: true,
+					person: {
+						select: { firstName: true, nickname: true, lastName: true },
+					},
+				},
+			},
+		},
+	});
+	if (!sub) throw new NotFoundError("Submission", id);
+	return sub;
+}
+
+async function signerEmail(sub: {
+	signedUpByUserId: string | null;
+	contactPerson: { email: string | null } | null;
+}): Promise<string | null> {
+	if (sub.signedUpByUserId) {
+		const u = await db.user.findUnique({
+			where: { id: sub.signedUpByUserId },
+			select: { email: true },
+		});
+		if (u?.email) return u.email;
+	}
+	return sub.contactPerson?.email ?? null;
+}
+
+/** Say yes: confirmed people get the tag and the confirmation email. */
+export async function _approveSubmission(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const { id } = submissionIdSchema.parse(input);
+	requirePermission(user, "registration.edit");
+	const sub = await loadSubmissionForApproval(id);
+	if (!sub.awaitingApprovalSince) {
+		throw new ConflictError("This registration isn't waiting for approval.");
+	}
+	const confirmedIds = sub.registrants
+		.filter((x) => x.status === "confirmed")
+		.map((x) => x.personId);
+	await db.$transaction(async (tx) => {
+		await lock(tx, sub.registrationId);
+		await tx.registrationSubmission.update({
+			where: { id },
+			data: {
+				awaitingApprovalSince: null,
+				approvedAt: new Date(),
+				approvedByUserId: user.id,
+				declinedAt: null,
+			},
+		});
+		await applyConfirmTag(tx, sub.registrationId, confirmedIds, user.id);
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.submission_approved",
+				entityType: "Registration",
+				entityId: sub.registrationId,
+				metadata: { submissionId: id, number: sub.number },
+			},
+			tx,
+		);
+	});
+	const to = await signerEmail(sub);
+	if (to && emailEnabled()) {
+		const e = await emailEvent(sub.registrationId);
+		if (e) {
+			const names = sub.registrants
+				.filter((x) => x.status === "confirmed")
+				.map(
+					(x) =>
+						`${x.person.nickname || x.person.firstName} ${x.person.lastName}`,
+				);
+			const m = approvedEmail(e, names, sub.ticketCode);
+			after(() => sendEmail({ to, ...m }));
+		}
+	}
+}
+
+/** Say no: everyone on it is cancelled and their spots open up. */
+export async function _declineSubmission(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const f = declineSubmissionSchema.parse(input);
+	requirePermission(user, "registration.edit");
+	const sub = await loadSubmissionForApproval(f.id);
+	if (!sub.awaitingApprovalSince) {
+		throw new ConflictError("This registration isn't waiting for approval.");
+	}
+	const promoted = await db.$transaction(async (tx) => {
+		await lock(tx, sub.registrationId);
+		const now = new Date();
+		await tx.registrationSubmission.update({
+			where: { id: f.id },
+			data: { awaitingApprovalSince: null, declinedAt: now },
+		});
+		await tx.registrant.updateMany({
+			where: { id: { in: sub.registrants.map((x) => x.id) } },
+			data: { status: "cancelled", cancelledAt: now, queuedAt: null },
+		});
+		const moved = sub.registrants.some((x) => x.status === "confirmed")
+			? await promoteWaitlist(tx, sub.registrationId, sub.registration.capacity)
+			: [];
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "registration.submission_declined",
+				entityType: "Registration",
+				entityId: sub.registrationId,
+				metadata: {
+					submissionId: f.id,
+					number: sub.number,
+					promoted: moved.length,
+				},
+			},
+			tx,
+		);
+		return moved;
+	});
+	await notifyPromoted(sub.registrationId, promoted);
+	const to = await signerEmail(sub);
+	if (to && emailEnabled()) {
+		const e = await emailEvent(sub.registrationId);
+		if (e) {
+			const m = declinedEmail(e, f.note);
+			after(() => sendEmail({ to, ...m }));
+		}
+	}
+}
+
+/** Turn "a leader approves each registration" on or off. */
+export async function _setRequiresApproval(
+	user: AppUser,
+	input: unknown,
+): Promise<void> {
+	const f = requiresApprovalSchema.parse(input);
+	requirePermission(user, "registration.manage");
+	await loadRegistration(f.id);
+	await db.registration.update({
+		where: { id: f.id },
+		data: { requiresApproval: f.on },
+	});
+}
+
+export async function approveSubmissionFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _approveSubmission(user, { id: str(formData, "id") });
+	revalidatePath(`/registrations/${str(formData, "registrationId")}`, "layout");
+}
+
+export async function declineSubmissionFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	await _declineSubmission(user, {
+		id: str(formData, "id"),
+		note: str(formData, "note"),
+	});
+	revalidatePath(`/registrations/${str(formData, "registrationId")}`, "layout");
+}
+
+export async function setRequiresApprovalFormAction(
+	prev: RegFormState,
+	formData: FormData,
+): Promise<RegFormState> {
+	const user = await getCurrentUser();
+	const id = str(formData, "id");
+	try {
+		await _setRequiresApproval(user, { id, on: formData.get("on") === "on" });
+	} catch (err) {
+		return failure(err, prev);
+	}
+	revalidatePath(`/registrations/${id}`, "layout");
+	return { attempt: (prev?.attempt ?? 0) + 1 };
 }

@@ -16,8 +16,10 @@ import { memberInvite } from "@/modules/invites/links";
 import { INVITE_KICKER } from "@/modules/invites/rules";
 import { cancelRegistrantFormAction } from "@/modules/registrations/actions";
 import { RegistrationOverview } from "@/modules/registrations/components/registration-overview";
+import { TicketCard } from "@/modules/registrations/components/ticket-card";
 import { getSignupPage } from "@/modules/registrations/queries";
 import { formatCost } from "@/modules/registrations/rules";
+import { ticketQr } from "@/modules/registrations/tickets";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Register" };
@@ -31,10 +33,11 @@ export default async function MySignupPage({
 	const { id } = await params;
 	const s = await getSignupPage(user, id);
 	if (!s) notFound();
-	const [{ timezone }, imageUrl, invite] = await Promise.all([
+	const [{ timezone }, imageUrl, invite, qrs] = await Promise.all([
 		getChurchPlace(),
 		signedImageUrl(s.event.imageKey),
 		s.visibility === "private" ? null : memberInvite("signup", s.id),
+		Promise.all(s.tickets.map((t) => ticketQr(t.code))),
 	]);
 	const inIds = new Set(s.mine.map((m) => m.personId));
 	const left = s.family.filter((m) => !inIds.has(m.id)).length;
@@ -79,7 +82,11 @@ export default async function MySignupPage({
 												{m.selection}
 											</span>
 										) : null}
-										{m.status === "confirmed" ? (
+										{m.awaiting ? (
+											<span className="rounded-full bg-hc-sun/40 px-2.5 py-0.5 font-semibold text-xs">
+												Waiting for approval
+											</span>
+										) : m.status === "confirmed" ? (
 											<span className="rounded-full bg-hc-teal/15 px-2.5 py-0.5 font-semibold text-hc-accent text-xs">
 												Confirmed
 											</span>
@@ -112,6 +119,28 @@ export default async function MySignupPage({
 								</li>
 							))}
 						</ul>
+						{s.tickets.length ? (
+							<div className="flex flex-col gap-3 border-border border-t pt-3">
+								<h3 className="font-bold font-heading">
+									{s.tickets.length === 1 ? "Your ticket" : "Your tickets"}
+								</h3>
+								<div className="grid gap-3 sm:grid-cols-2">
+									{s.tickets.map((t, i) => {
+										const qr = qrs[i];
+										return qr ? (
+											<TicketCard
+												key={t.submissionId}
+												qr={qr}
+												code={t.code}
+												number={t.number}
+												names={t.names}
+												awaiting={t.awaiting}
+											/>
+										) : null;
+									})}
+								</div>
+							</div>
+						) : null}
 						{s.balances
 							.filter((b) => b.ledger.totalCents || b.ledger.paidCents)
 							.map((b) => (

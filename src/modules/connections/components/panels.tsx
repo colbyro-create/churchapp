@@ -1,6 +1,8 @@
-// The Connections screens (docs/07 § 79), one per kind of thing. Each card
-// shows what's connected (tap to open) and, for people allowed to change
-// it, Disconnect / a list to connect / Make a new one.
+// The Connections screens (docs/07 §§ 79, 113), one per kind of thing. A
+// grid of cards — Calendar, Registrations, Services, Check-ins, Groups —
+// each showing what's connected (tap to open) or one "Connect …" button
+// that opens the ways to connect. A registration that's connected never
+// shows up as a choice anywhere else until it's disconnected.
 
 import {
 	CalendarDays,
@@ -8,16 +10,19 @@ import {
 	Music,
 	Plus,
 	Ticket,
+	UsersRound,
 } from "lucide-react";
 import Link from "next/link";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { connectRegistrationToGroupEventFormAction } from "@/modules/groups/event-connect-actions";
 import {
 	connectCheckinEventFormAction,
 	connectEventRegistrationFormAction,
 	connectRegistrationCheckinFormAction,
 	disconnectRegistrationEventFormAction,
 	makePlanForEventFormAction,
+	makePlanForRegistrationFormAction,
 	newCheckinForEventFormAction,
 	newRegistrationForEventFormAction,
 } from "../actions";
@@ -28,12 +33,16 @@ import {
 	connectionsForRegistration,
 	eventsForCheckin,
 	eventsWithoutRegistration,
+	groupEventsWithoutRegistration,
+	type Linked,
+	plansWithoutRegistration,
 	registrationsOnTheirOwn,
 	serviceTypeChoices,
 } from "../queries";
 import {
 	ActionButton,
 	ConnCard,
+	ConnectMenu,
 	Disconnect,
 	LinkedItem,
 	Nothing,
@@ -41,13 +50,42 @@ import {
 	PickForm,
 } from "./parts";
 
-const grid = "grid gap-4 lg:grid-cols-2";
+const grid = "grid gap-4 md:grid-cols-2";
 
 export function ConnectionsIntro({ what }: { what: string }) {
 	return (
 		<p className="max-w-3xl text-muted-foreground">
 			{`Tie this ${what} to the rest of the church’s plans. Connected things open from here and share their details — for example a registration takes its dates from its calendar event.`}
 		</p>
+	);
+}
+
+/** Groups card: the group event this is for, or how to connect one. */
+function GroupsCard({
+	item,
+	empty,
+	children,
+}: {
+	item: Linked | null | undefined;
+	empty: string;
+	children?: React.ReactNode;
+}) {
+	return (
+		<ConnCard
+			icon={UsersRound}
+			title="Groups"
+			hint="A group's own event. Name, date, time and place follow it."
+			linked={Boolean(item)}
+		>
+			{item ? (
+				<LinkedItem item={item} />
+			) : (
+				<>
+					<Nothing text={empty} />
+					{children}
+				</>
+			)}
+		</ConnCard>
 	);
 }
 
@@ -73,17 +111,19 @@ export async function EventConnections({
 		!c.plan && can(user, "serviceplan.create") ? serviceTypeChoices() : [],
 	]);
 	const linkedCheckinIds = new Set(c.checkins.map((x) => x.id));
+	const freeCheckins = checkins.filter((x) => !linkedCheckinIds.has(x.id));
 	return (
 		<div className={grid}>
 			<ConnCard
 				icon={Ticket}
-				title="Registration"
+				title="Registrations"
 				hint="Sign-ups for this event: spots, prices, questions."
+				linked={Boolean(c.registration)}
 			>
 				{c.registration ? (
 					<>
 						<LinkedItem item={c.registration} />
-						{manageReg ? (
+						{manageReg && !c.group ? (
 							<Disconnect
 								action={disconnectRegistrationEventFormAction}
 								fields={{ registrationId: c.registration.id, back }}
@@ -94,7 +134,7 @@ export async function EventConnections({
 					<>
 						<Nothing text="No registration yet." />
 						{manageReg ? (
-							<>
+							<ConnectMenu label="Connect registration">
 								<ActionButton
 									action={newRegistrationForEventFormAction}
 									fields={{ eventId }}
@@ -109,13 +149,17 @@ export async function EventConnections({
 											action={connectEventRegistrationFormAction}
 											fields={{ eventId, back }}
 											name="registrationId"
-											label="Connect a registration you've already made"
+											label="Use a registration you've already made"
 											choices={regChoices}
 											empty=""
 										/>
+										<p className="text-muted-foreground text-sm">
+											Only registrations that aren't connected to anything yet
+											are listed.
+										</p>
 									</>
 								) : null}
-							</>
+							</ConnectMenu>
 						) : null}
 					</>
 				) : (
@@ -126,8 +170,9 @@ export async function EventConnections({
 			{c.isService && c.event ? (
 				<ConnCard
 					icon={CalendarDays}
-					title="Calendar event"
+					title="Calendar"
 					hint="This service is on the calendar."
+					linked
 				>
 					<LinkedItem item={c.event} />
 				</ConnCard>
@@ -135,31 +180,35 @@ export async function EventConnections({
 				<ConnCard
 					icon={Music}
 					title="Services"
-					hint="Plan it in Services: order of service and teams."
+					hint="Plan it in Services: order of service and serve teams."
+					linked={Boolean(c.plan)}
 				>
 					{c.plan ? (
 						<LinkedItem item={c.plan} />
 					) : c.isService ? (
 						<Nothing text="Planned in Services." />
-					) : can(user, "serviceplan.create") ? (
+					) : (
 						<>
 							<Nothing text="Not planned in Services." />
-							<PickForm
-								action={makePlanForEventFormAction}
-								fields={{ eventId }}
-								name="serviceTypeId"
-								label="Make a service plan for this event (service type)"
-								choices={types}
-								empty=""
-								button="Make a plan"
-								noneLabel="No service type"
-							/>
-							<p className="text-muted-foreground text-sm">
-								The event becomes a service: its page opens the plan.
-							</p>
+							{can(user, "serviceplan.create") ? (
+								<ConnectMenu label="Connect services">
+									<PickForm
+										action={makePlanForEventFormAction}
+										fields={{ eventId }}
+										name="serviceTypeId"
+										label="Make a service plan for this event"
+										choices={types}
+										empty=""
+										button="Make a plan"
+										noneLabel="No service type"
+									/>
+									<p className="text-muted-foreground text-sm">
+										Then add the order of service and schedule serve teams from
+										the plan.
+									</p>
+								</ConnectMenu>
+							) : null}
 						</>
-					) : (
-						<Nothing text="Not planned in Services." />
 					)}
 				</ConnCard>
 			)}
@@ -172,6 +221,7 @@ export async function EventConnections({
 						? "Services are counted by service type."
 						: "Count attendance or check kids in for this event."
 				}
+				linked={c.checkins.length > 0}
 			>
 				{c.checkins.length ? (
 					<ul className="flex flex-col gap-2">
@@ -191,28 +241,32 @@ export async function EventConnections({
 					<Nothing text="No check-in yet." />
 				)}
 				{manageCheckins && !c.isService ? (
-					<>
+					<ConnectMenu
+						label={
+							c.checkins.length ? "Add another check-in" : "Connect check-in"
+						}
+					>
 						<ActionButton
 							action={newCheckinForEventFormAction}
 							fields={{ eventId }}
 							label="Make a new check-in"
-							variant={c.checkins.length ? "outline" : "default"}
+							variant="default"
 							icon={Plus}
 						/>
-						{checkins.filter((x) => !linkedCheckinIds.has(x.id)).length ? (
+						{freeCheckins.length ? (
 							<>
 								<Or />
 								<PickForm
 									action={connectCheckinEventFormAction}
 									fields={{ eventId: c.seriesRoot, back }}
 									name="checkinEventId"
-									label="Connect a check-in you've already made"
-									choices={checkins.filter((x) => !linkedCheckinIds.has(x.id))}
+									label="Use a check-in you've already made"
+									choices={freeCheckins}
 									empty=""
 								/>
 							</>
 						) : null}
-					</>
+					</ConnectMenu>
 				) : c.isService ? (
 					<p className="text-muted-foreground text-sm">
 						Turn check-ins on or off for this service with the Check-ins card on
@@ -220,6 +274,11 @@ export async function EventConnections({
 					</p>
 				) : null}
 			</ConnCard>
+
+			<GroupsCard
+				item={c.group}
+				empty="Not a group's event. To put a group's event on the calendar, open it in Groups and use its Connections."
+			/>
 		</div>
 	);
 }
@@ -239,22 +298,28 @@ export async function RegistrationConnections({
 	const c = await connectionsForRegistration(user, registrationId);
 	if (!c) return null;
 	const manage = can(user, "registration.manage");
-	const [events, checkins] = await Promise.all([
-		manage && !c.event ? eventsWithoutRegistration(user) : [],
+	const planner = manage && can(user, "serviceplan.create");
+	const free = !c.event && !c.group;
+	const [events, checkins, types, plans, groupEvents] = await Promise.all([
+		manage && free ? eventsWithoutRegistration(user) : [],
 		manage ? checkinChoices(user) : [],
+		planner && !c.plan && !c.group ? serviceTypeChoices() : [],
+		manage && free ? plansWithoutRegistration(user) : [],
+		manage && free ? groupEventsWithoutRegistration(user) : [],
 	]);
 	const direct = c.checkins.find((x) => x.id === c.checkinEventId) ?? null;
 	return (
 		<div className={grid}>
 			<ConnCard
 				icon={CalendarDays}
-				title="Calendar event"
-				hint="Puts it on the calendar. Its dates, place and picture come from the event."
+				title="Calendar"
+				hint="Puts it on the church calendar. Its dates, place and picture come from the event."
+				linked={Boolean(c.event)}
 			>
 				{c.event ? (
 					<>
 						<LinkedItem item={c.event} />
-						{manage ? (
+						{manage && !c.group ? (
 							<Disconnect
 								action={disconnectRegistrationEventFormAction}
 								fields={{ registrationId, back }}
@@ -263,27 +328,85 @@ export async function RegistrationConnections({
 					</>
 				) : (
 					<>
-						<Nothing text="Not on the calendar. It keeps its own dates (below)." />
-						{manage && can(user, "event.create") ? (
-							<Link
-								href={`/calendar/new?registration=${registrationId}`}
-								className="inline-flex h-11 w-fit items-center gap-2 rounded-full bg-primary px-5 font-semibold text-base text-primary-foreground hover:bg-primary/90"
-							>
-								<Plus className="size-5" aria-hidden /> Make a calendar event
-							</Link>
+						<Nothing
+							text={
+								c.group
+									? "Not on the calendar. Put the group event on the calendar from its page."
+									: "Not on the calendar. It keeps its own dates."
+							}
+						/>
+						{manage && free ? (
+							<ConnectMenu label="Connect calendar event">
+								{can(user, "event.create") ? (
+									<Link
+										href={`/calendar/new?registration=${registrationId}`}
+										className="inline-flex h-11 w-fit items-center gap-2 rounded-full bg-primary px-5 font-semibold text-base text-primary-foreground hover:bg-primary/90"
+									>
+										<Plus className="size-5" aria-hidden /> Make a calendar
+										event
+									</Link>
+								) : null}
+								{events.length ? (
+									<>
+										<Or />
+										<PickForm
+											action={connectEventRegistrationFormAction}
+											fields={{ registrationId, back }}
+											name="eventId"
+											label="Use an event that's already on the calendar"
+											choices={events}
+											empty=""
+										/>
+									</>
+								) : null}
+							</ConnectMenu>
 						) : null}
-						{manage && events.length ? (
-							<>
-								<Or />
+					</>
+				)}
+			</ConnCard>
+
+			<ConnCard
+				icon={Music}
+				title="Services"
+				hint="Plan it in Services: order of service and serve teams."
+				linked={Boolean(c.plan)}
+			>
+				{c.plan ? (
+					<LinkedItem item={c.plan} />
+				) : (
+					<>
+						<Nothing text="Not planned in Services." />
+						{planner && !c.group ? (
+							<ConnectMenu label="Connect services">
 								<PickForm
-									action={connectEventRegistrationFormAction}
+									action={makePlanForRegistrationFormAction}
 									fields={{ registrationId, back }}
-									name="eventId"
-									label="Connect an event that's already on the calendar"
-									choices={events}
+									name="serviceTypeId"
+									label="Make a service plan"
+									choices={types}
 									empty=""
+									button="Make a plan"
+									noneLabel="No service type"
 								/>
-							</>
+								<p className="text-muted-foreground text-sm">
+									{c.event
+										? "The plan uses the calendar event's date."
+										: "The plan uses this registration's date and puts it on the calendar."}
+								</p>
+								{plans.length ? (
+									<>
+										<Or />
+										<PickForm
+											action={connectEventRegistrationFormAction}
+											fields={{ registrationId, back }}
+											name="eventId"
+											label="Use a service plan you've already made"
+											choices={plans}
+											empty=""
+										/>
+									</>
+								) : null}
+							</ConnectMenu>
 						) : null}
 					</>
 				)}
@@ -291,8 +414,9 @@ export async function RegistrationConnections({
 
 			<ConnCard
 				icon={ClipboardCheck}
-				title="Check-in"
+				title="Check-ins"
 				hint="Where people are checked in or counted on the day."
+				linked={c.checkins.length > 0}
 			>
 				{c.checkins.length ? (
 					<ul className="flex flex-col gap-2">
@@ -312,28 +436,35 @@ export async function RegistrationConnections({
 					/>
 				) : null}
 				{manage && !direct ? (
-					<PickForm
-						action={connectRegistrationCheckinFormAction}
-						fields={{ registrationId, back }}
-						name="checkinEventId"
-						label="Connect a check-in"
-						choices={checkins.filter(
-							(x) => !c.checkins.some((y) => y.id === x.id),
-						)}
-						empty="No check-ins to connect. Make one under Check-ins first."
-					/>
+					<ConnectMenu label="Connect check-in">
+						<PickForm
+							action={connectRegistrationCheckinFormAction}
+							fields={{ registrationId, back }}
+							name="checkinEventId"
+							label="Use a check-in"
+							choices={checkins.filter(
+								(x) => !c.checkins.some((y) => y.id === x.id),
+							)}
+							empty="No check-ins to connect. Make one under Check-ins first."
+						/>
+					</ConnectMenu>
 				) : null}
 			</ConnCard>
 
-			{c.plan ? (
-				<ConnCard
-					icon={Music}
-					title="Services"
-					hint="Its calendar event is planned in Services."
-				>
-					<LinkedItem item={c.plan} />
-				</ConnCard>
-			) : null}
+			<GroupsCard item={c.group} empty="Not for a group's event.">
+				{manage && free && groupEvents.length ? (
+					<ConnectMenu label="Connect group event">
+						<PickForm
+							action={connectRegistrationToGroupEventFormAction}
+							fields={{ registrationId }}
+							name="eventId"
+							label="Use an upcoming group event"
+							choices={groupEvents}
+							empty=""
+						/>
+					</ConnectMenu>
+				) : null}
+			</GroupsCard>
 		</div>
 	);
 }
@@ -356,8 +487,9 @@ export async function CheckinConnections({
 		<div className={grid}>
 			<ConnCard
 				icon={CalendarDays}
-				title="Calendar event"
+				title="Calendar"
 				hint="Its dates come from the calendar event (every date of a repeating one)."
+				linked={Boolean(c.event)}
 			>
 				{c.serviceTypeName ? (
 					<Nothing
@@ -380,14 +512,16 @@ export async function CheckinConnections({
 							<Nothing text="Not connected to a calendar event." />
 						)}
 						{manage ? (
-							<PickForm
-								action={connectCheckinEventFormAction}
-								fields={{ checkinEventId, back }}
-								name="eventId"
-								label="Connect a calendar event"
-								choices={events}
-								empty="No calendar events to connect."
-							/>
+							<ConnectMenu label="Connect calendar event">
+								<PickForm
+									action={connectCheckinEventFormAction}
+									fields={{ checkinEventId, back }}
+									name="eventId"
+									label="Use a calendar event"
+									choices={events}
+									empty="No calendar events to connect."
+								/>
+							</ConnectMenu>
 						) : null}
 					</>
 				)}
@@ -397,6 +531,7 @@ export async function CheckinConnections({
 				icon={Ticket}
 				title="Registrations"
 				hint="Connect from the registration's own Connections tab."
+				linked={c.registrations.length > 0}
 			>
 				{c.registrations.length ? (
 					<ul className="flex flex-col gap-2">
@@ -411,8 +546,13 @@ export async function CheckinConnections({
 				)}
 			</ConnCard>
 
-			{c.serviceTypeId ? (
-				<ConnCard icon={Music} title="Services" hint="Plans it follows.">
+			<ConnCard
+				icon={Music}
+				title="Services"
+				hint="Plans it follows."
+				linked={Boolean(c.serviceTypeId)}
+			>
+				{c.serviceTypeId ? (
 					<LinkedItem
 						item={{
 							id: c.serviceTypeId,
@@ -421,8 +561,12 @@ export async function CheckinConnections({
 							note: "Every plan of this service type",
 						}}
 					/>
-				</ConnCard>
-			) : null}
+				) : (
+					<Nothing text="Doesn't follow a service type. Choose one in this check-in's Settings." />
+				)}
+			</ConnCard>
+
+			<GroupsCard item={c.group} empty="Not for a group's event." />
 		</div>
 	);
 }

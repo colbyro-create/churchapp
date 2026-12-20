@@ -22,9 +22,12 @@ import {
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
+import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { _createCheckinEvent } from "@/modules/attendance/core";
+import { getChurchPlace } from "@/modules/calendar/queries";
 import { _createRegistration } from "@/modules/registrations/actions";
+import { _createService } from "@/modules/service-planning/actions";
 import { detachRegistration } from "./core";
 
 const id = z.string().min(1).max(40);
@@ -47,7 +50,17 @@ async function liveRegistrationOrThrow(registrationId: string) {
 			deletedAt: null,
 			OR: [{ eventId: null }, { event: { deletedAt: null } }],
 		},
-		select: { id: true, eventId: true, checkinEventId: true, name: true },
+		select: {
+			id: true,
+			eventId: true,
+			checkinEventId: true,
+			groupEventId: true,
+			name: true,
+			location: true,
+			startsAt: true,
+			endsAt: true,
+			allDay: true,
+		},
 	});
 	if (!r) throw new NotFoundError("Registration", registrationId);
 	return r;
@@ -80,6 +93,18 @@ export async function _connectEventRegistration(
 		liveRegistrationOrThrow(v.registrationId),
 	]);
 	if (r.eventId === e.id) return;
+	// Once connected, a registration stays with its event: it can't be
+	// picked again somewhere else until it's disconnected there.
+	if (r.eventId) {
+		throw new ConflictError(
+			"That registration is already connected to another event. Disconnect it there first.",
+		);
+	}
+	if (r.groupEventId) {
+		throw new ConflictError(
+			"That registration belongs to a group event. Put the group event on the calendar from its page instead.",
+		);
+	}
 	await db.$transaction(async (tx) => {
 		const taken = await tx.registration.findUnique({
 			where: { eventId: e.id },
@@ -97,7 +122,6 @@ export async function _connectEventRegistration(
 				data: { eventId: null },
 			});
 		}
-		if (r.eventId) await detachRegistration(tx, r.id);
 		await tx.registration.update({
 			where: { id: r.id },
 			data: { eventId: e.id },
@@ -282,6 +306,63 @@ export async function _makePlanForEvent(
 	});
 }
 
+/**
+ * Plan a registration in Services (docs/07 § 113): makes a service plan
+ * (which is also a calendar event) on the registration's own date and
+ * connects the two, so serve teams can be scheduled for it.
+ */
+export async function _makePlanForRegistration(
+	user: AppUser,
+	input: unknown,
+): Promise<{ planId: string }> {
+	const v = z
+		.object({ registrationId: id, serviceTypeId: id.optional() })
+		.parse(input);
+	requirePermission(user, "registration.manage");
+	requirePermission(user, "serviceplan.create");
+	const r = await liveRegistrationOrThrow(v.registrationId);
+	if (r.eventId) {
+		const e = await liveEventOrThrow(r.eventId);
+		return _makePlanForEvent(user, {
+			eventId: e.id,
+			serviceTypeId: v.serviceTypeId,
+		});
+	}
+	if (r.groupEventId) {
+		throw new ConflictError(
+			"This registration belongs to a group event. Put the group event on the calendar first.",
+		);
+	}
+	if (!r.startsAt) {
+		throw new ValidationError(
+			"Give the registration a date first (Its own dates, below).",
+		);
+	}
+	const { campusId, timezone } = await getChurchPlace();
+	const local = (d: Date) =>
+		formatInCampusTz(d, timezone, "inputDatetimeLocal");
+	const { planId } = await _createService(user, {
+		name: r.name?.trim() || "Registration event",
+		campusId,
+		location: r.location,
+		startsAt: local(r.startsAt),
+		endsAt: r.endsAt ? local(r.endsAt) : null,
+		notes: null,
+		serviceTypeId: v.serviceTypeId ?? null,
+		// Not a Sunday service: keep it out of headcounts unless turned on.
+		checkinsOn: false,
+	});
+	const plan = await db.servicePlan.findUniqueOrThrow({
+		where: { id: planId },
+		select: { eventId: true },
+	});
+	await _connectEventRegistration(user, {
+		eventId: plan.eventId,
+		registrationId: r.id,
+	});
+	return { planId };
+}
+
 // ─── Form actions ──────────────────────────────────────────────────────────
 
 function done(back: string) {
@@ -292,12 +373,25 @@ function done(back: string) {
 	redirect(back);
 }
 
+/** Back with a friendly ?msg= when it can't be done (taken, no date…). */
+function withMsg(to: string, err: unknown): string {
+	if (!(err instanceof ValidationError || err instanceof ConflictError)) {
+		throw err;
+	}
+	return `${to}${to.includes("?") ? "&" : "?"}msg=${encodeURIComponent(err.message)}`;
+}
+
 export async function connectEventRegistrationFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	const registrationId = str(formData, "registrationId");
 	const eventId = str(formData, "eventId");
-	await _connectEventRegistration(user, { eventId, registrationId });
-	done(backTo(formData, `/registrations/${registrationId}/connections`));
+	let to = backTo(formData, `/registrations/${registrationId}/connections`);
+	try {
+		await _connectEventRegistration(user, { eventId, registrationId });
+	} catch (err) {
+		to = withMsg(to, err);
+	}
+	done(to);
 }
 
 export async function disconnectRegistrationEventFormAction(
@@ -344,6 +438,22 @@ export async function newCheckinForEventFormAction(formData: FormData) {
 		eventId: str(formData, "eventId"),
 	});
 	done(`/checkins/${checkinId}/settings`);
+}
+
+export async function makePlanForRegistrationFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const registrationId = str(formData, "registrationId");
+	const fallback = `/registrations/${registrationId}/connections`;
+	let to = backTo(formData, fallback);
+	try {
+		await _makePlanForRegistration(user, {
+			registrationId,
+			serviceTypeId: str(formData, "serviceTypeId") || undefined,
+		});
+	} catch (err) {
+		to = withMsg(to, err);
+	}
+	done(to);
 }
 
 export async function makePlanForEventFormAction(formData: FormData) {

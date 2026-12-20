@@ -4,7 +4,7 @@
 // Connect button. Server components; the forms post to server actions.
 
 import type { LucideIcon } from "lucide-react";
-import { ChevronRight, Link2Off } from "lucide-react";
+import { ChevronDown, ChevronRight, Link2Off, Plus } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { Choice, Linked } from "../queries";
@@ -18,13 +18,21 @@ export function ConnCard(p: {
 	icon: LucideIcon;
 	title: string;
 	hint?: string;
+	/** Something is connected: the icon turns solid teal. */
+	linked?: boolean;
 	children: React.ReactNode;
 }) {
 	const Icon = p.icon;
 	return (
 		<section className="flex min-w-0 flex-col gap-4 rounded-3xl border border-border bg-card p-4 sm:p-5">
 			<div className="flex items-start gap-3">
-				<span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-teal/15 text-hc-accent">
+				<span
+					className={
+						p.linked
+							? "flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-teal text-white"
+							: "flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-teal/15 text-hc-accent"
+					}
+				>
 					<Icon className="size-6" aria-hidden="true" />
 				</span>
 				<div className="min-w-0">
@@ -165,5 +173,33 @@ export function Nothing({ text }: { text: string }) {
 		<p className="rounded-2xl bg-muted/60 p-3 text-muted-foreground text-sm">
 			{text}
 		</p>
+	);
+}
+
+/**
+ * One "Connect …" button that opens the ways to connect (make a new one,
+ * or pick one already made). Keeps each card short until it's needed.
+ */
+export function ConnectMenu({
+	label,
+	children,
+}: {
+	label: string;
+	children: React.ReactNode;
+}) {
+	return (
+		<details className="group">
+			<summary className="inline-flex h-11 w-fit cursor-pointer list-none items-center gap-2 rounded-full bg-primary px-5 font-semibold text-base text-primary-foreground hover:bg-primary/90 [&::-webkit-details-marker]:hidden">
+				<Plus className="size-5" aria-hidden />
+				{label}
+				<ChevronDown
+					className="size-4 transition group-open:rotate-180"
+					aria-hidden
+				/>
+			</summary>
+			<div className="mt-3 flex flex-col gap-3 rounded-2xl bg-muted/50 p-3 sm:p-4">
+				{children}
+			</div>
+		</details>
 	);
 }

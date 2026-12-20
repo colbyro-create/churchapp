@@ -622,6 +622,7 @@ model Event {
   resources        EventResource[]
   registration     Registration?
   checkinEvents    CheckinEvent[]
+  groupEvent       GroupEvent?
   checkinSessions  CheckinSession[]
 
   @@index([campusId, startsAt])
@@ -1257,6 +1258,8 @@ model Registration {
   imageKey            String?          @map("image_key")
   /// Connected check-in (docs/07 § 79).
   checkinEventId      String?          @map("checkin_event_id")
+  /// Group event it's for (docs/07 § 112). Its own dates are kept in step.
+  groupEventId        String?          @unique @map("group_event_id")
   /// Spots, counted in people. Null = no limit.
   capacity            Int?
   waitlistEnabled     Boolean          @default(true) @map("waitlist_enabled")
@@ -1292,6 +1295,7 @@ model Registration {
 
   event           Event?                       @relation(fields: [eventId], references: [id], onDelete: Restrict)
   checkinEvent    CheckinEvent?                @relation(fields: [checkinEventId], references: [id], onDelete: SetNull)
+  groupEvent      GroupEvent?                  @relation(fields: [groupEventId], references: [id], onDelete: SetNull)
   createdBy       User                         @relation("RegistrationCreator", fields: [createdByUserId], references: [id])
   questions       RegistrationQuestion[]
   registrants     Registrant[]
@@ -1787,15 +1791,20 @@ model GroupEvent {
   attendanceTakenAt        DateTime? @map("attendance_taken_at")
   attendanceReminderSentAt DateTime? @map("attendance_reminder_sent_at")
   canceledAt               DateTime? @map("canceled_at")
+  /// On the church calendar (docs/07 § 112): kept in step both ways.
+  calendarEventId          String?   @unique @map("calendar_event_id")
   createdByUserId          String    @map("created_by_user_id")
   createdAt                DateTime  @default(now()) @map("created_at")
   updatedAt                DateTime  @updatedAt @map("updated_at")
   deletedAt                DateTime? @map("deleted_at")
 
-  group      Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  createdBy  User                   @relation("GroupEventCreator", fields: [createdByUserId], references: [id])
-  rsvps      GroupEventRsvp[]
-  attendance GroupEventAttendance[]
+  group         Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdBy     User                   @relation("GroupEventCreator", fields: [createdByUserId], references: [id])
+  rsvps         GroupEventRsvp[]
+  attendance    GroupEventAttendance[]
+  calendarEvent Event?                 @relation(fields: [calendarEventId], references: [id], onDelete: SetNull)
+  registration  Registration?
+  checkinEvents CheckinEvent[]
 
   @@index([groupId, startsAt])
   @@map("group_events")
@@ -2510,6 +2519,8 @@ model CheckinEvent {
   calendarEventId String?   @map("calendar_event_id")
   /// Usual start "HH:MM" church time, for sessions added by date.
   defaultTime     String?   @map("default_time")
+  /// Group event it's for (docs/07 § 112); follows its date.
+  groupEventId    String?   @map("group_event_id")
   sortOrder       Int       @default(0) @map("sort_order")
   archivedAt      DateTime? @map("archived_at")
   createdAt       DateTime  @default(now()) @map("created_at")
@@ -2517,6 +2528,7 @@ model CheckinEvent {
 
   serviceType   ServiceType?         @relation(fields: [serviceTypeId], references: [id], onDelete: SetNull)
   calendarEvent Event?               @relation(fields: [calendarEventId], references: [id], onDelete: SetNull)
+  groupEvent    GroupEvent?          @relation(fields: [groupEventId], references: [id], onDelete: SetNull)
   categories    AttendanceCategory[]
   sessions      CheckinSession[]
   counterTeams  CheckinCounterTeam[]
@@ -2527,6 +2539,7 @@ model CheckinEvent {
   @@index([archivedAt, sortOrder])
   @@index([serviceTypeId])
   @@index([calendarEventId])
+  @@index([groupEventId])
   @@map("checkin_events")
 }
 

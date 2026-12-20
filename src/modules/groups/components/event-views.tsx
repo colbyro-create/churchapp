@@ -2,8 +2,9 @@
 // (docs/07 § 39). Server components; forms post to server actions that
 // re-check access.
 
-import { CalendarClock, MapPin, Users } from "lucide-react";
+import { CalendarClock, MapPin, Ticket, Users } from "lucide-react";
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -220,11 +221,17 @@ export function EventDetailView({
 	app,
 	now,
 	msg,
+	connections,
+	invite,
 }: {
 	e: GroupEventDetail;
 	app: "groups" | "my";
 	now: Date;
 	msg?: string;
+	/** Leader app: Connections + Invite sections (docs/07 § 112). */
+	connections?: ReactNode;
+	/** Members app: an Invite a friend button. */
+	invite?: ReactNode;
 }) {
 	const base =
 		app === "my" ? `/my/groups/${e.groupId}` : `/groups/${e.groupId}`;
@@ -298,9 +305,33 @@ export function EventDetailView({
 					<h2 className="font-extrabold font-heading text-lg">
 						Are you coming?
 					</h2>
+					{e.outsider ? (
+						<p className="text-muted-foreground text-sm">
+							You&rsquo;re invited — you don&rsquo;t need to be in {e.groupName}{" "}
+							to come.
+						</p>
+					) : null}
 					<RsvpPanel e={e} />
 				</section>
 			) : null}
+
+			{app === "my" && e.registrationId && !e.canceled ? (
+				<Link
+					href={`/my/signups/${e.registrationId}`}
+					className={`${cardCls} flex-row! items-center gap-3 transition hover:bg-hc-teal/10`}
+				>
+					<Ticket className="size-6 shrink-0 text-hc-accent" aria-hidden />
+					<span className="flex min-w-0 flex-1 flex-col">
+						<span className="font-bold font-heading text-lg">Register</span>
+						<span className="text-muted-foreground text-sm">
+							This event takes sign-ups.
+						</span>
+					</span>
+				</Link>
+			) : null}
+
+			{invite}
+			{connections}
 
 			{e.canLead ? (
 				<>
@@ -330,7 +361,13 @@ export function EventDetailView({
 							</>
 						) : (
 							<ul className="flex flex-col divide-y divide-border text-sm">
-								{e.people.map((p) => (
+								{[
+									...e.people,
+									...e.outsiders.map((o) => ({
+										...o,
+										name: `${o.name} (invited)`,
+									})),
+								].map((p) => (
 									<li
 										key={p.personId}
 										className="flex justify-between gap-3 py-2"

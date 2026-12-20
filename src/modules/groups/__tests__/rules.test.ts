@@ -3,6 +3,7 @@ import {
 	canSeeGroup,
 	crossedAlert,
 	enrollment,
+	isShareableGroup,
 	joinOutcome,
 	scheduleText,
 	visibleRoster,
@@ -120,5 +121,16 @@ describe("enrollment", () => {
 		expect(
 			canSeeGroup("private", { familyInGroup: true, leaderViewer: false }),
 		).toBe(true);
+	});
+});
+
+describe("isShareableGroup (docs/07 § 112)", () => {
+	it("Public and Link only groups share their events; Private and the prayer group don't", () => {
+		expect(isShareableGroup({ visibility: "public" })).toBe(true);
+		expect(isShareableGroup({ visibility: "link" })).toBe(true);
+		expect(isShareableGroup({ visibility: "private" })).toBe(false);
+		expect(isShareableGroup({ visibility: "public", everyone: true })).toBe(
+			false,
+		);
 	});
 });

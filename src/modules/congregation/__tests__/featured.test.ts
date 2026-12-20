@@ -50,6 +50,15 @@ function reg(p: Partial<RegistrationRow> & { id: string }): RegistrationRow {
 }
 
 describe("pickFeatured (§ 85)", () => {
+	it("uses the registration's picture when the event has none", () => {
+		const out = pickFeatured(
+			[ev({ id: "a", registrationId: "r1" })],
+			[reg({ id: "r1", eventId: "a", featured: false, imageKey: "pic" })],
+			now,
+		);
+		expect(out[0]?.imageKey).toBe("pic");
+	});
+
 	it("shows only featured events and registrations", () => {
 		const out = pickFeatured(
 			[ev({ id: "a" }), ev({ id: "b", featured: false })],

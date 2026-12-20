@@ -35,5 +35,6 @@ describe("invite rules (docs/07 § 111)", () => {
 		expect(invitePath("form", "f1")).toBe("/forms/f1");
 		expect(invitePath("page", "easter")).toBe("/my/news/easter");
 		expect(invitePath("sunday", "p1")).toBe("/sunday/p1");
+		expect(invitePath("groupevent", "e1")).toBe("/my/group-events/e1");
 	});
 });

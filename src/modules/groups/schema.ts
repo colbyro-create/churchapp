@@ -269,6 +269,13 @@ export const rsvpSchema = z.object({
 	guests: z.coerce.number().int().min(0).max(10).default(0),
 });
 
+/** A guest answering a shared group event (docs/07 § 112). */
+export const guestRsvpSchema = z.object({
+	eventId: id,
+	response: z.enum(["yes", "maybe", "no"], { error: "Pick an answer." }),
+	guests: z.coerce.number().int().min(0).max(10).default(0),
+});
+
 export const attendanceSchema = z.object({
 	eventId: id,
 	presentPersonIds: z.array(id).max(500),

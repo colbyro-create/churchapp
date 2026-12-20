@@ -16,7 +16,11 @@ import { db } from "@/lib/db";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _createService, _softDeleteService, _updateService } from "../actions";
 import { _assignPerson, _respondToAssignment } from "../assignments/actions";
-import { _addPlanItem, _reorderPlanItem } from "../items/actions";
+import {
+	_addPlanItem,
+	_movePlanItem,
+	_reorderPlanItem,
+} from "../items/actions";
 
 function seededUser(role: "admin" | "planner" | "member"): AppUser {
 	const byRole = {
@@ -232,6 +236,51 @@ describe("_reorderPlanItem", () => {
 			"seed-item-scripture",
 			"seed-item-closing",
 		]);
+	});
+});
+
+describe("_movePlanItem (drag, docs/07 § 113)", () => {
+	const order = async () =>
+		(
+			await db.servicePlanItem.findMany({
+				where: { planId: "seed-plan-sunday" },
+				orderBy: { orderIndex: "asc" },
+				select: { id: true, orderIndex: true },
+			})
+		).map((i) => [i.id, i.orderIndex]);
+
+	it("drags the last item to the top and renumbers 1..n", async () => {
+		const r = await _movePlanItem(seededUser("admin"), {
+			id: "seed-item-closing",
+			toIndex: 0,
+		});
+		expect(r.moved).toBe(true);
+		expect(await order()).toEqual([
+			["seed-item-closing", 1],
+			["seed-item-opening", 2],
+			["seed-item-scripture", 3],
+		]);
+		const log = await db.auditLog.findFirst({
+			where: { action: "serviceplan.item_reordered" },
+		});
+		expect(log?.entityId).toBe("seed-item-closing");
+	});
+
+	it("dropping in the same place changes nothing", async () => {
+		const r = await _movePlanItem(seededUser("admin"), {
+			id: "seed-item-scripture",
+			toIndex: 1,
+		});
+		expect(r.moved).toBe(false);
+	});
+
+	it("members can't move items", async () => {
+		await expect(
+			_movePlanItem(seededUser("member"), {
+				id: "seed-item-closing",
+				toIndex: 0,
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
 	});
 });
 

@@ -58,3 +58,10 @@ export const reorderPlanItemSchema = z.object({
 	direction: z.enum(["up", "down"]),
 });
 export type ReorderPlanItemInput = z.infer<typeof reorderPlanItemSchema>;
+
+/** Drag to a spot (docs/07 § 113): the item's new place, 0 = first. */
+export const movePlanItemSchema = z.object({
+	id: z.string().min(1).max(40),
+	toIndex: z.number().int().min(0).max(1000),
+});
+export type MovePlanItemInput = z.infer<typeof movePlanItemSchema>;

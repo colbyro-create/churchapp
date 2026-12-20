@@ -52,6 +52,10 @@ import { SeriesArt } from "@/modules/service-planning/components/series-art";
 import { reorderPlanItemFormAction } from "@/modules/service-planning/items/actions";
 import { RemovePlanItemButton } from "@/modules/service-planning/items/components/remove-plan-item-button";
 import {
+	SortableOrder,
+	type SortableRow,
+} from "@/modules/service-planning/items/components/sortable-order";
+import {
 	ADD_KINDS,
 	formatLength,
 	type ItemKind,
@@ -379,78 +383,93 @@ export default async function ServicePlanDetailPage({
 								No items yet. Add the first one below, or start from a template.
 							</p>
 						) : (
-							<ol className="flex flex-col gap-2">
-								{plan.items.map((item, idx) => {
+							(() => {
+								const rows: SortableRow[] = plan.items.map((item, idx) => {
 									const kind = item.itemType as ItemKind;
+									const tools = canOrder ? (
+										<ItemTools
+											key="tools"
+											item={item}
+											idx={idx}
+											count={plan.items.length}
+											planId={plan.id}
+											here={here}
+										/>
+									) : null;
 									if (kind === "header")
-										return (
-											<li
-												key={item.id}
-												className="flex flex-wrap items-center gap-2 px-2 pt-2 sm:flex-nowrap"
-											>
-												<span className="min-w-0 flex-1 break-words font-bold text-hc-accent text-sm uppercase tracking-wider">
-													{item.title}
+										return {
+											id: item.id,
+											title: item.title,
+											className:
+												"flex flex-wrap items-center gap-2 px-2 pt-2 sm:flex-nowrap",
+											content: (
+												<>
+													<span className="min-w-0 flex-1 break-words font-bold text-hc-accent text-sm uppercase tracking-wider">
+														{item.title}
+													</span>
+													{tools}
+												</>
+											),
+										};
+									return {
+										id: item.id,
+										title: item.title,
+										className:
+											"flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted/70 px-3 py-3 sm:flex-nowrap sm:px-4",
+										content: (
+											<>
+												<span className="w-[4.5rem] shrink-0 whitespace-nowrap font-bold text-sm tabular-nums">
+													{formatInCampusTz(
+														starts[idx] ?? plan.event.startsAt,
+														tz,
+														"time",
+													)}
 												</span>
-												{canOrder ? (
-													<ItemTools
-														item={item}
-														idx={idx}
-														count={plan.items.length}
-														planId={plan.id}
-														here={here}
-													/>
-												) : null}
-											</li>
-										);
-									return (
-										<li
-											key={item.id}
-											className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-muted/70 px-3 py-3 sm:flex-nowrap sm:px-4"
-										>
-											<span className="w-[4.5rem] shrink-0 whitespace-nowrap font-bold text-sm tabular-nums">
-												{formatInCampusTz(
-													starts[idx] ?? plan.event.startsAt,
-													tz,
-													"time",
-												)}
-											</span>
-											<span className="min-w-0 flex-1">
-												<span
-													className={`block break-words font-semibold ${kind === "media" ? "italic" : ""}`}
-												>
-													{item.title}
+												<span className="min-w-0 flex-1">
+													<span
+														className={`block break-words font-semibold ${kind === "media" ? "italic" : ""}`}
+													>
+														{item.title}
+													</span>
+													{item.refScripture || item.notes ? (
+														<span className="block truncate text-muted-foreground text-sm">
+															{[item.refScripture, item.notes]
+																.filter(Boolean)
+																.join(" · ")}
+														</span>
+													) : null}
 												</span>
-												{item.refScripture || item.notes ? (
-													<span className="block truncate text-muted-foreground text-sm">
-														{[item.refScripture, item.notes]
-															.filter(Boolean)
-															.join(" · ")}
+												{kind !== "segment" ? (
+													<span
+														className={`hidden shrink-0 rounded-full px-2.5 py-1 font-bold text-xs sm:inline ${kindChip[kind] ?? "bg-muted"}`}
+													>
+														{KIND_LABEL[kind]}
 													</span>
 												) : null}
-											</span>
-											{kind !== "segment" ? (
-												<span
-													className={`hidden shrink-0 rounded-full px-2.5 py-1 font-bold text-xs sm:inline ${kindChip[kind] ?? "bg-muted"}`}
-												>
-													{KIND_LABEL[kind]}
+												<span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">
+													{formatLength(item.durationSeconds) || "0:00"}
 												</span>
-											) : null}
-											<span className="w-12 shrink-0 text-right text-muted-foreground tabular-nums">
-												{formatLength(item.durationSeconds) || "0:00"}
-											</span>
-											{canOrder ? (
-												<ItemTools
-													item={item}
-													idx={idx}
-													count={plan.items.length}
-													planId={plan.id}
-													here={here}
-												/>
-											) : null}
-										</li>
-									);
-								})}
-							</ol>
+												{tools}
+											</>
+										),
+									};
+								});
+								// Grab and drag (docs/07 § 113); arrows stay too.
+								return canOrder ? (
+									<SortableOrder
+										key={rows.map((r) => r.id).join()}
+										rows={rows}
+									/>
+								) : (
+									<ol className="flex flex-col gap-2">
+										{rows.map((r) => (
+											<li key={r.id} className={r.className}>
+												{r.content}
+											</li>
+										))}
+									</ol>
+								);
+							})()
 						)}
 						{canOrder ? (
 							<form

@@ -211,6 +211,22 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Church messages (docs/07 § 115): one row per message; the kept
+	// record's wins when both got the same message.
+	const keptMessages = await tx.churchMessageRecipient.findMany({
+		where: { personId: to },
+		select: { messageId: true },
+	});
+	await tx.churchMessageRecipient.deleteMany({
+		where: {
+			personId: from,
+			messageId: { in: keptMessages.map((m) => m.messageId) },
+		},
+	});
+	await tx.churchMessageRecipient.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
 	// Kids check-in (docs/07 § 69): one check-in per session; the kept
 	// record's wins when both were checked in to the same session.
 	const keptSessions = await tx.checkin.findMany({

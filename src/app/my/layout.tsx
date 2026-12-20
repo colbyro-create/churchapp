@@ -10,6 +10,7 @@ import { CongregationNav } from "@/components/shell/congregation-nav";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isMfaEnforced } from "@/lib/auth/mfa";
 import { countMyAlerts } from "@/modules/congregation/queries";
+import { kickDueMessages } from "@/modules/messages/deliver";
 import { ViewBeacon } from "@/modules/page-views/components/view-beacon";
 
 export const dynamic = "force-dynamic";
@@ -43,6 +44,8 @@ export default async function CongregationLayout({
 	children: React.ReactNode;
 }) {
 	const user = await getCurrentUser();
+	// Scheduled church messages that are due go out after this page (§ 115).
+	kickDueMessages();
 	const name = `${user.firstName} ${user.lastName}`.trim() || user.email;
 	const alertCount = await countMyAlerts(user);
 	return (

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import { Section } from "@/modules/congregation/components/ui";
+import { listMyMessages } from "@/modules/messages/queries";
 import { NotificationsToggle } from "@/modules/notifications/components/notifications-toggle";
 import { pushPublicKey } from "@/modules/notifications/config";
 import { openSpotsFor } from "@/modules/scheduling/coverage";
@@ -17,9 +18,10 @@ export const metadata: Metadata = { title: "Notifications" };
 
 export default async function MyNotificationsPage() {
 	const user = await getCurrentUser();
-	const [assignments, open] = await Promise.all([
+	const [assignments, open, messages] = await Promise.all([
 		user.personId ? listMyAssignments(user) : [],
 		user.personId ? openSpotsFor(user.personId) : Promise.resolve([]),
+		listMyMessages(user, 10),
 	]);
 	const waiting = assignments.filter((a) => a.status === "unconfirmed");
 	const key = pushPublicKey();
@@ -64,6 +66,39 @@ export default async function MyNotificationsPage() {
 						</span>
 					</span>
 				</Link>
+			) : null}
+
+			{messages.length > 0 ? (
+				<Section title="From the church">
+					<ul className="hc-card flex flex-col divide-y divide-border">
+						{messages.map((m) => (
+							<li key={m.id}>
+								<Link
+									href={`/my/messages/${m.id}`}
+									className="flex items-start gap-3 p-4 hover:bg-accent"
+								>
+									<span
+										className={`mt-2 size-2.5 shrink-0 rounded-full ${m.opened ? "bg-transparent" : "bg-hc-coral"}`}
+										aria-hidden="true"
+									/>
+									<span className="flex min-w-0 flex-col">
+										<span
+											className={`font-heading ${m.opened ? "font-semibold" : "font-extrabold"}`}
+										>
+											{m.title}
+											{m.opened ? null : (
+												<span className="sr-only"> (new)</span>
+											)}
+										</span>
+										<span className="line-clamp-2 text-muted-foreground text-sm">
+											{m.body}
+										</span>
+									</span>
+								</Link>
+							</li>
+						))}
+					</ul>
+				</Section>
 			) : null}
 
 			<Section title="App alerts">

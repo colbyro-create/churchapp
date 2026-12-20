@@ -7,7 +7,7 @@
 import "server-only";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
-import { chatPayload } from "./payload";
+import { chatPayload, groupPrayerPayload } from "./payload";
 import { type PushSender, sendPushToUsers } from "./send";
 
 export async function chatRecipientUserIds(
@@ -89,6 +89,8 @@ export async function notifyChatMessage(
 		select: {
 			groupId: true,
 			body: true,
+			imageKey: true,
+			poll: { select: { id: true } },
 			authorUserId: true,
 			author: { select: { firstName: true, lastName: true } },
 			group: { select: { name: true } },
@@ -101,7 +103,43 @@ export async function notifyChatMessage(
 		groupName: m.group.name,
 		authorName:
 			`${m.author.firstName} ${m.author.lastName}`.trim() || "Someone",
-		body: m.body,
+		body: m.poll
+			? `📊 Poll: ${m.body}`
+			: m.imageKey
+				? `📷 ${m.body || "Photo"}`
+				: m.body,
+	});
+	const { sent } =
+		sender === undefined
+			? await sendPushToUsers(userIds, payload)
+			: await sendPushToUsers(userIds, payload, sender);
+	return { sent };
+}
+
+/**
+ * A new prayer request on a group's Prayer tab (docs/07 § 115): the same
+ * people a chat message would reach. The request's words are never in the
+ * notification — only who shared one.
+ */
+export async function notifyGroupPrayer(
+	requestId: string,
+	sender?: PushSender | null,
+): Promise<{ sent: number }> {
+	const r = await db.groupPrayerRequest.findFirst({
+		where: { id: requestId, deletedAt: null, group: { deletedAt: null } },
+		select: {
+			groupId: true,
+			authorUserId: true,
+			author: { select: { firstName: true } },
+			group: { select: { name: true } },
+		},
+	});
+	if (!r) return { sent: 0 };
+	const userIds = await chatRecipientUserIds(r.groupId, r.authorUserId);
+	const payload = groupPrayerPayload({
+		groupId: r.groupId,
+		groupName: r.group.name,
+		authorName: r.author.firstName || "Someone",
 	});
 	const { sent } =
 		sender === undefined

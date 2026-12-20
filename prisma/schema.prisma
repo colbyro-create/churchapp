@@ -256,6 +256,11 @@ model User {
   groupMessages           GroupMessage[]             @relation("GroupMessageAuthor")
   groupMessagesRemoved    GroupMessage[]             @relation("GroupMessageRemover")
   groupMessageReports     GroupMessageReport[]
+  groupMessageReactions   GroupMessageReaction[]
+  groupPollVotes          GroupPollVote[]
+  groupPrayerRequests     GroupPrayerRequest[]       @relation("GroupPrayerAuthor")
+  groupPrayerMarks        GroupPrayerMark[]
+  churchMessagesSent      ChurchMessage[]            @relation("ChurchMessageSender")
   groupMembersAdded       GroupMember[]              @relation("GroupMemberAdder")
   headcountsUpdated       Headcount[]                @relation("HeadcountUpdater")
   pushSubscriptions       PushSubscription[]
@@ -314,37 +319,38 @@ model Person {
   /// Random secret in the "stop these emails" link; made on first use.
   emailToken         String?        @unique @map("email_token")
 
-  user                   User?                      @relation(fields: [userId], references: [id])
-  mergedInto             Person?                    @relation("PersonMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
-  mergedFrom             Person[]                   @relation("PersonMerge")
-  duplicateDismissalsA   PersonDuplicateDismissal[] @relation("DismissalA")
-  duplicateDismissalsB   PersonDuplicateDismissal[] @relation("DismissalB")
-  campus                 Campus                     @relation(fields: [campusId], references: [id])
-  household              Household?                 @relation("HouseholdMembers", fields: [householdId], references: [id])
-  membershipStatus       MembershipStatus?          @relation(fields: [membershipStatusId], references: [id])
-  householdMemberships   HouseholdMember[]
-  notes                  PersonNote[]
-  tags                   PersonTag[]
-  customValues           CustomFieldValue[]
-  primaryInHouseholds    Household[]                @relation("HouseholdPrimary")
-  servicePlanAssignments ServicePlanAssignment[]
-  registrations          Registrant[]
-  registrationsContact   RegistrationSubmission[]
-  groupMemberships       GroupMember[]
-  groupEventRsvps        GroupEventRsvp[]
-  groupAttendance        GroupEventAttendance[]
-  servePositions         PositionVolunteer[]
-  blockouts              Blockout[]
-  servingPreference      ServingPreference?
-  serveRequests          ServeRequest[]
-  teamLeads              TeamLeader[]
-  formSubmissions        FormSubmission[]
-  greetingSends          GreetingSend[]
-  listEmailRecipients    ListEmailRecipient[]
-  workflowCards          WorkflowCard[]
-  prayerRequests         PrayerRequest[]
-  checkins               Checkin[]
-  medical                PersonMedical?
+  user                    User?                      @relation(fields: [userId], references: [id])
+  mergedInto              Person?                    @relation("PersonMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom              Person[]                   @relation("PersonMerge")
+  duplicateDismissalsA    PersonDuplicateDismissal[] @relation("DismissalA")
+  duplicateDismissalsB    PersonDuplicateDismissal[] @relation("DismissalB")
+  campus                  Campus                     @relation(fields: [campusId], references: [id])
+  household               Household?                 @relation("HouseholdMembers", fields: [householdId], references: [id])
+  membershipStatus        MembershipStatus?          @relation(fields: [membershipStatusId], references: [id])
+  householdMemberships    HouseholdMember[]
+  notes                   PersonNote[]
+  tags                    PersonTag[]
+  customValues            CustomFieldValue[]
+  primaryInHouseholds     Household[]                @relation("HouseholdPrimary")
+  servicePlanAssignments  ServicePlanAssignment[]
+  registrations           Registrant[]
+  registrationsContact    RegistrationSubmission[]
+  groupMemberships        GroupMember[]
+  groupEventRsvps         GroupEventRsvp[]
+  groupAttendance         GroupEventAttendance[]
+  servePositions          PositionVolunteer[]
+  blockouts               Blockout[]
+  servingPreference       ServingPreference?
+  serveRequests           ServeRequest[]
+  teamLeads               TeamLeader[]
+  formSubmissions         FormSubmission[]
+  greetingSends           GreetingSend[]
+  listEmailRecipients     ListEmailRecipient[]
+  churchMessageRecipients ChurchMessageRecipient[]
+  workflowCards           WorkflowCard[]
+  prayerRequests          PrayerRequest[]
+  checkins                Checkin[]
+  medical                 PersonMedical?
 
   @@index([campusId])
   @@index([householdId])
@@ -1734,18 +1740,20 @@ model Group {
   updatedAt               DateTime          @updatedAt @map("updated_at")
   deletedAt               DateTime?         @map("deleted_at")
 
-  campus    Campus          @relation(fields: [campusId], references: [id])
-  groupType GroupType?      @relation(fields: [groupTypeId], references: [id])
-  createdBy User            @relation("GroupCreator", fields: [createdByUserId], references: [id])
-  members   GroupMember[]
-  tags      GroupTagLink[]
-  events    GroupEvent[]
-  resources GroupResource[]
-  messages  GroupMessage[]
-  chatMutes GroupChatMute[]
-  joinTag   Tag?            @relation(fields: [joinTagId], references: [id], onDelete: SetNull)
+  campus         Campus               @relation(fields: [campusId], references: [id])
+  groupType      GroupType?           @relation(fields: [groupTypeId], references: [id])
+  createdBy      User                 @relation("GroupCreator", fields: [createdByUserId], references: [id])
+  members        GroupMember[]
+  tags           GroupTagLink[]
+  events         GroupEvent[]
+  resources      GroupResource[]
+  messages       GroupMessage[]
+  polls          GroupPoll[]
+  prayerRequests GroupPrayerRequest[]
+  chatMutes      GroupChatMute[]
+  joinTag        Tag?                 @relation(fields: [joinTagId], references: [id], onDelete: SetNull)
   /// Tags this group's join automation gave people.
-  givenTags PersonTag[]
+  givenTags      PersonTag[]
 
   @@index([groupTypeId])
   @@index([deletedAt])
@@ -1920,15 +1928,19 @@ model GroupMessage {
   groupId         String    @map("group_id")
   authorUserId    String    @map("author_user_id")
   body            String
+  /// A photo (docs/07 § 115): storage object key of a JPEG. Never a URL.
+  imageKey        String?   @map("image_key")
   createdAt       DateTime  @default(now()) @map("created_at")
   /// Removed by its author, a group leader or staff: the text is cleared.
   deletedAt       DateTime? @map("deleted_at")
   deletedByUserId String?   @map("deleted_by_user_id")
 
-  group     Group                @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  author    User                 @relation("GroupMessageAuthor", fields: [authorUserId], references: [id])
-  deletedBy User?                @relation("GroupMessageRemover", fields: [deletedByUserId], references: [id])
+  group     Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author    User                   @relation("GroupMessageAuthor", fields: [authorUserId], references: [id])
+  deletedBy User?                  @relation("GroupMessageRemover", fields: [deletedByUserId], references: [id])
   reports   GroupMessageReport[]
+  reactions GroupMessageReaction[]
+  poll      GroupPoll?
 
   @@index([groupId, createdAt])
   @@map("group_messages")
@@ -2891,4 +2903,182 @@ model InviteLink {
 
   @@unique([kind, targetId])
   @@map("invite_links")
+}
+
+// ═══ CHAT EXTRAS + CHURCH MESSAGES (docs/07 § 115) ══════════════════════════
+
+/// 👍 ❤️ 🙏 🎉 on a chat message: one of each per person.
+model GroupMessageReaction {
+  id        String   @id @default(cuid())
+  messageId String   @map("message_id")
+  userId    String   @map("user_id")
+  emoji     String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message GroupMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId, emoji])
+  @@map("group_message_reactions")
+}
+
+/// A quick poll posted in a group chat (its question is the message text).
+model GroupPoll {
+  id        String    @id @default(cuid())
+  groupId   String    @map("group_id")
+  messageId String    @unique @map("message_id")
+  question  String
+  /// People may pick more than one answer.
+  multiple  Boolean   @default(false)
+  closedAt  DateTime? @map("closed_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  group   Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  message GroupMessage      @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  options GroupPollOption[]
+  votes   GroupPollVote[]
+
+  @@index([groupId])
+  @@map("group_polls")
+}
+
+model GroupPollOption {
+  id       String @id @default(cuid())
+  pollId   String @map("poll_id")
+  label    String
+  position Int
+
+  poll  GroupPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes GroupPollVote[]
+
+  @@index([pollId, position])
+  @@map("group_poll_options")
+}
+
+model GroupPollVote {
+  id        String   @id @default(cuid())
+  pollId    String   @map("poll_id")
+  optionId  String   @map("option_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  poll   GroupPoll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option GroupPollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([optionId, userId])
+  @@index([pollId, userId])
+  @@map("group_poll_votes")
+}
+
+/// A prayer request shared with one group (its Prayer tab). Who may share
+/// follows the chat rules (youth groups: leaders only).
+model GroupPrayerRequest {
+  id              String    @id @default(cuid())
+  groupId         String    @map("group_id")
+  authorUserId    String    @map("author_user_id")
+  body            String
+  /// Marked answered by its author or a group leader, with a short note.
+  answeredAt      DateTime? @map("answered_at")
+  answerNote      String?   @map("answer_note")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  deletedAt       DateTime? @map("deleted_at")
+  deletedByUserId String?   @map("deleted_by_user_id")
+
+  group  Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  author User              @relation("GroupPrayerAuthor", fields: [authorUserId], references: [id])
+  marks  GroupPrayerMark[]
+
+  @@index([groupId, createdAt])
+  @@map("group_prayer_requests")
+}
+
+/// "I prayed" on a group prayer request: once per person.
+model GroupPrayerMark {
+  id        String   @id @default(cuid())
+  requestId String   @map("request_id")
+  userId    String   @map("user_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  request GroupPrayerRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  user    User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, userId])
+  @@map("group_prayer_marks")
+}
+
+enum ChurchMessageAudience {
+  everyone
+  list
+  group
+  team
+  registration
+}
+
+enum ChurchMessageAttach {
+  none
+  page
+  event
+  registration
+  sermon
+}
+
+/// "Send a message" from the News tab: an app notification and/or email to
+/// a group of people, now or at a set time. Children (18 and under) never
+/// get one; for groups and registrations their household grown-ups do.
+model ChurchMessage {
+  id              String                @id @default(cuid())
+  title           String
+  body            String
+  audience        ChurchMessageAudience
+  /// The list / group / team / registration id (null for everyone).
+  audienceId      String?               @map("audience_id")
+  /// Its name when sent ("Everyone", "Men's Group"…).
+  audienceLabel   String                @map("audience_label")
+  attachKind      ChurchMessageAttach   @default(none) @map("attach_kind")
+  attachId        String?               @map("attach_id")
+  attachLabel     String?               @map("attach_label")
+  byPush          Boolean               @default(true) @map("by_push")
+  byEmail         Boolean               @default(false) @map("by_email")
+  /// When it goes out (now, or later).
+  sendAt          DateTime              @map("send_at")
+  /// Claimed for sending (set once).
+  sentAt          DateTime?             @map("sent_at")
+  finishedAt      DateTime?             @map("finished_at")
+  canceledAt      DateTime?             @map("canceled_at")
+  createdByUserId String                @map("created_by_user_id")
+  createdAt       DateTime              @default(now()) @map("created_at")
+  recipientCount  Int                   @default(0) @map("recipient_count")
+  pushCount       Int                   @default(0) @map("push_count")
+  emailCount      Int                   @default(0) @map("email_count")
+  skippedChildren Int                   @default(0) @map("skipped_children")
+
+  createdBy  User                     @relation("ChurchMessageSender", fields: [createdByUserId], references: [id])
+  recipients ChurchMessageRecipient[]
+
+  @@index([sentAt, canceledAt, sendAt])
+  @@index([createdByUserId, createdAt])
+  @@map("church_messages")
+}
+
+/// One person a church message went to, and whether they opened it.
+model ChurchMessageRecipient {
+  id        String    @id @default(cuid())
+  messageId String    @map("message_id")
+  personId  String    @map("person_id")
+  /// Their account when sent (for the app notification and opening it).
+  userId    String?   @map("user_id")
+  pushed    Boolean   @default(false)
+  /// The address used (null = no email); people sharing one get one email.
+  email     String?
+  emailed   Boolean   @default(false)
+  openedAt  DateTime? @map("opened_at")
+
+  message ChurchMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  person  Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, personId])
+  @@index([personId])
+  @@index([userId])
+  @@map("church_message_recipients")
 }

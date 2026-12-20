@@ -1,4 +1,5 @@
-// Leader app — News & pages (docs/07 § 110): tabs Pages · Page views.
+// Leader app — News & pages (docs/07 § 110, § 115): tabs Pages · Messages ·
+// Page views.
 import { notFound } from "next/navigation";
 import { type SectionTab, SectionTabs } from "@/components/section-tabs";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -12,10 +13,14 @@ export default async function AnnouncementsLayout({
 	const user = await getCurrentUser();
 	const pages = can(user, "pages.manage");
 	const views = can(user, "views.read");
-	if (!pages && !views) notFound();
+	const messages = can(user, "messages.send");
+	if (!pages && !views && !messages) notFound();
 	const tabs: SectionTab[] = [
 		...(pages
 			? [{ href: "/announcements", label: "Pages", fallback: true }]
+			: []),
+		...(messages
+			? [{ href: "/announcements/messages", label: "Messages" }]
 			: []),
 		...(views ? [{ href: "/announcements/views", label: "Page views" }] : []),
 	];

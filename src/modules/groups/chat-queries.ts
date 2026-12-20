@@ -5,8 +5,16 @@ import "server-only";
 import { audit } from "@/lib/audit/log";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
+import { signedImageUrls } from "@/lib/storage/image-url";
 import { isAdultWithRecord, loadChatAccess } from "./chat-access";
-import { type ChatAccess, canRemoveMessage } from "./chat-rules";
+import {
+	type ChatAccess,
+	canChangePrayer,
+	canRemoveMessage,
+	type PollResult,
+	pollResults,
+	reactionSummary,
+} from "./chat-rules";
 
 export type ChatMessageRow = {
 	id: string;
@@ -20,6 +28,21 @@ export type ChatMessageRow = {
 	canRemove: boolean;
 	openReports: number;
 	reportedByMe: boolean;
+	/** Signed link to the photo (docs/07 § 115), or null. */
+	imageUrl: string | null;
+	reactions: { emoji: string; count: number; mine: boolean }[];
+	poll: ChatPoll | null;
+};
+
+export type ChatPoll = {
+	id: string;
+	multiple: boolean;
+	closed: boolean;
+	voters: number;
+	voted: boolean;
+	options: PollResult[];
+	/** The person who asked, a group leader or staff. */
+	canClose: boolean;
 };
 
 export type GroupChat = {
@@ -83,11 +106,28 @@ export async function getGroupChat(
 			createdAt: true,
 			deletedAt: true,
 			author: { select: { firstName: true, lastName: true, email: true } },
+			imageKey: true,
 			reports: {
 				select: { reporterUserId: true, resolvedAt: true },
 			},
+			reactions: { select: { emoji: true, userId: true } },
+			poll: {
+				select: {
+					id: true,
+					multiple: true,
+					closedAt: true,
+					options: {
+						orderBy: { position: "asc" },
+						select: { id: true, label: true },
+					},
+					votes: { select: { optionId: true, userId: true } },
+				},
+			},
 		},
 	});
+	const photos = await signedImageUrls(
+		rows.filter((m) => !m.deletedAt).map((m) => m.imageKey),
+	);
 	return {
 		groupId,
 		groupName,
@@ -110,6 +150,21 @@ export async function getGroupChat(
 					? m.reports.filter((r) => !r.resolvedAt).length
 					: 0,
 				reportedByMe: m.reports.some((r) => r.reporterUserId === user.id),
+				imageUrl:
+					!m.deletedAt && m.imageKey ? (photos.get(m.imageKey) ?? null) : null,
+				reactions: m.deletedAt ? [] : reactionSummary(m.reactions, user.id),
+				poll:
+					m.poll && !m.deletedAt
+						? {
+								id: m.poll.id,
+								multiple: m.poll.multiple,
+								closed: !!m.poll.closedAt,
+								...pollResults(m.poll.options, m.poll.votes, user.id),
+								canClose:
+									!m.poll.closedAt &&
+									(access.moderate || m.authorUserId === user.id),
+							}
+						: null,
 			};
 		}),
 	};
@@ -188,7 +243,7 @@ export async function listChurchChats(
 						id: m.id,
 						authorName:
 							`${m.author.firstName} ${m.author.lastName}`.trim() || "Someone",
-						body: m.body,
+						body: m.body || "📷 Photo",
 						createdAt: m.createdAt,
 					}))
 				: [],
@@ -203,4 +258,96 @@ export async function isChurchWideGroup(groupId: string): Promise<boolean> {
 		select: { everyone: true },
 	});
 	return !!g?.everyone;
+}
+
+// ─── Group prayer requests (docs/07 § 115) ─────────────────────────────────
+
+export type GroupPrayerRow = {
+	id: string;
+	authorName: string;
+	mine: boolean;
+	body: string;
+	createdAt: Date;
+	answeredAt: Date | null;
+	answerNote: string | null;
+	prayedCount: number;
+	prayedByMe: boolean;
+	canChange: boolean;
+};
+
+export type GroupPrayer = {
+	groupId: string;
+	groupName: string;
+	churchWide: boolean;
+	access: ChatAccess;
+	open: GroupPrayerRow[];
+	answered: GroupPrayerRow[];
+};
+
+/**
+ * A group's Prayer tab: the same people who read its chat read these
+ * (staff reading for oversight are logged, like the chat).
+ */
+export async function getGroupPrayer(
+	user: AppUser,
+	groupId: string,
+	now = new Date(),
+): Promise<GroupPrayer | null> {
+	const loaded = await loadChatAccess(user, groupId, now);
+	if (!loaded?.access.read) return null;
+	const { access, groupName, churchWide } = loaded;
+	if (access.oversight) {
+		const recent = await db.auditLog.count({
+			where: {
+				actorUserId: user.id,
+				action: "group.prayer_viewed",
+				entityId: groupId,
+				createdAt: { gte: new Date(now.getTime() - 30 * 60 * 1000) },
+			},
+		});
+		if (!recent) {
+			await audit({
+				actorUserId: user.id,
+				action: "group.prayer_viewed",
+				entityType: "Group",
+				entityId: groupId,
+			});
+		}
+	}
+	const rows = await db.groupPrayerRequest.findMany({
+		where: { groupId, deletedAt: null },
+		orderBy: { createdAt: "desc" },
+		take: 100,
+		select: {
+			id: true,
+			authorUserId: true,
+			body: true,
+			createdAt: true,
+			answeredAt: true,
+			answerNote: true,
+			author: { select: { firstName: true, lastName: true } },
+			marks: { select: { userId: true } },
+		},
+	});
+	const list = rows.map((r) => ({
+		id: r.id,
+		authorName:
+			`${r.author.firstName} ${r.author.lastName}`.trim() || "Someone",
+		mine: r.authorUserId === user.id,
+		body: r.body,
+		createdAt: r.createdAt,
+		answeredAt: r.answeredAt,
+		answerNote: r.answerNote,
+		prayedCount: r.marks.length,
+		prayedByMe: r.marks.some((m) => m.userId === user.id),
+		canChange: canChangePrayer(access, r, user.id),
+	}));
+	return {
+		groupId,
+		groupName,
+		churchWide,
+		access,
+		open: list.filter((r) => !r.answeredAt),
+		answered: list.filter((r) => r.answeredAt),
+	};
 }

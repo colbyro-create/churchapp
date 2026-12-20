@@ -16,6 +16,7 @@ import {
 	PATH_HEADER,
 	usesCongregationApp,
 } from "@/lib/congregation";
+import { kickDueMessages } from "@/modules/messages/deliver";
 
 export const dynamic = "force-dynamic";
 
@@ -30,6 +31,8 @@ export default async function AppLayout({
 	children: React.ReactNode;
 }) {
 	const user = await getCurrentUser();
+	// Scheduled church messages that are due go out after this page (§ 115).
+	kickDueMessages();
 	// Members use the congregation app (docs/07 § 33) — except serve team
 	// leaders, who may open the Services pages for their team (§ 95).
 	if (usesCongregationApp(user.role)) {

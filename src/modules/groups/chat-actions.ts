@@ -23,26 +23,42 @@ import {
 	ConflictError,
 	ForbiddenError,
 	NotFoundError,
+	ValidationError,
 } from "@/lib/auth/errors";
 import { type AppUser, getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { emailEnabled, sendEmail } from "@/lib/email/send";
 import { siteOrigin } from "@/lib/site-origin";
+import { headObject } from "@/lib/storage/s3";
 import { notifyChatMessage } from "@/modules/notifications/chat-notify";
 import { _createMyRecord } from "@/modules/people/self-record";
 import { _leaveGroup } from "./actions";
 import { isAdultWithRecord, loadChatAccess } from "./chat-access";
-import { canRemoveMessage, MAX_MESSAGE_LENGTH } from "./chat-rules";
+import {
+	canRemoveMessage,
+	isChatPhotoKey,
+	MAX_CHAT_PHOTO_BYTES,
+	MAX_MESSAGE_LENGTH,
+} from "./chat-rules";
 
-const postSchema = z.object({
-	groupId: z.string().min(1),
-	body: z
-		.string()
-		.trim()
-		.min(1, "Write a message first.")
-		.max(MAX_MESSAGE_LENGTH, "Messages can be up to 2,000 characters."),
-});
+const postSchema = z
+	.object({
+		groupId: z.string().min(1),
+		body: z
+			.string()
+			.trim()
+			.max(MAX_MESSAGE_LENGTH, "Messages can be up to 2,000 characters."),
+		/** A photo already uploaded with startChatPhoto (docs/07 § 115). */
+		imageKey: z.preprocess(
+			(v) => (v === "" || v == null ? undefined : v),
+			z.string().max(200).optional(),
+		),
+	})
+	.refine((f) => f.body.length > 0 || !!f.imageKey, {
+		message: "Write a message first.",
+		path: ["body"],
+	});
 const messageIdSchema = z.object({ messageId: z.string().min(1) });
 const reportSchema = z.object({
 	messageId: z.string().min(1),
@@ -53,6 +69,29 @@ const reportSchema = z.object({
 		)
 		.optional(),
 });
+
+/** A chat photo must be this group's, a JPEG, and not too big. */
+async function checkChatPhoto(
+	key: string,
+	groupId: string,
+	head: typeof headObject,
+) {
+	const bad = () =>
+		new ValidationError("That photo didn't upload. Try again.", []);
+	if (!isChatPhotoKey(key, groupId)) throw bad();
+	const stored = await head(key);
+	if (
+		!stored ||
+		stored.size <= 0 ||
+		stored.size > MAX_CHAT_PHOTO_BYTES ||
+		stored.contentType !== "image/jpeg"
+	) {
+		throw bad();
+	}
+	if (await db.groupMessage.findFirst({ where: { imageKey: key } })) {
+		throw bad();
+	}
+}
 
 async function requireMessage(messageId: string) {
 	const m = await db.groupMessage.findFirst({
@@ -73,6 +112,7 @@ export async function _postMessage(
 	user: AppUser,
 	input: unknown,
 	now = new Date(),
+	head: typeof headObject = headObject,
 ): Promise<{ id: string }> {
 	const f = postSchema.parse(input);
 	const chat = await loadChatAccess(user, f.groupId, now);
@@ -84,8 +124,14 @@ export async function _postMessage(
 				: "Only people in this group can post.",
 		);
 	}
+	if (f.imageKey) await checkChatPhoto(f.imageKey, f.groupId, head);
 	return db.groupMessage.create({
-		data: { groupId: f.groupId, authorUserId: user.id, body: f.body },
+		data: {
+			groupId: f.groupId,
+			authorUserId: user.id,
+			body: f.body,
+			imageKey: f.imageKey ?? null,
+		},
 		select: { id: true },
 	});
 }
@@ -208,6 +254,7 @@ export async function postMessageFormAction(
 		const { id } = await _postMessage(user, {
 			groupId: str(formData, "groupId"),
 			body: str(formData, "body"),
+			imageKey: str(formData, "imageKey"),
 		});
 		// App notifications go out after the reply (docs/07 § 43).
 		after(() => notifyChatMessage(id).then(() => undefined));

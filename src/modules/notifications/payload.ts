@@ -28,6 +28,23 @@ export function chatPayload(input: {
 	};
 }
 
+/** A group prayer request: who shared one, never what it says. */
+export function groupPrayerPayload(input: {
+	groupId: string;
+	groupName: string;
+	authorName: string;
+}): PushPayload {
+	return {
+		title: clip(input.groupName, 60),
+		body: clip(
+			`${input.authorName} shared a prayer request. Tap to pray.`,
+			160,
+		),
+		url: `/my/groups/${input.groupId}/prayer`,
+		tag: `group-prayer-${input.groupId}`,
+	};
+}
+
 /** Only our own paths: a notification can never send someone off-site. */
 export function safePath(url: string): string {
 	return url.startsWith("/") && !url.startsWith("//") ? url : "/my";

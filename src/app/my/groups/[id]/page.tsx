@@ -258,7 +258,7 @@ export default async function MyGroupPage({
 												{timeAgo(m.createdAt, now)}
 											</span>
 											<span className="line-clamp-3 whitespace-pre-wrap">
-												{m.body}
+												{m.body || "📷 Photo"}
 											</span>
 										</li>
 									))}
@@ -274,6 +274,28 @@ export default async function MyGroupPage({
 								<ChatComposer groupId={g.id} scrollOnSend={false} />
 							) : null}
 						</section>
+					) : null}
+
+					{chat?.access.read && !churchWide ? (
+						<Link
+							href={`${back}/prayer`}
+							className="hc-card flex items-center gap-4 p-5 hover:bg-muted"
+						>
+							<span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-sun/25 text-2xl">
+								🙏
+							</span>
+							<span className="flex flex-1 flex-col">
+								<span className="font-extrabold font-heading text-lg">
+									Prayer requests
+								</span>
+								<span className="text-muted-foreground text-sm">
+									Share what you need prayer for and pray for each other.
+								</span>
+							</span>
+							<span aria-hidden className="text-hc-accent text-xl">
+								›
+							</span>
+						</Link>
 					) : null}
 
 					{resources && (resources.canLead || resources.items.length > 0) ? (

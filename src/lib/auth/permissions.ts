@@ -154,6 +154,8 @@ export type Permission =
 	| "pages.manage"
 	/** See members app page views (counts only; admin + staff). docs/07 § 110. */
 	| "views.read"
+	/** Send a message (app notification / email) to a group of people from the News tab, and see who opened it (admin + staff). docs/07 § 115. */
+	| "messages.send"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
 	| "notifications.setup"
 	| "serviceplan.read"
@@ -410,6 +412,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": true,
 		"pages.manage": true,
 		"views.read": true,
+		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
 		"notifications.setup": true,
@@ -503,6 +506,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": true,
 		"views.read": true,
+		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
 		"notifications.setup": false,
@@ -595,6 +599,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,
 		"notifications.setup": false,
@@ -692,6 +697,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": grant("calendar", "manage"),
 		"notifications.setup": false,
@@ -791,6 +797,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": false,
 		"notifications.setup": false,
@@ -887,6 +894,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,
 		"notifications.setup": false,

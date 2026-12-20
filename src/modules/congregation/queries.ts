@@ -2,6 +2,7 @@
 // their own household — no directory. Events are the ones on public
 // calendars (same rule as the public page), so nothing internal shows.
 
+import { countMyUnopenedMessages } from "@/modules/messages/queries";
 import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
@@ -158,8 +159,10 @@ export async function getMyFamily(
  * app header (docs/07 § 49): serving requests you haven't answered yet.
  */
 export async function countMyAlerts(user: AppUser): Promise<number> {
-	if (!user.personId) return 0;
-	return db.servicePlanAssignment.count({
+	// Church messages not opened yet (docs/07 § 115).
+	const messages = await countMyUnopenedMessages(user);
+	if (!user.personId) return messages;
+	const serving = await db.servicePlanAssignment.count({
 		where: {
 			personId: user.personId,
 			status: "unconfirmed",
@@ -169,6 +172,7 @@ export async function countMyAlerts(user: AppUser): Promise<number> {
 			},
 		},
 	});
+	return serving + messages;
 }
 
 /**

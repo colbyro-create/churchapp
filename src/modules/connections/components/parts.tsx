@@ -4,7 +4,7 @@
 // Connect button. Server components; the forms post to server actions.
 
 import type { LucideIcon } from "lucide-react";
-import { ChevronRight, Link2Off } from "lucide-react";
+import { ChevronRight, Link2Off, UsersRound } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import type { Choice, Linked } from "../queries";
@@ -165,5 +165,19 @@ export function Nothing({ text }: { text: string }) {
 		<p className="rounded-2xl bg-muted/60 p-3 text-muted-foreground text-sm">
 			{text}
 		</p>
+	);
+}
+
+/** "For a group event" card (docs/07 § 112): shown when there is one. */
+export function GroupEventCard({ item }: { item: Linked | null | undefined }) {
+	if (!item) return null;
+	return (
+		<ConnCard
+			icon={UsersRound}
+			title="Group event"
+			hint="Name, date, time and place stay the same as the group event."
+		>
+			<LinkedItem item={item} />
+		</ConnCard>
 	);
 }

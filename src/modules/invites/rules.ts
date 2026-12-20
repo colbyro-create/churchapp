@@ -8,6 +8,7 @@ export const INVITE_KINDS = [
 	"form",
 	"page",
 	"sunday",
+	"groupevent",
 ] as const;
 export type InviteKind = (typeof INVITE_KINDS)[number];
 
@@ -72,6 +73,8 @@ export function invitePath(kind: InviteKind, target: string): string {
 			return `/my/news/${t}`;
 		case "sunday":
 			return `/sunday/${t}`;
+		case "groupevent":
+			return `/my/group-events/${t}`;
 	}
 }
 
@@ -84,6 +87,7 @@ export const INVITE_KICKER: Record<InviteKind, string> = {
 	form: "Scan to fill it in",
 	page: "Scan to read more",
 	sunday: "You're invited",
+	groupevent: "You're invited",
 };
 
 /** SVG path for a QR module grid ("1" = dark), one unit per module. */

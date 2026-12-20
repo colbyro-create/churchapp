@@ -152,3 +152,14 @@ export function canSeeGroup(
 	if (visibility !== "private") return true;
 	return opts.familyInGroup || opts.leaderViewer;
 }
+
+/**
+ * A group whose events can be shared by link (docs/07 § 112): Public or
+ * Link only, and not the church-wide prayer group.
+ */
+export function isShareableGroup(g: {
+	visibility: string;
+	everyone?: boolean;
+}): boolean {
+	return g.visibility !== "private" && !g.everyone;
+}

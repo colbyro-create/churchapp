@@ -18,7 +18,43 @@ export type Connections = {
 	plan: Linked | null;
 	registration: Linked | null;
 	checkins: Linked[];
+	/** The group event this is for (docs/07 § 112). */
+	group?: Linked | null;
 };
+
+const groupEventSelect = {
+	select: {
+		id: true,
+		groupId: true,
+		name: true,
+		startsAt: true,
+		deletedAt: true,
+		group: { select: { name: true, deletedAt: true } },
+	},
+} as const;
+
+function groupLink(
+	g:
+		| {
+				id: string;
+				groupId: string;
+				name: string;
+				startsAt: Date;
+				deletedAt: Date | null;
+				group: { name: string; deletedAt: Date | null };
+		  }
+		| null
+		| undefined,
+	timezone: string,
+): Linked | null {
+	if (!g || g.deletedAt || g.group.deletedAt) return null;
+	return {
+		id: g.id,
+		name: g.name,
+		href: `/groups/${g.groupId}/events/${g.id}`,
+		note: `${g.group.name} · ${dayLabel(g.startsAt, timezone)}`,
+	};
+}
 
 function dayLabel(d: Date, timezone: string) {
 	return d.toLocaleDateString("en-US", {
@@ -80,6 +116,7 @@ export async function connectionsForEvent(
 			startsAt: true,
 			allDay: true,
 			recurrenceParentId: true,
+			groupEvent: groupEventSelect,
 			servicePlan: {
 				select: {
 					id: true,
@@ -112,6 +149,7 @@ export async function connectionsForEvent(
 	return {
 		seriesRoot,
 		isService: Boolean(p),
+		group: groupLink(e.groupEvent, timezone),
 		// A service's event page opens the plan, so link its calendar day.
 		event: p
 			? {
@@ -163,6 +201,7 @@ export async function connectionsForRegistration(
 			id: true,
 			checkinEventId: true,
 			checkinEvent: { select: { id: true, name: true, archivedAt: true } },
+			groupEvent: groupEventSelect,
 			event: {
 				select: {
 					id: true,
@@ -202,6 +241,7 @@ export async function connectionsForRegistration(
 	}
 	return {
 		checkinEventId: r.checkinEventId,
+		group: groupLink(r.groupEvent, timezone),
 		event:
 			e && can(user, "calendar.view")
 				? eventLink(e, dayLabel(e.startsAt, timezone))
@@ -239,6 +279,7 @@ export async function connectionsForCheckin(
 			id: true,
 			serviceTypeId: true,
 			serviceType: { select: { name: true } },
+			groupEvent: groupEventSelect,
 			calendarEvent: {
 				select: {
 					id: true,
@@ -295,6 +336,7 @@ export async function connectionsForCheckin(
 		plan: null,
 		registration: null,
 		checkins: [],
+		group: groupLink(c.groupEvent, timezone),
 		registrations: regs,
 		serviceTypeName: c.serviceType?.name ?? null,
 		serviceTypeId: c.serviceTypeId,

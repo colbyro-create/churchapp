@@ -36,6 +36,7 @@ const PUBLIC_PREFIXES = [
 	"/email-settings/",
 	"/signup/",
 	"/join/",
+	"/group-events/",
 	"/news/",
 	"/i/",
 	"/sunday",

@@ -21,11 +21,14 @@ import { can, requirePermission } from "@/lib/auth/permissions";
 import { fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { detachRegistrationsFrom } from "@/modules/connections/core";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
+import { guestPersonId, parseGuest } from "@/modules/guests/record";
 import { familyFor } from "@/modules/registrations/family";
+import { carryFromGroupEvent } from "./event-links";
 import { meetingDates } from "./events-rules";
 import { churchTodayKey, loadGroupResource } from "./queries";
-import { visibleRoster } from "./rules";
+import { isShareableGroup, visibleRoster } from "./rules";
 import {
 	addMeetingsSchema,
 	attendanceSchema,
@@ -33,6 +36,7 @@ import {
 	eventDefaultsSchema,
 	eventIdSchema,
 	groupEventSchema,
+	guestRsvpSchema,
 	rsvpSchema,
 } from "./schema";
 
@@ -53,6 +57,7 @@ async function requireEvent(eventId: string) {
 			canceledAt: true,
 			askRsvp: true,
 			allowGuests: true,
+			location: true,
 		},
 	});
 	if (!e) throw new NotFoundError("GroupEvent", eventId);
@@ -117,7 +122,7 @@ export async function _saveGroupEvent(
 				select: { id: true, startsAt: true },
 			});
 			if (!existing) throw new NotFoundError("GroupEvent", f.id);
-			await tx.groupEvent.update({
+			const saved = await tx.groupEvent.update({
 				where: { id: f.id },
 				data: {
 					...data,
@@ -126,7 +131,18 @@ export async function _saveGroupEvent(
 						? { reminderSentAt: null }
 						: {}),
 				},
+				select: {
+					id: true,
+					name: true,
+					description: true,
+					location: true,
+					startsAt: true,
+					endsAt: true,
+					calendarEventId: true,
+				},
 			});
+			// The calendar, registration and check-ins follow (docs/07 § 112).
+			await carryFromGroupEvent(tx, user, saved, existing, timezone);
 			id = f.id;
 		} else {
 			({ id } = await tx.groupEvent.create({
@@ -262,9 +278,29 @@ export async function _deleteGroupEvent(user: AppUser, input: unknown) {
 	const { e, resource } = await requireEvent(eventId);
 	requirePermission(user, "group.lead", resource);
 	await db.$transaction(async (tx) => {
-		await tx.groupEvent.update({
+		const gone = await tx.groupEvent.update({
 			where: { id: eventId },
 			data: { deletedAt: new Date() },
+			select: { calendarEventId: true },
+		});
+		// Off the church calendar too; a registration carries on by itself,
+		// check-ins keep their counts (docs/07 § 112).
+		if (gone.calendarEventId) {
+			const where = { id: gone.calendarEventId, deletedAt: null };
+			await detachRegistrationsFrom(tx, where);
+			await tx.event.updateMany({ where, data: { deletedAt: new Date() } });
+		}
+		await tx.groupEvent.update({
+			where: { id: eventId },
+			data: { calendarEventId: null },
+		});
+		await tx.registration.updateMany({
+			where: { groupEventId: eventId },
+			data: { groupEventId: null },
+		});
+		await tx.checkinEvent.updateMany({
+			where: { groupEventId: eventId },
+			data: { groupEventId: null },
 		});
 		await audit(
 			{
@@ -294,8 +330,12 @@ export async function _rsvpGroupEvent(
 		personIds: [f.personId],
 		familyPersonIds: family.map((p) => p.id),
 	});
-	const { e, resource } = await requireEvent(f.eventId);
-	if (!resource.memberPersonIds.includes(f.personId)) {
+	const { e, resource, group } = await requireEvent(f.eventId);
+	// Public / Link only groups: anyone with the link can answer (§ 112).
+	if (
+		!resource.memberPersonIds.includes(f.personId) &&
+		!isShareableGroup(group)
+	) {
 		throw new ConflictError("Only people in the group can answer.");
 	}
 	if (!e.askRsvp) throw new ConflictError("This event isn't asking for RSVPs.");
@@ -559,4 +599,95 @@ export async function saveAttendanceFormAction(
 	}
 	refresh();
 	return { attempt: prev.attempt + 1, saved: Date.now() };
+}
+
+// ─── Guests (share links, docs/07 § 112) ───────────────────────────────────
+
+/**
+ * A guest (no account) answers a shared group event: Public / Link only
+ * groups, events asking for RSVPs. They get a Visitor record (adults only,
+ * spam limits). Not audited (no account to name).
+ */
+export async function _guestRsvpGroupEvent(
+	input: {
+		eventId: string;
+		guest: unknown;
+		response: unknown;
+		guests: unknown;
+	},
+	now = new Date(),
+): Promise<{ response: "yes" | "maybe" | "no"; location: string | null }> {
+	const guest = parseGuest(input.guest);
+	const v = guestRsvpSchema.parse({
+		eventId: input.eventId,
+		response: input.response,
+		guests: input.guests,
+	});
+	const { e, group } = await requireEvent(v.eventId);
+	if (!isShareableGroup(group))
+		throw new NotFoundError("GroupEvent", v.eventId);
+	if (!e.askRsvp) throw new ConflictError("This event isn't asking for RSVPs.");
+	if (e.canceledAt) throw new ConflictError("This event was canceled.");
+	if (e.startsAt <= now) throw new ConflictError("This event has started.");
+	const personId = await guestPersonId(guest, now);
+	const guests = e.allowGuests && v.response !== "no" ? v.guests : 0;
+	await db.groupEventRsvp.upsert({
+		where: { eventId_personId: { eventId: e.id, personId } },
+		create: { eventId: e.id, personId, response: v.response, guests },
+		update: { response: v.response, guests },
+	});
+	// The place (it may be a home) only once they've answered.
+	return {
+		response: v.response,
+		location: v.response === "no" ? null : e.location,
+	};
+}
+
+export type GuestRsvpState = {
+	attempt: number;
+	error?: string;
+	values?: Record<string, string>;
+	done?: "yes" | "maybe" | "no";
+	location?: string | null;
+};
+
+/** Public guest form on /group-events/[id]. */
+export async function guestRsvpFormAction(
+	prev: GuestRsvpState,
+	formData: FormData,
+): Promise<GuestRsvpState> {
+	const attempt = (prev?.attempt ?? 0) + 1;
+	const values: Record<string, string> = {};
+	for (const [k, v] of formData.entries())
+		if (typeof v === "string" && k !== "website") values[k] = v;
+	// A filled-in hidden field means a bot: pretend it worked, save nothing.
+	if (formData.get("website")) return { attempt, done: "yes" };
+	const s = (k: string) => {
+		const v = formData.get(k);
+		return typeof v === "string" ? v : "";
+	};
+	try {
+		const r = await _guestRsvpGroupEvent({
+			eventId: s("eventId"),
+			response: s("response"),
+			guests: s("guests") || "0",
+			guest: {
+				firstName: s("firstName"),
+				lastName: s("lastName"),
+				email: s("email"),
+				phone: s("phone"),
+				adult: formData.get("adult") === "on",
+			},
+		});
+		revalidatePath("/groups");
+		return { attempt, done: r.response, location: r.location };
+	} catch (err) {
+		const e = toActionError(err);
+		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+		return {
+			attempt,
+			error: e.error.issues?.[0]?.message ?? e.error.message,
+			values,
+		};
+	}
 }

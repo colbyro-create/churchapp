@@ -24,6 +24,10 @@ import { formatInCampusTz, fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { _connectEventRegistration } from "@/modules/connections/actions";
 import { detachRegistrationsFrom } from "@/modules/connections/core";
+import {
+	carryFromCalendar,
+	letGoOfCalendar,
+} from "@/modules/groups/event-links";
 import { _createRegistration } from "@/modules/registrations/actions";
 import { type ApprovalStatus, approvalColumns, statusOnSave } from "./approval";
 import { SERVICES_CALENDAR_ID } from "./constants";
@@ -334,6 +338,8 @@ export async function _updateEvent(
 					...approvalColumns(status),
 				},
 			});
+			// A group event on this date follows it (docs/07 § 112).
+			await carryFromCalendar(tx, id);
 			await tx.eventResource.deleteMany({ where: { eventId: id } });
 			if (rooms.resourceIds.length) {
 				await tx.eventResource.createMany({
@@ -390,6 +396,7 @@ export async function _updateEvent(
 		if (e.seriesId && scope === "following" && e.seriesId !== id) {
 			await endSeriesBefore(tx, e.seriesId, dayOf(e.startsAt, tz));
 		}
+		await letGoOfCalendar(tx, replace);
 		const gone = await tx.event.updateMany({
 			where: replace,
 			data: { deletedAt: new Date() },
@@ -443,6 +450,8 @@ export async function _deleteEvent(
 		}
 		// Registrations on these dates carry on, on their own (docs/07 § 79).
 		const detached = await detachRegistrationsFrom(tx, where);
+		// Group events stay in Groups, just off the calendar (docs/07 § 112).
+		await letGoOfCalendar(tx, where);
 		const { count } = await tx.event.updateMany({
 			where,
 			data: { deletedAt: new Date() },
@@ -507,6 +516,7 @@ export async function _moveEvent(user: AppUser, input: unknown): Promise<void> {
 			where: { id },
 			data: { startsAt, endsAt, ...approvalColumns(status) },
 		});
+		await carryFromCalendar(tx, id);
 		await audit(
 			{
 				actorUserId: user.id,

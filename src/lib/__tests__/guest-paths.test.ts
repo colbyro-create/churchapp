@@ -22,4 +22,10 @@ describe("guestPathFor", () => {
 		expect(guestPathFor("/my/news")).toBeNull();
 		expect(guestPathFor("/my/news/Bad_Slug")).toBeNull();
 	});
+
+	it("sends shared group events to their guest page (docs/07 § 112)", () => {
+		expect(guestPathFor("/my/group-events/e1")).toBe("/group-events/e1");
+		expect(guestPathFor("/my/groups/g1/events/e1")).toBe("/group-events/e1");
+		expect(guestPathFor("/my/groups/g1/events")).toBeNull();
+	});
 });

@@ -177,7 +177,12 @@ describe("RSVPs", () => {
 				today,
 			),
 		).rejects.toBeInstanceOf(ForbiddenError);
-		// Someone not in the group can't answer.
+		// Someone not in a Private group can't answer (Public / Link only
+		// groups' events can be shared — docs/07 § 112).
+		await db.group.update({
+			where: { id: groupId },
+			data: { visibility: "private" },
+		});
 		await expect(
 			_rsvpGroupEvent(
 				member,

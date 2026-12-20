@@ -35,6 +35,7 @@ import {
 	ActionButton,
 	ConnCard,
 	Disconnect,
+	GroupEventCard,
 	LinkedItem,
 	Nothing,
 	Or,
@@ -75,6 +76,7 @@ export async function EventConnections({
 	const linkedCheckinIds = new Set(c.checkins.map((x) => x.id));
 	return (
 		<div className={grid}>
+			<GroupEventCard item={c.group} />
 			<ConnCard
 				icon={Ticket}
 				title="Registration"
@@ -246,6 +248,7 @@ export async function RegistrationConnections({
 	const direct = c.checkins.find((x) => x.id === c.checkinEventId) ?? null;
 	return (
 		<div className={grid}>
+			<GroupEventCard item={c.group} />
 			<ConnCard
 				icon={CalendarDays}
 				title="Calendar event"
@@ -354,6 +357,7 @@ export async function CheckinConnections({
 	const events = manage && !c.event ? await eventsForCheckin(user) : [];
 	return (
 		<div className={grid}>
+			<GroupEventCard item={c.group} />
 			<ConnCard
 				icon={CalendarDays}
 				title="Calendar event"

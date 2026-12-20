@@ -1,11 +1,10 @@
 // Sermons from the church's YouTube channel (docs/07 § 34). Public data —
-// no sign-in or permission needed to read it; cached for 30 minutes so a
-// new upload shows up on its own without hammering YouTube.
+// no sign-in or permission needed. Read straight from YouTube by the sermon
+// sync (sync.ts, docs/07 § 116); pages read the sermons table.
 
 import "server-only";
 import { YOUTUBE } from "./links";
 import {
-	dedupeByTitle,
 	parsePlaylistPage,
 	parseYouTubeFeed,
 	uploadsPlaylistId,
@@ -26,7 +25,7 @@ const MAX_PAGES = 10;
  * Vercel (docs/07 § 103). Null when there's no key or YouTube says no, so
  * the free feed (newest 15) is used instead.
  */
-async function loadAllUploads(): Promise<Video[] | null> {
+async function loadAllUploads(fresh = false): Promise<Video[] | null> {
 	const key = process.env.YOUTUBE_API_KEY?.trim();
 	if (!key) return null;
 	const playlist = uploadsPlaylistId(YOUTUBE.channelId);
@@ -43,7 +42,9 @@ async function loadAllUploads(): Promise<Video[] | null> {
 			url.searchParams.set("key", key);
 			if (token) url.searchParams.set("pageToken", token);
 			const res = await fetch(url, {
-				next: { revalidate: 1800 },
+				...(fresh
+					? { cache: "no-store" as const }
+					: { next: { revalidate: 1800 } }),
 				signal: AbortSignal.timeout(8000),
 			});
 			if (!res.ok) {
@@ -67,12 +68,14 @@ async function loadAllUploads(): Promise<Video[] | null> {
 	}
 }
 
-async function loadFeed(): Promise<SermonFeed> {
-	const all = await loadAllUploads();
+async function loadFeed(fresh = false): Promise<SermonFeed> {
+	const all = await loadAllUploads(fresh);
 	if (all?.length) return { videos: all, ok: true };
 	try {
 		const res = await fetch(FEED_URL, {
-			next: { revalidate: 1800 },
+			...(fresh
+				? { cache: "no-store" as const }
+				: { next: { revalidate: 1800 } }),
 			signal: AbortSignal.timeout(8000),
 		});
 		if (!res.ok) return { videos: [], ok: false };
@@ -82,17 +85,11 @@ async function loadFeed(): Promise<SermonFeed> {
 	}
 }
 
-/** Recent messages, newest first, each title once. */
-export async function getSermons(): Promise<SermonFeed> {
-	const feed = await loadFeed();
-	return { ...feed, videos: dedupeByTitle(feed.videos) };
-}
-
 /**
- * One recent message by id — only videos from the church's own feed
- * (including a second copy hidden from the list, so shared links work).
+ * Straight from YouTube, no cache — for the sermon sync (docs/07 § 116).
+ * Null when YouTube can't be reached.
  */
-export async function getSermon(id: string): Promise<Video | null> {
-	const { videos } = await loadFeed();
-	return videos.find((v) => v.id === id) ?? null;
+export async function loadChannelVideos(): Promise<Video[] | null> {
+	const feed = await loadFeed(true);
+	return feed.ok ? feed.videos : null;
 }

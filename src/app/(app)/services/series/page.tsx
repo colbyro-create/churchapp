@@ -1,6 +1,6 @@
 // Sermon series library (docs/07 § 62): every series with its art. Open one
 // to change the art and title, or add it to more weeks.
-import { Plus } from "lucide-react";
+import { MonitorPlay, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -78,6 +78,12 @@ export default async function SeriesListPage({
 						Set a series' art and title once, then add it to every week it runs.
 					</p>
 				</div>
+				<Button asChild variant="outline">
+					<Link href="/services/sermons">
+						<MonitorPlay className="size-4" aria-hidden="true" />
+						Sermons
+					</Link>
+				</Button>
 				<Button asChild>
 					<Link href="/services/series/new">
 						<Plus className="size-4" aria-hidden="true" />

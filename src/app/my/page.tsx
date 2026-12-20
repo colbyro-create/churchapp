@@ -57,10 +57,9 @@ import { listChurchChats } from "@/modules/groups/chat-queries";
 import { InviteButton } from "@/modules/invites/components/invite-button";
 import { memberInvite } from "@/modules/invites/links";
 import { INVITE_KICKER } from "@/modules/invites/rules";
-import { buildLibrary, displayTitle } from "@/modules/media/library";
-import { getSermons } from "@/modules/media/sermons";
+import { getLatestSermon } from "@/modules/media/queries";
+import { kickSermonSync } from "@/modules/media/sync";
 import { bestThumbnail, thumbUrl } from "@/modules/media/thumbnail";
-import { isVideoId } from "@/modules/media/youtube";
 import { AnnouncementCard } from "@/modules/pages/components/page-view";
 import { listHomeAnnouncements } from "@/modules/pages/queries";
 import { listRegistrations } from "@/modules/registrations/queries";
@@ -381,10 +380,9 @@ function LatestFallback() {
 }
 
 async function LatestMessage() {
-	const sermons = await getSermons();
-	const videos = sermons.videos.filter((v) => isVideoId(v.id));
-	// Newest message, not a livestream replay (docs/07 § 99).
-	const latest = buildLibrary(videos).latest;
+	// Newest message from YouTube, never the livestream (docs/07 § 116).
+	await kickSermonSync();
+	const latest = await getLatestSermon();
 	const latestThumb = latest
 		? await bestThumbnail(latest.id, "maxresdefault")
 		: null;
@@ -408,7 +406,7 @@ async function LatestMessage() {
 						</span>
 					</span>
 					<span className="block px-2 pt-3 pb-1 font-bold font-heading text-lg leading-snug">
-						{displayTitle(latest.title)}
+						{latest.title}
 					</span>
 				</Link>
 			) : (

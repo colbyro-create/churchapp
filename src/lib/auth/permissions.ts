@@ -154,6 +154,7 @@ export type Permission =
 	| "pages.manage"
 	/** See members app page views (counts only; admin + staff). docs/07 § 110. */
 	| "views.read"
+	| "media.watch"
 	/** Send a message (app notification / email) to a group of people from the News tab, and see who opened it (admin + staff). docs/07 § 115. */
 	| "messages.send"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
@@ -412,6 +413,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": true,
 		"pages.manage": true,
 		"views.read": true,
+		"media.watch": true,
 		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
@@ -506,6 +508,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": true,
 		"views.read": true,
+		"media.watch": true,
 		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
@@ -599,6 +602,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,
@@ -697,6 +701,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": grant("calendar", "manage"),
@@ -797,6 +802,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": false,
@@ -894,6 +900,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,

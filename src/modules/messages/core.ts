@@ -19,7 +19,7 @@ import { db } from "@/lib/db";
 import { emailEnabled } from "@/lib/email/send";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { later } from "@/modules/groups/automations";
-import { getSermon } from "@/modules/media/sermons";
+import { sermonTitle } from "@/modules/media/sermon-rules";
 import { resolveAudience } from "./audience";
 import { deliverChurchMessage } from "./deliver";
 import {
@@ -64,9 +64,12 @@ async function attachLabel(
 			return r.name || r.event?.name || "Sign-up";
 		}
 		case "sermon": {
-			const v = await getSermon(id);
-			if (!v) throw missing();
-			return v.title;
+			const v = await db.sermon.findUnique({
+				where: { youtubeId: id },
+				select: { kind: true, hidden: true, title: true, youtubeTitle: true },
+			});
+			if (!v || v.kind !== "message" || v.hidden) throw missing();
+			return sermonTitle(v);
 		}
 	}
 }

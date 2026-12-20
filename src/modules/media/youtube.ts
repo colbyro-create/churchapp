@@ -10,6 +10,8 @@ export type Video = {
 	description: string;
 	/** "The Table" for "The Table | pt 5"; null when there's no series. */
 	series: string | null;
+	/** A YouTube Short (the feed links it as /shorts/…). */
+	short?: boolean;
 };
 
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
@@ -91,6 +93,7 @@ export function parseYouTubeFeed(xml: string): Video[] {
 			thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
 			description: tag(block, "media:description") ?? "",
 			series: seriesOf(title),
+			short: /href="https:\/\/www\.youtube\.com\/shorts\//.test(block),
 		});
 	}
 	return out.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());

@@ -1,91 +1,87 @@
-// One sermon series (docs/07 § 99): its cover and every part in order, so
-// newcomers can start at part 1. Also "Single messages" and "Full services".
+// One sermon series (docs/07 § 116): its art and every part in order, with
+// ticks for the ones you've watched, so newcomers can start at part 1.
 
-import { ExternalLink } from "lucide-react";
+import { Play } from "lucide-react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
-import { MessageRow, Picture } from "@/modules/media/components/library-ui";
-import {
-	buildLibrary,
-	findCollection,
-	partNumber,
-	shortDay,
-	spanText,
-} from "@/modules/media/library";
-import { getSermons, YOUTUBE } from "@/modules/media/sermons";
-import { bestThumbnail } from "@/modules/media/thumbnail";
+import { SermonRow } from "@/modules/media/components/sermon-ui";
+import { slugify } from "@/modules/media/library";
+import { getSeriesDetail } from "@/modules/media/queries";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
 
-async function load(slug: string) {
-	const { videos } = await getSermons();
-	return findCollection(buildLibrary(videos), slug);
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-	const c = await load((await params).slug);
-	return { title: c?.name ?? "Series" };
+	const s = await db.sermonSeries.findUnique({
+		where: { id: (await params).slug },
+		select: { title: true },
+	});
+	return { title: s?.title ?? "Series" };
 }
 
 export default async function MySeriesPage({ params }: Props) {
-	const c = await load((await params).slug);
-	if (!c) notFound();
+	const { slug } = await params;
+	const user = await getCurrentUser();
+	const s = await getSeriesDetail(user, slug);
+	if (!s) {
+		// Old links used the series name ("the-table").
+		const all = await db.sermonSeries.findMany({
+			select: { id: true, title: true },
+		});
+		const old = all.find((x) => slugify(x.title) === slug);
+		if (old) redirect(`/my/media/series/${old.id}`);
+		notFound();
+	}
 	const { timezone } = await getChurchPlace();
-	const cover = await bestThumbnail(c.coverId, "maxresdefault");
-	const times = c.videos.map((v) => v.publishedAt.getTime());
-	const n = c.videos.length;
+	const watched = s.parts.filter((p) => p.watched).length;
+	const started = watched > 0 || s.parts.some((p) => p.progress != null);
 	return (
 		<main className="flex flex-col gap-5">
 			<BackLink href="/my/media">Sermons</BackLink>
-			<div className="flex flex-col gap-4 md:flex-row md:items-end md:gap-6">
-				<Picture
-					id={c.coverId}
-					src={cover ?? undefined}
-					className="rounded-3xl shadow-lg md:w-[28rem]"
+			<span className="relative block aspect-video overflow-hidden rounded-3xl bg-hc-deep shadow-lg">
+				{/* biome-ignore lint/performance/noImgElement: signed storage link or YouTube CDN */}
+				<img
+					src={s.picture}
+					alt=""
+					className="absolute inset-0 size-full object-cover"
 				/>
-				<div>
-					<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-						{c.name}
-					</h1>
-					<p className="text-muted-foreground">
-						{n} message{n === 1 ? "" : "s"} ·{" "}
-						{spanText(
-							new Date(Math.min(...times)),
-							new Date(Math.max(...times)),
-							timezone,
-						)}
-					</p>
-					{c.numbered ? (
-						<p className="mt-1 text-muted-foreground text-sm">
-							New here? Start with the first one.
-						</p>
-					) : null}
-				</div>
+			</span>
+			<div className="flex flex-col gap-1">
+				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
+					{s.title}
+				</h1>
+				<p className="text-muted-foreground">
+					{s.parts.length} {s.parts.length === 1 ? "message" : "messages"}
+					{watched ? ` · ${watched} watched` : ""}
+				</p>
+				{s.description ? (
+					<p className="mt-1 whitespace-pre-wrap">{s.description}</p>
+				) : null}
 			</div>
+			{s.resume ? (
+				<Link
+					href={`/my/media/${s.resume.id}`}
+					className="inline-flex h-12 w-fit items-center gap-2 rounded-full bg-hc-coral px-6 font-bold font-heading text-hc-deep shadow"
+				>
+					<Play className="size-4 fill-current" aria-hidden="true" />
+					{started
+						? `Continue with ${s.resume.part != null ? `part ${s.resume.part}` : s.resume.title}`
+						: "Start at the beginning"}
+				</Link>
+			) : null}
 			<ol className="hc-card flex flex-col p-1.5">
-				{c.videos.map((v) => (
-					<li key={v.id}>
-						<MessageRow
-							video={v}
-							date={shortDay(v.publishedAt, timezone)}
-							part={c.numbered ? partNumber(v.title) : null}
-						/>
+				{s.parts.map((p) => (
+					<li key={p.id}>
+						<SermonRow sermon={p} tz={timezone} showSeries={false} />
 					</li>
 				))}
 			</ol>
-			<a
-				href={YOUTUBE.channelUrl}
-				target="_blank"
-				rel="noopener noreferrer"
-				className="inline-flex h-11 w-fit items-center gap-2 rounded-full border border-border px-4 font-medium hover:bg-muted"
-			>
-				Older messages on YouTube
-				<ExternalLink className="size-4" aria-hidden="true" />
-			</a>
 		</main>
 	);
 }

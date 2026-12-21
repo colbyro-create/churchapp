@@ -9,7 +9,6 @@ import { ConflictError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { startHouseholdFor } from "@/modules/households/family-self";
 import { myRecordSchema } from "./self-record-schema";
 
 export { myRecordSchema };

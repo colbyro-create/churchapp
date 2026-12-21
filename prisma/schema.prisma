@@ -329,6 +329,8 @@ model Person {
   household               Household?                 @relation("HouseholdMembers", fields: [householdId], references: [id])
   membershipStatus        MembershipStatus?          @relation(fields: [membershipStatusId], references: [id])
   householdMemberships    HouseholdMember[]
+  householdInvitesAccepted HouseholdInvite[] @relation("HouseholdInviteAcceptedBy")
+  householdRequests       HouseholdRequest[]
   notes                   PersonNote[]
   tags                    PersonTag[]
   customValues            CustomFieldValue[]
@@ -409,6 +411,8 @@ model Household {
   primaryPerson Person?           @relation("HouseholdPrimary", fields: [primaryPersonId], references: [id])
   members       Person[]          @relation("HouseholdMembers")
   memberships   HouseholdMember[]
+  invites       HouseholdInvite[]
+  requests      HouseholdRequest[]
 
   @@index([campusId])
   @@index([primaryPersonId])
@@ -3151,4 +3155,61 @@ model MediaSettings {
   lastSyncOk  Boolean   @default(true) @map("last_sync_ok")
 
   @@map("media_settings")
+}
+
+// ═══ FAMILY SELF-SERVICE (docs/07 § 119) ════════════════════════════════════
+
+/// A link a household grown-up texts to a spouse or another adult. Opening
+/// it and tapping "Join this family" puts that person in the household.
+/// Single use; runs out after 14 days.
+model HouseholdInvite {
+  id                 String        @id @default(cuid())
+  householdId        String        @map("household_id")
+  code               String        @unique
+  role               HouseholdRole
+  createdByUserId    String        @map("created_by_user_id")
+  createdAt          DateTime      @default(now()) @map("created_at")
+  expiresAt          DateTime      @map("expires_at")
+  acceptedAt         DateTime?     @map("accepted_at")
+  acceptedByPersonId String?       @map("accepted_by_person_id")
+  revokedAt          DateTime?     @map("revoked_at")
+
+  household  Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  acceptedBy Person?   @relation("HouseholdInviteAcceptedBy", fields: [acceptedByPersonId], references: [id], onDelete: SetNull)
+
+  @@index([householdId])
+  @@map("household_invites")
+}
+
+/// When "Family changes need staff OK" is on, joins and new children wait
+/// here for admin/staff. kind = join (person_id = the grown-up joining) or
+/// child (child_data = name, birthdate, gender; record made on approval).
+model HouseholdRequest {
+  id                String        @id @default(cuid())
+  householdId       String        @map("household_id")
+  kind              String
+  personId          String?       @map("person_id")
+  role              HouseholdRole
+  childData         Json?         @map("child_data")
+  requestedByUserId String        @map("requested_by_user_id")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  decidedAt         DateTime?     @map("decided_at")
+  decidedByUserId   String?       @map("decided_by_user_id")
+  outcome           String?
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  person    Person?   @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  @@index([decidedAt, createdAt])
+  @@index([personId])
+  @@map("household_requests")
+}
+
+/// One row (id = 1). Off by default: family changes go straight in.
+model FamilySettings {
+  id              Int      @id @default(1)
+  requireApproval Boolean  @default(false) @map("require_approval")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@map("family_settings")
 }

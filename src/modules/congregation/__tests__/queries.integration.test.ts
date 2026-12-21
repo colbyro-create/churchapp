@@ -61,7 +61,8 @@ describe("getMyFamily", () => {
 		expect(f?.household).toBeNull();
 		expect(f?.members.map((m) => m.id)).toEqual(["seed-person-member"]);
 		expect(f?.members[0].editHref).toBe("/my/profile/edit");
-		expect(f?.canAddChild).toBe(false);
+		// An adult with no household can still add a child (one is made then, § 119).
+		expect(f?.canAddChild).toBe(true);
 	});
 
 	it("never shows people outside your household", async () => {

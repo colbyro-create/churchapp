@@ -4,26 +4,15 @@
 // their account. Staff can merge it later if it turns out to be a duplicate.
 
 import "server-only";
-import { z } from "zod";
 import { audit } from "@/lib/audit/log";
 import { ConflictError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
+import { startHouseholdFor } from "@/modules/households/family-self";
+import { myRecordSchema } from "./self-record-schema";
 
-export const myRecordSchema = z.object({
-	firstName: z.string().trim().min(1, "Enter your first name.").max(80),
-	lastName: z.string().trim().min(1, "Enter your last name.").max(80),
-	phone: z.preprocess(
-		(v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
-		z
-			.string()
-			.trim()
-			.max(30)
-			.regex(/^[\d\s()+.-]{7,}$/, "That phone number doesn't look right.")
-			.optional(),
-	),
-});
+export { myRecordSchema };
 
 /** Returns the new record's id. Only for accounts with no record yet. */
 export async function _createMyRecord(
@@ -62,8 +51,11 @@ export async function _createMyRecord(
 				phone: f.phone ?? null,
 				membershipStatusId: visitor?.id ?? null,
 			},
-			select: { id: true },
+			select: { id: true, lastName: true, campusId: true },
 		});
+		// Everyone gets a household of their own (docs/07 § 119), so they can
+		// add children and invite a spouse straight away.
+		await startHouseholdFor(tx, p, user.id);
 		await audit(
 			{
 				actorUserId: user.id,

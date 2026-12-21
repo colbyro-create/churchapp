@@ -2063,3 +2063,15 @@ Replaces the row of section buttons across the top (§ 77) and the floating Home
 - **Home prompts:** a members Home card and a leader Home banner appear while the account has no record.
 - **Shared email (couples):** a new record is made; staff join it to the existing one in People → Duplicates (§ 46).
 - Test: `people/__tests__/profile-setup.integration.test.ts`.
+
+## 119. Families build their own household
+
+People set up their family from the members app; the office only steps in for odd cases.
+
+- **Own household on first need:** `_createMyRecord` (every self-made record, § 45/118) now makes "<Last name> Household" with the person as head (`startHouseholdFor`). An adult who has a record but no household gets one the first time they add a child or invite someone (`_ensureMyHousehold`, perm `household.start` = has a record; not for minors).
+- **Add a child:** `/my/family/add-child` → `_addMyChild` (household grown-ups, `household.family_edit`). No household yet → one is made.
+- **Invite a grown-up:** `/my/family/invite` → `_createFamilyInvite` (spouse / another grown-up; `household.family_edit`). `household_invites`: 10-character code, single use, 14 days, ≤ 10 open per household, cancel from Family. Link + QR + share sheet; link is `/my/family/join/<code>` (signed-out → sign in, then back).
+- **Join:** `/my/family/join/[code]` → `_joinFamily` (perm `household.join` = has a record; adults only; invite row-locked). "Spouse" becomes "adult" if the household already has a spouse (`joinRole`). Leaving an old household: children come along only when no grown-up is left there; an emptied household is closed (`leavingPlan`, `moveIntoHousehold`). Audit `household.joined`.
+- **No record yet:** `_joinFamilyAsNew` (`people.create_self`): if the household has an **unlinked grown-up with the same first + last name** (e.g. imported from Planning Center without an email), the account is tied to that record (`person.claimed`, via family-invite) — no duplicate. Otherwise a Visitor record is made in the household. Anything else that looks doubled shows in People → Duplicates.
+- **Optional staff OK:** `family_settings.require_approval` (off by default), set at **People → More → Family requests** (`/people/family-requests`, perm `household.requests` = admin + staff, audited). On: joins and new children wait in `household_requests` (child details kept as JSON; record made only on approval); members see "Waiting for the church office". Staff/leaders with `household.manage` never wait. Count shows in the People coral badge.
+- Pure rules: `households/family-rules.ts`; code: `family-self.ts`, `family-self-queries.ts`, `family-self-actions.ts`. New tables are in `merge.ts` and RLS. Tests: `family-self.integration.test.ts`, permission tests.

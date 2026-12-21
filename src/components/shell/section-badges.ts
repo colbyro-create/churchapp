@@ -11,6 +11,7 @@ import { db } from "@/lib/db";
 import { countPendingApprovals } from "@/modules/calendar/queries";
 import { countPendingFacilityRequests } from "@/modules/facility/queries";
 import { countNewResponses } from "@/modules/forms/queries";
+import { countFamilyRequests } from "@/modules/households/family-self-queries";
 import { countPendingServeRequests } from "@/modules/scheduling/requests-queries";
 import { badgeNote, type SectionBadge } from "./nav-rules";
 
@@ -27,7 +28,7 @@ async function safe(p: Promise<number>): Promise<number> {
 
 export const getSectionBadges = cache(
 	async (user: AppUser): Promise<SectionBadges> => {
-		const [approvals, rooms, responses, serve, groupAsks, regAsks] =
+		const [approvals, rooms, responses, serve, groupAsks, regAsks, family] =
 			await Promise.all([
 				safe(countPendingApprovals(user)),
 				can(user, "facility.review")
@@ -52,10 +53,11 @@ export const getSectionBadges = cache(
 							}),
 						)
 					: 0,
+				safe(countFamilyRequests(user)),
 			]);
 		const counts: Record<string, number> = {
 			calendar: approvals + rooms,
-			people: responses,
+			people: responses + family,
 			services: serve,
 			groups: groupAsks,
 			registrations: regAsks,

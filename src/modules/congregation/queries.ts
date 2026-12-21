@@ -62,6 +62,7 @@ export async function getMyFamily(
 		select: {
 			id: true,
 			householdId: true,
+			birthdate: true,
 			household: {
 				select: { id: true, name: true, deletedAt: true },
 			},
@@ -150,7 +151,13 @@ export async function getMyFamily(
 	return {
 		household: household ? { id: household.id, name: household.name } : null,
 		members,
-		canAddChild: familyEdit,
+		// No household yet: an adult can still add a child or invite a
+		// spouse — a household is made for them then (docs/07 § 119).
+		canAddChild:
+			familyEdit ||
+			(household === null &&
+				can(user, "household.start") &&
+				!(me.birthdate !== null && me.birthdate > cutoff)),
 	};
 }
 

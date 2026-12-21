@@ -49,6 +49,11 @@ export default async function PeopleLayout({
 		},
 		{ href: "/people/fields", label: "Fields", ok: can(user, "fields.manage") },
 		{
+			href: "/people/family-requests",
+			label: "Family requests",
+			ok: can(user, "household.requests"),
+		},
+		{
 			href: "/people/duplicates",
 			label: "Duplicates",
 			ok: can(user, "people.merge"),

@@ -97,6 +97,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.welcome": true,
 		"assistant.connect": true,
 		"people.create_self": "scoped",
+		"household.start": "scoped",
+		"household.join": "scoped",
+		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
 		"servicetype.manage": true,
@@ -190,6 +193,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.welcome": true,
 		"assistant.connect": true,
 		"people.create_self": "scoped",
+		"household.start": "scoped",
+		"household.join": "scoped",
+		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
 		"servicetype.manage": true,
@@ -283,6 +289,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": "scoped",
+		"household.start": "scoped",
+		"household.join": "scoped",
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
 		"servicetype.manage": false,
@@ -376,6 +385,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": "scoped",
+		"household.start": "scoped",
+		"household.join": "scoped",
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": "scoped",
 		"servicetype.manage": "scoped",
@@ -469,6 +481,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": "scoped",
+		"household.start": "scoped",
+		"household.join": "scoped",
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
 		"servicetype.manage": false,
@@ -562,6 +577,9 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": "scoped",
+		"household.start": "scoped",
+		"household.join": "scoped",
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
 		"servicetype.manage": false,
@@ -646,7 +664,9 @@ describe("scoped cells deny with no resource and no grants", () => {
 			if (
 				expected !== "scoped" ||
 				permission === "assignment.claim" ||
-				permission === "serve.self"
+				permission === "serve.self" ||
+				permission === "household.start" ||
+				permission === "household.join"
 			)
 				continue;
 			it(`${role} ${permission}`, () => {
@@ -1626,5 +1646,22 @@ describe("Claude connector (docs/07 § 105)", () => {
 		expect(can(viaClaude, "event.create")).toBe(true);
 		expect(can(viaClaude, "email.send")).toBe(true);
 		expect(() => requirePermission(viaClaude, "people.read_minors")).toThrow();
+	});
+});
+
+describe("household.start / household.join follow the account's record (docs/07 § 119)", () => {
+	for (const role of ROLES) {
+		it(`${role}: allowed with a record, refused without`, () => {
+			for (const p of ["household.start", "household.join"] as const) {
+				expect(can(fixtureUser(role, { personId: "p-1" }), p)).toBe(true);
+				expect(can(fixtureUser(role, { personId: null }), p)).toBe(false);
+			}
+		});
+	}
+	it("only admins and staff review family requests", () => {
+		expect(can(fixtureUser("admin"), "household.requests")).toBe(true);
+		expect(can(fixtureUser("staff"), "household.requests")).toBe(true);
+		for (const r of ["planner", "leader", "volunteer", "member"] as const)
+			expect(can(fixtureUser(r), "household.requests")).toBe(false);
 	});
 });

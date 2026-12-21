@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { safeMyReturn } from "@/lib/congregation";
+import { Notices } from "@/modules/congregation/components/notices";
 import { getMyFamily } from "@/modules/congregation/queries";
-import { addChildFormAction } from "@/modules/households/family-actions";
+import { addMyChildFormAction } from "@/modules/households/family-self-actions";
 import { getHouseholdForFamily } from "@/modules/households/queries";
 import { GENDER_LABEL } from "@/modules/people/display";
 import { GENDERS } from "@/modules/people/schema";
@@ -22,16 +23,19 @@ export const metadata: Metadata = { title: "Add a child" };
 export default async function MyAddChildPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ back?: string }>;
+	searchParams: Promise<{ back?: string; msg?: string }>;
 }) {
 	// Came from a sign-up ("Add a child to my family"): go back there after.
-	const back = safeMyReturn((await searchParams).back) ?? "/my/family";
+	const sp = await searchParams;
+	const back = safeMyReturn(sp.back) ?? "/my/family";
 	const user = await getCurrentUser();
 	const family = await getMyFamily(user);
-	const household = family?.household
+	if (!family?.canAddChild) notFound();
+	// No household yet: one is made for you when you save (docs/07 § 119).
+	const household = family.household
 		? await getHouseholdForFamily(user, family.household.id)
 		: null;
-	if (!household) notFound();
+	const myLast = family.members.find((m) => m.isMe)?.lastName ?? "";
 
 	return (
 		<main className="mx-auto flex w-full max-w-lg flex-col gap-5">
@@ -39,15 +43,16 @@ export default async function MyAddChildPage({
 				<BackLink href={back}>Back</BackLink>
 				<h1 className="mt-2 font-bold text-2xl tracking-tight">Add a child</h1>
 				<p className="text-muted-foreground text-sm">
-					They&rsquo;ll be added to {household.name}. Only your household and
-					church staff can see children&rsquo;s information.
+					They&rsquo;ll be added to {household?.name ?? "your family"}. Only
+					your household and church staff can see children&rsquo;s information.
 				</p>
 			</div>
+			<Notices msg={sp.msg} />
 			<form
-				action={addChildFormAction}
+				action={addMyChildFormAction}
 				className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5"
 			>
-				<input type="hidden" name="householdId" value={household.id} />
+				<input type="hidden" name="householdId" value={household?.id ?? ""} />
 				<input type="hidden" name="returnTo" value={back} />
 				<div className="grid gap-4 sm:grid-cols-2">
 					<div className="flex flex-col gap-1.5">
@@ -70,7 +75,7 @@ export default async function MyAddChildPage({
 							id="c-last"
 							name="lastName"
 							required
-							defaultValue={household.lastName ?? ""}
+							defaultValue={household?.lastName ?? myLast}
 							className={inputClass}
 						/>
 					</div>

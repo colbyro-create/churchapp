@@ -8,7 +8,7 @@ import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { getSermons } from "@/modules/media/sermons";
+import { recentSermons } from "@/modules/media/queries";
 import {
 	ATTACH_BUTTON,
 	type AttachKind,
@@ -215,7 +215,7 @@ export async function composerChoices(
 				take: 100,
 				select: { id: true, name: true, startsAt: true },
 			}),
-			getSermons().catch(() => ({ videos: [], ok: false })),
+			recentSermons(20).catch(() => []),
 		]);
 	const day = (d: Date) =>
 		d.toLocaleDateString("en-US", {
@@ -236,9 +236,7 @@ export async function composerChoices(
 			id: e.id,
 			label: `${e.name} · ${day(e.startsAt)}`,
 		})),
-		sermons: sermons.videos
-			.slice(0, 20)
-			.map((v) => ({ id: v.id, label: v.title })),
+		sermons: sermons.map((v) => ({ id: v.id, label: v.title })),
 	};
 }
 

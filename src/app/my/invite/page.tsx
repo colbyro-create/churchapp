@@ -20,9 +20,7 @@ import { signedImageUrls } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { ShareButton } from "@/modules/congregation/components/share-button";
-import { buildLibrary, displayTitle } from "@/modules/media/library";
-import { getSermons } from "@/modules/media/sermons";
-import { isVideoId } from "@/modules/media/youtube";
+import { getLatestSermon } from "@/modules/media/queries";
 import { listPublicEvents } from "@/modules/sharing/public";
 
 export const metadata: Metadata = { title: "Invite" };
@@ -55,9 +53,9 @@ function Body({
 
 export default async function InvitePage() {
 	const now = new Date();
-	const [events, sermons, { timezone }, origin] = await Promise.all([
+	const [events, latest, { timezone }, origin] = await Promise.all([
 		listPublicEvents(now, new Date(now.getTime() + 60 * DAY), { take: 40 }),
-		getSermons(),
+		getLatestSermon(),
 		getChurchPlace(),
 		siteOrigin(),
 	]);
@@ -70,10 +68,6 @@ export default async function InvitePage() {
 	const [pic] = featured?.imageKey
 		? [(await signedImageUrls([featured.imageKey])).get(featured.imageKey)]
 		: [null];
-	// Newest message, not a livestream replay (docs/07 § 99).
-	const latest = buildLibrary(
-		sermons.videos.filter((v) => isVideoId(v.id)),
-	).latest;
 	const planVisit = churchLink("PLAN_VISIT_URL");
 	const website = `https://${CHURCH_INFO.website}`;
 	const sunday = `Come to church with me! Heart City Church, ${CHURCH_INFO.serviceTimes}, ${CHURCH_INFO.address}, TX.`;
@@ -174,8 +168,8 @@ export default async function InvitePage() {
 					<li>
 						<ShareButton
 							className={CARD}
-							title={displayTitle(latest.title)}
-							text={`I think you'd like this message from Heart City Church: ${displayTitle(latest.title)}`}
+							title={latest.title}
+							text={`I think you'd like this message from Heart City Church: ${latest.title}`}
 							url={`https://www.youtube.com/watch?v=${latest.id}`}
 						>
 							<MonitorPlay className={ICON} aria-hidden="true" />

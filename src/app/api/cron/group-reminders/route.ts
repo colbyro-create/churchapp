@@ -10,6 +10,7 @@ import {
 	runPendingListEmails,
 } from "@/modules/church-email/send";
 import { runGroupReminders } from "@/modules/groups/reminders";
+import { syncSermons } from "@/modules/media/sync";
 import { runDueMessages } from "@/modules/messages/deliver";
 import { runRegistrationReminders } from "@/modules/registrations/automations";
 import { runGapAlerts, runServingReminders } from "@/modules/scheduling/notify";
@@ -46,6 +47,8 @@ export async function GET(request: Request) {
 	const messages = await runDueMessages({ origin });
 	// Monday-morning staff email (docs/07 § 102).
 	const digest = await runStaffDigest({ origin });
+	// New sermons from YouTube, in case nobody opened the app (§ 116).
+	const sermons = await syncSermons().catch(() => ({ ok: false, added: 0 }));
 	return Response.json({
 		...groups,
 		serving: serving.reminders,
@@ -56,5 +59,6 @@ export async function GET(request: Request) {
 		listEmails,
 		messages,
 		...digest,
+		sermons,
 	});
 }

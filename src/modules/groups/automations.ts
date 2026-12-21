@@ -104,10 +104,18 @@ export async function releaseJoinTag(
  * send functions directly.
  */
 export function later(task: (origin: string) => Promise<unknown>): void {
+	// Read the site address now: headers() can't be used inside after().
+	let origin: Promise<string>;
+	try {
+		origin = siteOrigin();
+	} catch {
+		return; // Not in a request.
+	}
+	origin.catch(() => {});
 	try {
 		after(async () => {
 			try {
-				await task(await siteOrigin());
+				await task(await origin);
 			} catch (err) {
 				console.error("[groups] automation failed", err);
 			}

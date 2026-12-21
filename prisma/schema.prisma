@@ -273,6 +273,7 @@ model User {
   @@index([role])
   @@index([deletedAt])
   @@map("users")
+  sermonProgress SermonProgress[]
 }
 
 model Person {
@@ -703,7 +704,8 @@ model SermonSeries {
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
-  plans ServicePlan[]
+  plans   ServicePlan[]
+  sermons Sermon[]
 
   @@index([isActive])
   @@map("sermon_series")
@@ -3081,4 +3083,72 @@ model ChurchMessageRecipient {
   @@index([personId])
   @@index([userId])
   @@map("church_message_recipients")
+}
+
+// ─── Sermons (docs/07 § 116) ────────────────────────────────────────────────
+// Copied from the church's YouTube channel by syncSermons (every morning and
+// whenever the app is opened, at most every 10 minutes). Only kind=message
+// rows that aren't hidden appear in the members app.
+
+enum SermonKind {
+  message
+  livestream
+  short
+  duplicate
+}
+
+model Sermon {
+  id           String     @id @default(cuid())
+  youtubeId    String     @unique @map("youtube_id")
+  youtubeTitle String     @map("youtube_title")
+  description  String     @default("")
+  /// When it went up on YouTube (a re-upload keeps the first copy's date).
+  publishedAt  DateTime   @map("published_at")
+  kind         SermonKind @default(message)
+  /// Leader's own title; null = tidy the YouTube title.
+  title        String?
+  seriesId     String?    @map("series_id")
+  /// A leader picked the series by hand: the sync leaves it alone.
+  seriesLocked Boolean    @default(false) @map("series_locked")
+  part         Int?
+  speaker      String?
+  passage      String?
+  topics       String[]   @default([])
+  hidden       Boolean    @default(false)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  series   SermonSeries?    @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  progress SermonProgress[]
+
+  @@index([kind, hidden, publishedAt])
+  @@index([seriesId])
+  @@map("sermons")
+}
+
+/// Where each account got to in a sermon, for Continue watching.
+model SermonProgress {
+  userId     String    @map("user_id")
+  sermonId   String    @map("sermon_id")
+  seconds    Int
+  duration   Int       @default(0)
+  finishedAt DateTime? @map("finished_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sermon Sermon @relation(fields: [sermonId], references: [id], onDelete: Cascade)
+
+  @@id([userId, sermonId])
+  @@index([userId, updatedAt])
+  @@map("sermon_progress")
+}
+
+/// One row (id 1): Sermons page settings + when YouTube was last checked.
+model MediaSettings {
+  id          Int       @id @default(1)
+  seriesShown Int       @default(4) @map("series_shown")
+  lastSyncAt  DateTime? @map("last_sync_at")
+  lastSyncOk  Boolean   @default(true) @map("last_sync_ok")
+
+  @@map("media_settings")
 }

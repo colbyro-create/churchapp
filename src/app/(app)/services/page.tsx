@@ -10,6 +10,7 @@ import {
 	Images,
 	Inbox,
 	LayoutGrid,
+	MonitorPlay,
 	Plus,
 	Settings,
 	Users,
@@ -184,6 +185,14 @@ export default async function PlansHomePage({
 							<Link href="/services/series">
 								<Images aria-hidden="true" />
 								Series
+							</Link>
+						</Button>
+					) : null}
+					{canSeries ? (
+						<Button asChild variant="outline">
+							<Link href="/services/sermons">
+								<MonitorPlay aria-hidden="true" />
+								Sermons
 							</Link>
 						</Button>
 					) : null}

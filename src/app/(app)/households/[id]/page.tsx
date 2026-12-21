@@ -186,9 +186,10 @@ export default async function ManageHouseholdPage({
 									</span>
 									{p.householdId ? (
 										<span className="text-muted-foreground text-xs">
-											In another household
+											In another household — adding moves them here
 										</span>
-									) : (
+									) : null}
+									{
 										<form
 											action={addHouseholdMemberFormAction}
 											className="flex items-center gap-1.5"
@@ -201,10 +202,10 @@ export default async function ManageHouseholdPage({
 											<input type="hidden" name="personId" value={p.id} />
 											<RoleSelect name="role" defaultValue="adult" />
 											<Button type="submit" size="sm" className="rounded-full">
-												Add
+												{p.householdId ? "Move here" : "Add"}
 											</Button>
 										</form>
-									)}
+									}
 								</li>
 							))}
 						</ul>

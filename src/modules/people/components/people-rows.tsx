@@ -71,9 +71,11 @@ export function PeopleRows({
 	);
 }
 
-/** Visitor sunshine, Member teal, Serve Team coral; anything else stays quiet. */
+/** Visitor sunshine, Member teal, Serve Team coral, Staff deep water;
+ * anything else stays quiet. */
 export function statusColor(name: string): string {
 	const n = name.toLowerCase();
+	if (n.includes("staff")) return "bg-hc-deep text-white";
 	if (n.includes("visitor")) return "bg-hc-sun text-hc-deep";
 	if (n.includes("serve")) return "bg-hc-coral text-hc-deep";
 	if (n.includes("member")) return "bg-hc-teal text-hc-deep";

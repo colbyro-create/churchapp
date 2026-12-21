@@ -43,7 +43,7 @@ export const FIELD_LABEL: Record<ImportField, string> = {
 	anniversary: "Anniversary",
 	gender: "Gender",
 	maritalStatus: "Marital status",
-	membership: "Membership (Visitor / Member / Serve Team)",
+	membership: "Membership (Visitor / Member / Serve Team / Staff)",
 	status: "Active / inactive",
 	child: "Child (yes/no)",
 	addressLine1: "Street address",

@@ -267,6 +267,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Add spouse + Edit my info fix (§ 120):** members-app Edit my info uses `updateMyInfoFormAction` (`_updatePerson` `ownOnly`, errors back as `?error=`); `/my/family/add-spouse` asks "has an account?" → name search of grown-ups with accounts (first name + last initial, 3+ letters, 30/hour, `family_searches`; `family-find.ts`, perm `household.find`) → request (`household_invites.invited_person_id`) they Accept on their Family page; no → invite link/QR.
 
+**Households only when shared (§ 121):** no household is made with a new record (only on adding a child/grown-up or joining); migration closed one-person households; leader `/households/[id]` can **Move here** someone from another household (`moveIntoHousehold`); Merge duplicates button on the People list (not profiles); Staff membership status.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

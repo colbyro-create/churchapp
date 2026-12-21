@@ -44,9 +44,9 @@ beforeEach(resetTestDb);
 afterAll(disconnectTestDb);
 
 describe("membership statuses", () => {
-	it("seeds Visitor, Member, Serve Team in order", async () => {
+	it("seeds Visitor, Member, Serve Team, Staff in order", async () => {
 		const names = (await listMembershipStatuses(admin)).map((s) => s.name);
-		expect(names).toEqual(["Visitor", "Member", "Serve Team"]);
+		expect(names).toEqual(["Visitor", "Member", "Serve Team", "Staff"]);
 	});
 	it("are not listed for members (no directory)", async () => {
 		await expect(listMembershipStatuses(member)).rejects.toThrow(

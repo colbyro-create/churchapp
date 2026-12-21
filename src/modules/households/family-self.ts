@@ -276,7 +276,7 @@ export async function moveIntoHousehold(
 	tx: Tx,
 	personId: string,
 	targetId: string,
-	role: "spouse" | "adult" | "head" | "other",
+	role: "spouse" | "adult" | "head" | "other" | "child",
 	actorUserId: string,
 ): Promise<void> {
 	const person = await tx.person.findUniqueOrThrow({
@@ -533,8 +533,6 @@ export async function _joinFamilyAsNew(
 			},
 			tx,
 		);
-		// Waiting for staff: they still get a household of their own.
-		if (approval) await startHouseholdFor(tx, p, user.id);
 		const res = await joinWith(tx, user, p.id, f.code, now, approval);
 		return { ...res, personId: p.id };
 	});

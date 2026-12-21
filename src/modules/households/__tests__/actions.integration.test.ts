@@ -91,7 +91,7 @@ describe("create / add / role / remove", () => {
 		).rejects.toThrow(ConflictError);
 	});
 
-	it("adds a person, and refuses someone already in another household", async () => {
+	it("adds a person, and moves someone from another household (§ 121)", async () => {
 		const hid = await householdId();
 		await _addHouseholdMember(
 			admin,
@@ -109,6 +109,19 @@ describe("create / add / role / remove", () => {
 			{ personId: "seed-person-pat" },
 			{ today },
 		);
+		await _addHouseholdMember(
+			admin,
+			{ householdId: other, personId: "seed-person-jordan", role: "spouse" },
+			{ today },
+		);
+		const moved = await getPerson(admin, "seed-person-jordan", { today });
+		expect(moved?.household?.id).toBe(other);
+		expect(
+			await db.householdMember.count({
+				where: { householdId: hid, personId: "seed-person-jordan" },
+			}),
+		).toBe(0);
+		// Adding someone already here is still refused.
 		await expect(
 			_addHouseholdMember(
 				admin,
@@ -116,6 +129,23 @@ describe("create / add / role / remove", () => {
 				{ today },
 			),
 		).rejects.toThrow(ConflictError);
+	});
+
+	it("moving the last person out closes their old household", async () => {
+		const { id: solo } = await _createHousehold(
+			admin,
+			{ personId: "seed-person-pat" },
+			{ today },
+		);
+		const hid = await householdId();
+		await _addHouseholdMember(
+			admin,
+			{ householdId: hid, personId: "seed-person-pat", role: "adult" },
+			{ today },
+		);
+		expect(
+			(await db.household.findUniqueOrThrow({ where: { id: solo } })).deletedAt,
+		).not.toBeNull();
 	});
 
 	it("making someone head makes them the primary contact", async () => {

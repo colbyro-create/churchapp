@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { getMyFamily } from "@/modules/congregation/queries";
 import { MedicalLine } from "@/modules/medical/components/medical-form";
 import { getMedical, type MedicalNotes } from "@/modules/medical/queries";
@@ -30,10 +31,9 @@ export default async function MyFamilyPage() {
 
 	if (!family) {
 		return (
-			<p className="rounded-2xl bg-muted p-4 text-sm">
-				Your account isn&rsquo;t linked to your church record yet. The church
-				office can link it, and then your family shows up here.
-			</p>
+			<NoRecordNotice back="/my/family">
+				Set up your profile, then you can add your family here.
+			</NoRecordNotice>
 		);
 	}
 

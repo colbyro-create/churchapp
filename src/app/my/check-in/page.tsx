@@ -14,6 +14,7 @@ import {
 import { PrecheckSubmit } from "@/modules/attendance/components/precheck-submit";
 import { getMyPrecheck } from "@/modules/attendance/precheck";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
 
 export const metadata: Metadata = { title: "Check-in" };
@@ -60,11 +61,15 @@ export default async function CheckInPage({
 			<Done msg={sp.done} />
 			<Msg msg={sp.msg} />
 
-			{!screen.hasChildren ? (
+			{!screen.hasRecord ? (
+				<NoRecordNotice back="/my/check-in">
+					Set up your profile and add your kids under My family, then you can
+					check them in here.
+				</NoRecordNotice>
+			) : !screen.hasChildren ? (
 				<section className="hc-card p-5 text-muted-foreground">
-					{screen.hasRecord
-						? "We don't have any children on your family's record. Check them in at the kids desk, and we'll add them there."
-						: "Your account isn't linked to a church record yet. Check your kids in at the kids desk."}
+					We don&rsquo;t have any children on your family&rsquo;s record. Check
+					them in at the kids desk, and we&rsquo;ll add them there.
 				</section>
 			) : screen.services.length === 0 ? (
 				<section className="hc-card p-5 text-muted-foreground">

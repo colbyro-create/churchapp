@@ -11,6 +11,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { InviteButton } from "@/modules/invites/components/invite-button";
 import { memberInvite } from "@/modules/invites/links";
 import { INVITE_KICKER } from "@/modules/invites/rules";
@@ -181,10 +182,9 @@ export default async function MySignupPage({
 					</section>
 				) : null}
 				{s.family.length === 0 ? (
-					<p className="rounded-2xl bg-muted p-4 text-muted-foreground text-sm">
-						Your account isn't linked to a person record yet, so you can't
-						register here. Ask the church office to link it.
-					</p>
+					<NoRecordNotice back={`/my/signups/${id}`}>
+						Set up your profile to sign up here.
+					</NoRecordNotice>
 				) : null}
 			</RegistrationOverview>
 		</div>

@@ -64,7 +64,7 @@ export function badgeNote(key: string, count: number): string | undefined {
 		case "calendar":
 			return `${plural(count, "request", "requests")} to review`;
 		case "people":
-			return `${plural(count, "new form response", "new form responses")}`;
+			return `${plural(count, "new response or family request", "new responses and family requests")}`;
 		case "services":
 			return `${plural(count, "person", "people")} asking to serve`;
 		case "groups":

@@ -105,6 +105,15 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { personId: from },
 		data: { personId: to },
 	});
+	// Family invites + requests (docs/07 § 119).
+	await tx.householdInvite.updateMany({
+		where: { acceptedByPersonId: from },
+		data: { acceptedByPersonId: to },
+	});
+	await tx.householdRequest.updateMany({
+		where: { personId: from },
+		data: { personId: to },
+	});
 	// Requests to join a serve team (docs/07 § 61).
 	await tx.serveRequest.updateMany({
 		where: { personId: from },

@@ -92,6 +92,9 @@ export type Permission =
 	| "assistant.connect"
 	/** Make your own Visitor record when the church has none for you (QR join, docs/07 § 45). */
 	| "people.create_self"
+	| "household.start"
+	| "household.join"
+	| "household.requests"
 	/** Find duplicate records and merge two into one (docs/07 § 46). */
 	| "people.merge"
 	/** Add, rename and archive serve teams and their positions (docs/07 § 47). */
@@ -388,6 +391,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.welcome": true,
 		"assistant.connect": true,
 		"people.create_self": hasNoRecord,
+		"household.start": hasRecord,
+		"household.join": hasRecord,
+		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
 		"servicetype.manage": true,
@@ -483,6 +489,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.welcome": true,
 		"assistant.connect": true,
 		"people.create_self": hasNoRecord,
+		"household.start": hasRecord,
+		"household.join": hasRecord,
+		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
 		"servicetype.manage": true,
@@ -577,6 +586,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
+		"household.start": hasRecord,
+		"household.join": hasRecord,
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
 		"servicetype.manage": false,
@@ -676,6 +688,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
+		"household.start": hasRecord,
+		"household.join": hasRecord,
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": grant("services", "manage"),
 		"servicetype.manage": grant("services", "manage"),
@@ -777,6 +792,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
+		"household.start": hasRecord,
+		"household.join": hasRecord,
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
 		"servicetype.manage": false,
@@ -875,6 +893,9 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"account.welcome": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
+		"household.start": hasRecord,
+		"household.join": hasRecord,
+		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
 		"servicetype.manage": false,

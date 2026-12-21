@@ -2,7 +2,15 @@
 // your own household shows (docs/07 § 3.4). Grown-ups can edit their
 // children and add a child.
 
-import { HeartHandshake, Mail, Pencil, Phone, UserPlus } from "lucide-react";
+import {
+	Check,
+	HeartHandshake,
+	Mail,
+	Pencil,
+	Phone,
+	UserPlus,
+	UsersRound,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -10,8 +18,12 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { Notices } from "@/modules/congregation/components/notices";
 import { getMyFamily } from "@/modules/congregation/queries";
+import { listFamilyRequestsForMe } from "@/modules/households/family-find";
 import { INVITE_ROLE_LABEL } from "@/modules/households/family-rules";
-import { cancelFamilyInviteFormAction } from "@/modules/households/family-self-actions";
+import {
+	answerFamilyRequestFormAction,
+	cancelFamilyInviteFormAction,
+} from "@/modules/households/family-self-actions";
 import {
 	countMyWaitingFamilyRequests,
 	listOpenFamilyInvites,
@@ -35,7 +47,12 @@ const ROLE_LABEL: Record<string, string> = {
 export default async function MyFamilyPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ joined?: string; waiting?: string }>;
+	searchParams: Promise<{
+		joined?: string;
+		waiting?: string;
+		asked?: string;
+		msg?: string;
+	}>;
 }) {
 	const sp = await searchParams;
 	const user = await getCurrentUser();
@@ -49,11 +66,12 @@ export default async function MyFamilyPage({
 		);
 	}
 
-	const [invites, waiting] = await Promise.all([
+	const [invites, waiting, forMe] = await Promise.all([
 		family.household && family.canAddChild
 			? listOpenFamilyInvites(family.household.id)
 			: [],
 		countMyWaitingFamilyRequests(user),
+		listFamilyRequestsForMe(user),
 	]);
 
 	// Allergies + medical notes (docs/07 § 73): grown-ups see and edit their
@@ -84,14 +102,20 @@ export default async function MyFamilyPage({
 				{family.canAddChild ? (
 					<div className="flex flex-wrap gap-2">
 						<Button asChild>
+							<Link href="/my/family/add-spouse">
+								<HeartHandshake className="size-5" aria-hidden="true" /> Add
+								spouse
+							</Link>
+						</Button>
+						<Button asChild variant="outline">
 							<Link href="/my/family/add-child">
 								<UserPlus className="size-5" aria-hidden="true" /> Add a child
 							</Link>
 						</Button>
 						<Button asChild variant="outline">
-							<Link href="/my/family/invite">
-								<HeartHandshake className="size-5" aria-hidden="true" /> Invite
-								a grown-up
+							<Link href="/my/family/add-spouse?role=adult">
+								<UsersRound className="size-5" aria-hidden="true" /> Another
+								grown-up
 							</Link>
 						</Button>
 					</div>
@@ -99,6 +123,45 @@ export default async function MyFamilyPage({
 			</header>
 
 			{sp.joined ? <Notices done="You're in! Welcome to the family." /> : null}
+			{sp.asked ? (
+				<Notices
+					done={`Request sent! ${sp.asked.slice(0, 60)} will join your family once they tap Accept in their app.`}
+				/>
+			) : null}
+			<Notices msg={sp.msg} />
+
+			{forMe.map((r) => (
+				<section
+					key={r.id}
+					className="hc-card flex flex-col gap-3 border-2 border-hc-teal p-5"
+				>
+					<p className="font-bold font-heading text-lg">
+						{r.from} wants to add you to {r.householdName}
+						{r.role === "spouse" ? " as their spouse" : ""}.
+					</p>
+					<p className="text-muted-foreground text-sm">
+						If you accept, you&rsquo;ll move into their household and see each
+						other&rsquo;s family info. Your children come with you only if no
+						other grown-up is left in your current household.
+					</p>
+					<div className="flex flex-wrap gap-2">
+						<form action={answerFamilyRequestFormAction}>
+							<input type="hidden" name="inviteId" value={r.id} />
+							<input type="hidden" name="answer" value="accept" />
+							<Button type="submit">
+								<Check className="size-5" aria-hidden="true" /> Accept
+							</Button>
+						</form>
+						<form action={answerFamilyRequestFormAction}>
+							<input type="hidden" name="inviteId" value={r.id} />
+							<input type="hidden" name="answer" value="decline" />
+							<Button type="submit" variant="outline">
+								No thanks
+							</Button>
+						</form>
+					</div>
+				</section>
+			))}
 			{sp.waiting || waiting > 0 ? (
 				<section className="hc-card border-2 border-hc-sun p-4">
 					<p className="font-semibold">Waiting for the church office</p>
@@ -197,7 +260,7 @@ export default async function MyFamilyPage({
 			{invites.length > 0 ? (
 				<section className="flex flex-col gap-2">
 					<h2 className="font-bold font-heading text-lg">
-						Invites not used yet
+						Waiting for an answer
 					</h2>
 					<ul className="flex flex-col gap-2">
 						{invites.map((inv) => (
@@ -206,7 +269,11 @@ export default async function MyFamilyPage({
 								className="hc-card flex flex-wrap items-center justify-between gap-3 p-4"
 							>
 								<div>
-									<p className="font-semibold">{INVITE_ROLE_LABEL[inv.role]}</p>
+									<p className="font-semibold">
+										{inv.invitedLabel
+											? `Waiting for ${inv.invitedLabel} to accept`
+											: INVITE_ROLE_LABEL[inv.role]}
+									</p>
 									<p className="text-muted-foreground text-sm">
 										Works until{" "}
 										{inv.expiresAt.toLocaleDateString("en-US", {
@@ -217,11 +284,13 @@ export default async function MyFamilyPage({
 									</p>
 								</div>
 								<div className="flex flex-wrap gap-2">
-									<Button asChild variant="outline">
-										<Link href={`/my/family/invite?id=${inv.id}`}>
-											Show link
-										</Link>
-									</Button>
+									{inv.invitedLabel ? null : (
+										<Button asChild variant="outline">
+											<Link href={`/my/family/invite?id=${inv.id}`}>
+												Show link
+											</Link>
+										</Button>
+									)}
 									<form action={cancelFamilyInviteFormAction}>
 										<input type="hidden" name="inviteId" value={inv.id} />
 										<Button type="submit" variant="ghost">
@@ -236,9 +305,9 @@ export default async function MyFamilyPage({
 			) : null}
 
 			<p className="text-muted-foreground text-sm">
-				Spouse or another grown-up missing? Tap <b>Invite a grown-up</b> and
-				text them the link. Someone in the wrong household? Let the church
-				office know and they&rsquo;ll fix it.
+				Spouse missing? Tap <b>Add spouse</b>. If they have an account, find
+				them by name; if not, text them an invite link. Someone in the wrong
+				household? Let the church office know and they&rsquo;ll fix it.
 			</p>
 		</main>
 	);

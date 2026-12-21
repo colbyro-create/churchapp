@@ -99,6 +99,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.create_self": "scoped",
 		"household.start": "scoped",
 		"household.join": "scoped",
+		"household.find": "scoped",
 		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
@@ -195,6 +196,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.create_self": "scoped",
 		"household.start": "scoped",
 		"household.join": "scoped",
+		"household.find": "scoped",
 		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
@@ -291,6 +293,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.create_self": "scoped",
 		"household.start": "scoped",
 		"household.join": "scoped",
+		"household.find": "scoped",
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
@@ -387,6 +390,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.create_self": "scoped",
 		"household.start": "scoped",
 		"household.join": "scoped",
+		"household.find": "scoped",
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": "scoped",
@@ -483,6 +487,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.create_self": "scoped",
 		"household.start": "scoped",
 		"household.join": "scoped",
+		"household.find": "scoped",
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
@@ -579,6 +584,7 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"people.create_self": "scoped",
 		"household.start": "scoped",
 		"household.join": "scoped",
+		"household.find": "scoped",
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
@@ -666,7 +672,8 @@ describe("scoped cells deny with no resource and no grants", () => {
 				permission === "assignment.claim" ||
 				permission === "serve.self" ||
 				permission === "household.start" ||
-				permission === "household.join"
+				permission === "household.join" ||
+				permission === "household.find"
 			)
 				continue;
 			it(`${role} ${permission}`, () => {
@@ -1652,7 +1659,11 @@ describe("Claude connector (docs/07 § 105)", () => {
 describe("household.start / household.join follow the account's record (docs/07 § 119)", () => {
 	for (const role of ROLES) {
 		it(`${role}: allowed with a record, refused without`, () => {
-			for (const p of ["household.start", "household.join"] as const) {
+			for (const p of [
+				"household.start",
+				"household.join",
+				"household.find",
+			] as const) {
 				expect(can(fixtureUser(role, { personId: "p-1" }), p)).toBe(true);
 				expect(can(fixtureUser(role, { personId: null }), p)).toBe(false);
 			}

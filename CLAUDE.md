@@ -265,6 +265,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Families build their own household (§ 119):** self-made records get their own household (head); `/my/family` Add a child + Invite a grown-up (`household_invites`, single-use 14-day link/QR → `/my/family/join/<code>`; joiners with no record are tied to the household's unlinked same-name adult or get a Visitor record there); kids follow only if no grown-up is left; optional staff OK (`family_settings`, `household_requests`, `/people/family-requests`); `src/modules/households/family-{rules,self,self-queries,self-actions}.ts`; perms `household.start/join` (has a record), `household.requests` (admin + staff).
 
+**Add spouse + Edit my info fix (§ 120):** members-app Edit my info uses `updateMyInfoFormAction` (`_updatePerson` `ownOnly`, errors back as `?error=`); `/my/family/add-spouse` asks "has an account?" → name search of grown-ups with accounts (first name + last initial, 3+ letters, 30/hour, `family_searches`; `family-find.ts`, perm `household.find`) → request (`household_invites.invited_person_id`) they Accept on their Family page; no → invite link/QR.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

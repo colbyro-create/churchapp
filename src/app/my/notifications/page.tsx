@@ -1,12 +1,13 @@
 // Members app — the bell (docs/07 § 49): what's waiting on you (serving
 // requests to answer, open spots on your teams) and app alerts for this
 // phone.
-import { BellRing, CheckCircle2, HandHeart } from "lucide-react";
+import { BellRing, CheckCircle2, HandHeart, UsersRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { AssignmentList } from "@/modules/congregation/components/assignment-list";
 import { Section } from "@/modules/congregation/components/ui";
+import { countFamilyRequestsForMe } from "@/modules/households/family-find";
 import { listMyMessages } from "@/modules/messages/queries";
 import { NotificationsToggle } from "@/modules/notifications/components/notifications-toggle";
 import { pushPublicKey } from "@/modules/notifications/config";
@@ -18,10 +19,11 @@ export const metadata: Metadata = { title: "Notifications" };
 
 export default async function MyNotificationsPage() {
 	const user = await getCurrentUser();
-	const [assignments, open, messages] = await Promise.all([
+	const [assignments, open, messages, family] = await Promise.all([
 		user.personId ? listMyAssignments(user) : [],
 		user.personId ? openSpotsFor(user.personId) : Promise.resolve([]),
 		listMyMessages(user, 10),
+		countFamilyRequestsForMe(user),
 	]);
 	const waiting = assignments.filter((a) => a.status === "unconfirmed");
 	const key = pushPublicKey();
@@ -46,6 +48,27 @@ export default async function MyNotificationsPage() {
 					</p>
 				)}
 			</Section>
+
+			{family > 0 ? (
+				<Link
+					href="/my/family"
+					className="hc-card flex items-center gap-4 p-4 transition hover:bg-accent"
+				>
+					<span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-hc-teal-dark text-white dark:bg-hc-teal dark:text-hc-deep">
+						<UsersRound className="size-6" aria-hidden="true" />
+					</span>
+					<span>
+						<span className="block font-bold font-heading">
+							{family === 1
+								? "Someone wants to add you to their family"
+								: `${family} family requests`}
+						</span>
+						<span className="block text-muted-foreground text-sm">
+							Tap to accept or say no thanks.
+						</span>
+					</span>
+				</Link>
+			) : null}
 
 			{open.length > 0 ? (
 				<Link

@@ -16,8 +16,13 @@
 import type { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { ZodError } from "zod";
 import { audit } from "@/lib/audit/log";
-import { NotFoundError, ValidationError } from "@/lib/auth/errors";
+import {
+	ForbiddenError,
+	NotFoundError,
+	ValidationError,
+} from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
@@ -113,7 +118,10 @@ export async function _createPerson(
 export async function _updatePerson(
 	user: AppUser,
 	input: unknown,
-	{ today = new Date() }: { today?: Date } = {},
+	{
+		today = new Date(),
+		ownOnly = false,
+	}: { today?: Date; ownOnly?: boolean } = {},
 ): Promise<{ id: string }> {
 	// Zod first (fields everyone may send); church-side fields are checked
 	// below once we know the caller may set them.
@@ -139,7 +147,12 @@ export async function _updatePerson(
 		throw new NotFoundError("Person", id);
 	}
 
-	const fullAccess = can(user, "people.update");
+	// `ownOnly`: the members-app "Edit my info" form, which never sends
+	// church-side fields (campus, status, join date). Staff saving their own
+	// info there take the own-profile path too, so the missing fields don't
+	// fail the full-edit checks.
+	if (ownOnly && !isSelf) throw new NotFoundError("Person", id);
+	const fullAccess = !ownOnly && can(user, "people.update");
 
 	if (!fullAccess) {
 		const parsed = own;
@@ -284,6 +297,42 @@ export async function updatePersonFormAction(
 	revalidatePath(`/people/${id}`);
 	revalidatePath("/my", "layout");
 	redirect(safeMyReturn(formData.get("returnTo")) ?? `/people/${id}`);
+}
+
+/**
+ * Members app: save "Edit my info" (your own record only). Problems come back
+ * to the form as ?error=… instead of an error screen.
+ */
+export async function updateMyInfoFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const id = stringField(formData, "id");
+	const back = safeMyReturn(formData.get("errorTo")) ?? "/my/profile/edit";
+	let error: string | null = null;
+	try {
+		await _updatePerson(
+			user,
+			{ id, ...personFormInput(formData) },
+			{ ownOnly: true },
+		);
+	} catch (err) {
+		error =
+			err instanceof ZodError || err instanceof ValidationError
+				? "check"
+				: err instanceof NotFoundError || err instanceof ForbiddenError
+					? "access"
+					: "unknown";
+		if (error === "unknown") console.error("updateMyInfo failed", err);
+	}
+	if (error) {
+		const sep = back.includes("?") ? "&" : "?";
+		redirect(`${back}${sep}error=${error}`);
+	}
+	revalidatePath("/people");
+	revalidatePath(`/people/${id}`);
+	revalidatePath("/my", "layout");
+	redirect(safeMyReturn(formData.get("returnTo")) ?? "/my/profile?saved=1");
 }
 
 export async function softDeletePersonFormAction(

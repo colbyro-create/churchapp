@@ -94,6 +94,7 @@ export type Permission =
 	| "people.create_self"
 	| "household.start"
 	| "household.join"
+	| "household.find"
 	| "household.requests"
 	/** Find duplicate records and merge two into one (docs/07 § 46). */
 	| "people.merge"
@@ -393,6 +394,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
 		"household.join": hasRecord,
+		"household.find": hasRecord,
 		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
@@ -491,6 +493,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
 		"household.join": hasRecord,
+		"household.find": hasRecord,
 		"household.requests": true,
 		"people.merge": true,
 		"team.manage": true,
@@ -588,6 +591,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
 		"household.join": hasRecord,
+		"household.find": hasRecord,
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
@@ -690,6 +694,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
 		"household.join": hasRecord,
+		"household.find": hasRecord,
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": grant("services", "manage"),
@@ -794,6 +799,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
 		"household.join": hasRecord,
+		"household.find": hasRecord,
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,
@@ -895,6 +901,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
 		"household.join": hasRecord,
+		"household.find": hasRecord,
 		"household.requests": false,
 		"people.merge": false,
 		"team.manage": false,

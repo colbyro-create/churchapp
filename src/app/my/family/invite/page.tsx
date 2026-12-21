@@ -29,7 +29,7 @@ export const metadata: Metadata = { title: "Invite a grown-up" };
 export default async function InviteGrownUpPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ id?: string; msg?: string }>;
+	searchParams: Promise<{ id?: string; msg?: string; role?: string }>;
 }) {
 	const sp = await searchParams;
 	const user = await getCurrentUser();
@@ -86,7 +86,7 @@ export default async function InviteGrownUpPage({
 	return (
 		<main className="mx-auto flex w-full max-w-xl flex-col gap-5">
 			<div>
-				<BackLink href="/my/family">Family</BackLink>
+				<BackLink href="/my/family/add-spouse">Back</BackLink>
 				<h1 className="mt-3 font-extrabold font-heading text-3xl tracking-tight">
 					Invite a grown-up
 				</h1>
@@ -134,7 +134,7 @@ export default async function InviteGrownUpPage({
 						<legend className="mb-2 font-semibold">
 							Who are you inviting?
 						</legend>
-						{(["spouse", "adult"] as const).map((r, i) => (
+						{(["spouse", "adult"] as const).map((r) => (
 							<label
 								key={r}
 								className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border border-border px-4 has-[:checked]:border-hc-teal has-[:checked]:bg-hc-teal/10"
@@ -143,7 +143,9 @@ export default async function InviteGrownUpPage({
 									type="radio"
 									name="role"
 									value={r}
-									defaultChecked={i === 0}
+									defaultChecked={
+										r === (sp.role === "adult" ? "adult" : "spouse")
+									}
 									className="size-5 accent-hc-teal-dark"
 								/>
 								<span className="font-medium">{INVITE_ROLE_LABEL[r]}</span>

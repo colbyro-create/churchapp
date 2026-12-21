@@ -65,3 +65,43 @@ export const INVITE_ROLE_LABEL = {
 	spouse: "My spouse",
 	adult: "Another grown-up",
 } as const;
+
+// ─── Add spouse by name (docs/07 § 120) ─────────────────────────────────────
+
+/** Name searches one account may run per hour. */
+export const FAMILY_SEARCHES_PER_HOUR = 30;
+/** Most names one search shows. */
+export const FAMILY_SEARCH_RESULTS = 6;
+
+export type NameSearch =
+	| { ok: false }
+	| { ok: true; first: string; last: string | null };
+
+/**
+ * "Lauren" → first name starts with "lauren"; "Lauren Ol" → first name
+ * starts with "lauren" AND last name starts with "ol". Needs 3+ letters of a
+ * first name, so a last name alone never lists a whole family.
+ */
+export function parseNameSearch(raw: string | null | undefined): NameSearch {
+	const words = (raw ?? "")
+		.normalize("NFKC")
+		.replace(/[^\p{L}\p{M}'\- ]/gu, " ")
+		.trim()
+		.split(/\s+/)
+		.filter(Boolean);
+	const first = words[0]?.toLowerCase() ?? "";
+	if (first.length < 3 || first.length > 40) return { ok: false };
+	const last = words.slice(1).join(" ").toLowerCase().slice(0, 40);
+	return { ok: true, first, last: last || null };
+}
+
+/** What a search shows: first name (or nickname) and last initial only. */
+export function privateNameLabel(p: {
+	firstName: string;
+	nickname?: string | null;
+	lastName: string;
+}): string {
+	const first = (p.nickname?.trim() || p.firstName).trim();
+	const initial = p.lastName.trim().charAt(0).toUpperCase();
+	return initial ? `${first} ${initial}.` : first;
+}

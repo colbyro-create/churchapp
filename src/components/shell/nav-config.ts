@@ -4,7 +4,6 @@ import {
 	HandHeart,
 	Heart,
 	House,
-	LayoutDashboard,
 	LayoutGrid,
 	ListChecks,
 	type LucideIcon,
@@ -32,16 +31,8 @@ export type NavItem = {
 	icon: LucideIcon | typeof GroupsIcon;
 };
 
-/** Floating pill / bottom tab bar. */
-export const PRIMARY_NAV: NavItem[] = [
-	{ href: "/", label: "Home", icon: House },
-	{ href: "/tasks", label: "Tasks", icon: ListChecks },
-	{ href: "/notifications", label: "Notifications", icon: Bell },
-	{ href: "/search", label: "Search", icon: Search },
-];
-
 /**
- * Section buttons in the leader app's top bar (docs/07 § 77), in order.
+ * Leader app sections (side menu, phone bar, Home launchpad; docs/07 § 117), in order.
  * `key` matches MODULE_TILES / allowedModules; `match` = paths that light it.
  */
 export const SECTIONS: {
@@ -50,6 +41,10 @@ export const SECTIONS: {
 	href: string;
 	icon: LucideIcon;
 	match: string[];
+	/** Icon chip colors (side menu, Home launchpad, phone More sheet). */
+	chip: string;
+	/** One line under the name on a Home launchpad tile. */
+	blurb: string;
 }[] = [
 	{
 		key: "calendar",
@@ -57,6 +52,8 @@ export const SECTIONS: {
 		href: "/calendar",
 		icon: CalendarDays,
 		match: ["/calendar"],
+		chip: "bg-hc-teal text-hc-deep",
+		blurb: "Events, rooms and approvals",
 	},
 	{
 		key: "people",
@@ -64,6 +61,8 @@ export const SECTIONS: {
 		href: "/people/overview",
 		icon: Users,
 		match: ["/people", "/households"],
+		chip: "bg-hc-coral text-hc-deep",
+		blurb: "Profiles, lists and forms",
 	},
 	{
 		key: "services",
@@ -71,6 +70,8 @@ export const SECTIONS: {
 		href: "/services",
 		icon: Music,
 		match: ["/services"],
+		chip: "bg-hc-sun text-hc-deep",
+		blurb: "Plans, teams and sermons",
 	},
 	{
 		key: "groups",
@@ -78,6 +79,8 @@ export const SECTIONS: {
 		href: "/groups",
 		icon: UsersRound,
 		match: ["/groups"],
+		chip: "bg-hc-sage text-white",
+		blurb: "Small groups and classes",
 	},
 	{
 		key: "check-ins",
@@ -85,6 +88,8 @@ export const SECTIONS: {
 		href: "/checkins",
 		icon: QrCode,
 		match: ["/checkins", "/attendance"],
+		chip: "bg-hc-plum text-white",
+		blurb: "Kids check-in and headcounts",
 	},
 	{
 		key: "registrations",
@@ -92,6 +97,8 @@ export const SECTIONS: {
 		href: "/registrations",
 		icon: Ticket,
 		match: ["/registrations"],
+		chip: "bg-hc-sand text-hc-deep",
+		blurb: "Sign-ups for events",
 	},
 	{
 		key: "news",
@@ -99,6 +106,8 @@ export const SECTIONS: {
 		href: "/announcements",
 		icon: Megaphone,
 		match: ["/announcements"],
+		chip: "bg-hc-teal-dark text-white",
+		blurb: "Announcements and messages",
 	},
 	{
 		key: "account",
@@ -106,6 +115,8 @@ export const SECTIONS: {
 		href: "/admin",
 		icon: Settings,
 		match: ["/admin"],
+		chip: "bg-slate-300 text-hc-deep",
+		blurb: "Users, invites, Home picture",
 	},
 ];
 
@@ -349,8 +360,8 @@ export const PAGE_TITLES: {
 	},
 	{
 		prefix: "/",
-		title: "My Dashboard",
-		icon: LayoutDashboard,
+		title: "Home",
+		icon: House,
 		chip: "bg-hc-sun text-hc-deep",
 	},
 ];

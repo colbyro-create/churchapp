@@ -400,11 +400,13 @@
 /* Printing (docs/07 § 59): plain black on white, no app header or tab bar. */
 @media print {
 	html body .hc-app-bg > header,
-	html body .hc-app-bg > nav {
+	html body .hc-app-bg > nav,
+	html body .hc-app-bg .hc-chrome {
 		display: none;
 	}
 	html body .hc-app-bg,
-	html body .hc-app-bg > div {
+	html body .hc-app-bg > div,
+	html body .hc-app-bg .hc-main {
 		background: #fff;
 		color: #000;
 		padding: 0;

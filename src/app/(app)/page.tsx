@@ -18,7 +18,10 @@ import {
 	PersonGrid,
 	PersonRow,
 } from "@/components/shell/dashboard-card";
+import { Launchpad } from "@/components/shell/launchpad";
+import { leaderSections } from "@/components/shell/module-access";
 import { NeedsYou, type NeedsYouItem } from "@/components/shell/needs-you";
+import { getSectionBadges } from "@/components/shell/section-badges";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -105,6 +108,7 @@ export default async function HomePage() {
 		myTasks,
 		unplanned,
 		facility,
+		badges,
 	] = await Promise.all([
 		listMyAssignments(user),
 		seesPeople ? listUpcomingBirthdays(user, { today: now }) : null,
@@ -119,7 +123,9 @@ export default async function HomePage() {
 		countMyTasks(user, now),
 		seesPlans ? listUnplannedSundays(user, { today: now }) : null,
 		reviewsRooms ? countPendingFacilityRequests(user) : null,
+		getSectionBadges(user),
 	]);
+	const nextPlan = forecast?.[0] ?? null;
 	const needsYou: NeedsYouItem[] = [
 		{
 			key: "prayer",
@@ -196,7 +202,28 @@ export default async function HomePage() {
 						timeZone: "America/Chicago",
 					})}
 				</p>
+				{nextPlan ? (
+					<Link
+						href={`/services/${nextPlan.id}`}
+						className="mt-4 block rounded-2xl bg-white/10 px-4 py-3 hover:bg-white/15 sm:absolute sm:top-1/2 sm:right-8 sm:mt-0 sm:max-w-xs sm:-translate-y-1/2 sm:text-right"
+					>
+						<span className="block text-sm text-white/70">Next service</span>
+						<span className="block truncate font-bold font-heading text-lg">
+							{nextPlan.title}
+						</span>
+						<span className="block text-sm text-white/80">
+							{formatInCampusTz(
+								nextPlan.startsAt,
+								nextPlan.timezone,
+								"datetime",
+							)}{" "}
+							· {nextPlan.assignmentCount} scheduled
+						</span>
+					</Link>
+				) : null}
 			</section>
+
+			<Launchpad allowed={leaderSections(user)} badges={badges} />
 
 			{showsNeedsYou ? <NeedsYou items={needsYou} /> : null}
 

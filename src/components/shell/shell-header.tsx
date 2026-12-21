@@ -2,10 +2,13 @@
 
 import {
 	ArrowLeftRight,
+	Bell,
 	KeyRound,
+	ListChecks,
 	LogOut,
 	Moon,
 	MoreHorizontal,
+	Search,
 	Settings,
 	ShieldCheck,
 	Sparkles,
@@ -15,12 +18,12 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, use, useEffect, useRef, useState } from "react";
 import { HcMark } from "@/components/brand/hc-mark";
 import { signOutAction } from "@/modules/auth/actions";
 import { CongregationMenu } from "./congregation-menu";
 import { titleForPath } from "./nav-config";
-import { SectionBar } from "./section-bar";
+import { badgeLabel } from "./nav-rules";
 
 export type ShellUser = {
 	initials: string;
@@ -41,14 +44,27 @@ function setTheme(theme: "light" | "dark") {
 	document.cookie = `hc-theme=${theme}; path=/; max-age=31536000; samesite=lax`;
 }
 
+function TaskCount({ count }: { count: Promise<number | null> }) {
+	const n = use(count) ?? 0;
+	if (!n) return null;
+	return (
+		<span className="absolute -top-1 -right-1 min-w-5 rounded-full bg-hc-coral px-1 text-center font-bold text-[11px] text-white leading-5">
+			{badgeLabel(n)}
+		</span>
+	);
+}
+
+const iconButton =
+	"relative flex size-11 shrink-0 items-center justify-center rounded-full border bg-card transition-colors hover:bg-accent";
+
 export function ShellHeader({
 	user,
 	app,
-	sections = [],
+	tasks,
 }: {
 	user: ShellUser;
-	/** Leader app: section keys this person may open (top-bar buttons). */
-	sections?: string[];
+	/** Leader app: your follow-up task count (null = no Tasks button). */
+	tasks?: Promise<number | null> | null;
 	/** Leader app (/) or congregation app (/my) — changes home and links. */
 	app: "leader" | "congregation";
 }) {
@@ -87,7 +103,7 @@ export function ShellHeader({
 
 	return (
 		<header
-			className={`sticky top-0 z-30 border-b backdrop-blur ${congregation ? "bg-card/90" : "bg-background/85"}`}
+			className={`hc-chrome sticky top-0 z-30 border-b backdrop-blur ${congregation ? "bg-card/90" : "bg-background/85"}`}
 		>
 			<div className="flex h-16 w-full items-center gap-3 px-4 sm:px-6 lg:px-8">
 				{congregation ? (
@@ -103,24 +119,59 @@ export function ShellHeader({
 					</Link>
 				) : (
 					<>
+						{/* The side menu holds the logo on iPad and computer. */}
 						<Link
 							href={home}
 							aria-label="Heart City Church home"
-							className="-m-2.5 shrink-0 p-2.5"
+							className="-m-2.5 shrink-0 p-2.5 md:hidden"
 						>
 							<HcMark className="h-6 w-auto text-hc-teal" title="" />
 						</Link>
-						<span className="h-6 w-px bg-border" aria-hidden="true" />
-						<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl lg:hidden">
+						<span className="h-6 w-px bg-border md:hidden" aria-hidden="true" />
+						<h1 className="flex min-w-0 items-center gap-2 font-bold font-heading text-lg tracking-tight sm:text-xl">
 							<span
-								className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${chip}`}
+								className={`hidden size-8 shrink-0 items-center justify-center rounded-xl sm:flex ${chip}`}
 							>
 								<Icon className="size-4.5" aria-hidden="true" />
 							</span>
 							<span className="truncate">{title}</span>
 						</h1>
-						{/* Wide screens: the section buttons sit right in the bar. */}
-						<SectionBar allowed={sections} className="hidden flex-1 lg:block" />
+						<div className="ml-auto flex items-center gap-2">
+							<Link
+								href="/search"
+								aria-label="Search"
+								className="hidden h-11 w-64 items-center gap-2 rounded-full border bg-card px-4 text-muted-foreground text-sm transition-colors hover:bg-accent xl:flex"
+							>
+								<Search className="size-4.5" aria-hidden="true" />
+								Search…
+							</Link>
+							<Link
+								href="/search"
+								aria-label="Search"
+								className={`${iconButton} xl:hidden`}
+							>
+								<Search className="size-5" aria-hidden="true" />
+							</Link>
+							{tasks ? (
+								<Link
+									href="/tasks"
+									aria-label="My tasks"
+									className={`${iconButton} hidden md:flex`}
+								>
+									<ListChecks className="size-5" aria-hidden="true" />
+									<Suspense fallback={null}>
+										<TaskCount count={tasks} />
+									</Suspense>
+								</Link>
+							) : null}
+							<Link
+								href="/notifications"
+								aria-label="Notifications"
+								className={iconButton}
+							>
+								<Bell className="size-5" aria-hidden="true" />
+							</Link>
+						</div>
 					</>
 				)}
 
@@ -129,7 +180,7 @@ export function ShellHeader({
 						<CongregationMenu user={user} />
 					</div>
 				) : (
-					<div ref={menuRef} className="relative ml-auto">
+					<div ref={menuRef} className="relative">
 						<button
 							type="button"
 							onClick={() => setOpen((v) => !v)}
@@ -255,13 +306,6 @@ export function ShellHeader({
 					</div>
 				)}
 			</div>
-			{congregation ? null : (
-				// Phones and iPad upright: the section buttons get their own row.
-				<SectionBar
-					allowed={sections}
-					className="border-t px-4 py-2 sm:px-6 lg:hidden"
-				/>
-			)}
 		</header>
 	);
 }

@@ -4,6 +4,8 @@
 
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { usesCongregationApp } from "@/lib/congregation";
+import { SECTIONS } from "./nav-config";
 
 export function allowedModules(user: AppUser): Record<string, boolean> {
 	return {
@@ -18,4 +20,12 @@ export function allowedModules(user: AppUser): Record<string, boolean> {
 		news: can(user, "pages.manage"),
 		account: user.role === "admin",
 	};
+}
+
+/** Section keys for the side menu, phone bar and Home tiles (docs/07 § 117). */
+export function leaderSections(user: AppUser): string[] {
+	// A member who leads a serve team only gets Services here.
+	if (usesCongregationApp(user.role)) return ["services"];
+	const ok = allowedModules(user);
+	return SECTIONS.map((s) => s.key).filter((k) => ok[k]);
 }

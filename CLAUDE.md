@@ -259,6 +259,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Sermons page (§ 116):** `sermons` table filled from YouTube by `syncSermons` (`src/modules/media/sync.ts`; morning cron + any visit, ≤ every 10 min) — livestreams, Shorts and second uploads kept out; series matched/added to the Services series library; members `/my/media` = Option A (newest big, Continue watching via `sermon_progress` + YouTube player API, Series, Topics, Recently added, search, series/topic pages; newest N series via `media_settings.series_shown`); leader `/services/sermons` (+ `/[id]` edit series, part, speaker, passage, topics, show/hide; `serviceplan.update`); new perm `media.watch` (all). See docs/07 § 116.
 
+**Side menu + launchpad (§ 117):** leader app navigation = side menu on iPad/computer (`side-nav.tsx`, folds to icons; cookie `hc-nav`), phone bar Home · 3 sections · More with Choose your bar (`phone-bar.tsx`, cookie `hc-bar`, pure `nav-rules.ts`), coral waiting counts (`section-badges.ts`), Home Jump to tiles (`launchpad.tsx`); top-bar section buttons and the floating bar are gone; no new perms.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

@@ -110,6 +110,10 @@ async function moveAll(tx: Tx, from: string, to: string) {
 		where: { acceptedByPersonId: from },
 		data: { acceptedByPersonId: to },
 	});
+	await tx.householdInvite.updateMany({
+		where: { invitedPersonId: from },
+		data: { invitedPersonId: to },
+	});
 	await tx.householdRequest.updateMany({
 		where: { personId: from },
 		data: { personId: to },

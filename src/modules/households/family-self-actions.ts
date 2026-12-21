@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { toActionError } from "@/lib/actions/result";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { safeMyReturn } from "@/lib/congregation";
+import { _answerFamilyRequest, _sendFamilyRequest } from "./family-find";
 import {
 	_addMyChild,
 	_cancelFamilyInvite,
@@ -122,4 +123,46 @@ export async function setFamilyApprovalFormAction(
 	await _setFamilyApproval(user, { on: s(formData, "on") === "on" });
 	revalidatePath("/people/family-requests");
 	redirect("/people/family-requests?saved=1");
+}
+
+/** Add spouse → has an account → Add (docs/07 § 120). */
+export async function sendFamilyRequestFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	const role = s(formData, "role") === "adult" ? "adult" : "spouse";
+	const q = s(formData, "q") ?? "";
+	let to: string;
+	try {
+		const r = await _sendFamilyRequest(user, {
+			personId: s(formData, "personId"),
+			role,
+		});
+		to = `/my/family?asked=${encodeURIComponent(r.label)}`;
+	} catch (err) {
+		to = `/my/family/add-spouse?has=yes&role=${role}&q=${encodeURIComponent(q)}&msg=${encodeURIComponent(message(err))}`;
+	}
+	revalidatePath("/my/family");
+	redirect(to);
+}
+
+/** Accept / No thanks on a request sent to me. */
+export async function answerFamilyRequestFormAction(
+	formData: FormData,
+): Promise<void> {
+	const user = await getCurrentUser();
+	let to = "/my/family";
+	try {
+		const r = await _answerFamilyRequest(user, {
+			inviteId: s(formData, "inviteId"),
+			accept: s(formData, "answer") === "accept",
+		});
+		if (r.status === "joined" || r.status === "already")
+			to = "/my/family?joined=1";
+		else if (r.status === "waiting") to = "/my/family?waiting=1";
+	} catch (err) {
+		to = `/my/family?msg=${encodeURIComponent(message(err))}`;
+	}
+	revalidatePath("/", "layout");
+	redirect(to);
 }

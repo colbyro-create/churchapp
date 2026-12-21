@@ -373,6 +373,9 @@ async function joinWith(
 	approval: boolean,
 ): Promise<JoinResult> {
 	const inv = await openInvite(tx, code, now);
+	// A request sent to someone by name: only they may accept it.
+	if (inv.invitedPersonId && inv.invitedPersonId !== personId)
+		throw new NotFoundError("Invite");
 	const person = await tx.person.findUniqueOrThrow({
 		where: { id: personId },
 		select: { householdId: true, birthdate: true },
@@ -456,6 +459,7 @@ export async function _joinFamilyAsNew(
 		if (await tx.person.findFirst({ where: { userId: user.id } }))
 			throw new ConflictError("Your account already has a record.");
 		const inv = await openInvite(tx, f.code, now);
+		if (inv.invitedPersonId) throw new NotFoundError("Invite");
 		const match = await tx.person.findFirst({
 			where: {
 				householdId: inv.householdId,

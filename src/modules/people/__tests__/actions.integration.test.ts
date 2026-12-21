@@ -171,6 +171,57 @@ describe("_updatePerson", () => {
 	});
 });
 
+describe("_updatePerson ownOnly (members app Edit my info)", () => {
+	// The members-app form sends no campus/status — exactly what made an
+	// admin's own save crash before.
+	const OWN_FORM = {
+		firstName: "Dev",
+		lastName: "Admin",
+		email: "admin@dev.local",
+		phone: "555-0142",
+		campusId: null,
+		membershipStatusId: null,
+		joinDate: null,
+		birthdate: null as string | null,
+	};
+
+	it("an admin saving their own info without church fields fails on the full path", async () => {
+		const admin = seededUser("admin");
+		await expect(
+			_updatePerson(admin, { ...OWN_FORM, id: "seed-person-admin" }),
+		).rejects.toThrow();
+	});
+
+	it("an admin saving their own info with ownOnly works and keeps campus", async () => {
+		const admin = seededUser("admin");
+		const before = await db.person.findUnique({
+			where: { id: "seed-person-admin" },
+		});
+		await _updatePerson(
+			admin,
+			{ ...OWN_FORM, id: "seed-person-admin" },
+			{ ownOnly: true },
+		);
+		const row = await db.person.findUnique({
+			where: { id: "seed-person-admin" },
+		});
+		expect(row?.phone).toBe("555-0142");
+		expect(row?.campusId).toBe(before?.campusId);
+		expect(row?.membershipStatusId).toBe(before?.membershipStatusId);
+	});
+
+	it("ownOnly refuses someone else's record, even for an admin", async () => {
+		const admin = seededUser("admin");
+		await expect(
+			_updatePerson(
+				admin,
+				{ ...OWN_FORM, id: "seed-person-mike" },
+				{ ownOnly: true },
+			),
+		).rejects.toThrow(NotFoundError);
+	});
+});
+
 describe("_softDeletePerson", () => {
 	it("admin soft-deletes; row remains with deletedAt set", async () => {
 		const admin = seededUser("admin");

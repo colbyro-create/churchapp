@@ -37,6 +37,7 @@ const TABLES = [
 	"sermons",
 	"media_settings",
 	"household_requests",
+	"family_searches",
 	"household_invites",
 	"family_settings",
 	"church_message_recipients",

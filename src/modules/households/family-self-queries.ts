@@ -3,13 +3,15 @@ import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { inviteState } from "./family-rules";
+import { inviteState, privateNameLabel } from "./family-rules";
 
 export type MyInviteRow = {
 	id: string;
 	code: string;
 	role: "spouse" | "adult";
 	expiresAt: Date;
+	/** Sent to someone by name (docs/07 § 120): "Lauren O.", no link. */
+	invitedLabel: string | null;
 };
 
 /** Open invites for a household (caller checks the person may see it). */
@@ -32,6 +34,7 @@ export async function listOpenFamilyInvites(
 			expiresAt: true,
 			acceptedAt: true,
 			revokedAt: true,
+			invited: { select: { firstName: true, nickname: true, lastName: true } },
 		},
 	});
 	return rows
@@ -41,6 +44,7 @@ export async function listOpenFamilyInvites(
 			code: r.code,
 			role: r.role === "spouse" ? "spouse" : "adult",
 			expiresAt: r.expiresAt,
+			invitedLabel: r.invited ? privateNameLabel(r.invited) : null,
 		}));
 }
 

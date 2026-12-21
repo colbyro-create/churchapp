@@ -22,8 +22,9 @@ import {
 } from "@/modules/congregation/welcome-rules";
 import { NotificationsToggle } from "@/modules/notifications/components/notifications-toggle";
 import { pushPublicKey } from "@/modules/notifications/config";
-import { updatePersonFormAction } from "@/modules/people/actions";
+import { updateMyInfoFormAction } from "@/modules/people/actions";
 import { PersonForm } from "@/modules/people/components/person-form";
+import { SaveError } from "@/modules/people/components/save-error";
 import { getPerson } from "@/modules/people/queries";
 
 export const dynamic = "force-dynamic";
@@ -44,11 +45,12 @@ const SHORT: Record<WelcomeStep, string> = {
 export default async function WelcomePage({
 	searchParams,
 }: {
-	searchParams: Promise<{ step?: string }>;
+	searchParams: Promise<{ step?: string; error?: string }>;
 }) {
 	const user = await getCurrentUser();
 	if (!user.personId) redirect("/my");
-	const step = parseStep((await searchParams).step);
+	const sp = await searchParams;
+	const step = parseStep(sp.step);
 	const [person, family, alertsOn] = await Promise.all([
 		getPerson(user, user.personId),
 		getMyFamily(user),
@@ -110,13 +112,14 @@ export default async function WelcomePage({
 						Add your phone and birthday so your leaders can reach you and we can
 						celebrate with you.
 					</p>
+					<SaveError code={sp.error} />
 					{can(user, "people.update", {
 						id: person.id,
 						userId: person.userId,
 					}) ? (
 						<PersonForm
 							mode="own"
-							action={updatePersonFormAction}
+							action={updateMyInfoFormAction}
 							values={{
 								...person,
 								campusId: person.campus.id,
@@ -128,6 +131,7 @@ export default async function WelcomePage({
 							cancelHref="/my/welcome?step=family"
 							cancelLabel="Skip"
 							returnTo="/my/welcome?step=family"
+							errorTo="/my/welcome?step=you"
 						/>
 					) : null}
 				</section>

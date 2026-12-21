@@ -2,6 +2,7 @@
 // their own household — no directory. Events are the ones on public
 // calendars (same rule as the public page), so nothing internal shows.
 
+import { countFamilyRequestsForMe } from "@/modules/households/family-find";
 import { countMyUnopenedMessages } from "@/modules/messages/queries";
 import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
@@ -179,7 +180,8 @@ export async function countMyAlerts(user: AppUser): Promise<number> {
 			},
 		},
 	});
-	return serving + messages;
+	const family = await countFamilyRequestsForMe(user);
+	return serving + messages + family;
 }
 
 /**

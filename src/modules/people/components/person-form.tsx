@@ -86,6 +86,7 @@ export function PersonForm({
 	cancelHref,
 	cancelLabel = "Cancel",
 	returnTo,
+	errorTo,
 }: {
 	mode: "full" | "own";
 	action: (formData: FormData) => Promise<void>;
@@ -98,6 +99,8 @@ export function PersonForm({
 	cancelLabel?: string;
 	/** Congregation app page to go back to after saving (/my/…). */
 	returnTo?: string;
+	/** Members app: where a failed save comes back to (with ?error=). */
+	errorTo?: string;
 }) {
 	const v = values;
 	const showCampusPicker = mode === "full" && campuses.length > 1;
@@ -107,6 +110,7 @@ export function PersonForm({
 			{returnTo ? (
 				<input type="hidden" name="returnTo" value={returnTo} />
 			) : null}
+			{errorTo ? <input type="hidden" name="errorTo" value={errorTo} /> : null}
 			{mode === "full" && !showCampusPicker ? (
 				<input
 					type="hidden"

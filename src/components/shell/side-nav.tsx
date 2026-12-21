@@ -4,6 +4,7 @@
 // down the left on iPad and computer. iPad upright (md) shows icons only;
 // wide screens (lg) show names too and can be folded to icons by choice
 // (remembered on this device). Coral numbers = things waiting for you.
+// Always Deep Water, in light and dark mode (look C, docs/07 § 122).
 
 import { House, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import Link from "next/link";
@@ -29,8 +30,8 @@ function Count({
 		<span
 			className={
 				folded
-					? "absolute top-1.5 right-1.5 size-2.5 rounded-full bg-hc-coral ring-2 ring-card"
-					: "absolute top-1.5 right-1.5 size-2.5 rounded-full bg-hc-coral ring-2 ring-card lg:static lg:ml-auto lg:size-auto lg:min-w-6 lg:px-2 lg:text-center lg:font-bold lg:text-white lg:text-xs lg:leading-6 lg:ring-0"
+					? "absolute top-1.5 right-1.5 size-2.5 rounded-full bg-hc-coral ring-2 ring-hc-deep"
+					: "absolute top-1.5 right-1.5 size-2.5 rounded-full bg-hc-coral ring-2 ring-hc-deep lg:static lg:ml-auto lg:size-auto lg:min-w-6 lg:px-2 lg:text-center lg:font-bold lg:text-white lg:text-xs lg:leading-6 lg:ring-0"
 			}
 		>
 			<span className={folded ? "sr-only" : "sr-only lg:not-sr-only"}>
@@ -82,8 +83,8 @@ export function SideNav({
 					aria-current={active ? "page" : undefined}
 					className={`relative flex h-12 items-center gap-3 rounded-2xl font-semibold text-base transition ${row} ${
 						active
-							? "bg-hc-teal-dark text-white shadow-sm dark:bg-hc-teal dark:text-hc-deep"
-							: "text-foreground/85 hover:bg-muted"
+							? "bg-white text-hc-deep shadow-sm"
+							: "text-white/85 hover:bg-white/10"
 					}`}
 				>
 					<Icon className="size-5.5 shrink-0" aria-hidden="true" />
@@ -100,7 +101,7 @@ export function SideNav({
 
 	return (
 		<aside
-			className={`hc-chrome sticky top-0 hidden h-dvh shrink-0 flex-col self-start border-r bg-card/70 px-3 py-4 backdrop-blur md:flex ${
+			className={`hc-chrome dark sticky top-0 hidden h-dvh shrink-0 flex-col self-start bg-hc-deep px-3 py-4 text-white md:flex ${
 				folded ? "w-20" : "w-20 lg:w-64"
 			}`}
 		>
@@ -110,7 +111,9 @@ export function SideNav({
 				className={`mb-4 flex h-11 items-center gap-2.5 ${row}`}
 			>
 				<HcMark className="h-6 w-auto shrink-0 text-hc-teal" title="" />
-				<span className={`${label} font-extrabold font-heading text-lg`}>
+				<span
+					className={`${label} font-extrabold font-heading text-lg text-white`}
+				>
 					Leaders
 				</span>
 			</Link>
@@ -124,7 +127,7 @@ export function SideNav({
 			<button
 				type="button"
 				onClick={toggle}
-				className="mt-3 hidden h-11 items-center gap-3 rounded-2xl px-3 text-muted-foreground text-sm hover:bg-muted lg:flex"
+				className="mt-3 hidden h-11 items-center gap-3 rounded-2xl px-3 text-sm text-white/75 hover:bg-white/10 lg:flex"
 				aria-label={folded ? "Show menu names" : "Fold menu to icons"}
 				title={folded ? "Show menu names" : "Fold menu to icons"}
 			>

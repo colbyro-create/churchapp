@@ -187,14 +187,14 @@ export default async function HomePage() {
 
 	return (
 		<div className="flex flex-col gap-6">
-			<section className="hc-hero relative overflow-hidden rounded-3xl px-5 py-6 text-white shadow-lg sm:px-8 sm:py-8">
-				<p className="font-serif text-hc-sun text-lg italic sm:text-xl">
+			<section className="hc-hero relative overflow-hidden rounded-3xl px-5 py-6 text-white sm:px-8 sm:py-8">
+				<p className="font-serif text-lg text-white/90 italic sm:text-xl">
 					{greeting(now)},
 				</p>
 				<p className="font-extrabold font-heading text-3xl tracking-tight sm:text-5xl">
 					{user.firstName || "friend"}
 				</p>
-				<p className="mt-1 text-base text-white/75">
+				<p className="mt-1 text-base text-white/85">
 					{now.toLocaleDateString("en-US", {
 						weekday: "long",
 						month: "long",

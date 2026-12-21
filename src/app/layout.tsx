@@ -49,9 +49,10 @@ export default async function RootLayout({
 }: Readonly<{
 	children: React.ReactNode;
 }>) {
-	// Dark by default; "hc-theme=light" (set from the account menu) switches.
+	// Light pages by default (look C, docs/07 § 122); "hc-theme=dark" (set
+	// from the account menu) switches. The side menu is Deep Water either way.
 	const theme =
-		(await cookies()).get("hc-theme")?.value === "light" ? "" : "dark";
+		(await cookies()).get("hc-theme")?.value === "dark" ? "dark" : "";
 	return (
 		<html
 			lang="en"

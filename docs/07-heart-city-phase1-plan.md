@@ -2093,3 +2093,14 @@ People set up their family from the members app; the office only steps in for od
 - **Leader app: move between households.** `/households/[id]` → Add someone: a person already in another household shows "adding moves them here" and a **Move here** button; `_addHouseholdMember` uses `moveIntoHousehold` (children follow only if no grown-up is left behind; an emptied household is closed; audited `household.joined`).
 - **Merge duplicates:** the Merge button is off each person's profile; the People list header has **Merge duplicates** (perm `people.merge`) → `/people/duplicates`, the list of likely duplicate pairs, most likely first (§ 46).
 - **Staff** membership status (4th, after Serve Team; Deep Water badge), added by the seed on the next production build (`seed-fixtures.ts` upserts by name). CSV import column label lists it.
+
+## 122. Leader app look C — Deep Water menu, light pages (Dec 21, 2026)
+
+The pastor compared four looks (calm dark, bright office, Deep Water menu + light pages, Sunday warm) and picked **C**.
+
+- **Light pages by default.** `src/app/layout.tsx` adds `.dark` only when `hc-theme=dark` (was: dark unless `hc-theme=light`). Anyone who already chose dark in the account menu keeps it; everyone else gets light. The members app (`.hc-warm`) is unchanged.
+- **Side menu is always Deep Water** (`side-nav.tsx`: `bg-hc-deep` + the `dark` class so its own tokens are dark in both modes); the active section is a white pill with Deep Water text.
+- **No HC watermark behind pages.** `.hc-app-bg` is a plain background; the pattern stays on the sign-in screens only.
+- **Light tokens** moved from sand toward near-white: background `#faf8f4`, border `#e6e0d5`, muted `#f3efe8`; cards stay white.
+- **Home welcome card** is a solid teal (`#016E82`) card — the one teal card on the page.
+- Not done yet (suggested): one page-header layout everywhere (title left, main button right) and one colour per meaning (teal = go, coral = needs you, sunshine = heads-up).

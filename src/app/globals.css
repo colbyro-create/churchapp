@@ -77,8 +77,9 @@
 
 :root {
 	--hc-accent: #016e82;
-	/* Light theme — warm Sand surfaces, Deep Water text, dark teal actions */
-	--background: #f7f1e8;
+	/* Light theme (default, look C) — near-white pages, white cards with a
+	   thin warm edge, Deep Water text, dark teal actions */
+	--background: #faf8f4;
 	--foreground: #0b2e36;
 	--card: #ffffff;
 	--card-foreground: #0b2e36;
@@ -86,14 +87,14 @@
 	--popover-foreground: #0b2e36;
 	--primary: #016e82;
 	--primary-foreground: #ffffff;
-	--secondary: #efe6d8;
+	--secondary: #f1ece3;
 	--secondary-foreground: #0b2e36;
-	--muted: #f1eadf;
-	--muted-foreground: #55686c;
+	--muted: #f3efe8;
+	--muted-foreground: #51666b;
 	--accent: #fde9e3;
 	--accent-foreground: #0b2e36;
 	--destructive: #c4412a;
-	--border: #e3d8c8;
+	--border: #e6e0d5;
 	--input: #d9cdbb;
 	--ring: #0197b2;
 	--chart-1: #0197b2;
@@ -106,14 +107,14 @@
 	--sidebar-foreground: #0b2e36;
 	--sidebar-primary: #016e82;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #efe6d8;
+	--sidebar-accent: #f1ece3;
 	--sidebar-accent-foreground: #0b2e36;
-	--sidebar-border: #e3d8c8;
+	--sidebar-border: #e6e0d5;
 	--sidebar-ring: #0197b2;
 }
 
 .dark {
-	/* Dark theme (default) — Deep Water, like the printed calendars */
+	/* Dark theme (account menu) — Deep Water, like the printed calendars */
 	--hc-accent: #5cc6d8;
 	--background: #08242b;
 	--foreground: #f7f1e8;
@@ -227,62 +228,15 @@
 		120px 96px;
 }
 
-/* App background: a soft teal + coral glow over the faint HC pattern. */
+/* App background: plain, so text never competes with a pattern (look C,
+   docs/07 § 122). The HC pattern stays on sign-in screens only. */
 .hc-app-bg {
 	background-color: var(--background);
-	background-image:
-		radial-gradient(
-			48rem 26rem at 8% -8%,
-			rgb(1 151 178 / 14%),
-			transparent 70%
-		),
-		radial-gradient(
-			40rem 22rem at 100% 0%,
-			rgb(242 107 79 / 9%),
-			transparent 70%
-		),
-		linear-gradient(rgb(247 241 232 / 96%), rgb(247 241 232 / 96%)),
-		url("/brand/hc-pattern-tile.svg");
-	background-size:
-		auto,
-		auto,
-		auto,
-		120px 96px;
-	background-attachment: fixed;
-}
-.dark .hc-app-bg {
-	background-image:
-		radial-gradient(
-			48rem 26rem at 8% -8%,
-			rgb(1 151 178 / 22%),
-			transparent 70%
-		),
-		radial-gradient(
-			40rem 22rem at 100% 0%,
-			rgb(242 107 79 / 10%),
-			transparent 70%
-		),
-		linear-gradient(rgb(8 36 43 / 93%), rgb(8 36 43 / 93%)),
-		url("/brand/hc-pattern-tile.svg");
 }
 
-/* Deep Water panel with the HC pattern (Home welcome banner). */
+/* Home welcome card: the one solid teal card on the page. */
 .hc-hero {
-	background-color: var(--color-hc-deep);
-	background-image:
-		radial-gradient(36rem 20rem at 0% 0%, rgb(1 151 178 / 35%), transparent 70%),
-		radial-gradient(
-			30rem 18rem at 100% 100%,
-			rgb(242 107 79 / 22%),
-			transparent 70%
-		),
-		linear-gradient(rgb(11 46 54 / 88%), rgb(11 46 54 / 88%)),
-		url("/brand/hc-pattern-tile.svg");
-	background-size:
-		auto,
-		auto,
-		auto,
-		120px 96px;
+	background-color: var(--color-hc-teal-dark);
 }
 
 /* Members app (/my): clean white when the phone is in light mode, true

@@ -6,6 +6,7 @@ import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import {
 	addBlockoutFormAction,
@@ -52,10 +53,7 @@ export default async function MyBlockoutsPage({
 				</p>
 			) : null}
 			{!user.personId ? (
-				<p className="hc-card p-4 text-sm">
-					Your account isn't linked to a church record yet. Ask the church
-					office to connect it.
-				</p>
+				<NoRecordNotice back="/my/serving/blockouts" />
 			) : (
 				<>
 					<section className="hc-card p-4">

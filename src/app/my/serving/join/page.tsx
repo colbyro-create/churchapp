@@ -12,6 +12,7 @@ import {
 	HouseholdPicker,
 	type PickPerson,
 } from "@/modules/congregation/components/household-picker";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { Notices } from "@/modules/congregation/components/notices";
 import {
 	ServingHeader,
@@ -291,10 +292,7 @@ export default async function JoinServeTeamPage({
 		return (
 			<main className="flex flex-col gap-5">
 				{top}
-				<p className="hc-card p-4 text-sm">
-					Your account isn't linked to a church record yet. Ask the church
-					office to connect it.
-				</p>
+				<NoRecordNotice back="/my/serving/join" />
 			</main>
 		);
 	}

@@ -2052,3 +2052,14 @@ Replaces the row of section buttons across the top (§ 77) and the floating Home
 - **Coral numbers** (`section-badges.ts`, React `cache` per request, counts only, each gated by the permission to act on it): Calendar = events to approve + building requests; People = new form responses; Services = people asking to serve; Groups = join requests (`group.edit`); Registrations = sign-ups waiting for approval (`registration.edit`). The layout passes the promise unawaited, so menus fill in without slowing the page.
 - **Home:** "Next service" on the welcome banner, then **Jump to** (`launchpad.tsx`): a tile per section with its colour, a short line, or the waiting count in coral. Then Needs you today and the cards as before. Header title on `/` is now "Home".
 - Removed `leader-nav.tsx`, `section-bar.tsx`, `PRIMARY_NAV`. `/browse` still works. Print CSS hides `.hc-chrome`. No new tables or permissions.
+
+## 118. Set up your profile (accounts with no person record)
+
+**Why:** an account is only tied to a person record when sign-in finds exactly one adult with the same email (§ 21), or when the account already has a first and last name. An account that signed up by email only, with no matching record (or with an email shared by a couple), had no record, so joining a group or serve team, signing up, family, check-in and blockouts all stopped at "ask the church office".
+
+- **`/my/start`** (`src/app/my/start/page.tsx`): first name, last name, optional mobile, the email shown, and a required "I'm 18 or older" box. **Save my profile** calls `_setUpMyProfile` (`src/modules/people/profile-setup.ts`), which reuses `_createMyRecord` (§ 45): it makes a Visitor record linked to the account (audit `person.self_created`, via `profile-setup`) and fills the account's first/last name only where they're blank. Then it goes back to `?back=` (safe path; default `/my/welcome`).
+- Perm `people.create_self` (only while the account has no record); no new permissions or tables. Children can't use it: the 18+ box is required, and parents add children from Family.
+- **`NoRecordNotice`** (`congregation/components/no-record.tsx`) replaces the dead ends on sign-ups, profile, family, serving preferences, join a team (when the no-record ask isn't offered), blockouts and check-in; it links to `/my/start?back=<this page>`.
+- **Home prompts:** a members Home card and a leader Home banner appear while the account has no record.
+- **Shared email (couples):** a new record is made; staff join it to the existing one in People → Duplicates (§ 46).
+- Test: `people/__tests__/profile-setup.integration.test.ts`.

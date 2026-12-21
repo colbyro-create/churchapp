@@ -5,6 +5,7 @@ import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { Notices } from "@/modules/congregation/components/notices";
 import { FREQUENCY_CHOICES, frequencyLabel } from "@/modules/scheduling/fill";
 import { setMyServingFrequencyFormAction } from "@/modules/scheduling/requests-actions";
@@ -34,10 +35,7 @@ export default async function MyServingFrequencyPage({
 			</header>
 			<Notices done={sp.done} msg={sp.msg} />
 			{!can(user, "serve.self") ? (
-				<p className="hc-card p-4 text-sm">
-					Your account isn't linked to a church record yet. Ask the church
-					office to connect it.
-				</p>
+				<NoRecordNotice back="/my/serving/preferences" />
 			) : (
 				<form
 					action={setMyServingFrequencyFormAction}

@@ -21,6 +21,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { Suspense } from "react";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { churchLink } from "@/lib/church-links";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { signedImageUrl, signedImageUrls } from "@/lib/storage/image-url";
@@ -29,6 +30,7 @@ import { getChurchPlace } from "@/modules/calendar/queries";
 import { CHURCH_INFO } from "@/modules/calendar/share/church";
 import { describeTiming } from "@/modules/calendar/timing";
 import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import {
 	GLASS,
 	SundayCard,
@@ -163,6 +165,13 @@ export default async function CongregationHome() {
 					/>
 				}
 			/>
+
+			{!user.personId && can(user, "people.create_self") ? (
+				<NoRecordNotice back="/my">
+					Welcome! Set up your profile so you can join groups, serve and sign up
+					for events.
+				</NoRecordNotice>
+			) : null}
 
 			{welcome ? (
 				<section

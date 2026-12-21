@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isStorageConfigured } from "@/lib/storage/s3";
 import { signOutAction } from "@/modules/auth/actions";
+import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { getMyFamily, listMyTeams } from "@/modules/congregation/queries";
 import { listMyGroups } from "@/modules/groups/queries";
 import { PersonAvatar } from "@/modules/people/components/person-avatar";
@@ -137,10 +138,9 @@ export default async function MyProfilePage({
 						</Item>
 					</dl>
 				) : (
-					<p className="rounded-2xl bg-muted p-4 text-sm">
-						Your account isn&rsquo;t linked to your church record yet. The
-						church office can link it for you.
-					</p>
+					<NoRecordNotice back="/my/profile">
+						We don&rsquo;t have a church profile for you yet.
+					</NoRecordNotice>
 				)}
 
 				{person && editAccess ? (

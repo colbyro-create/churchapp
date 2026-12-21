@@ -223,6 +223,21 @@ export default async function HomePage() {
 				) : null}
 			</section>
 
+			{!user.personId && can(user, "people.create_self") ? (
+				<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-hc-teal bg-card p-4">
+					<p className="text-base">
+						Your account isn&apos;t tied to a person record yet, so joining
+						groups and serve teams won&apos;t work.
+					</p>
+					<Link
+						href="/my/start?back=%2F"
+						className="inline-flex h-11 items-center rounded-full bg-hc-teal-dark px-5 font-semibold text-white"
+					>
+						Set up your profile
+					</Link>
+				</div>
+			) : null}
+
 			<Launchpad allowed={leaderSections(user)} badges={badges} />
 
 			{showsNeedsYou ? <NeedsYou items={needsYou} /> : null}

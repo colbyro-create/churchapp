@@ -9,7 +9,6 @@ import { ConflictError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
-import { startHouseholdFor } from "@/modules/households/family-self";
 import { myRecordSchema } from "./self-record-schema";
 
 export { myRecordSchema };
@@ -53,9 +52,8 @@ export async function _createMyRecord(
 			},
 			select: { id: true, lastName: true, campusId: true },
 		});
-		// Everyone gets a household of their own (docs/07 § 119), so they can
-		// add children and invite a spouse straight away.
-		await startHouseholdFor(tx, p, user.id);
+		// No household yet (docs/07 § 121): one is made only when they add a
+		// child or a grown-up, or join someone else's.
 		await audit(
 			{
 				actorUserId: user.id,

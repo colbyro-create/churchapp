@@ -1,3 +1,4 @@
+import { Combine } from "lucide-react";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
@@ -60,11 +61,21 @@ export default async function PeopleListPage({
 		<main className="flex w-full flex-col gap-5">
 			<div className="flex items-center gap-6">
 				<BackLink href="/browse">Browse</BackLink>
-				{can(user, "people.create") ? (
-					<Button asChild size="sm" className="ml-auto">
-						<Link href="/people/new">New person</Link>
-					</Button>
-				) : null}
+				<div className="ml-auto flex flex-wrap gap-2">
+					{can(user, "people.merge") ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href="/people/duplicates">
+								<Combine className="size-4" aria-hidden="true" /> Merge
+								duplicates
+							</Link>
+						</Button>
+					) : null}
+					{can(user, "people.create") ? (
+						<Button asChild size="sm">
+							<Link href="/people/new">New person</Link>
+						</Button>
+					) : null}
+				</div>
 			</div>
 
 			<form method="get" className="flex flex-wrap gap-2">

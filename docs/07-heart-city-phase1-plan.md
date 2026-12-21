@@ -2086,3 +2086,10 @@ People set up their family from the members app; the office only steps in for od
 - **No** → the invite link / QR (§ 119), unchanged.
 - Code: `households/family-find.ts`, rules `parseNameSearch` / `privateNameLabel` in `family-rules.ts`. `invited_person_id` is in `merge.ts`. Tests: `family-find.integration.test.ts`, `family-find-rules.test.ts`, `people/actions.integration.test.ts` (ownOnly), permission tests.
 - How Planning Center does it (for comparison): Church Center lets a person add household members by typing their details; it doesn't offer a name search of other people. Ours adds the privacy-safe search the pastor asked for, with the other person's OK.
+
+## 121. Households only when shared · Merge duplicates on People · Staff status
+
+- **No automatic households.** § 119 gave every self-made record a household of its own, so people looked "already in a household" when someone tried to add them. Now nobody has a household until they add a child or a grown-up, or join someone else's (`_createMyRecord` and `_joinFamilyAsNew` no longer call `startHouseholdFor`; `_ensureMyHousehold` still makes one on first need). Migration `20270412000000_households_only_when_shared` closes (soft-deletes) every existing household with only one person in it — unless it has an open invite or a waiting family request — and leaves that person in no household. Families with 2+ people are untouched.
+- **Leader app: move between households.** `/households/[id]` → Add someone: a person already in another household shows "adding moves them here" and a **Move here** button; `_addHouseholdMember` uses `moveIntoHousehold` (children follow only if no grown-up is left behind; an emptied household is closed; audited `household.joined`).
+- **Merge duplicates:** the Merge button is off each person's profile; the People list header has **Merge duplicates** (perm `people.merge`) → `/people/duplicates`, the list of likely duplicate pairs, most likely first (§ 46).
+- **Staff** membership status (4th, after Serve Team; Deep Water badge), added by the seed on the next production build (`seed-fixtures.ts` upserts by name). CSV import column label lists it.

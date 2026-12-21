@@ -84,7 +84,7 @@ describe("your own household", () => {
 		expect(await roleIn(id, "seed-person-pat")).toBe("head");
 	});
 
-	it("comes with a new profile", async () => {
+	it("isn't made with a new profile — only when someone is added (§ 121)", async () => {
 		const u = await newUser("u-newbie");
 		const personId = await _createMyRecord(
 			u,
@@ -92,8 +92,7 @@ describe("your own household", () => {
 			"test",
 		);
 		const p = await db.person.findUniqueOrThrow({ where: { id: personId } });
-		expect(p.householdId).not.toBeNull();
-		expect(await roleIn(p.householdId as string, personId)).toBe("head");
+		expect(p.householdId).toBeNull();
 	});
 
 	it("isn't for children", async () => {

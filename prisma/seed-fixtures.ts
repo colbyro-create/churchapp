@@ -128,11 +128,12 @@ export async function seedDatabase(
 		},
 	});
 
-	// ─── Membership statuses (docs/07 D: Visitor, Member, Serve Team) ─────
+	// ─── Membership statuses (docs/07 D: Visitor, Member, Serve Team; § 121 Staff) ─
 	const statusSpecs = [
 		{ id: "seed-status-visitor", name: "Visitor", sortOrder: 1 },
 		{ id: "seed-status-member", name: "Member", sortOrder: 2 },
 		{ id: "seed-status-serve-team", name: "Serve Team", sortOrder: 3 },
+		{ id: "seed-status-staff", name: "Staff", sortOrder: 4 },
 	];
 	for (const st of statusSpecs) {
 		await db.membershipStatus.upsert({

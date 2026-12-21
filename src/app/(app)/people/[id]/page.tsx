@@ -1,4 +1,4 @@
-import { Combine, Mail, MessageSquare, Pencil, Phone } from "lucide-react";
+import { Mail, MessageSquare, Pencil, Phone } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -201,18 +201,6 @@ export default async function PersonDetailPage({
 						>
 							<Link href={`/people/${person.id}/edit`}>
 								<Pencil className="size-4" /> Edit
-							</Link>
-						</Button>
-					) : null}
-					{can(user, "people.merge") ? (
-						<Button
-							asChild
-							size="sm"
-							variant="outline"
-							className="rounded-full"
-						>
-							<Link href={`/people/duplicates?person=${person.id}`}>
-								<Combine className="size-4" /> Merge
 							</Link>
 						</Button>
 					) : null}

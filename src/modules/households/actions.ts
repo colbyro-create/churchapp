@@ -24,6 +24,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { minorBirthdateCutoff } from "@/lib/date/minors";
 import { db } from "@/lib/db";
+import { moveIntoHousehold } from "./family-self";
 import {
 	addHouseholdMemberSchema,
 	createHouseholdSchema,
@@ -150,9 +151,22 @@ export async function _addHouseholdMember(
 			throw new ConflictError("Already in this household.");
 		}
 		if (person.householdId) {
-			throw new ConflictError(
-				"This person is already in another household. Remove them there first.",
+			// In another household (docs/07 § 121): move them here. Their
+			// children come too only if no grown-up is left behind; an emptied
+			// household is closed.
+			await moveIntoHousehold(
+				tx,
+				person.id,
+				parsed.householdId,
+				parsed.role,
+				user.id,
 			);
+			if (parsed.role === "head")
+				await tx.household.update({
+					where: { id: parsed.householdId },
+					data: { primaryPersonId: person.id },
+				});
+			return;
 		}
 		await tx.householdMember.create({
 			data: {

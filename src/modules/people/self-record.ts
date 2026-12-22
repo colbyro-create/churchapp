@@ -9,6 +9,7 @@ import { ConflictError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
+import { fireLater } from "@/modules/workflows/triggers";
 import { myRecordSchema } from "./self-record-schema";
 
 export { myRecordSchema };
@@ -39,7 +40,7 @@ export async function _createMyRecord(
 		where: { name: "Visitor", isActive: true },
 		select: { id: true },
 	});
-	return db.$transaction(async (tx) => {
+	const id = await db.$transaction(async (tx) => {
 		const p = await tx.person.create({
 			data: {
 				userId: user.id,
@@ -66,4 +67,7 @@ export async function _createMyRecord(
 		);
 		return p.id;
 	});
+	// "Someone new signs up" automations (docs/07 § 124).
+	fireLater({ kind: "new_profile", personIds: [id] });
+	return id;
 }

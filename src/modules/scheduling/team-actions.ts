@@ -21,6 +21,7 @@ import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { assignSpot } from "@/modules/service-planning/assignments/core";
+import { addToRoster } from "./roster-add";
 import { requireTeamAccess } from "./team-access";
 
 const id = z.string().min(1);
@@ -221,16 +222,7 @@ export async function _leadAddVolunteer(user: AppUser, input: unknown) {
 	if (!person || isProtectedMinor(person.birthdate, new Date())) {
 		throw new NotFoundError("Person", v.personId);
 	}
-	await db.positionVolunteer.upsert({
-		where: {
-			teamPositionId_personId: {
-				teamPositionId: v.positionId,
-				personId: person.id,
-			},
-		},
-		update: {},
-		create: { teamPositionId: v.positionId, personId: person.id },
-	});
+	await addToRoster(v.positionId, person.id);
 	await audit({
 		actorUserId: user.id,
 		action: "team.volunteer_added",

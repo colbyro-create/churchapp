@@ -86,6 +86,10 @@ export async function addCard(input: {
 	personId: string;
 	byUserId: string | null;
 	sourceFormId?: string | null;
+	/** Automation that added them (docs/07 § 124). */
+	sourceTriggerId?: string | null;
+	/** History note, e.g. "Automation: got the tag Baptism class". */
+	note?: string | null;
 	now?: Date;
 }): Promise<{ cardId: string; created: boolean; effects: Effects | null }> {
 	const now = input.now ?? new Date();
@@ -116,6 +120,7 @@ export async function addCard(input: {
 				personId: input.personId,
 				addedByUserId: input.byUserId,
 				sourceFormId: input.sourceFormId ?? null,
+				sourceTriggerId: input.sourceTriggerId ?? null,
 				stepStartedAt: now,
 			},
 			select: { id: true, assigneeUserId: true },
@@ -126,7 +131,7 @@ export async function addCard(input: {
 				kind: "added",
 				stepName: first.name,
 				userId: input.byUserId,
-				note: input.sourceFormId ? "From a form" : null,
+				note: input.note ?? (input.sourceFormId ? "From a form" : null),
 			},
 		});
 		const effects = await enterStep(

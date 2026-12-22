@@ -24,6 +24,7 @@ import { fromCampusLocal } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { medicalForCheckin } from "@/modules/medical/queries";
+import { fireLater } from "@/modules/workflows/triggers";
 import {
 	ageInMonths,
 	ageInYears,
@@ -606,7 +607,7 @@ export async function _checkIn(
 			"There's no service with check-ins on today. Turn check-ins on from the plan in Services.",
 		);
 
-	return db.$transaction(async (tx) => {
+	const result = await db.$transaction(async (tx) => {
 		const sessionId = await ensureSession(tx, event, v.key, timezone);
 		const s = await tx.checkinSession.findUniqueOrThrow({
 			where: { id: sessionId },
@@ -648,6 +649,13 @@ export async function _checkIn(
 		await syncHeadcounts(tx, sessionId, event.id);
 		return { sessionId, code };
 	});
+	// "A child is checked in for the first time" automations (docs/07 § 124).
+	fireLater({
+		kind: "first_checkin",
+		childIds: v.picks.map((p) => p.personId),
+		householdId: v.householdId,
+	});
+	return result;
 }
 
 // ─── Tags ───────────────────────────────────────────────────────────────────
@@ -921,7 +929,7 @@ export async function _addFamily(
 		where: { name: "Visitor", isActive: true },
 		select: { id: true },
 	});
-	const householdId = await db.$transaction(async (tx) => {
+	const { householdId, parentId } = await db.$transaction(async (tx) => {
 		const base = {
 			campusId: campus.id,
 			membershipStatusId: visitor?.id ?? null,
@@ -966,8 +974,10 @@ export async function _addFamily(
 				data: { householdId: h.id, personId: child.id, role: "child" },
 			});
 		}
-		return h.id;
+		return { householdId: h.id, parentId: parent.id };
 	});
+	// "Someone new signs up" automations (docs/07 § 124) — the grown-up only.
+	fireLater({ kind: "new_profile", personIds: [parentId] });
 	await audit({
 		actorUserId: user.id,
 		action: "checkin.family_added",

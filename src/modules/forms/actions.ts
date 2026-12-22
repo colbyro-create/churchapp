@@ -29,6 +29,7 @@ import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { later } from "@/modules/groups/automations";
 import { guestPersonId } from "@/modules/guests/record";
+import { addTagToPeople } from "@/modules/tags/add";
 import { addCard, applyEffects } from "@/modules/workflows/engine";
 import { sendNewSubmissionAlert } from "./notify";
 import {
@@ -383,9 +384,8 @@ export async function _submitForm(
 		select: { id: true },
 	});
 	if (personId && form.tagId) {
-		await db.personTag.createMany({
-			data: [{ personId, tagId: form.tagId }],
-			skipDuplicates: true,
+		await addTagToPeople(db, form.tagId, [personId], {
+			createdByUserId: null,
 		});
 	}
 	// Follow-up (docs/07 § 65): start them on the form's workflow.

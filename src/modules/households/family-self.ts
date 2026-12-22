@@ -27,6 +27,7 @@ import { minorBirthdateCutoff } from "@/lib/date/minors";
 import { db } from "@/lib/db";
 import { toDbDate } from "@/modules/people/profile-data";
 import { myRecordSchema } from "@/modules/people/self-record-schema";
+import { fireLater } from "@/modules/workflows/triggers";
 import {
 	FAMILY_CODE_RE,
 	householdNameFor,
@@ -455,87 +456,94 @@ export async function _joinFamilyAsNew(
 	const f = joinAsNewSchema.parse(input);
 	requirePermission(user, "people.create_self");
 	const approval = await needsApproval(user);
-	return db.$transaction(async (tx) => {
-		if (await tx.person.findFirst({ where: { userId: user.id } }))
-			throw new ConflictError("Your account already has a record.");
-		const inv = await openInvite(tx, f.code, now);
-		if (inv.invitedPersonId) throw new NotFoundError("Invite");
-		const match = await tx.person.findFirst({
-			where: {
-				householdId: inv.householdId,
-				deletedAt: null,
-				userId: null,
-				firstName: { equals: f.firstName, mode: "insensitive" },
-				lastName: { equals: f.lastName, mode: "insensitive" },
-				householdMemberships: {
-					some: {
-						householdId: inv.householdId,
-						role: { in: [...ADULT_HOUSEHOLD_ROLES] },
+	let freshId: string | null = null;
+	const out = await db.$transaction(
+		async (tx): Promise<JoinResult & { personId: string }> => {
+			if (await tx.person.findFirst({ where: { userId: user.id } }))
+				throw new ConflictError("Your account already has a record.");
+			const inv = await openInvite(tx, f.code, now);
+			if (inv.invitedPersonId) throw new NotFoundError("Invite");
+			const match = await tx.person.findFirst({
+				where: {
+					householdId: inv.householdId,
+					deletedAt: null,
+					userId: null,
+					firstName: { equals: f.firstName, mode: "insensitive" },
+					lastName: { equals: f.lastName, mode: "insensitive" },
+					householdMemberships: {
+						some: {
+							householdId: inv.householdId,
+							role: { in: [...ADULT_HOUSEHOLD_ROLES] },
+						},
 					},
 				},
-			},
-			select: { id: true, email: true, phone: true, birthdate: true },
-		});
-		if (match && !isMinor(match.birthdate, now)) {
-			await tx.person.update({
-				where: { id: match.id },
+				select: { id: true, email: true, phone: true, birthdate: true },
+			});
+			if (match && !isMinor(match.birthdate, now)) {
+				await tx.person.update({
+					where: { id: match.id },
+					data: {
+						userId: user.id,
+						email: match.email ?? (user.email || null),
+						phone: match.phone ?? f.phone ?? null,
+					},
+				});
+				await tx.householdInvite.update({
+					where: { id: inv.id },
+					data: { acceptedAt: now, acceptedByPersonId: match.id },
+				});
+				await audit(
+					{
+						actorUserId: user.id,
+						action: "person.claimed",
+						entityType: "Person",
+						entityId: match.id,
+						metadata: { via: "family-invite" },
+					},
+					tx,
+				);
+				return { status: "joined", personId: match.id };
+			}
+			const campusId = (
+				await tx.household.findUniqueOrThrow({
+					where: { id: inv.householdId },
+					select: { campusId: true },
+				})
+			).campusId;
+			const visitor = await tx.membershipStatus.findFirst({
+				where: { name: "Visitor", isActive: true },
+				select: { id: true },
+			});
+			const p = await tx.person.create({
 				data: {
 					userId: user.id,
-					email: match.email ?? (user.email || null),
-					phone: match.phone ?? f.phone ?? null,
+					campusId,
+					firstName: f.firstName,
+					lastName: f.lastName,
+					email: user.email || null,
+					phone: f.phone ?? null,
+					membershipStatusId: visitor?.id ?? null,
 				},
-			});
-			await tx.householdInvite.update({
-				where: { id: inv.id },
-				data: { acceptedAt: now, acceptedByPersonId: match.id },
+				select: { id: true, lastName: true, campusId: true },
 			});
 			await audit(
 				{
 					actorUserId: user.id,
-					action: "person.claimed",
+					action: "person.self_created",
 					entityType: "Person",
-					entityId: match.id,
+					entityId: p.id,
 					metadata: { via: "family-invite" },
 				},
 				tx,
 			);
-			return { status: "joined", personId: match.id };
-		}
-		const campusId = (
-			await tx.household.findUniqueOrThrow({
-				where: { id: inv.householdId },
-				select: { campusId: true },
-			})
-		).campusId;
-		const visitor = await tx.membershipStatus.findFirst({
-			where: { name: "Visitor", isActive: true },
-			select: { id: true },
-		});
-		const p = await tx.person.create({
-			data: {
-				userId: user.id,
-				campusId,
-				firstName: f.firstName,
-				lastName: f.lastName,
-				email: user.email || null,
-				phone: f.phone ?? null,
-				membershipStatusId: visitor?.id ?? null,
-			},
-			select: { id: true, lastName: true, campusId: true },
-		});
-		await audit(
-			{
-				actorUserId: user.id,
-				action: "person.self_created",
-				entityType: "Person",
-				entityId: p.id,
-				metadata: { via: "family-invite" },
-			},
-			tx,
-		);
-		const res = await joinWith(tx, user, p.id, f.code, now, approval);
-		return { ...res, personId: p.id };
-	});
+			const res = await joinWith(tx, user, p.id, f.code, now, approval);
+			freshId = p.id;
+			return { ...res, personId: p.id };
+		},
+	);
+	// "Someone new signs up" automations (docs/07 § 124).
+	if (freshId) fireLater({ kind: "new_profile", personIds: [freshId] });
+	return out;
 }
 
 // ─── Children (with the optional staff OK) ─────────────────────────────────

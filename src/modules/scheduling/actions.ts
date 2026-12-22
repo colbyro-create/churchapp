@@ -40,6 +40,7 @@ import {
 	declineSnapshot,
 	scheduledLater,
 } from "./notify";
+import { addToRoster } from "./roster-add";
 import { blockoutProblem, claimAllowed, shortName } from "./rules";
 import {
 	addBlockoutSchema,
@@ -239,13 +240,7 @@ export async function _addVolunteer(user: AppUser, input: unknown) {
 	});
 	if (!position) throw new NotFoundError("Position", positionId);
 	await visiblePerson(user, personId);
-	await db.positionVolunteer.upsert({
-		where: {
-			teamPositionId_personId: { teamPositionId: positionId, personId },
-		},
-		update: {},
-		create: { teamPositionId: positionId, personId },
-	});
+	await addToRoster(positionId, personId);
 	return { positionId, personId };
 }
 

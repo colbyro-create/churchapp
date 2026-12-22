@@ -490,15 +490,16 @@ model Ministry {
   createdAt        DateTime         @default(now()) @map("created_at")
   updatedAt        DateTime         @updatedAt @map("updated_at")
 
-  campus         Campus?              @relation(fields: [campusId], references: [id])
-  parentMinistry Ministry?            @relation("MinistryHierarchy", fields: [parentMinistryId], references: [id])
-  subMinistries  Ministry[]           @relation("MinistryHierarchy")
-  teamPositions  TeamPosition[]
-  serviceTypes   ServiceTypeTeam[]
-  serveRequests  ServeRequest[]
-  leaders        TeamLeader[]
-  gapAlerts      TeamGapAlert[]
-  counterFor     CheckinCounterTeam[]
+  campus           Campus?              @relation(fields: [campusId], references: [id])
+  parentMinistry   Ministry?            @relation("MinistryHierarchy", fields: [parentMinistryId], references: [id])
+  subMinistries    Ministry[]           @relation("MinistryHierarchy")
+  teamPositions    TeamPosition[]
+  serviceTypes     ServiceTypeTeam[]
+  serveRequests    ServeRequest[]
+  leaders          TeamLeader[]
+  gapAlerts        TeamGapAlert[]
+  counterFor       CheckinCounterTeam[]
+  workflowTriggers WorkflowTrigger[]
 
   @@index([campusId])
   @@index([parentMinistryId])
@@ -1094,10 +1095,11 @@ model Tag {
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")
 
-  people        PersonTag[]
-  joinGroups    Group[]
-  registrations Registration[] @relation("RegistrationTag")
-  forms         Form[]
+  people           PersonTag[]
+  joinGroups       Group[]
+  registrations    Registration[]    @relation("RegistrationTag")
+  forms            Form[]
+  workflowTriggers WorkflowTrigger[]
 
   @@map("tags")
 }
@@ -1747,20 +1749,21 @@ model Group {
   updatedAt               DateTime          @updatedAt @map("updated_at")
   deletedAt               DateTime?         @map("deleted_at")
 
-  campus         Campus               @relation(fields: [campusId], references: [id])
-  groupType      GroupType?           @relation(fields: [groupTypeId], references: [id])
-  createdBy      User                 @relation("GroupCreator", fields: [createdByUserId], references: [id])
-  members        GroupMember[]
-  tags           GroupTagLink[]
-  events         GroupEvent[]
-  resources      GroupResource[]
-  messages       GroupMessage[]
-  polls          GroupPoll[]
-  prayerRequests GroupPrayerRequest[]
-  chatMutes      GroupChatMute[]
-  joinTag        Tag?                 @relation(fields: [joinTagId], references: [id], onDelete: SetNull)
+  campus           Campus               @relation(fields: [campusId], references: [id])
+  groupType        GroupType?           @relation(fields: [groupTypeId], references: [id])
+  createdBy        User                 @relation("GroupCreator", fields: [createdByUserId], references: [id])
+  members          GroupMember[]
+  tags             GroupTagLink[]
+  events           GroupEvent[]
+  resources        GroupResource[]
+  messages         GroupMessage[]
+  polls            GroupPoll[]
+  prayerRequests   GroupPrayerRequest[]
+  chatMutes        GroupChatMute[]
+  workflowTriggers WorkflowTrigger[]
+  joinTag          Tag?                 @relation(fields: [joinTagId], references: [id], onDelete: SetNull)
   /// Tags this group's join automation gave people.
-  givenTags      PersonTag[]
+  givenTags        PersonTag[]
 
   @@index([groupTypeId])
   @@index([deletedAt])
@@ -2376,9 +2379,10 @@ model Workflow {
   updatedAt             DateTime  @updatedAt @map("updated_at")
   deletedAt             DateTime? @map("deleted_at")
 
-  steps WorkflowStep[]
-  cards WorkflowCard[]
-  forms Form[]
+  steps    WorkflowStep[]
+  cards    WorkflowCard[]
+  forms    Form[]
+  triggers WorkflowTrigger[]
 
   @@index([deletedAt])
   @@map("workflows")
@@ -2409,32 +2413,70 @@ model WorkflowStep {
 
 /// One person going through one workflow.
 model WorkflowCard {
-  id             String             @id @default(cuid())
-  workflowId     String             @map("workflow_id")
-  personId       String             @map("person_id")
+  id              String             @id @default(cuid())
+  workflowId      String             @map("workflow_id")
+  personId        String             @map("person_id")
   /// The step they're on (null once completed or removed).
-  stepId         String?            @map("step_id")
-  assigneeUserId String?            @map("assignee_user_id")
-  status         WorkflowCardStatus @default(active)
-  stepStartedAt  DateTime           @default(now()) @map("step_started_at")
-  dueAt          DateTime?          @map("due_at")
-  addedByUserId  String?            @map("added_by_user_id")
+  stepId          String?            @map("step_id")
+  assigneeUserId  String?            @map("assignee_user_id")
+  status          WorkflowCardStatus @default(active)
+  stepStartedAt   DateTime           @default(now()) @map("step_started_at")
+  dueAt           DateTime?          @map("due_at")
+  addedByUserId   String?            @map("added_by_user_id")
   /// Form that added them, if any.
-  sourceFormId   String?            @map("source_form_id")
-  completedAt    DateTime?          @map("completed_at")
-  createdAt      DateTime           @default(now()) @map("created_at")
-  updatedAt      DateTime           @updatedAt @map("updated_at")
+  sourceFormId    String?            @map("source_form_id")
+  /// Automation that added them, if any (docs/07 § 124).
+  sourceTriggerId String?            @map("source_trigger_id")
+  completedAt     DateTime?          @map("completed_at")
+  createdAt       DateTime           @default(now()) @map("created_at")
+  updatedAt       DateTime           @updatedAt @map("updated_at")
 
-  workflow   Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
-  person     Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
-  step       WorkflowStep?      @relation(fields: [stepId], references: [id], onDelete: SetNull)
-  activities WorkflowActivity[]
+  workflow      Workflow           @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  person        Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
+  step          WorkflowStep?      @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  activities    WorkflowActivity[]
+  sourceTrigger WorkflowTrigger?   @relation(fields: [sourceTriggerId], references: [id], onDelete: SetNull)
 
   @@index([workflowId, status])
   @@index([personId])
   @@index([assigneeUserId, status])
   @@index([status, dueAt])
   @@map("workflow_cards")
+}
+
+/// What starts a workflow on its own (docs/07 § 124).
+enum WorkflowTriggerKind {
+  tag_added
+  group_joined
+  team_joined
+  first_checkin
+  new_profile
+}
+
+/// "Start this workflow when …" — one row per automation. A person is only
+/// ever added once by automations (never again after they finish).
+model WorkflowTrigger {
+  id              String              @id @default(cuid())
+  workflowId      String              @map("workflow_id")
+  kind            WorkflowTriggerKind
+  /// tag_added: which tag.
+  tagId           String?             @map("tag_id")
+  /// group_joined: which group (null = any group).
+  groupId         String?             @map("group_id")
+  /// team_joined: which serve team (null = any team).
+  ministryId      String?             @map("ministry_id")
+  createdByUserId String?             @map("created_by_user_id")
+  createdAt       DateTime            @default(now()) @map("created_at")
+
+  workflow Workflow       @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  tag      Tag?           @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  group    Group?         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  ministry Ministry?      @relation(fields: [ministryId], references: [id], onDelete: Cascade)
+  cards    WorkflowCard[]
+
+  @@index([kind])
+  @@index([workflowId])
+  @@map("workflow_triggers")
 }
 
 /// What happened on a card (history + notes).

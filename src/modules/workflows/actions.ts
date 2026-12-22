@@ -2,7 +2,8 @@
 //
 // Permissions:
 //   • build: _createWorkflow, _saveWorkflow, _addStep, _updateStep,
-//     _moveStep, _removeStep, _deleteWorkflow → workflow.manage (admin + staff)
+//     _moveStep, _removeStep, _deleteWorkflow, _addWorkflowTrigger,
+//     _removeWorkflowTrigger → workflow.manage (admin + staff)
 //   • work: _addToWorkflow, _completeStep, _moveCard, _assignCard,
 //     _addCardNote, _removeCard, _restoreCard → workflow.work (admin, staff,
 //     leaders with People: Edit). Children's cards also need
@@ -24,6 +25,7 @@ import { MAX_STEPS, TEMPLATES } from "./rules";
 import {
 	addCardSchema,
 	addStepSchema,
+	addTriggerSchema,
 	assignCardSchema,
 	createWorkflowSchema,
 	idSchema,
@@ -33,6 +35,7 @@ import {
 	updateStepSchema,
 	workflowSettingsSchema,
 } from "./schema";
+import { sameTrigger } from "./trigger-rules";
 import { workerIds } from "./workers";
 
 async function liveWorkflow(id: string) {
@@ -219,6 +222,79 @@ export async function _deleteWorkflow(user: AppUser, input: unknown) {
 		action: "workflow.deleted",
 		entityType: "Workflow",
 		entityId: id,
+	});
+	return { id };
+}
+
+// ─── Automations (docs/07 § 124) ───────────────────────────────────────────
+
+/** At most this many automations on one workflow. */
+const MAX_TRIGGERS = 10;
+
+export async function _addWorkflowTrigger(user: AppUser, input: unknown) {
+	requirePermission(user, "workflow.manage");
+	const v = addTriggerSchema.parse(input);
+	await liveWorkflow(v.workflowId);
+	if (v.tagId) {
+		const tag = await db.tag.findFirst({
+			where: { id: v.tagId, isActive: true },
+			select: { id: true },
+		});
+		if (!tag) throw new ValidationError("Pick a tag from the list.");
+	}
+	if (v.groupId) {
+		const g = await db.group.findFirst({
+			where: { id: v.groupId, deletedAt: null },
+			select: { id: true },
+		});
+		if (!g) throw new ValidationError("Pick a group from the list.");
+	}
+	if (v.ministryId) {
+		const m = await db.ministry.findFirst({
+			where: { id: v.ministryId, isActive: true },
+			select: { id: true },
+		});
+		if (!m) throw new ValidationError("Pick a serve team from the list.");
+	}
+	const existing = await db.workflowTrigger.findMany({
+		where: { workflowId: v.workflowId },
+		select: { kind: true, tagId: true, groupId: true, ministryId: true },
+	});
+	if (existing.some((t) => sameTrigger(t, v)))
+		throw new ValidationError("This workflow already starts that way.");
+	if (existing.length >= MAX_TRIGGERS)
+		throw new ValidationError(
+			`A workflow can start up to ${MAX_TRIGGERS} ways.`,
+		);
+	const row = await db.workflowTrigger.create({
+		data: { ...v, createdByUserId: user.id },
+		select: { id: true },
+	});
+	await audit({
+		actorUserId: user.id,
+		action: "workflow.trigger_added",
+		entityType: "Workflow",
+		entityId: v.workflowId,
+		metadata: { kind: v.kind },
+	});
+	return row;
+}
+
+export async function _removeWorkflowTrigger(user: AppUser, input: unknown) {
+	requirePermission(user, "workflow.manage");
+	const { id } = idSchema.parse(input);
+	const t = await db.workflowTrigger.findUnique({
+		where: { id },
+		select: { id: true, workflowId: true, kind: true },
+	});
+	if (!t) throw new NotFoundError("WorkflowTrigger", id);
+	await db.workflowTrigger.delete({ where: { id } });
+	await audit({
+		actorUserId: user.id,
+		action: "workflow.trigger_removed",
+		entityType: "Workflow",
+		entityId: t.workflowId,
+		metadata: { kind: t.kind },
 	});
 	return { id };
 }
@@ -605,5 +681,31 @@ export async function restoreCardFormAction(formData: FormData) {
 		"/people/workflows",
 		(user) => _restoreCard(user, { id: str(formData, "id") }),
 		"Back on the workflow.",
+	);
+}
+
+export async function addTriggerFormAction(formData: FormData) {
+	const workflowId = str(formData, "workflowId");
+	return run(
+		formData,
+		`/people/workflows/${workflowId}/settings`,
+		(user) =>
+			_addWorkflowTrigger(user, {
+				workflowId,
+				kind: str(formData, "kind"),
+				tagId: str(formData, "tagId") || null,
+				groupId: str(formData, "groupId") || null,
+				ministryId: str(formData, "ministryId") || null,
+			}),
+		"Automation added.",
+	);
+}
+
+export async function removeTriggerFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/people/workflows",
+		(user) => _removeWorkflowTrigger(user, { id: str(formData, "id") }),
+		"Automation removed.",
 	);
 }

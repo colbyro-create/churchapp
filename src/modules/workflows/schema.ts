@@ -71,3 +71,29 @@ export const noteSchema = z.object({
 		.min(1, "Type a note.")
 		.max(NOTE_MAX, "Keep the note shorter."),
 });
+
+/** "Start this workflow when …" (docs/07 § 124). Group/team empty = any. */
+export const addTriggerSchema = z
+	.object({
+		workflowId: id,
+		kind: z.enum([
+			"tag_added",
+			"group_joined",
+			"team_joined",
+			"first_checkin",
+			"new_profile",
+		]),
+		tagId: id.nullable(),
+		groupId: id.nullable(),
+		ministryId: id.nullable(),
+	})
+	.superRefine((v, ctx) => {
+		if (v.kind === "tag_added" && !v.tagId)
+			ctx.addIssue({ code: "custom", message: "Pick a tag.", path: ["tagId"] });
+	})
+	.transform((v) => ({
+		...v,
+		tagId: v.kind === "tag_added" ? v.tagId : null,
+		groupId: v.kind === "group_joined" ? v.groupId : null,
+		ministryId: v.kind === "team_joined" ? v.ministryId : null,
+	}));

@@ -16,6 +16,8 @@ import { emailEnabled, sendEmail } from "@/lib/email/send";
 import { siteOrigin } from "@/lib/site-origin";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { type PushSender, sendPushToUsers } from "@/modules/notifications/send";
+import { addTagToPeople } from "@/modules/tags/add";
+import { fireLater } from "@/modules/workflows/triggers";
 import {
 	requestEmail,
 	requestLine,
@@ -43,16 +45,11 @@ export async function applyJoinTag(
 	});
 	const tag = g?.joinTag;
 	if (!tag?.isActive) return 0;
-	const r = await tx.personTag.createMany({
-		data: personIds.map((personId) => ({
-			personId,
-			tagId: tag.id,
-			sourceGroupId: groupId,
-			createdByUserId: userId,
-		})),
-		skipDuplicates: true,
+	const fresh = await addTagToPeople(tx, tag.id, personIds, {
+		sourceGroupId: groupId,
+		createdByUserId: userId,
 	});
-	return r.count;
+	return fresh.length;
 }
 
 /**
@@ -173,6 +170,8 @@ export async function liveUserIds(people: PersonRow[]): Promise<string[]> {
 export function welcomeLater(groupId: string, personIds: string[]): void {
 	if (personIds.length)
 		later((origin) => sendWelcome(groupId, personIds, origin));
+	// "Someone joins a group" workflow automations (docs/07 § 124).
+	fireLater({ kind: "group_joined", groupId, personIds });
 }
 
 export async function sendWelcome(

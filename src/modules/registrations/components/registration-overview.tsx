@@ -6,6 +6,7 @@
 
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+import { PAGE_TITLE } from "@/components/page-header";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { describeTiming } from "@/modules/calendar/timing";
 import type { SelectionOption } from "../queries";
@@ -94,9 +95,7 @@ export function RegistrationOverview(p: {
 				</div>
 			) : null}
 
-			<h1 className="font-extrabold font-heading text-2xl leading-tight sm:text-3xl">
-				{e.name}
-			</h1>
+			<h1 className={PAGE_TITLE}>{e.name}</h1>
 
 			{startsAt ? (
 				<DatesAndTimes e={{ ...e, startsAt }} timezone={timezone} />

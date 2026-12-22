@@ -4,7 +4,7 @@ import { Inbox } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -32,17 +32,11 @@ export default async function ServeRequestsPage({
 	const rows = await listPendingServeRequests(user);
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/services/teams">Serve teams</BackLink>
-			<div>
-				<h1 className="font-extrabold font-heading text-2xl tracking-tight">
-					Requests to join
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					People who asked to serve in the members app. Approving adds them to
-					that position's roster, so they're listed first when you schedule.
-					Either way, we tell them.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/services/teams", label: "Serve teams" }}
+				title="Requests to join"
+				description="People who asked to serve in the members app. Approving adds them to that position's roster, so they're listed first when you schedule. Either way, we tell them."
+			/>
 			<Done msg={done} />
 			<Msg msg={msg} />
 			{rows.length === 0 ? (

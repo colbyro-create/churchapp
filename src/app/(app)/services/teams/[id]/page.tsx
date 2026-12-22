@@ -14,10 +14,10 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
 import { bigTab, bigTabsRow } from "@/components/big-tabs";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VisibilityChoice } from "@/components/visibility-choice";
@@ -161,58 +161,60 @@ export default async function TeamPage({
 
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<BackLink href="/services/teams">Serve teams</BackLink>
-			<div className="flex flex-wrap items-start justify-between gap-3">
-				<div className="flex min-w-0 flex-col gap-2">
-					<div className="flex flex-wrap items-center gap-3">
-						<h1 className="font-bold font-heading text-3xl">{team.name}</h1>
+			<PageHeader
+				back={{ href: "/services/teams", label: "Serve teams" }}
+				title={team.name}
+				meta={
+					<>
 						{!team.isActive ? (
 							<span className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
 								Archived
 							</span>
 						) : null}
-					</div>
-					{team.serviceTypes.length ? (
-						<ul className="flex flex-wrap gap-1.5" aria-label="Service types">
-							{team.serviceTypes.map((t) => (
-								<li key={t.id}>
-									<Link
-										href={`/services/types/${t.id}`}
-										className="rounded-full border border-border px-3 py-1 text-xs hover:bg-muted"
-									>
-										{t.name}
-									</Link>
-								</li>
-							))}
-						</ul>
-					) : null}
-				</div>
-				<Menu
-					label={
-						<>
-							Actions <MoreHorizontal className="size-4" aria-hidden />
-						</>
-					}
-					summaryClassName={menuButton}
-				>
-					<Link href="/services/schedule" className={menuItem}>
-						<CalendarRange className="size-4" aria-hidden /> Schedule matrix
-					</Link>
-					<Link
-						href={
-							can(user, "serviceplan.assign")
-								? "/services/teams/requests"
-								: `/my/serving/team?team=${team.id}&view=team`
+						{team.serviceTypes.length ? (
+							<ul className="flex flex-wrap gap-1.5" aria-label="Service types">
+								{team.serviceTypes.map((t) => (
+									<li key={t.id}>
+										<Link
+											href={`/services/types/${t.id}`}
+											className="rounded-full border border-border px-3 py-1 text-xs hover:bg-muted"
+										>
+											{t.name}
+										</Link>
+									</li>
+								))}
+							</ul>
+						) : null}
+					</>
+				}
+				actions={
+					<Menu
+						label={
+							<>
+								Actions <MoreHorizontal className="size-4" aria-hidden />
+							</>
 						}
-						className={menuItem}
+						summaryClassName={menuButton}
 					>
-						<Inbox className="size-4" aria-hidden /> Requests to join
-					</Link>
-					<Link href={`${base}?tab=settings`} className={menuItem}>
-						<Settings className="size-4" aria-hidden /> Team settings
-					</Link>
-				</Menu>
-			</div>
+						<Link href="/services/schedule" className={menuItem}>
+							<CalendarRange className="size-4" aria-hidden /> Schedule matrix
+						</Link>
+						<Link
+							href={
+								can(user, "serviceplan.assign")
+									? "/services/teams/requests"
+									: `/my/serving/team?team=${team.id}&view=team`
+							}
+							className={menuItem}
+						>
+							<Inbox className="size-4" aria-hidden /> Requests to join
+						</Link>
+						<Link href={`${base}?tab=settings`} className={menuItem}>
+							<Settings className="size-4" aria-hidden /> Team settings
+						</Link>
+					</Menu>
+				}
+			/>
 
 			<nav aria-label="Team sections" className={bigTabsRow}>
 				{[

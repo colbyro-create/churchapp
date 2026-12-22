@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
+import { PAGE_TITLE } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -68,9 +69,7 @@ export default async function SeriesPage({
 					)}
 				</div>
 				<div className="min-w-0">
-					<h1 className="break-words font-extrabold font-heading text-2xl tracking-tight">
-						{s.title}
-					</h1>
+					<h1 className={PAGE_TITLE}>{s.title}</h1>
 					<p className="text-muted-foreground text-sm">
 						{s.weeks.length
 							? `${s.weeks.length} ${s.weeks.length === 1 ? "week" : "weeks"}`

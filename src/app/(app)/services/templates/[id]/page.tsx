@@ -5,7 +5,7 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -68,17 +68,14 @@ export default async function TemplatePage({
 
 	return (
 		<main className="flex w-full flex-col gap-6">
-			<div>
-				<BackLink href={`/services/types/${t.serviceType.id}?tab=templates`}>
-					{t.serviceType.name}
-				</BackLink>
-				<h1 className="font-heading font-extrabold text-2xl tracking-tight">
-					{t.name}
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Template · total {formatLength(totalLength(t.items)) || "0:00"}
-				</p>
-			</div>
+			<PageHeader
+				back={{
+					href: `/services/types/${t.serviceType.id}?tab=templates`,
+					label: t.serviceType.name,
+				}}
+				title={t.name}
+				description={`Template · total ${formatLength(totalLength(t.items)) || "0:00"}`}
+			/>
 			<Msg msg={sp.msg} />
 
 			<section className="flex flex-col gap-2" aria-labelledby="order-h">

@@ -14,9 +14,9 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -91,66 +91,68 @@ export default async function TeamsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div className="flex flex-wrap items-center gap-3">
-				<BackLink href="/services">Services</BackLink>
-				<h1 className="flex-1 font-extrabold font-heading text-4xl tracking-tight">
-					Serve teams
-				</h1>
-				<Menu
-					label={
-						<>
-							Actions <MoreHorizontal className="size-4" aria-hidden />
-						</>
-					}
-					summaryClassName={menuButton}
-				>
-					{canAssign ? (
-						<Link href="/services/teams/requests" className={menuItem}>
-							<Inbox className="size-4" aria-hidden /> Requests to join
-							{pending ? (
-								<span className="ml-auto rounded-full bg-hc-sun px-2 text-hc-deep text-xs">
-									{pending}
-								</span>
-							) : null}
-						</Link>
-					) : null}
-					{canAssign || canLead ? (
-						<Link href="/services/schedule" className={menuItem}>
-							<CalendarRange className="size-4" aria-hidden /> Matrix
-						</Link>
-					) : null}
-					<Link href="/services" className={menuItem}>
-						<ListChecks className="size-4" aria-hidden /> Services
-					</Link>
-				</Menu>
-				{canManage ? (
-					<Menu
-						label={
-							<>
-								<Plus className="size-4" aria-hidden /> Add team
-							</>
-						}
-						summaryClassName="h-12 rounded-full bg-hc-coral px-5 font-semibold text-base text-white hover:bg-hc-coral/90"
-					>
-						<form
-							action={createTeamFormAction}
-							className="flex w-72 flex-col gap-2 p-2"
+			<PageHeader
+				back={{ href: "/services", label: "Services" }}
+				title="Serve teams"
+				actions={
+					<>
+						<Menu
+							label={
+								<>
+									Actions <MoreHorizontal className="size-4" aria-hidden />
+								</>
+							}
+							summaryClassName={menuButton}
 						>
-							<label htmlFor="new-team" className="font-semibold text-sm">
-								New team
-							</label>
-							<Input
-								id="new-team"
-								name="name"
-								required
-								maxLength={80}
-								placeholder="e.g. Band, Greeters, Kids"
-							/>
-							<Button type="submit">Add team</Button>
-						</form>
-					</Menu>
-				) : null}
-			</div>
+							{canAssign ? (
+								<Link href="/services/teams/requests" className={menuItem}>
+									<Inbox className="size-4" aria-hidden /> Requests to join
+									{pending ? (
+										<span className="ml-auto rounded-full bg-hc-sun px-2 text-hc-deep text-xs">
+											{pending}
+										</span>
+									) : null}
+								</Link>
+							) : null}
+							{canAssign || canLead ? (
+								<Link href="/services/schedule" className={menuItem}>
+									<CalendarRange className="size-4" aria-hidden /> Matrix
+								</Link>
+							) : null}
+							<Link href="/services" className={menuItem}>
+								<ListChecks className="size-4" aria-hidden /> Services
+							</Link>
+						</Menu>
+						{canManage ? (
+							<Menu
+								label={
+									<>
+										<Plus className="size-4" aria-hidden /> Add team
+									</>
+								}
+								summaryClassName="h-12 rounded-full bg-hc-teal-dark px-5 font-semibold text-base text-white hover:bg-hc-teal-dark/90"
+							>
+								<form
+									action={createTeamFormAction}
+									className="flex w-72 flex-col gap-2 p-2"
+								>
+									<label htmlFor="new-team" className="font-semibold text-sm">
+										New team
+									</label>
+									<Input
+										id="new-team"
+										name="name"
+										required
+										maxLength={80}
+										placeholder="e.g. Band, Greeters, Kids"
+									/>
+									<Button type="submit">Add team</Button>
+								</form>
+							</Menu>
+						) : null}
+					</>
+				}
+			/>
 
 			{pending ? (
 				<div className="flex flex-wrap items-center gap-4 rounded-[28px] bg-hc-teal-dark px-5 py-4 text-white">

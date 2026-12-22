@@ -7,6 +7,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { pillLink } from "@/components/big-tabs";
+import { PAGE_TITLE } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -64,7 +65,7 @@ export default async function LeaderSermonPage({
 					className="aspect-video w-full rounded-2xl bg-muted object-cover sm:w-64"
 				/>
 				<div className="min-w-0 flex-1">
-					<h1 className="break-words font-extrabold font-heading text-2xl tracking-tight">
+					<h1 className={PAGE_TITLE}>
 						{s.title || displayTitle(s.youtubeTitle)}
 					</h1>
 					<p className="text-muted-foreground text-sm">

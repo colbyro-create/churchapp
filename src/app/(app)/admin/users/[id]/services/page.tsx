@@ -2,7 +2,7 @@
 // teams automatically, a hand-set level, and their teams to change.
 
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import {
@@ -51,15 +51,11 @@ export default async function ServicesAccessPage({
 
 	return (
 		<main className="flex w-full max-w-3xl flex-col gap-5">
-			<BackLink href="/admin/users">Users & roles</BackLink>
-			<div>
-				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-					Services access
-				</h1>
-				<p className="text-muted-foreground">
-					{a.name} · {a.email}
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/admin/users", label: "Users & roles" }}
+				title="Services access"
+				description={`${a.name} · ${a.email}`}
+			/>
 
 			{sp.msg ? (
 				<p

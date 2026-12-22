@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -22,15 +22,11 @@ export default async function TagsPage() {
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people">People</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Tags</h1>
-				<p className="text-muted-foreground text-sm">
-					Labels for grouping people, like &ldquo;Baptism class&rdquo; or
-					&ldquo;New this month&rdquo;. Only leaders see tags; they&rsquo;re
-					never shown to the person.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/people", label: "People" }}
+				title="Tags"
+				description="Labels for grouping people, like “Baptism class” or “New this month”. Only leaders see tags; they're never shown to the person."
+			/>
 
 			{manage ? (
 				<form

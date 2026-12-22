@@ -3,7 +3,7 @@
 
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { AboutForm } from "@/modules/registrations/components/about-form";
@@ -15,13 +15,11 @@ export default async function NewRegistrationPage() {
 	if (!can(user, "registration.manage")) notFound();
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<BackLink href="/registrations">Registrations</BackLink>
-			<h1 className="font-bold font-heading text-3xl">New registration</h1>
-			<p className="max-w-2xl text-muted-foreground">
-				Start with the name and details. Next you&rsquo;ll set spots, prices and
-				questions. It doesn&rsquo;t go on the calendar unless you connect a
-				calendar event later (Connections tab).
-			</p>
+			<PageHeader
+				back={{ href: "/registrations", label: "Registrations" }}
+				title="New registration"
+				description="Start with the name and details. Next you'll set spots, prices and questions. It doesn't go on the calendar unless you connect a calendar event later (Connections tab)."
+			/>
 			<section className="max-w-3xl rounded-3xl border border-border bg-card p-4 sm:p-5">
 				<AboutForm
 					initial={{

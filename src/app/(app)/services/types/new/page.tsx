@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -20,16 +20,11 @@ export default async function NewServiceTypePage({
 	if (!can(user, "servicetype.manage")) redirect("/services");
 	return (
 		<main className="mx-auto flex w-full max-w-lg flex-col gap-6">
-			<div>
-				<BackLink href="/services">Services</BackLink>
-				<h1 className="font-heading font-extrabold text-2xl tracking-tight">
-					New service type
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					For example Sunday Service, VBS, Youth or a Special Service. Each type
-					has its own templates.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/services", label: "Services" }}
+				title="New service type"
+				description="For example Sunday Service, VBS, Youth or a Special Service. Each type has its own templates."
+			/>
 			<Msg msg={msg} />
 			<form
 				action={createServiceTypeFormAction}

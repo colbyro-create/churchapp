@@ -7,8 +7,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
-import { BackLink } from "@/components/back-link";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -341,75 +341,77 @@ export default async function SchedulePage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div className="flex flex-wrap items-center gap-3">
-				<BackLink href="/services">Services</BackLink>
-				<h1 className="flex-1 font-extrabold font-heading text-4xl tracking-tight">
-					Matrix
-				</h1>
-				<nav
-					aria-label="How many weeks"
-					className="flex rounded-full bg-muted p-1"
-				>
-					<Link
-						href={href({ count: { prev: 0, next: 4 } })}
-						aria-current={mode === "4" ? "page" : undefined}
-						className={seg(mode === "4")}
-					>
-						4 weeks
-					</Link>
-					<Link
-						href={href({ count: { prev: 0, next: 8 } })}
-						aria-current={mode === "8" ? "page" : undefined}
-						className={seg(mode === "8")}
-					>
-						8 weeks
-					</Link>
-					<Link
-						href={monthLink(params.month)}
-						aria-current={mode === "month" ? "page" : undefined}
-						className={seg(mode === "month")}
-					>
-						Month
-					</Link>
-				</nav>
-				{mode === "month" ? (
-					<div className="flex items-center gap-2">
-						<Link
-							href={monthLink(shiftMonth(params.month, -1))}
-							aria-label="Previous month"
-							className="grid size-11 place-items-center rounded-full border hover:bg-muted"
+			<PageHeader
+				back={{ href: "/services", label: "Services" }}
+				title="Matrix"
+				actions={
+					<>
+						<nav
+							aria-label="How many weeks"
+							className="flex rounded-full bg-muted p-1"
 						>
-							<ChevronLeft className="size-5" />
-						</Link>
-						<span className="min-w-32 text-center font-semibold">
-							{monthTitle(params.month)}
-						</span>
-						<Link
-							href={monthLink(shiftMonth(params.month, 1))}
-							aria-label="Next month"
-							className="grid size-11 place-items-center rounded-full border hover:bg-muted"
-						>
-							<ChevronRight className="size-5" />
-						</Link>
-					</div>
-				) : count && count.prev === 0 ? (
-					<Link
-						href={href({ count: { prev: 1, next: count.next } })}
-						className="inline-flex h-11 items-center rounded-full border px-4 font-semibold text-sm hover:bg-muted"
-					>
-						Show last week
-					</Link>
-				) : null}
-				{canAssign && m.plans.length && m.openCount ? (
-					<Link
-						href={`/services/schedule/fill?${query}`}
-						className="inline-flex h-11 items-center gap-2 rounded-full bg-hc-teal px-5 font-semibold text-white hover:bg-hc-teal-dark"
-					>
-						<Wand2 className="size-4" aria-hidden="true" />
-						Fill all open ({m.openCount})
-					</Link>
-				) : null}
-			</div>
+							<Link
+								href={href({ count: { prev: 0, next: 4 } })}
+								aria-current={mode === "4" ? "page" : undefined}
+								className={seg(mode === "4")}
+							>
+								4 weeks
+							</Link>
+							<Link
+								href={href({ count: { prev: 0, next: 8 } })}
+								aria-current={mode === "8" ? "page" : undefined}
+								className={seg(mode === "8")}
+							>
+								8 weeks
+							</Link>
+							<Link
+								href={monthLink(params.month)}
+								aria-current={mode === "month" ? "page" : undefined}
+								className={seg(mode === "month")}
+							>
+								Month
+							</Link>
+						</nav>
+						{mode === "month" ? (
+							<div className="flex items-center gap-2">
+								<Link
+									href={monthLink(shiftMonth(params.month, -1))}
+									aria-label="Previous month"
+									className="grid size-11 place-items-center rounded-full border hover:bg-muted"
+								>
+									<ChevronLeft className="size-5" />
+								</Link>
+								<span className="min-w-32 text-center font-semibold">
+									{monthTitle(params.month)}
+								</span>
+								<Link
+									href={monthLink(shiftMonth(params.month, 1))}
+									aria-label="Next month"
+									className="grid size-11 place-items-center rounded-full border hover:bg-muted"
+								>
+									<ChevronRight className="size-5" />
+								</Link>
+							</div>
+						) : count && count.prev === 0 ? (
+							<Link
+								href={href({ count: { prev: 1, next: count.next } })}
+								className="inline-flex h-11 items-center rounded-full border px-4 font-semibold text-sm hover:bg-muted"
+							>
+								Show last week
+							</Link>
+						) : null}
+						{canAssign && m.plans.length && m.openCount ? (
+							<Link
+								href={`/services/schedule/fill?${query}`}
+								className="inline-flex h-11 items-center gap-2 rounded-full bg-hc-teal px-5 font-semibold text-white hover:bg-hc-teal-dark"
+							>
+								<Wand2 className="size-4" aria-hidden="true" />
+								Fill all open ({m.openCount})
+							</Link>
+						) : null}
+					</>
+				}
+			/>
 
 			<Msg msg={sp.msg} />
 			<Done msg={sp.done} />

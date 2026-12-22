@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -312,32 +313,29 @@ export default async function AttendancePage({
 	);
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<CheckinsTabs active="attendance" />
-				<div className="flex flex-wrap gap-2 print:hidden">
-					{can(user, "attendance.count", { counterPersonIds: [] }) ? (
-						<Button asChild size="sm" variant="outline">
-							<Link href="/checkins">
-								<ClipboardList className="size-4" aria-hidden="true" />
-								Enter counts
-							</Link>
-						</Button>
-					) : null}
-					<PrintButton />
-				</div>
-			</div>
-
-			<header className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">
-						Attendance
-					</h1>
-					<p className="text-muted-foreground text-sm">
+			<CheckinsTabs active="attendance" />
+			<PageHeader
+				title="Attendance"
+				description={
+					<>
 						{pickedNames.join(", ")} · {periodLabel(p.from, "day")} –{" "}
 						{periodLabel(p.to, "day")}
-					</p>
-				</div>
-			</header>
+					</>
+				}
+				actions={
+					<>
+						{can(user, "attendance.count", { counterPersonIds: [] }) ? (
+							<Button asChild size="sm" variant="outline">
+								<Link href="/checkins">
+									<ClipboardList className="size-4" aria-hidden="true" />
+									Enter counts
+								</Link>
+							</Button>
+						) : null}
+						<PrintButton />
+					</>
+				}
+			/>
 
 			{/* Top bar: dates drop-down + bars by day / week / month / year. */}
 			<div className="flex flex-wrap items-center gap-2 print:hidden">

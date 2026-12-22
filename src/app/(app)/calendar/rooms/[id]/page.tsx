@@ -2,7 +2,7 @@ import { Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { inkOn } from "@/modules/calendar/colors";
@@ -47,21 +47,27 @@ export default async function RoomPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/calendar/rooms">Rooms &amp; equipment</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">{room.name}</h1>
-				<p className="flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-					{room.kind === "room" ? "Room" : "Equipment"}
-					{room.capacity ? (
-						<span className="flex items-center gap-1">
-							· <Users className="size-3.5" aria-hidden="true" /> holds{" "}
-							{room.capacity}
+			<PageHeader
+				back={{ href: "/calendar/rooms", label: "Rooms & equipment" }}
+				title={room.name}
+				description={
+					<>
+						<span className="flex flex-wrap items-center gap-2">
+							{room.kind === "room" ? "Room" : "Equipment"}
+							{room.capacity ? (
+								<span className="flex items-center gap-1">
+									· <Users className="size-3.5" aria-hidden="true" /> holds{" "}
+									{room.capacity}
+								</span>
+							) : null}
+							{room.isActive ? null : <span>· archived</span>}
 						</span>
-					) : null}
-					{room.isActive ? null : <span>· archived</span>}
-				</p>
-				{room.notes ? <p className="mt-1 text-sm">{room.notes}</p> : null}
-			</div>
+						{room.notes ? (
+							<span className="mt-1 block text-foreground">{room.notes}</span>
+						) : null}
+					</>
+				}
+			/>
 			<section className="overflow-hidden rounded-3xl bg-hc-sand text-hc-deep shadow-lg">
 				<h2 className="border-hc-deep/10 border-b px-5 py-3 font-extrabold font-heading text-hc-teal-dark text-xs uppercase tracking-[0.18em]">
 					Booked — next {WEEKS} weeks

@@ -95,7 +95,7 @@ export function ServicesOverviewView({
 				{canCreate ? (
 					<Link
 						href="/services/new"
-						className="inline-flex h-11 items-center gap-2 rounded-full bg-hc-coral px-5 font-semibold text-white"
+						className="inline-flex h-11 items-center gap-2 rounded-full bg-hc-teal-dark px-5 font-semibold text-white hover:brightness-110"
 					>
 						<Plus className="size-5" aria-hidden="true" />
 						New plan

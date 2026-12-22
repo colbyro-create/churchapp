@@ -1,7 +1,7 @@
 import { ListFilter } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -16,21 +16,18 @@ export default async function SavedListsPage() {
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div className="flex items-center">
-				<BackLink href="/people">People</BackLink>
-				{can(user, "lists.manage") ? (
-					<Button asChild size="sm" className="ml-auto">
-						<Link href="/people/lists/new">New list</Link>
-					</Button>
-				) : null}
-			</div>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Lists</h1>
-				<p className="text-muted-foreground text-sm">
-					Saved sets of rules, like &ldquo;Visitors who first connected in the
-					last 30 days&rdquo;. A list updates itself every time you open it.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/people", label: "People" }}
+				title="Lists"
+				description="Saved sets of rules, like “Visitors who first connected in the last 30 days”. A list updates itself every time you open it."
+				actions={
+					can(user, "lists.manage") ? (
+						<Button asChild>
+							<Link href="/people/lists/new">New list</Link>
+						</Button>
+					) : null
+				}
+			/>
 
 			{lists.length === 0 ? (
 				<p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">

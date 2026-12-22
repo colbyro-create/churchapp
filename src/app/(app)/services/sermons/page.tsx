@@ -7,8 +7,8 @@ import { MonitorPlay, RefreshCw } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -108,28 +108,25 @@ export default async function LeaderSermonsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/services">Services</BackLink>
-			<div className="flex flex-wrap items-end gap-3">
-				<div className="min-w-0 flex-1">
-					<h1 className="font-extrabold font-heading text-2xl tracking-tight">
-						Sermons
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						New videos on YouTube show up in the members app on their own.
-						Livestreams and Shorts never do.
-					</p>
-				</div>
-				<Link href="/my/media" className={pillLink}>
-					<MonitorPlay aria-hidden="true" />
-					See it in the app
-				</Link>
-				<form action={checkYouTubeNowFormAction}>
-					<Button type="submit" variant="outline">
-						<RefreshCw aria-hidden="true" />
-						Check YouTube now
-					</Button>
-				</form>
-			</div>
+			<PageHeader
+				back={{ href: "/services", label: "Services" }}
+				title="Sermons"
+				description="New videos on YouTube show up in the members app on their own. Livestreams and Shorts never do."
+				actions={
+					<>
+						<Link href="/my/media" className={pillLink}>
+							<MonitorPlay aria-hidden="true" />
+							See it in the app
+						</Link>
+						<form action={checkYouTubeNowFormAction}>
+							<Button type="submit" variant="outline">
+								<RefreshCw aria-hidden="true" />
+								Check YouTube now
+							</Button>
+						</form>
+					</>
+				}
+			/>
 			<Done msg={sp.done} />
 			<Msg msg={sp.msg} />
 

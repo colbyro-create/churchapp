@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { ImportWizard } from "@/modules/people-import/components/import-wizard";
@@ -13,16 +13,11 @@ export default async function ImportPeoplePage() {
 	if (!can(user, "people.import")) redirect("/people");
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<div>
-				<BackLink href="/people">People</BackLink>
-				<h1 className="mt-2 font-bold text-2xl tracking-tight">
-					Import from Planning Center
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Safe to run more than once: people already here are matched by their
-					Planning Center ID (or name + email) and updated, not duplicated.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/people", label: "People" }}
+				title="Import from Planning Center"
+				description="Safe to run more than once: people already here are matched by their Planning Center ID (or name + email) and updated, not duplicated."
+			/>
 			<ImportWizard />
 		</main>
 	);

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { ValuesForm } from "@/modules/custom-fields/components/values-form";
 import { getProfileFields } from "@/modules/custom-fields/queries";
@@ -23,12 +23,10 @@ export default async function EditPersonFieldsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<BackLink href={`/people/${person.id}#more`}>
-				{displayName(person)}
-			</BackLink>
-			<h1 className="font-bold font-heading text-2xl">
-				More about {displayName(person)}
-			</h1>
+			<PageHeader
+				back={{ href: `/people/${person.id}#more`, label: displayName(person) }}
+				title={`More about ${displayName(person)}`}
+			/>
 			<ValuesForm personId={person.id} fields={editable} />
 		</main>
 	);

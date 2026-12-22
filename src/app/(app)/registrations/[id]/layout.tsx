@@ -27,6 +27,7 @@ import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
+import { PAGE_TITLE } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -102,14 +103,12 @@ export default async function RegistrationLayout({
 						className="aspect-video w-36 rounded-2xl object-cover sm:w-44"
 					/>
 				) : (
-					<span className="flex size-16 items-center justify-center rounded-2xl bg-hc-coral/20 text-hc-coral">
+					<span className="flex size-16 items-center justify-center rounded-2xl bg-hc-teal/15 text-hc-teal-dark">
 						<Ticket className="size-7" aria-hidden />
 					</span>
 				)}
 				<div className="min-w-[min(100%,14rem)] flex-1">
-					<h1 className="font-extrabold font-heading text-2xl leading-tight">
-						{h.eventName}
-					</h1>
+					<h1 className={PAGE_TITLE}>{h.eventName}</h1>
 					<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground text-sm">
 						<span className="flex items-center gap-1">
 							<CalendarDays className="size-4" aria-hidden />

@@ -46,7 +46,7 @@ export function Agenda(p: {
 								{weekday.slice(0, 3)}
 							</span>
 							<span
-								className={`mt-0.5 flex size-10 items-center justify-center rounded-full font-extrabold font-heading text-xl ${isToday ? "bg-hc-coral text-hc-deep" : ""}`}
+								className={`mt-0.5 flex size-10 items-center justify-center rounded-full font-extrabold font-heading text-xl ${isToday ? "bg-hc-teal-dark text-white" : ""}`}
 							>
 								{Number(d.slice(8))}
 							</span>
@@ -79,7 +79,7 @@ export function Agenda(p: {
 											</span>
 										</span>
 										{e.signups ? (
-											<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-coral/25 px-2.5 py-0.5 font-semibold text-foreground text-xs">
+											<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-teal/15 px-2.5 py-0.5 font-semibold text-foreground text-xs">
 												<Ticket className="size-3.5" aria-hidden="true" />
 												Sign-ups
 											</span>

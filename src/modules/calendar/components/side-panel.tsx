@@ -282,7 +282,7 @@ function MiniMonth(p: Props) {
 							aria-current={d === p.anchor ? "date" : undefined}
 							className={`relative mx-auto flex size-8 items-center justify-center rounded-full text-[13px] tabular-nums ${
 								isToday
-									? "bg-hc-coral font-bold text-hc-deep"
+									? "bg-hc-teal-dark font-bold text-white"
 									: picked
 										? "bg-foreground font-bold text-background"
 										: inMonth

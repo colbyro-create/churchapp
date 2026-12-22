@@ -1,7 +1,7 @@
 import { Mail, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -43,42 +43,42 @@ export default async function SavedListPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people/lists">Lists</BackLink>
-			<header className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 sm:p-5">
-				<div className="flex items-start gap-3">
-					<div className="min-w-0 flex-1">
-						<h1 className="font-bold font-heading text-2xl">{list.name}</h1>
-						<p className="text-muted-foreground text-sm">
-							{total} {total === 1 ? "person" : "people"} · by{" "}
-							{list.ownerName || "someone"}
-						</p>
-					</div>
-					{can(user, "email.send") ? (
-						<Button asChild size="sm" variant="outline">
-							<Link href={`/people/email/new?list=${id}`}>
-								<Mail className="size-4" aria-hidden /> Email
-							</Link>
-						</Button>
-					) : null}
-					{list.canEdit ? (
-						<Button asChild size="sm" variant="outline">
-							<Link href={`/people/lists/${id}/edit`}>
-								<Pencil className="size-4" aria-hidden /> Edit
-							</Link>
-						</Button>
-					) : null}
-				</div>
-				<ul className="flex flex-wrap gap-1.5">
-					{summarize(list.rules, options).map((s) => (
-						<li
-							key={s}
-							className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground text-xs"
-						>
-							{s}
-						</li>
-					))}
-				</ul>
-			</header>
+			<PageHeader
+				back={{ href: "/people/lists", label: "Lists" }}
+				title={list.name}
+				description={
+					<>
+						{total} {total === 1 ? "person" : "people"} · by{" "}
+						{list.ownerName || "someone"}
+					</>
+				}
+				meta={summarize(list.rules, options).map((s) => (
+					<span
+						key={s}
+						className="rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground text-xs"
+					>
+						{s}
+					</span>
+				))}
+				actions={
+					<>
+						{can(user, "email.send") ? (
+							<Button asChild size="sm" variant="outline">
+								<Link href={`/people/email/new?list=${id}`}>
+									<Mail className="size-4" aria-hidden /> Email
+								</Link>
+							</Button>
+						) : null}
+						{list.canEdit ? (
+							<Button asChild size="sm" variant="outline">
+								<Link href={`/people/lists/${id}/edit`}>
+									<Pencil className="size-4" aria-hidden /> Edit
+								</Link>
+							</Button>
+						) : null}
+					</>
+				}
+			/>
 
 			{bulk ? (
 				<form

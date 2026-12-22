@@ -2,7 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { getListEmail } from "@/modules/church-email/queries";
@@ -34,18 +34,20 @@ export default async function SentEmailPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people/email">Email</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">{e.subject}</h1>
-				<p className="text-muted-foreground text-sm">
-					To “{e.listName}” · sent by {e.sentBy} ·{" "}
-					{e.createdAt.toLocaleString("en-US", {
-						timeZone: "America/Chicago",
-						dateStyle: "medium",
-						timeStyle: "short",
-					})}
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/people/email", label: "Email" }}
+				title={e.subject}
+				description={
+					<>
+						To “{e.listName}” · sent by {e.sentBy} ·{" "}
+						{e.createdAt.toLocaleString("en-US", {
+							timeZone: "America/Chicago",
+							dateStyle: "medium",
+							timeStyle: "short",
+						})}
+					</>
+				}
+			/>
 			<Done msg={done} />
 			<div className="grid grid-cols-3 gap-2 text-center">
 				{[

@@ -17,6 +17,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -48,7 +49,7 @@ function Thumb({ url, className }: { url: string | null; className: string }) {
 	) : (
 		<span
 			aria-hidden
-			className={`flex items-center justify-center bg-hc-coral/15 text-hc-coral ${className}`}
+			className={`flex items-center justify-center bg-hc-teal/15 text-hc-teal-dark ${className}`}
 		>
 			<Users className="size-5" />
 		</span>
@@ -132,34 +133,36 @@ export default async function GroupsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="font-bold font-heading text-3xl">Groups</h1>
-				{canManage ? (
-					<div className="flex items-center gap-2">
-						<Menu
-							label={
-								<>
-									<Settings className="size-4" aria-hidden />
-									<span className="sr-only">Group settings</span>
-								</>
-							}
-							summaryClassName={menuButton}
-						>
-							<Link href="/groups/types" className={menuItem}>
-								<Users className="size-4" aria-hidden /> Group types
-							</Link>
-							<Link href="/groups/tags" className={menuItem}>
-								<Tags className="size-4" aria-hidden /> Tags
-							</Link>
-						</Menu>
-						<Button asChild>
-							<Link href="/groups/new">
-								<Plus className="size-4" aria-hidden /> New group
-							</Link>
-						</Button>
-					</div>
-				) : null}
-			</div>
+			<PageHeader
+				title="Groups"
+				actions={
+					canManage ? (
+						<>
+							<Menu
+								label={
+									<>
+										<Settings className="size-4" aria-hidden />
+										<span className="sr-only">Group settings</span>
+									</>
+								}
+								summaryClassName={menuButton}
+							>
+								<Link href="/groups/types" className={menuItem}>
+									<Users className="size-4" aria-hidden /> Group types
+								</Link>
+								<Link href="/groups/tags" className={menuItem}>
+									<Tags className="size-4" aria-hidden /> Tags
+								</Link>
+							</Menu>
+							<Button asChild>
+								<Link href="/groups/new">
+									<Plus className="size-4" aria-hidden /> New group
+								</Link>
+							</Button>
+						</>
+					) : null
+				}
+			/>
 
 			<section className="overflow-hidden rounded-3xl border border-border bg-card">
 				<form

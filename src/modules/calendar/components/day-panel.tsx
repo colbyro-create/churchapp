@@ -32,7 +32,7 @@ export function DayPanel(p: {
 				>
 					{dayTitle(p.day)}
 					{p.day === p.today ? (
-						<span className="ml-2 rounded-full bg-hc-coral px-2 py-0.5 align-middle font-bold text-hc-deep text-xs">
+						<span className="ml-2 rounded-full bg-hc-teal-dark px-2 py-0.5 align-middle font-bold text-white text-xs">
 							Today
 						</span>
 					) : null}
@@ -83,7 +83,7 @@ export function DayPanel(p: {
 									</span>
 								</span>
 								{e.signups ? (
-									<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-coral/25 px-2.5 py-0.5 font-semibold text-xs">
+									<span className="m-2 flex items-center gap-1 self-center rounded-full bg-hc-teal/15 px-2.5 py-0.5 font-semibold text-xs">
 										<Ticket className="size-3.5" aria-hidden="true" />
 										<span className="max-sm:sr-only">Sign-ups</span>
 									</span>

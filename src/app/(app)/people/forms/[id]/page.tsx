@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import {
 	VisibilityChoice,
@@ -93,26 +93,26 @@ export default async function FormBuilderPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people/forms">Forms</BackLink>
-			<div className="flex flex-wrap items-start gap-3">
-				<div className="min-w-0 flex-1">
-					<h1 className="font-bold font-heading text-2xl">{form.title}</h1>
-					<p className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground text-sm">
-						<VisibilityPill value={form.isOpen ? "link" : "private"} />
-						{form.isOpen
-							? "Anyone with the link can fill it in."
-							: "Only staff can open it — try it out, then pick Link only."}
-					</p>
-				</div>
-				{can(user, "forms.submissions") ? (
-					<Button asChild size="sm" variant="outline">
-						<Link href={`${here}/responses`}>
-							Responses ({form.total}
-							{form.fresh > 0 ? `, ${form.fresh} new` : ""})
-						</Link>
-					</Button>
-				) : null}
-			</div>
+			<PageHeader
+				back={{ href: "/people/forms", label: "Forms" }}
+				title={form.title}
+				description={
+					form.isOpen
+						? "Anyone with the link can fill it in."
+						: "Only staff can open it — try it out, then pick Link only."
+				}
+				meta={<VisibilityPill value={form.isOpen ? "link" : "private"} />}
+				actions={
+					can(user, "forms.submissions") ? (
+						<Button asChild size="sm" variant="outline">
+							<Link href={`${here}/responses`}>
+								Responses ({form.total}
+								{form.fresh > 0 ? `, ${form.fresh} new` : ""})
+							</Link>
+						</Button>
+					) : null
+				}
+			/>
 			<Msg msg={msg} />
 			<Done msg={done} />
 

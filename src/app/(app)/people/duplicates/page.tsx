@@ -5,7 +5,7 @@ import { Search, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -76,19 +76,18 @@ export default async function DuplicatesPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href={person ? `/people/${person.id}` : "/people"}>
-				{person ? displayName(person) : "People"}
-			</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">
-					{person ? `Merge ${displayName(person)} with…` : "Duplicates"}
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					{person
+			<PageHeader
+				back={{
+					href: person ? `/people/${person.id}` : "/people",
+					label: person ? displayName(person) : "People",
+				}}
+				title={person ? `Merge ${displayName(person)} with…` : "Duplicates"}
+				description={
+					person
 						? "Pick the other record for the same person. You'll see both side by side before anything changes."
-						: "Records that look like the same person, most likely first. Review each pair before merging. The import and QR sign-ups can both create these."}
-				</p>
-			</div>
+						: "Records that look like the same person, most likely first. Review each pair before merging. The import and QR sign-ups can both create these."
+				}
+			/>
 			{msg ? (
 				<p
 					role="alert"

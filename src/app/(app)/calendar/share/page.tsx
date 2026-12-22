@@ -1,6 +1,6 @@
 import { Download } from "lucide-react";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -59,16 +59,11 @@ export default async function SharePage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href={`/calendar?month=${key}`}>Calendar</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">
-					Share {monthTitle(m.year, m.month)}
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Ready-made images for Instagram, Facebook and Sunday slides. Pick what
-					to include, then tap Download.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: `/calendar?month=${key}`, label: "Calendar" }}
+				title={`Share ${monthTitle(m.year, m.month)}`}
+				description="Ready-made images for Instagram, Facebook and Sunday slides. Pick what to include, then tap Download."
+			/>
 
 			<form className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4">
 				<input type="hidden" name="go" value="1" />

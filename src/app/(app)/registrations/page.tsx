@@ -6,6 +6,7 @@ import { Plus, Search, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -49,7 +50,7 @@ function pillFor(r: RegistrationRow): Pill {
 		return { text: "Draft", cls: "bg-hc-sun/25 text-hc-ink dark:text-hc-sun" };
 	const st = registrationStatus(r);
 	if (st.open && r.spotsLeft === 0)
-		return { text: "Full", cls: "bg-hc-coral/15 text-hc-coral" };
+		return { text: "Full", cls: "bg-hc-sun/30 text-foreground" };
 	if (st.open) return { text: "Open", cls: "bg-hc-teal/15 text-hc-accent" };
 	return { text: st.text, cls: "bg-muted text-muted-foreground" };
 }
@@ -103,19 +104,18 @@ export default async function RegistrationsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="font-bold font-heading text-3xl">Registrations</h1>
-				{canCreate ? (
-					<Button
-						asChild
-						className="bg-hc-coral text-white hover:bg-hc-coral/90"
-					>
-						<Link href="/registrations/new">
-							<Plus className="size-4" aria-hidden /> New registration
-						</Link>
-					</Button>
-				) : null}
-			</div>
+			<PageHeader
+				title="Registrations"
+				actions={
+					canCreate ? (
+						<Button asChild>
+							<Link href="/registrations/new">
+								<Plus className="size-4" aria-hidden /> New registration
+							</Link>
+						</Button>
+					) : null
+				}
+			/>
 
 			{deleted ? (
 				<p className="rounded-2xl bg-muted p-3 font-medium">
@@ -245,7 +245,7 @@ export default async function RegistrationsPage({
 													className="h-2 w-full overflow-hidden rounded-full bg-muted"
 												>
 													<span
-														className={`block h-full rounded-full ${pct >= 100 ? "bg-hc-coral" : "bg-hc-teal"}`}
+														className={`block h-full rounded-full ${pct >= 100 ? "bg-hc-sun" : "bg-hc-teal"}`}
 														style={{ width: `${pct}%` }}
 													/>
 												</span>

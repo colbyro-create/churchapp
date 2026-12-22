@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { createCheckinEventFormAction } from "@/modules/attendance/actions";
@@ -24,10 +24,10 @@ export default async function NewCheckinEventPage({
 	]);
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<BackLink href="/checkins">Check-ins</BackLink>
-			<h1 className="font-extrabold font-heading text-2xl tracking-tight">
-				Add an event to count
-			</h1>
+			<PageHeader
+				back={{ href: "/checkins", label: "Check-ins" }}
+				title="Add an event to count"
+			/>
 			<Msg msg={sp.msg} />
 			<section className="rounded-2xl border bg-card p-4 sm:p-5">
 				<EventForm

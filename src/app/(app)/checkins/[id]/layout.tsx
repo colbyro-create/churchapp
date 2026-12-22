@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { CheckinsTabs } from "@/modules/attendance/components/checkins-tabs";
@@ -25,32 +25,32 @@ export default async function CheckinEventLayout({
 	return (
 		<div className="flex w-full flex-col gap-4">
 			<CheckinsTabs active="checkins" />
-			<header className="flex flex-wrap items-end justify-between gap-3">
-				<div className="min-w-0">
-					<BackLink href="/checkins">Check-ins</BackLink>
-					<h1 className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">
-						{e.name}
-						{e.archived ? (
-							<span className="ml-2 rounded-full bg-muted px-2 py-0.5 align-middle font-normal font-sans text-muted-foreground text-xs">
-								Archived
-							</span>
-						) : null}
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						{e.serviceTypeName
-							? `Every ${e.serviceTypeName} plan in Services`
-							: e.calendarEventName
-								? `Calendar: ${e.calendarEventName}`
-								: "Dates added when counted"}
-					</p>
-				</div>
-				<Link
-					href={`/attendance?events=${e.id}`}
-					className="inline-flex h-12 shrink-0 items-center rounded-full border border-border bg-card px-5 font-semibold text-base hover:bg-muted"
-				>
-					See attendance
-				</Link>
-			</header>
+			<PageHeader
+				back={{ href: "/checkins", label: "Check-ins" }}
+				title={e.name}
+				description={
+					e.serviceTypeName
+						? `Every ${e.serviceTypeName} plan in Services`
+						: e.calendarEventName
+							? `Calendar: ${e.calendarEventName}`
+							: "Dates added when counted"
+				}
+				meta={
+					e.archived ? (
+						<span className="rounded-full bg-muted px-3 py-1 text-muted-foreground">
+							Archived
+						</span>
+					) : null
+				}
+				actions={
+					<Link
+						href={`/attendance?events=${e.id}`}
+						className="inline-flex h-12 shrink-0 items-center rounded-full border border-border bg-card px-5 font-semibold text-base hover:bg-muted"
+					>
+						See attendance
+					</Link>
+				}
+			/>
 			<EventNav
 				id={e.id}
 				canManage={can(user, "attendance.manage")}

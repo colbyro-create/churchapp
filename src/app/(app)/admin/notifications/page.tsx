@@ -1,8 +1,8 @@
 // Admin → Notifications (docs/07 § 43): is the app allowed to send
 // notifications yet, and the one-time key setup for Vercel.
 
-import { Bell } from "lucide-react";
 import type { Metadata } from "next";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
@@ -22,9 +22,7 @@ export default async function AdminNotificationsPage() {
 	const devices = await db.pushSubscription.count();
 	return (
 		<main className="flex flex-col gap-5">
-			<h1 className="flex items-center gap-2 font-heading font-semibold text-2xl">
-				<Bell className="size-6" aria-hidden /> App notifications
-			</h1>
+			<PageHeader title="App notifications" />
 			<section className={card}>
 				<h2 className="font-heading font-semibold">Status</h2>
 				{key ? (

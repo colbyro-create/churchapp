@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -25,14 +25,11 @@ export default async function GroupTypesPage({
 	const types = await listAllGroupTypes(user);
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/groups">Groups</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Group types</h1>
-				<p className="text-muted-foreground text-sm">
-					Types sort groups in “Find a group” — for example Small Groups,
-					Men&apos;s Ministry, Youth.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/groups", label: "Groups" }}
+				title="Group types"
+				description="Types sort groups in “Find a group” — for example Small Groups, Men's Ministry, Youth."
+			/>
 			{msg ? (
 				<p
 					role="alert"

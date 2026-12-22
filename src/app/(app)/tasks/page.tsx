@@ -1,6 +1,7 @@
 import { ListChecks } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageHeader } from "@/components/page-header";
 import { ComingSoon } from "@/components/shell/coming-soon";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -73,12 +74,14 @@ export default async function TasksPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div className="flex items-center">
-				<h1 className="font-bold font-heading text-2xl">My tasks</h1>
-				<Button asChild size="sm" variant="outline" className="ml-auto">
-					<Link href="/people/workflows">Workflows</Link>
-				</Button>
-			</div>
+			<PageHeader
+				title="My tasks"
+				actions={
+					<Button asChild variant="outline">
+						<Link href="/people/workflows">Workflows</Link>
+					</Button>
+				}
+			/>
 			<Msg msg={msg} />
 			<Done msg={done} />
 			{mine.length === 0 ? (

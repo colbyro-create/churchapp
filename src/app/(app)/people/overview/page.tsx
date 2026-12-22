@@ -5,6 +5,7 @@
 import { CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -135,22 +136,21 @@ export default async function PeopleOverviewPage() {
 
 	return (
 		<main className="flex w-full flex-col gap-8">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 className="font-bold font-heading text-3xl">Overview</h1>
-					{o.stats && !o.stats.includesChildren ? (
-						<p className="mt-1 text-base text-muted-foreground">
-							Adults only. Children (18 and under) are counted for admins and
-							staff.
-						</p>
-					) : null}
-				</div>
-				{can(user, "people.create") ? (
-					<Button asChild size="lg" className="h-12 px-5 text-base">
-						<Link href="/people/new">New profile</Link>
-					</Button>
-				) : null}
-			</div>
+			<PageHeader
+				title="Overview"
+				description={
+					o.stats && !o.stats.includesChildren
+						? "Adults only. Children (18 and under) are counted for admins and staff."
+						: null
+				}
+				actions={
+					can(user, "people.create") ? (
+						<Button asChild>
+							<Link href="/people/new">New profile</Link>
+						</Button>
+					) : null
+				}
+			/>
 
 			{o.stats ? (
 				<div className="grid gap-6 lg:grid-cols-3">

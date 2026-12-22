@@ -5,8 +5,8 @@ import { FileText, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
 import { bigTab, bigTabsRow } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -55,13 +55,11 @@ export default async function ServiceTypePage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div className="flex flex-wrap items-end gap-3">
-				<div className="min-w-0">
-					<BackLink href="/services">Services</BackLink>
-					<h1 className="font-heading font-extrabold text-2xl tracking-tight">
-						{t.name}
-					</h1>
-					<div className="mt-1 flex flex-wrap gap-2 text-xs">
+			<PageHeader
+				back={{ href: "/services", label: "Services" }}
+				title={t.name}
+				meta={
+					<>
 						{t.defaultTime ? (
 							<span className="rounded border px-1.5 py-0.5">
 								Usually {t.defaultTime}
@@ -70,17 +68,19 @@ export default async function ServiceTypePage({
 						{!t.isActive ? (
 							<span className="rounded bg-muted px-1.5 py-0.5">Archived</span>
 						) : null}
-					</div>
-				</div>
-				{can(user, "serviceplan.create") && t.isActive ? (
-					<Button asChild size="sm" className="ml-auto">
-						<Link href={`/services/new?type=${t.id}`}>
-							<Plus className="size-4" aria-hidden="true" />
-							Add plans
-						</Link>
-					</Button>
-				) : null}
-			</div>
+					</>
+				}
+				actions={
+					can(user, "serviceplan.create") && t.isActive ? (
+						<Button asChild>
+							<Link href={`/services/new?type=${t.id}`}>
+								<Plus className="size-4" aria-hidden="true" />
+								Add plans
+							</Link>
+						</Button>
+					) : null
+				}
+			/>
 
 			<nav className={bigTabsRow} aria-label="Service type">
 				{TABS.map((x) => (

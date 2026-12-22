@@ -171,7 +171,9 @@ export default async function PublishPage({
 							type="submit"
 							size="lg"
 							className={
-								draft ? "bg-hc-coral text-white hover:bg-hc-coral/90" : ""
+								draft
+									? "bg-hc-teal-dark text-white hover:bg-hc-teal-dark/90"
+									: ""
 							}
 						>
 							Save

@@ -1,7 +1,7 @@
 // New sermon series (docs/07 § 62). Art is added on the next page.
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -25,10 +25,10 @@ export default async function NewSeriesPage({
 	const { msg } = await searchParams;
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/services/series">Sermon series</BackLink>
-			<h1 className="font-extrabold font-heading text-2xl tracking-tight">
-				New series
-			</h1>
+			<PageHeader
+				back={{ href: "/services/series", label: "Sermon series" }}
+				title="New series"
+			/>
 			<Msg msg={msg} />
 			<form
 				action={createSeriesFormAction}

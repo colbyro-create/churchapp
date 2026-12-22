@@ -25,6 +25,12 @@ import {
 	ServingIcon,
 } from "@/components/brand/tab-icons";
 
+/** Every leader section icon uses one calm teal chip: colour means
+ * something (teal = go, coral = needs you, sunshine = heads-up), so the
+ * section icons stay neutral (docs/07 § 123). */
+export const SECTION_CHIP =
+	"bg-hc-teal/15 text-hc-teal-dark dark:bg-hc-teal/20 dark:text-hc-teal";
+
 export type NavItem = {
 	href: string;
 	label: string;
@@ -52,7 +58,7 @@ export const SECTIONS: {
 		href: "/calendar",
 		icon: CalendarDays,
 		match: ["/calendar"],
-		chip: "bg-hc-teal text-hc-deep",
+		chip: SECTION_CHIP,
 		blurb: "Events, rooms and approvals",
 	},
 	{
@@ -61,7 +67,7 @@ export const SECTIONS: {
 		href: "/people/overview",
 		icon: Users,
 		match: ["/people", "/households"],
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 		blurb: "Profiles, lists and forms",
 	},
 	{
@@ -70,7 +76,7 @@ export const SECTIONS: {
 		href: "/services",
 		icon: Music,
 		match: ["/services"],
-		chip: "bg-hc-sun text-hc-deep",
+		chip: SECTION_CHIP,
 		blurb: "Plans, teams and sermons",
 	},
 	{
@@ -79,7 +85,7 @@ export const SECTIONS: {
 		href: "/groups",
 		icon: UsersRound,
 		match: ["/groups"],
-		chip: "bg-hc-sage text-white",
+		chip: SECTION_CHIP,
 		blurb: "Small groups and classes",
 	},
 	{
@@ -88,7 +94,7 @@ export const SECTIONS: {
 		href: "/checkins",
 		icon: QrCode,
 		match: ["/checkins", "/attendance"],
-		chip: "bg-hc-plum text-white",
+		chip: SECTION_CHIP,
 		blurb: "Kids check-in and headcounts",
 	},
 	{
@@ -97,7 +103,7 @@ export const SECTIONS: {
 		href: "/registrations",
 		icon: Ticket,
 		match: ["/registrations"],
-		chip: "bg-hc-sand text-hc-deep",
+		chip: SECTION_CHIP,
 		blurb: "Sign-ups for events",
 	},
 	{
@@ -106,7 +112,7 @@ export const SECTIONS: {
 		href: "/announcements",
 		icon: Megaphone,
 		match: ["/announcements"],
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 		blurb: "Announcements and messages",
 	},
 	{
@@ -115,7 +121,7 @@ export const SECTIONS: {
 		href: "/admin",
 		icon: Settings,
 		match: ["/admin"],
-		chip: "bg-slate-300 text-hc-deep",
+		chip: SECTION_CHIP,
 		blurb: "Users, invites, Home picture",
 	},
 ];
@@ -144,7 +150,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Calendar",
 		description: "Events, rooms and approvals",
 		icon: CalendarDays,
-		chip: "bg-hc-teal text-hc-deep",
+		chip: SECTION_CHIP,
 		href: "/calendar",
 	},
 	{
@@ -152,7 +158,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Check-Ins",
 		description: "Kids check-in and attendance",
 		icon: QrCode,
-		chip: "bg-hc-sun text-hc-deep",
+		chip: SECTION_CHIP,
 		href: "/checkins",
 	},
 	{
@@ -160,7 +166,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Groups",
 		description: "Small groups and classes",
 		icon: UsersRound,
-		chip: "bg-hc-plum text-white",
+		chip: SECTION_CHIP,
 		href: "/groups",
 	},
 	{
@@ -168,7 +174,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "People",
 		description: "Profiles, households and lists",
 		icon: Users,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 		href: "/people/overview",
 	},
 	{
@@ -176,7 +182,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "News & pages",
 		description: "Announcements, pages and page views",
 		icon: Megaphone,
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 		href: "/announcements",
 	},
 	{
@@ -184,7 +190,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Registrations",
 		description: "Sign-ups for events",
 		icon: Ticket,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 		href: "/registrations",
 	},
 	{
@@ -192,7 +198,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Services",
 		description: "Plans, order of service and teams",
 		icon: Music,
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 		href: "/services",
 	},
 	{
@@ -200,7 +206,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		label: "Account settings",
 		description: "Users, roles and audit log",
 		icon: Settings,
-		chip: "bg-hc-deep text-white ring-1 ring-white/20",
+		chip: SECTION_CHIP,
 		href: "/admin",
 	},
 ];
@@ -218,151 +224,151 @@ export const PAGE_TITLES: {
 		prefix: "/my/events",
 		title: "Events",
 		icon: CalendarDays,
-		chip: "bg-hc-teal text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/signups",
 		title: "Sign up",
 		icon: Ticket,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/family",
 		title: "Family",
 		icon: UsersRound,
-		chip: "bg-hc-sun text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/groups",
 		title: "Groups",
 		icon: GroupsIcon,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/news",
 		title: "News",
 		icon: Megaphone,
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/prayer",
 		title: "Prayer",
 		icon: HandHeart,
-		chip: "bg-hc-sun text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/giving",
 		title: "Giving",
 		icon: GivingIcon,
-		chip: "bg-hc-sun text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/media",
 		title: "Sermons",
 		icon: MonitorPlay,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/serving",
 		title: "Serving",
 		icon: ServingIcon,
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my/profile",
 		title: "Profile",
 		icon: UserRound,
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/my",
 		title: "Heart City",
 		icon: Heart,
-		chip: "bg-hc-teal text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/groups",
 		title: "Groups",
 		icon: Users,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/tasks",
 		title: "Tasks",
 		icon: ListChecks,
-		chip: "bg-hc-sun text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/notifications",
 		title: "Notifications",
 		icon: Bell,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/browse",
 		title: "Browse",
 		icon: LayoutGrid,
-		chip: "bg-hc-teal text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/search",
 		title: "Search",
 		icon: Search,
-		chip: "bg-hc-teal text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/prayer",
 		title: "Prayer requests",
 		icon: HandHeart,
-		chip: "bg-hc-plum text-white",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/people",
 		title: "People",
 		icon: Users,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/households",
 		title: "People",
 		icon: Users,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/services",
 		title: "Services",
 		icon: Music,
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/calendar",
 		title: "Calendar",
 		icon: CalendarDays,
-		chip: "bg-hc-teal text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/announcements",
 		title: "News & pages",
 		icon: Megaphone,
-		chip: "bg-hc-teal-dark text-white",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/registrations",
 		title: "Registrations",
 		icon: Ticket,
-		chip: "bg-hc-coral text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/admin",
 		title: "Account settings",
 		icon: Settings,
-		chip: "bg-hc-plum text-white",
+		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/",
 		title: "Home",
 		icon: House,
-		chip: "bg-hc-sun text-hc-deep",
+		chip: SECTION_CHIP,
 	},
 ];
 

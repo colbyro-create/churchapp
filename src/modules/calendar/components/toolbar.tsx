@@ -115,7 +115,7 @@ export function CalendarToolbar(p: {
 				{p.canCreate ? (
 					<Link
 						href={createHref}
-						className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-hc-coral px-4 font-bold font-heading text-base text-hc-deep shadow-sm transition hover:brightness-105 sm:px-5"
+						className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-hc-teal-dark px-4 font-bold font-heading text-base text-white shadow-sm transition hover:brightness-110 sm:px-5"
 					>
 						<Plus className="size-5" aria-hidden="true" />{" "}
 						<span className="max-sm:sr-only">Create</span>

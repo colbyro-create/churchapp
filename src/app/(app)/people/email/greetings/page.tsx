@@ -3,7 +3,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -46,18 +46,11 @@ export default async function GreetingsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people/email">Email</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">
-					Birthday &amp; anniversary emails
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Write each one once and turn it on. It goes out on the morning of the
-					day, from info@heartcitychurch.net, to adults with an email. Children
-					never get one, and anyone can turn these off from the link at the
-					bottom.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/people/email", label: "Email" }}
+				title="Birthday &amp; anniversary emails"
+				description="Write each one once and turn it on. It goes out on the morning of the day, from info@heartcitychurch.net, to adults with an email. Children never get one, and anyone can turn these off from the link at the bottom."
+			/>
 			{!emailEnabled() ? (
 				<p className="rounded-2xl border border-hc-sun/60 bg-hc-sun/15 p-3 text-sm">
 					Email isn't switched on yet. These start once the Resend key and the

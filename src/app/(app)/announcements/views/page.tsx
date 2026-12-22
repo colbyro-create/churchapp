@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { bigTab, bigTabsRow } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { getChurchPlace } from "@/modules/calendar/queries";
@@ -50,13 +51,10 @@ export default async function PageViewsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-6">
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Page views</h1>
-				<p className="text-muted-foreground text-sm">
-					How often pages in the members app are opened. We only keep daily
-					totals, never who looked at what.
-				</p>
-			</div>
+			<PageHeader
+				title="Page views"
+				description="How often pages in the members app are opened. We only keep daily totals, never who looked at what."
+			/>
 
 			<nav aria-label="How far back" className={bigTabsRow}>
 				{REPORT_DAYS.map((d) => (

@@ -4,7 +4,7 @@ import { MonitorPlay, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -68,29 +68,27 @@ export default async function SeriesListPage({
 	const grid = "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4";
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/services">Services</BackLink>
-			<div className="flex flex-wrap items-end gap-3">
-				<div className="min-w-0 flex-1">
-					<h1 className="font-extrabold font-heading text-2xl tracking-tight">
-						Sermon series
-					</h1>
-					<p className="text-muted-foreground text-sm">
-						Set a series' art and title once, then add it to every week it runs.
-					</p>
-				</div>
-				<Button asChild variant="outline">
-					<Link href="/services/sermons">
-						<MonitorPlay className="size-4" aria-hidden="true" />
-						Sermons
-					</Link>
-				</Button>
-				<Button asChild>
-					<Link href="/services/series/new">
-						<Plus className="size-4" aria-hidden="true" />
-						New series
-					</Link>
-				</Button>
-			</div>
+			<PageHeader
+				back={{ href: "/services", label: "Services" }}
+				title="Sermon series"
+				description="Set a series' art and title once, then add it to every week it runs."
+				actions={
+					<>
+						<Button asChild variant="outline">
+							<Link href="/services/sermons">
+								<MonitorPlay className="size-4" aria-hidden="true" />
+								Sermons
+							</Link>
+						</Button>
+						<Button asChild>
+							<Link href="/services/series/new">
+								<Plus className="size-4" aria-hidden="true" />
+								New series
+							</Link>
+						</Button>
+					</>
+				}
+			/>
 			<Msg msg={msg} />
 			{active.length === 0 ? (
 				<p className="rounded-3xl border border-dashed p-8 text-center text-muted-foreground text-sm">

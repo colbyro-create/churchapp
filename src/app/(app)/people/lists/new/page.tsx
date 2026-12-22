@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { createListFormAction } from "@/modules/lists/actions";
@@ -28,8 +28,10 @@ export default async function NewListPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people/lists">Lists</BackLink>
-			<h1 className="font-bold font-heading text-2xl">New list</h1>
+			<PageHeader
+				back={{ href: "/people/lists", label: "Lists" }}
+				title="New list"
+			/>
 			<RulesForm
 				previewHref="/people/lists/new"
 				saveAction={createListFormAction}

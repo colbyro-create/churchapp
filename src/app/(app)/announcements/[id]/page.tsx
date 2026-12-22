@@ -2,9 +2,9 @@
 import { ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
 import { pillLink } from "@/components/big-tabs";
 import { WideImagePicker } from "@/components/media/wide-image-picker";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { VisibilityPill } from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -42,11 +42,11 @@ export default async function EditPagePage({
 	const ymd = (d: Date | null) => (d ? dayKey(d, timezone) : "");
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/announcements">News &amp; pages</BackLink>
-			<div className="flex flex-wrap items-center gap-3">
-				<h1 className="font-bold font-heading text-2xl">{page.title}</h1>
-				<VisibilityPill value={page.visibility} />
-			</div>
+			<PageHeader
+				back={{ href: "/announcements", label: "News & pages" }}
+				title={page.title}
+				meta={<VisibilityPill value={page.visibility} />}
+			/>
 			{saved ? (
 				<p role="status" className="rounded-xl bg-hc-teal/15 p-3 text-sm">
 					Saved.

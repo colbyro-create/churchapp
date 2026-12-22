@@ -6,7 +6,7 @@ import { KeyRound, Link2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { listFacilityRequests } from "@/modules/facility/queries";
@@ -36,14 +36,11 @@ export default async function FacilityRequestsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/calendar">Calendar</BackLink>
-			<div className="flex flex-col gap-1">
-				<h1 className="font-bold font-heading text-2xl">Facility requests</h1>
-				<p className="text-muted-foreground text-sm">
-					People asking to use the building. Approving one puts it on the
-					calendar — private unless you choose public — and emails them.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/calendar", label: "Calendar" }}
+				title="Facility requests"
+				description="People asking to use the building. Approving one puts it on the calendar — private unless you choose public — and emails them."
+			/>
 			<div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3 text-sm">
 				<Link2 className="size-4 text-muted-foreground" aria-hidden="true" />
 				<span>The request form:</span>

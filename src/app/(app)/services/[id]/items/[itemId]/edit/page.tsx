@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -65,15 +65,11 @@ export default async function EditPlanItemPage({
 
 	return (
 		<main className="flex w-full flex-col gap-6">
-			<div>
-				<BackLink href={`/services/${planId}`}>{plan.title}</BackLink>
-				<h1 className="mt-2 font-semibold text-2xl tracking-tight">
-					Edit item
-				</h1>
-				<p className="text-muted-foreground text-xs">
-					Position #{item.orderIndex} · use ↑ / ↓ on the plan page to reorder.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: `/services/${planId}`, label: plan.title }}
+				title="Edit item"
+				description={`Position #${item.orderIndex} · drag or use ↑ / ↓ on the plan page to reorder.`}
+			/>
 
 			<form action={submitAction} className="flex max-w-md flex-col gap-4">
 				<input type="hidden" name="id" value={item.id} />

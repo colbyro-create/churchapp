@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -26,14 +26,16 @@ export default async function AddChildPage({
 
 	return (
 		<main className="mx-auto flex w-full max-w-lg flex-col gap-5">
-			<div>
-				<BackLink href={back}>My profile</BackLink>
-				<h1 className="mt-2 font-bold text-2xl tracking-tight">Add a child</h1>
-				<p className="text-muted-foreground text-sm">
-					They&rsquo;ll be added to {household.name}. Only your household and
-					church staff can see children&rsquo;s information.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: back, label: "My profile" }}
+				title="Add a child"
+				description={
+					<>
+						They&rsquo;ll be added to {household.name}. Only your household and
+						church staff can see children&rsquo;s information.
+					</>
+				}
+			/>
 			<form
 				action={addChildFormAction}
 				className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 sm:p-5"

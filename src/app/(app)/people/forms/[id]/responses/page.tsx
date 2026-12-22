@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { getForm, listResponses } from "@/modules/forms/queries";
@@ -40,21 +40,16 @@ export default async function FormResponsesPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink
-				href={
-					can(user, "forms.manage")
+			<PageHeader
+				back={{
+					href: can(user, "forms.manage")
 						? `/people/forms/${form.id}`
-						: "/people/forms"
-				}
-			>
-				{can(user, "forms.manage") ? form.title : "Forms"}
-			</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Responses</h1>
-				<p className="text-muted-foreground text-sm">
-					{form.title} · {form.total} in all, {form.fresh} new
-				</p>
-			</div>
+						: "/people/forms",
+					label: can(user, "forms.manage") ? form.title : "Forms",
+				}}
+				title="Responses"
+				description={`${form.title} · ${form.total} in all, ${form.fresh} new`}
+			/>
 			<Msg msg={sp.msg} />
 			<Done msg={sp.done} />
 			<nav aria-label="Show" className="flex gap-2">

@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
 import { pillLink } from "@/components/big-tabs";
+import { PAGE_TITLE } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -168,7 +169,7 @@ export default async function PersonDetailPage({
 					) : null}
 				</div>
 				<div className="min-w-0 flex-1">
-					<h1 className="font-bold text-2xl tracking-tight">{name}</h1>
+					<h1 className={PAGE_TITLE}>{name}</h1>
 					{person.nickname || person.middleName ? (
 						<p className="text-muted-foreground text-sm">
 							{[person.firstName, person.middleName, person.lastName]

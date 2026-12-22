@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -44,15 +44,11 @@ export default async function EditServicePage({
 
 	return (
 		<main className="flex w-full flex-col gap-6">
-			<div>
-				<BackLink href={`/services/${plan.id}`}>{plan.title}</BackLink>
-				<h1 className="mt-2 font-semibold text-2xl tracking-tight">
-					Edit service
-				</h1>
-				<p className="text-muted-foreground text-xs">
-					Times are Central (Angleton).
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: `/services/${plan.id}`, label: plan.title }}
+				title="Edit service"
+				description="Times are Central (Angleton)."
+			/>
 
 			<form
 				action={updateServiceFormAction}

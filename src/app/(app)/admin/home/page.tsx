@@ -3,6 +3,7 @@
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
@@ -30,15 +31,10 @@ export default async function HomePicturePage() {
 	]);
 	return (
 		<div className="flex flex-col gap-6">
-			<header>
-				<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-					Home picture
-				</h1>
-				<p className="mt-1 max-w-2xl text-muted-foreground">
-					The photo or short video behind the Sunday card at the top of the
-					members app Home. With neither, the card is plain teal.
-				</p>
-			</header>
+			<PageHeader
+				title="Home picture"
+				description="The photo or short video behind the Sunday card at the top of the members app Home. With neither, the card is plain teal."
+			/>
 
 			{!storageOn ? (
 				<p className="rounded-2xl bg-hc-sun/25 p-4 text-sm">

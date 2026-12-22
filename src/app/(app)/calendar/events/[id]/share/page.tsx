@@ -2,7 +2,7 @@ import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -35,10 +35,10 @@ export default async function ShareEventPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href={`/calendar/events/${e.id}`}>{e.name}</BackLink>
-			<h1 className="font-extrabold font-heading text-2xl">
-				Invite &amp; share
-			</h1>
+			<PageHeader
+				back={{ href: `/calendar/events/${e.id}`, label: e.name }}
+				title="Invite &amp; share"
+			/>
 
 			<InviteSection
 				kind="event"

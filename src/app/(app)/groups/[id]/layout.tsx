@@ -19,6 +19,7 @@ import { notFound } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
+import { PAGE_TITLE } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
@@ -78,14 +79,12 @@ export default async function GroupLayout({
 						className="aspect-video w-36 rounded-2xl object-cover sm:w-44"
 					/>
 				) : (
-					<span className="flex size-16 items-center justify-center rounded-2xl bg-hc-coral/20 text-hc-coral">
+					<span className="flex size-16 items-center justify-center rounded-2xl bg-hc-teal/15 text-hc-teal-dark">
 						<Users className="size-7" aria-hidden />
 					</span>
 				)}
 				<div className="min-w-0 flex-1">
-					<h1 className="font-extrabold font-heading text-2xl leading-tight">
-						{g.name}
-					</h1>
+					<h1 className={PAGE_TITLE}>{g.name}</h1>
 					{g.scheduleText ? (
 						<p className="text-muted-foreground text-sm">{g.scheduleText}</p>
 					) : null}

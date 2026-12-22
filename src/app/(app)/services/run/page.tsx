@@ -16,6 +16,7 @@ import { notFound } from "next/navigation";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { BackLink } from "@/components/back-link";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -63,8 +64,10 @@ export default async function RunSheetPage({
 	if (!sheet) {
 		return (
 			<div className="flex flex-col gap-5">
-				<BackLink href="/services">Services</BackLink>
-				<h1 className="font-extrabold font-heading text-3xl">Run sheet</h1>
+				<PageHeader
+					back={{ href: "/services", label: "Services" }}
+					title="Run sheet"
+				/>
 				<p className="rounded-3xl border bg-card p-6 text-lg">
 					No services coming up.{" "}
 					<Link href="/services/new" className="font-semibold underline">

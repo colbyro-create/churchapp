@@ -1,7 +1,7 @@
 // Leader app — Send a message (docs/07 § 115).
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { emailEnabled } from "@/lib/email/send";
@@ -18,8 +18,10 @@ export default async function NewMessagePage() {
 	const choices = await composerChoices(user);
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/announcements/messages">Messages</BackLink>
-			<h1 className="font-bold font-heading text-2xl">Send a message</h1>
+			<PageHeader
+				back={{ href: "/announcements/messages", label: "Messages" }}
+				title="Send a message"
+			/>
 			<MessageComposer
 				choices={choices}
 				pushOn={!!pushConfig()}

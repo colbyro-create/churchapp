@@ -5,8 +5,8 @@ import { AlertTriangle, CalendarCheck, Mail, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -76,18 +76,20 @@ export default async function FacilityRequestPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/calendar/requests">Facility requests</BackLink>
-			<div className="flex flex-col gap-1">
-				<p className="font-bold font-heading text-muted-foreground text-xs uppercase tracking-widest">
-					{r.status === "pending"
-						? "Waiting for a decision"
-						: r.status === "approved"
-							? "Approved"
-							: "Declined"}
-				</p>
-				<h1 className="font-bold font-heading text-2xl">{r.eventName}</h1>
-				<p>{describeWhen(r)}</p>
-			</div>
+			<PageHeader
+				back={{ href: "/calendar/requests", label: "Facility requests" }}
+				title={r.eventName}
+				description={describeWhen(r)}
+				meta={
+					<span className="rounded-full bg-muted px-3 py-1 font-semibold">
+						{r.status === "pending"
+							? "Waiting for a decision"
+							: r.status === "approved"
+								? "Approved"
+								: "Declined"}
+					</span>
+				}
+			/>
 			{msg ? (
 				<p
 					role="alert"

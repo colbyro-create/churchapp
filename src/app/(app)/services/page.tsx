@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -156,95 +156,90 @@ export default async function PlansHomePage({
 
 	return (
 		<main className="flex w-full flex-col gap-6">
-			<div className="flex flex-wrap items-center gap-3">
-				<div className="min-w-0">
-					{plansView ? <BackLink href="/services">Overview</BackLink> : null}
-					<h1 className="font-extrabold font-heading text-4xl tracking-tight">
-						{plansView ? "All plans" : "Services"}
-					</h1>
-				</div>
-				<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-					{canAssign || canLead ? (
-						<Button asChild variant="outline">
-							<Link href="/services/schedule">
-								<LayoutGrid aria-hidden="true" />
-								Matrix
-							</Link>
-						</Button>
-					) : null}
-					{canTeams ? (
-						<Button asChild variant="outline">
-							<Link href="/services/teams">
-								<Users aria-hidden="true" />
-								Teams
-							</Link>
-						</Button>
-					) : null}
-					{canSeries ? (
-						<Button asChild variant="outline">
-							<Link href="/services/series">
-								<Images aria-hidden="true" />
-								Series
-							</Link>
-						</Button>
-					) : null}
-					{canSeries ? (
-						<Button asChild variant="outline">
-							<Link href="/services/sermons">
-								<MonitorPlay aria-hidden="true" />
-								Sermons
-							</Link>
-						</Button>
-					) : null}
-					{canCreate ? (
-						<Button
-							asChild
-							className="bg-hc-coral text-white hover:bg-hc-coral/90 [a]:hover:bg-hc-coral/90"
-						>
-							<Link href="/services/new">
-								<Plus aria-hidden="true" />
-								New plan
-							</Link>
-						</Button>
-					) : null}
-					{canTeams || canTypes ? (
-						<Menu
-							label={
-								<>
-									<Settings className="size-4" aria-hidden="true" />
-									<span className="sr-only">More</span>
-								</>
-							}
-							summaryClassName={menuButton}
-						>
-							{canTeams ? (
-								<Link href="/services/teams" className={menuItem}>
-									<Users className="size-4" aria-hidden="true" />
-									Serve teams
+			<PageHeader
+				back={plansView ? { href: "/services", label: "Overview" } : undefined}
+				title={plansView ? "All plans" : "Services"}
+				actions={
+					<>
+						{canAssign || canLead ? (
+							<Button asChild variant="outline">
+								<Link href="/services/schedule">
+									<LayoutGrid aria-hidden="true" />
+									Matrix
 								</Link>
-							) : null}
-							{canAssign ? (
-								<Link href="/services/teams/requests" className={menuItem}>
-									<Inbox className="size-4" aria-hidden="true" />
-									Requests to join
+							</Button>
+						) : null}
+						{canTeams ? (
+							<Button asChild variant="outline">
+								<Link href="/services/teams">
+									<Users aria-hidden="true" />
+									Teams
 								</Link>
-							) : null}
-							{canTypes ? (
-								<Link href="/services/types/new" className={menuItem}>
-									<Plus className="size-4" aria-hidden="true" />
-									New service type
+							</Button>
+						) : null}
+						{canSeries ? (
+							<Button asChild variant="outline">
+								<Link href="/services/series">
+									<Images aria-hidden="true" />
+									Series
 								</Link>
-							) : null}
-							{canTypes ? (
-								<Link href="/services/types" className={menuItem}>
-									<Settings className="size-4" aria-hidden="true" />
-									All service types
+							</Button>
+						) : null}
+						{canSeries ? (
+							<Button asChild variant="outline">
+								<Link href="/services/sermons">
+									<MonitorPlay aria-hidden="true" />
+									Sermons
 								</Link>
-							) : null}
-						</Menu>
-					) : null}
-				</div>
-			</div>
+							</Button>
+						) : null}
+						{canCreate ? (
+							<Button asChild>
+								<Link href="/services/new">
+									<Plus aria-hidden="true" />
+									New plan
+								</Link>
+							</Button>
+						) : null}
+						{canTeams || canTypes ? (
+							<Menu
+								label={
+									<>
+										<Settings className="size-4" aria-hidden="true" />
+										<span className="sr-only">More</span>
+									</>
+								}
+								summaryClassName={menuButton}
+							>
+								{canTeams ? (
+									<Link href="/services/teams" className={menuItem}>
+										<Users className="size-4" aria-hidden="true" />
+										Serve teams
+									</Link>
+								) : null}
+								{canAssign ? (
+									<Link href="/services/teams/requests" className={menuItem}>
+										<Inbox className="size-4" aria-hidden="true" />
+										Requests to join
+									</Link>
+								) : null}
+								{canTypes ? (
+									<Link href="/services/types/new" className={menuItem}>
+										<Plus className="size-4" aria-hidden="true" />
+										New service type
+									</Link>
+								) : null}
+								{canTypes ? (
+									<Link href="/services/types" className={menuItem}>
+										<Settings className="size-4" aria-hidden="true" />
+										All service types
+									</Link>
+								) : null}
+							</Menu>
+						) : null}
+					</>
+				}
+			/>
 
 			{sp.msg ? (
 				<p

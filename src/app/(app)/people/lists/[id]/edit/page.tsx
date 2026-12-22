@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { updateListFormAction } from "@/modules/lists/actions";
 import { ListPreview, PREVIEW_ROWS } from "@/modules/lists/components/preview";
@@ -30,8 +30,10 @@ export default async function EditListPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href={`/people/lists/${id}`}>{list.name}</BackLink>
-			<h1 className="font-bold font-heading text-2xl">Edit list</h1>
+			<PageHeader
+				back={{ href: `/people/lists/${id}`, label: list.name }}
+				title="Edit list"
+			/>
 			<RulesForm
 				previewHref={`/people/lists/${id}/edit`}
 				saveAction={updateListFormAction}

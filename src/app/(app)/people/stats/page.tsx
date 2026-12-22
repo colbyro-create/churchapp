@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
@@ -55,15 +55,15 @@ export default async function PeopleStatsPage() {
 
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<BackLink href="/people">People</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">People stats</h1>
-				<p className="text-muted-foreground text-sm">
-					{stats.includesChildren
+			<PageHeader
+				back={{ href: "/people", label: "People" }}
+				title="People stats"
+				description={
+					stats.includesChildren
 						? "Everyone in the app, including children."
-						: "Adults only. Children (18 and under) are counted for admins and staff."}
-				</p>
-			</div>
+						: "Adults only. Children (18 and under) are counted for admins and staff."
+				}
+			/>
 
 			<div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
 				<Tile value={stats.total} label="People" />

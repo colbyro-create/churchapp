@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
@@ -25,22 +26,19 @@ export default async function MessagesPage() {
 	]);
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 className="font-bold font-heading text-2xl">Messages</h1>
-					<p className="text-muted-foreground text-sm">
-						Send an app notification or email to everyone, a list, a group, a
-						serve team, or the people signed up for something.
-					</p>
-				</div>
-				<Link
-					href="/announcements/messages/new"
-					className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground"
-				>
-					<Plus className="size-5" aria-hidden="true" />
-					Send a message
-				</Link>
-			</div>
+			<PageHeader
+				title="Messages"
+				description="Send an app notification or email to everyone, a list, a group, a serve team, or the people signed up for something."
+				actions={
+					<Link
+						href="/announcements/messages/new"
+						className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground"
+					>
+						<Plus className="size-5" aria-hidden="true" />
+						Send a message
+					</Link>
+				}
+			/>
 			{rows.length === 0 ? (
 				<div className="flex flex-col items-start gap-3 rounded-3xl border border-border bg-card p-6">
 					<Send className="size-8 text-hc-accent" aria-hidden="true" />

@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { listCampuses } from "@/modules/campuses/queries";
@@ -25,10 +25,10 @@ export default async function NewPersonPage() {
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div>
-				<BackLink href="/people">People</BackLink>
-				<h1 className="mt-2 font-bold text-2xl tracking-tight">New person</h1>
-			</div>
+			<PageHeader
+				back={{ href: "/people", label: "People" }}
+				title="New person"
+			/>
 			<PersonForm
 				mode="full"
 				action={createPersonFormAction}

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -73,11 +73,13 @@ export default async function ManageHouseholdPage({
 
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<BackLink href={head ? `/people/${head.id}` : "/people"}>
-				{head ? displayName(head) : "People"}
-			</BackLink>
-
-			<h1 className="font-bold text-2xl tracking-tight">{household.name}</h1>
+			<PageHeader
+				back={{
+					href: head ? `/people/${head.id}` : "/people",
+					label: head ? displayName(head) : "People",
+				}}
+				title={household.name}
+			/>
 
 			{error ? (
 				<p

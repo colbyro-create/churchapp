@@ -6,6 +6,7 @@ import { Baby, HeartHandshake } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -34,15 +35,10 @@ export default async function FamilyRequestsPage({
 
 	return (
 		<div className="flex flex-col gap-6">
-			<header>
-				<h1 className="font-bold font-heading text-3xl tracking-tight">
-					Family requests
-				</h1>
-				<p className="text-lg text-muted-foreground">
-					People add their own children and invite their spouse from the members
-					app. Choose whether those changes need a staff OK first.
-				</p>
-			</header>
+			<PageHeader
+				title="Family requests"
+				description="People add their own children and invite their spouse from the members app. Choose whether those changes need a staff OK first."
+			/>
 
 			{sp.msg ? (
 				<p

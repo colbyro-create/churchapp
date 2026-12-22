@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -55,29 +55,33 @@ export default async function CalendarsPage() {
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/calendar">Calendar</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Calendars</h1>
-				<p className="text-muted-foreground text-sm">
-					Each calendar has its own color, like &ldquo;Services&rdquo; or
-					&ldquo;Youth&rdquo;. Archiving hides a calendar and its events but
-					keeps them. On a calendar that <strong>needs approval</strong>, events
-					added by people without manage access wait in{" "}
-					<Link href="/calendar/approvals" className="underline">
-						Approvals
-					</Link>{" "}
-					until someone approves them.
-				</p>
-				<p className="mt-2 text-muted-foreground text-sm">
-					<strong>Public</strong> calendars show on the{" "}
-					<Link href="/events" className="underline">
-						public events page
-					</Link>{" "}
-					and in a calendar feed people can subscribe to. Each event picks
-					Private, Link only or Public; on a public calendar new events start
-					Public, otherwise Private. Only approved events go public.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/calendar", label: "Calendar" }}
+				title="Calendars"
+				description={
+					<>
+						<p>
+							Each calendar has its own color, like &ldquo;Services&rdquo; or
+							&ldquo;Youth&rdquo;. Archiving hides a calendar and its events but
+							keeps them. On a calendar that <strong>needs approval</strong>,
+							events added by people without manage access wait in{" "}
+							<Link href="/calendar/approvals" className="underline">
+								Approvals
+							</Link>{" "}
+							until someone approves them.
+						</p>
+						<p className="mt-2">
+							<strong>Public</strong> calendars show on the{" "}
+							<Link href="/events" className="underline">
+								public events page
+							</Link>{" "}
+							and in a calendar feed people can subscribe to. Each event picks
+							Private, Link only or Public; on a public calendar new events
+							start Public, otherwise Private. Only approved events go public.
+						</p>
+					</>
+				}
+			/>
 
 			{anyPublic ? (
 				<section className="flex flex-col gap-2 rounded-3xl border border-border bg-card p-4 text-sm">

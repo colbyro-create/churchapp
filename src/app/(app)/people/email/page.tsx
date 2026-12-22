@@ -4,7 +4,7 @@ import { Cake, Mail, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -39,33 +39,30 @@ export default async function EmailPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people">People</BackLink>
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 className="font-bold font-heading text-2xl">Email</h1>
-					<p className="text-muted-foreground text-sm">
-						Email everyone on a saved list, and send automatic birthday and
-						anniversary emails. Children never get these emails.
-					</p>
-				</div>
-				<div className="flex flex-wrap gap-2">
-					{greetings ? (
-						<Button asChild variant="outline">
-							<Link href="/people/email/greetings">
-								<Cake className="size-4" aria-hidden /> Birthdays &amp;
-								anniversaries
-							</Link>
-						</Button>
-					) : null}
-					{send ? (
-						<Button asChild>
-							<Link href="/people/email/new">
-								<Plus className="size-4" aria-hidden /> New email
-							</Link>
-						</Button>
-					) : null}
-				</div>
-			</div>
+			<PageHeader
+				back={{ href: "/people", label: "People" }}
+				title="Email"
+				description="Email everyone on a saved list, and send automatic birthday and anniversary emails. Children never get these emails."
+				actions={
+					<>
+						{greetings ? (
+							<Button asChild variant="outline">
+								<Link href="/people/email/greetings">
+									<Cake className="size-4" aria-hidden /> Birthdays &amp;
+									anniversaries
+								</Link>
+							</Button>
+						) : null}
+						{send ? (
+							<Button asChild>
+								<Link href="/people/email/new">
+									<Plus className="size-4" aria-hidden /> New email
+								</Link>
+							</Button>
+						) : null}
+					</>
+				}
+			/>
 			{!emailEnabled() ? (
 				<p className="rounded-2xl border border-hc-sun/60 bg-hc-sun/15 p-3 text-sm">
 					Email isn't switched on yet. Once the Resend key is added in Vercel,

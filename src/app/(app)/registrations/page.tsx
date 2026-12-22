@@ -6,6 +6,7 @@ import { Plus, Search, Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -103,19 +104,18 @@ export default async function RegistrationsPage({
 
 	return (
 		<main className="flex w-full flex-col gap-4">
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<h1 className="font-bold font-heading text-3xl">Registrations</h1>
-				{canCreate ? (
-					<Button
-						asChild
-						className="bg-hc-coral text-white hover:bg-hc-coral/90"
-					>
-						<Link href="/registrations/new">
-							<Plus className="size-4" aria-hidden /> New registration
-						</Link>
-					</Button>
-				) : null}
-			</div>
+			<PageHeader
+				title="Registrations"
+				actions={
+					canCreate ? (
+						<Button asChild>
+							<Link href="/registrations/new">
+								<Plus className="size-4" aria-hidden /> New registration
+							</Link>
+						</Button>
+					) : null
+				}
+			/>
 
 			{deleted ? (
 				<p className="rounded-2xl bg-muted p-3 font-medium">

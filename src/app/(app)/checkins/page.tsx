@@ -16,6 +16,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -95,14 +96,7 @@ export default async function CheckinsPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<CheckinsTabs active="checkins" />
-			<header>
-				<h1 className="font-extrabold font-heading text-2xl tracking-tight sm:text-3xl">
-					Check-ins
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					What would you like to do?
-				</p>
-			</header>
+			<PageHeader title="Check-ins" description="What would you like to do?" />
 			<Done msg={sp.done} />
 			<Msg msg={sp.msg} />
 			<div

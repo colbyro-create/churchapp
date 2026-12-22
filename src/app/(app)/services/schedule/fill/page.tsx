@@ -4,7 +4,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -53,18 +53,11 @@ export default async function FillPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href={back}>Matrix</BackLink>
-			<div>
-				<h1 className="font-extrabold font-heading text-2xl tracking-tight">
-					Fill open spots
-				</h1>
-				<p className="text-muted-foreground text-sm">
-					Picked from each position's team: never someone blocked out, already
-					serving that day, who said no, or past how often they want to serve.
-					Whoever has served least goes first. Children are never picked
-					automatically.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: back, label: "Matrix" }}
+				title="Fill open spots"
+				description="Picked from each position's team: never someone blocked out, already serving that day, who said no, or past how often they want to serve. Whoever has served least goes first. Children are never picked automatically."
+			/>
 
 			{preview.rows.length === 0 ? (
 				<p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">

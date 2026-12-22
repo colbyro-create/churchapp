@@ -5,7 +5,7 @@ import { ArrowLeftRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
@@ -121,15 +121,11 @@ export default async function MergePage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people/duplicates">Duplicates</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Merge two records</h1>
-				<p className="text-muted-foreground text-sm">
-					Everything attached to the second record (groups, sign-ups, serving,
-					notes, tags, family and sign-in) moves to the first, and the second
-					record is hidden. Choose which details to keep.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/people/duplicates", label: "Duplicates" }}
+				title="Merge two records"
+				description="Everything attached to the second record (groups, sign-ups, serving, notes, tags, family and sign-in) moves to the first, and the second record is hidden. Choose which details to keep."
+			/>
 			{msg ? (
 				<p
 					role="alert"

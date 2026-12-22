@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -46,15 +46,11 @@ export default async function CustomFieldsPage() {
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/people">People</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Profile fields</h1>
-				<p className="text-muted-foreground text-sm">
-					Extra questions on every profile, like &ldquo;T-shirt size&rdquo; or
-					&ldquo;Baptized&rdquo;. Please don&rsquo;t use these for medical or
-					allergy information. That gets its own protected place later.
-				</p>
-			</div>
+			<PageHeader
+				back={{ href: "/people", label: "People" }}
+				title="Profile fields"
+				description="Extra questions on every profile, like “T-shirt size” or “Baptized”. Please don't use these for medical or allergy information. That gets its own protected place later."
+			/>
 
 			<form
 				action={createFieldFormAction}

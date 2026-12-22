@@ -3,7 +3,7 @@
 import { BellRing, CheckCircle2, Mail, MailOpen } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -56,7 +56,6 @@ export default async function MessageReportPage({
 	const went = m.status === "sent" || m.status === "sending";
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/announcements/messages">Messages</BackLink>
 			{sent ? (
 				<p
 					role="status"
@@ -68,16 +67,19 @@ export default async function MessageReportPage({
 						: `On its way to ${m.recipients} ${m.recipients === 1 ? "person" : "people"}.`}
 				</p>
 			) : null}
-			<div className="flex flex-wrap items-center gap-3">
-				<h1 className="font-bold font-heading text-2xl">{m.title}</h1>
-				<StatusPill status={m.status} />
-			</div>
-			<p className="text-muted-foreground text-sm">
-				To {m.audienceLabel} · {when} · by {m.sentBy}
-				{m.children
-					? ` · ${m.children} ${m.children === 1 ? "child" : "children"} left out`
-					: ""}
-			</p>
+			<PageHeader
+				back={{ href: "/announcements/messages", label: "Messages" }}
+				title={m.title}
+				description={
+					<>
+						To {m.audienceLabel} · {when} · by {m.sentBy}
+						{m.children
+							? ` · ${m.children} ${m.children === 1 ? "child" : "children"} left out`
+							: ""}
+					</>
+				}
+				meta={<StatusPill status={m.status} />}
+			/>
 			<div className="grid grid-cols-2 gap-3 md:grid-cols-4">
 				<Stat
 					icon={<CheckCircle2 className="size-5" aria-hidden />}

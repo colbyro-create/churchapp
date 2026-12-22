@@ -5,7 +5,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -64,12 +64,10 @@ export default async function NewPlanPage({
 
 	return (
 		<main className="mx-auto flex w-full max-w-lg flex-col gap-6">
-			<div>
-				<BackLink href="/services">Services</BackLink>
-				<h1 className="font-heading font-extrabold text-2xl tracking-tight">
-					Add plans
-				</h1>
-			</div>
+			<PageHeader
+				back={{ href: "/services", label: "Services" }}
+				title="Add plans"
+			/>
 
 			{types.length > 1 ? (
 				<nav aria-label="Service type" className="flex flex-wrap gap-2">

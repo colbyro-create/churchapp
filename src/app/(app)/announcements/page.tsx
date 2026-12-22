@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pillLink } from "@/components/big-tabs";
+import { PageHeader } from "@/components/page-header";
 import { VisibilityPill } from "@/components/visibility-choice";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -27,22 +28,24 @@ export default async function AnnouncementsPage({
 	const pics = await signedImageUrls(rows.map((r) => r.imageKey));
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div className="flex flex-wrap items-end justify-between gap-3">
-				<div>
-					<h1 className="font-bold font-heading text-2xl">News &amp; pages</h1>
-					<p className="text-muted-foreground text-sm">
+			<PageHeader
+				title="News &amp; pages"
+				description={
+					<>
 						Announcements and pages for the members app. Public ones are listed
 						under News; tick &ldquo;Home&rdquo; to put one on the Home screen.
-					</p>
-				</div>
-				<Link
-					href="/announcements/new"
-					className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground"
-				>
-					<Plus className="size-5" aria-hidden="true" />
-					New page
-				</Link>
-			</div>
+					</>
+				}
+				actions={
+					<Link
+						href="/announcements/new"
+						className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground"
+					>
+						<Plus className="size-5" aria-hidden="true" />
+						New page
+					</Link>
+				}
+			/>
 			{deleted ? (
 				<p role="status" className="rounded-xl bg-hc-teal/15 p-3 text-sm">
 					Page deleted.

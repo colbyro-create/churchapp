@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { NewGroupForm } from "@/modules/groups/components/group-form";
@@ -15,8 +15,10 @@ export default async function NewGroupPage() {
 	const types = await listGroupTypes();
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href="/groups">Groups</BackLink>
-			<h1 className="font-bold font-heading text-2xl">New group</h1>
+			<PageHeader
+				back={{ href: "/groups", label: "Groups" }}
+				title="New group"
+			/>
 			<section className="rounded-3xl border border-border bg-card p-4">
 				<NewGroupForm types={types} />
 			</section>

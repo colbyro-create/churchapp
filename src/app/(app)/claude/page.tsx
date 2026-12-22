@@ -1,10 +1,10 @@
 // Connect Claude (docs/07 § 105): the connector address and the steps to
 // add it in the Claude app. Admins + staff (assistant.connect).
 
-import { Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { isOAuthServerOn, MCP_PATH } from "@/modules/assistant/auth";
@@ -34,14 +34,10 @@ export default async function ConnectClaudePage() {
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<h1 className="flex items-center gap-3 font-heading font-semibold text-3xl">
-				<Sparkles className="size-7 text-hc-accent" aria-hidden /> Connect
-				Claude
-			</h1>
-			<p className="max-w-3xl text-lg text-muted-foreground">
-				Ask Claude to do leader-app jobs for you in plain words. It acts as you,
-				with your own permissions.
-			</p>
+			<PageHeader
+				title="Connect Claude"
+				description="Ask Claude to do leader-app jobs for you in plain words. It acts as you, with your own permissions."
+			/>
 
 			<div className="grid gap-5 lg:grid-cols-2">
 				<section className={card}>

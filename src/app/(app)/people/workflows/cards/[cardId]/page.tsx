@@ -1,7 +1,7 @@
 import { Mail, Phone } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -65,34 +65,37 @@ export default async function WorkflowCardPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<BackLink href={`/people/workflows/${card.workflow.id}`}>
-				{card.workflow.name}
-			</BackLink>
-			<div>
-				<h1 className="font-bold font-heading text-2xl">
+			<PageHeader
+				back={{
+					href: `/people/workflows/${card.workflow.id}`,
+					label: card.workflow.name,
+				}}
+				title={
 					<Link href={`/people/${card.person.id}`} className="hover:underline">
 						{card.person.name}
 					</Link>
-				</h1>
-				<div className="mt-1 flex flex-wrap gap-3 text-sm">
-					{card.person.phone ? (
-						<a
-							href={`tel:${card.person.phone}`}
-							className="inline-flex items-center gap-1 text-hc-accent hover:underline"
-						>
-							<Phone className="size-4" aria-hidden /> {card.person.phone}
-						</a>
-					) : null}
-					{card.person.email ? (
-						<a
-							href={`mailto:${card.person.email}`}
-							className="inline-flex items-center gap-1 text-hc-accent hover:underline"
-						>
-							<Mail className="size-4" aria-hidden /> {card.person.email}
-						</a>
-					) : null}
-				</div>
-			</div>
+				}
+				meta={
+					<>
+						{card.person.phone ? (
+							<a
+								href={`tel:${card.person.phone}`}
+								className="inline-flex items-center gap-1 text-hc-accent hover:underline"
+							>
+								<Phone className="size-4" aria-hidden /> {card.person.phone}
+							</a>
+						) : null}
+						{card.person.email ? (
+							<a
+								href={`mailto:${card.person.email}`}
+								className="inline-flex items-center gap-1 text-hc-accent hover:underline"
+							>
+								<Mail className="size-4" aria-hidden /> {card.person.email}
+							</a>
+						) : null}
+					</>
+				}
+			/>
 			<Msg msg={msg} />
 			<Done msg={done} />
 

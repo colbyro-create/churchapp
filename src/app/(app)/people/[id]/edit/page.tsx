@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { BackLink } from "@/components/back-link";
+import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { listCampuses } from "@/modules/campuses/queries";
@@ -54,16 +54,16 @@ export default async function EditPersonPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div>
-				<BackLink href={`/people/${person.id}`}>{displayName(person)}</BackLink>
-				<h1 className="mt-2 font-bold text-2xl tracking-tight">
-					{full
+			<PageHeader
+				back={{ href: `/people/${person.id}`, label: displayName(person) }}
+				title={
+					full
 						? "Edit profile"
 						: canFamilyEdit
 							? `Edit ${displayName(person)}`
-							: "Edit my profile"}
-				</h1>
-			</div>
+							: "Edit my profile"
+				}
+			/>
 			<PersonForm
 				mode={full ? "full" : "own"}
 				action={

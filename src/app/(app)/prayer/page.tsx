@@ -5,6 +5,7 @@ import { HandHeart, Mail, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -43,12 +44,10 @@ export default async function PrayerInboxPage({
 
 	return (
 		<main className="flex w-full flex-col gap-5">
-			<div>
-				<h1 className="font-bold font-heading text-2xl">Prayer requests</h1>
-				<p className="text-muted-foreground text-sm">
-					Sent from the members app. Only admins and staff can see these.
-				</p>
-			</div>
+			<PageHeader
+				title="Prayer requests"
+				description="Sent from the members app. Only admins and staff can see these."
+			/>
 			<nav aria-label="Show" className="flex gap-2">
 				{VIEWS.map((v) => (
 					<Link

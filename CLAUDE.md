@@ -269,6 +269,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Households only when shared (§ 121):** no household is made with a new record (only on adding a child/grown-up or joining); migration closed one-person households; leader `/households/[id]` can **Move here** someone from another household (`moveIntoHousehold`); Merge duplicates button on the People list (not profiles); Staff membership status.
 
+**Leader look C (§ 122):** light pages by default (`hc-theme=dark` opts into dark), side menu always Deep Water (`side-nav.tsx` carries `dark`), no HC watermark behind pages (`.hc-app-bg` plain; pattern only on sign-in), Home welcome card solid teal.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

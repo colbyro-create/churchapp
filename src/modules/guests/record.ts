@@ -5,6 +5,7 @@
 import "server-only";
 import { ConflictError } from "@/lib/auth/errors";
 import { db } from "@/lib/db";
+import { fireLater } from "@/modules/workflows/triggers";
 import {
 	canReuseGuestRecord,
 	GUEST_LIMIT_MESSAGE,
@@ -87,5 +88,7 @@ export async function guestPersonId(
 		},
 		select: { id: true },
 	});
+	// "Someone new signs up" automations (docs/07 § 124).
+	fireLater({ kind: "new_profile", personIds: [p.id] });
 	return p.id;
 }

@@ -17,6 +17,7 @@ import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { churchTodayKey } from "@/modules/groups/queries";
+import { addTagToPeople } from "@/modules/tags/add";
 import {
 	parseAlertEmails,
 	registrationReminderDue,
@@ -42,16 +43,11 @@ export async function applyConfirmTag(
 	});
 	const tag = r?.confirmTag;
 	if (!tag?.isActive) return 0;
-	const res = await tx.personTag.createMany({
-		data: personIds.map((personId) => ({
-			personId,
-			tagId: tag.id,
-			sourceRegistrationId: registrationId,
-			createdByUserId: userId,
-		})),
-		skipDuplicates: true,
+	const fresh = await addTagToPeople(tx, tag.id, personIds, {
+		sourceRegistrationId: registrationId,
+		createdByUserId: userId,
 	});
-	return res.count;
+	return fresh.length;
 }
 
 /** Take off the tag this registration gave these people. */

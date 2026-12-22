@@ -25,6 +25,7 @@ import { emailEnabled, sendEmail } from "@/lib/email/send";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { toCsv } from "@/modules/people-export/csv";
+import { addTagToPeople } from "@/modules/tags/add";
 import { contactEmails } from "./automations";
 import { MESSAGES_PER_HOUR, parseAlertEmails, spotsLeft } from "./extras-rules";
 import {
@@ -427,16 +428,13 @@ export async function _saveAutomations(
 				select: { personId: true },
 			});
 			added = (
-				await tx.personTag.createMany({
-					data: people.map((p) => ({
-						personId: p.personId,
-						tagId: next,
-						sourceRegistrationId: r.id,
-						createdByUserId: user.id,
-					})),
-					skipDuplicates: true,
-				})
-			).count;
+				await addTagToPeople(
+					tx,
+					next,
+					people.map((p) => p.personId),
+					{ sourceRegistrationId: r.id, createdByUserId: user.id },
+				)
+			).length;
 		}
 		return { added, removed };
 	});

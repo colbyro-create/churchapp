@@ -33,6 +33,7 @@ import { siteOrigin } from "@/lib/site-origin";
 import { headObject } from "@/lib/storage/s3";
 import { notifyChatMessage } from "@/modules/notifications/chat-notify";
 import { _createMyRecord } from "@/modules/people/self-record";
+import { fireLater } from "@/modules/workflows/triggers";
 import { _leaveGroup } from "./actions";
 import { isAdultWithRecord, loadChatAccess } from "./chat-access";
 import {
@@ -325,12 +326,14 @@ export async function _joinChurchChat(
 	if (!(await isAdultWithRecord(personId, now))) {
 		throw new ConflictError("The prayer group is for adults 18 and over.");
 	}
+	let joined = false;
 	await db.$transaction(async (tx) => {
 		const existing = await tx.groupMember.findUnique({
 			where: { groupId_personId: { groupId, personId } },
 			select: { id: true, status: true },
 		});
 		if (existing?.status === "active") return;
+		joined = true;
 		if (existing) {
 			await tx.groupMember.update({
 				where: { id: existing.id },
@@ -359,6 +362,8 @@ export async function _joinChurchChat(
 			tx,
 		);
 	});
+	if (joined)
+		fireLater({ kind: "group_joined", groupId, personIds: [personId] });
 	return { personId };
 }
 

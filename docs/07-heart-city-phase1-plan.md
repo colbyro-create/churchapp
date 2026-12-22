@@ -2115,3 +2115,18 @@ The pastor compared four looks (calm dark, bright office, Deep Water menu + ligh
   - "Full" registrations are sunshine; group/registration picture placeholders are teal; role badges are Deep Water (admin) / teal (staff).
   - Plan item kinds use sage (media) and plum (scripture) so they don't read as warnings.
 - No new tables or permissions.
+
+## 124. Workflow automations — start a workflow on its own (Dec 22, 2026)
+
+Until now workflows only started from a form or by hand. Now each workflow can **start automatically** when something happens.
+
+- **Where:** People → Workflows → a workflow → Steps & settings → **Start automatically** card (perm `workflow.manage`, admin + staff). Pick one of:
+  - **Someone new signs up** — they make their own profile: a guest sign-up or form (`guests/record.ts`), the members app (`people/self-record.ts`), joining a family by invite as a new person (`_joinFamilyAsNew`), or a new family at the kids desk (`_addFamily`; the grown-up only). Records staff make are not counted.
+  - **A child is checked in for the first time** — after `_checkIn`, for each child whose only confirmed check-in is this one, one grown-up from the family is added (household main person if a grown-up, else head → spouse → adult; pure `familyContact`). Never the child. One card per family.
+  - **Someone gets a tag** — any time the tag is newly given: by hand/bulk, from a form, group join tag, or registration confirm tag. All those paths now go through `src/modules/tags/add.ts` `addTagToPeople`, which works out who didn't have it yet.
+  - **Someone joins a group** (one group or any) — fired from `welcomeLater` (the same "newly active" moment as the welcome), plus joining the church prayer group.
+  - **Someone joins a serve team** (one team or any) — when they're first put on any position of that team (`scheduling/roster-add.ts` `addToRoster`, used by staff adds, leader adds and approved requests).
+- **Rules:** each person is only ever added **once** to a workflow by an automation (anyone who has ever had a card there — active, done or removed — is skipped). Two automations on one workflow never make two cards. A workflow with no steps can't have automations; deleted workflows never fire. Up to 10 per workflow; the same one twice is refused. Children follow the existing rules (staff-only cards, never emailed).
+- **How it runs:** hooks call `fireLater(event)` (`src/modules/workflows/triggers.ts`), which runs after the response (`later`), so sign-ups and check-ins never wait or fail because of it. `fireTriggers` finds matching rows (pure `trigger-rules.ts` `triggerMatches`) and calls `addCard` with `sourceTriggerId` and a history note like "Automation: Someone gets the tag “Baptism class”". The card list shows how many people each automation has added.
+- **Data:** table `workflow_triggers` (kind enum `tag_added | group_joined | team_joined | first_checkin | new_profile`, optional `tag_id` / `group_id` / `ministry_id`; removing a tag, group or team removes its automations) + `workflow_cards.source_trigger_id` (kept as history; set null if the automation is removed). RLS on. Migration `20270413000000_workflow_triggers`. Adding/removing is audited (`workflow.trigger_added` / `workflow.trigger_removed`).
+- No new permissions.

@@ -9,6 +9,7 @@ import { notMinorWhere } from "@/lib/date/minors";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { type DueState, dueState, type StepKind } from "./rules";
+import { describeTrigger, type TriggerKind } from "./trigger-rules";
 import { workerIds } from "./workers";
 
 const personName = (p: {
@@ -505,4 +506,70 @@ export async function searchPeopleForWorkflow(
 		select: { id: true, firstName: true, nickname: true, lastName: true },
 	});
 	return rows.map((p) => ({ id: p.id, name: personName(p) }));
+}
+
+// ─── Automations (docs/07 § 124) ───────────────────────────────────────────
+
+export type AutomationRow = {
+	id: string;
+	kind: TriggerKind;
+	text: string;
+	/** People it has added so far. */
+	added: number;
+};
+
+export type AutomationChoices = {
+	tags: { id: string; name: string }[];
+	groups: { id: string; name: string }[];
+	teams: { id: string; name: string }[];
+};
+
+/** A workflow's automations, plus what can be picked when adding one. */
+export async function getWorkflowAutomations(
+	user: AppUser,
+	workflowId: string,
+): Promise<{ rows: AutomationRow[]; choices: AutomationChoices }> {
+	requirePermission(user, "workflow.manage");
+	const [triggers, tags, groups, teams] = await Promise.all([
+		db.workflowTrigger.findMany({
+			where: { workflowId },
+			orderBy: { createdAt: "asc" },
+			select: {
+				id: true,
+				kind: true,
+				tag: { select: { name: true } },
+				group: { select: { name: true } },
+				ministry: { select: { name: true } },
+				_count: { select: { cards: true } },
+			},
+		}),
+		db.tag.findMany({
+			where: { isActive: true },
+			orderBy: { name: "asc" },
+			select: { id: true, name: true },
+		}),
+		db.group.findMany({
+			where: { deletedAt: null },
+			orderBy: { name: "asc" },
+			select: { id: true, name: true },
+		}),
+		db.ministry.findMany({
+			where: { isActive: true },
+			orderBy: { name: "asc" },
+			select: { id: true, name: true },
+		}),
+	]);
+	return {
+		rows: triggers.map((t) => ({
+			id: t.id,
+			kind: t.kind,
+			text: describeTrigger(t, {
+				tag: t.tag?.name,
+				group: t.group?.name,
+				team: t.ministry?.name,
+			}),
+			added: t._count.cards,
+		})),
+		choices: { tags, groups, teams },
+	};
 }

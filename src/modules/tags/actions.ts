@@ -16,6 +16,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { notMinorWhere } from "@/lib/date/minors";
 import { db } from "@/lib/db";
+import { addTagToPeople } from "./add";
 import {
 	createTagSchema,
 	renameTagSchema,
@@ -137,14 +138,9 @@ export async function _tagPeople(
 	);
 	if (ids.length === 0) return { changed: 0 };
 	return db.$transaction(async (tx) => {
-		const { count } = await tx.personTag.createMany({
-			data: ids.map((personId) => ({
-				personId,
-				tagId: tag.id,
-				createdByUserId: user.id,
-			})),
-			skipDuplicates: true,
-		});
+		const count = (
+			await addTagToPeople(tx, tag.id, ids, { createdByUserId: user.id })
+		).length;
 		await audit(
 			{
 				actorUserId: user.id,

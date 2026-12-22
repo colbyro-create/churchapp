@@ -32,6 +32,7 @@ import { familyFor } from "@/modules/registrations/family";
 import { _respondToAssignment } from "@/modules/service-planning/assignments/actions";
 import { serveDecisionLater, serveRequestLater } from "./notify";
 import { MAX_PENDING, NOTE_MAX } from "./request-rules";
+import { addToRoster } from "./roster-add";
 
 const id = z.string().min(1);
 const askSchema = z.object({
@@ -184,16 +185,7 @@ export async function _decideServeRequest(user: AppUser, input: unknown) {
 					"That position was archived. Decline, or restore the position first.",
 				);
 			}
-			await tx.positionVolunteer.upsert({
-				where: {
-					teamPositionId_personId: {
-						teamPositionId: req.teamPositionId,
-						personId: req.personId,
-					},
-				},
-				update: {},
-				create: { teamPositionId: req.teamPositionId, personId: req.personId },
-			});
+			await addToRoster(req.teamPositionId, req.personId, tx);
 		}
 		await tx.serveRequest.update({
 			where: { id: req.id },

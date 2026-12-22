@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Mail } from "lucide-react";
+import { ArrowDown, ArrowUp, Mail, Zap } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
@@ -17,11 +17,14 @@ import {
 	deleteWorkflowFormAction,
 	moveStepFormAction,
 	removeStepFormAction,
+	removeTriggerFormAction,
 	saveWorkflowFormAction,
 	updateStepFormAction,
 } from "@/modules/workflows/actions";
 import { StepInputs } from "@/modules/workflows/components/step-inputs";
+import { TriggerForm } from "@/modules/workflows/components/trigger-form";
 import {
+	getWorkflowAutomations,
 	getWorkflowSettings,
 	workerChoices,
 } from "@/modules/workflows/queries";
@@ -40,9 +43,10 @@ export default async function WorkflowSettingsPage({
 	if (!can(user, "workflow.manage")) notFound();
 	const { id } = await params;
 	const { msg, done } = await searchParams;
-	const [wf, workers] = await Promise.all([
+	const [wf, workers, auto] = await Promise.all([
 		getWorkflowSettings(user, id),
 		workerChoices(user),
+		getWorkflowAutomations(user, id),
 	]);
 	if (!wf) notFound();
 	const here = `/people/workflows/${wf.id}/settings`;
@@ -235,6 +239,78 @@ export default async function WorkflowSettingsPage({
 						</form>
 					</details>
 				) : null}
+			</section>
+
+			<section
+				id="automations"
+				className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4"
+			>
+				<div>
+					<h2 className="flex items-center gap-2 font-semibold">
+						<Zap className="size-4 text-hc-teal-dark" aria-hidden="true" />
+						Start automatically
+					</h2>
+					<p className="text-muted-foreground text-sm">
+						People are added to the first step on their own. Each person is only
+						ever added once by an automation, even after they finish. Children
+						(18 and under) go to admins and staff and never get emails.
+					</p>
+				</div>
+				{auto.rows.length ? (
+					<ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+						{auto.rows.map((r) => (
+							<li
+								key={r.id}
+								className="flex flex-wrap items-center justify-between gap-3 p-3"
+							>
+								<div className="min-w-0">
+									<p className="font-medium">{r.text}</p>
+									<p className="text-muted-foreground text-sm">
+										{r.added === 0
+											? "Nobody added yet"
+											: `Added ${r.added} ${r.added === 1 ? "person" : "people"} so far`}
+									</p>
+								</div>
+								<form action={removeTriggerFormAction}>
+									<input type="hidden" name="id" value={r.id} />
+									<input
+										type="hidden"
+										name="back"
+										value={`${here}#automations`}
+									/>
+									<Button type="submit" variant="outline" size="sm">
+										Remove
+									</Button>
+								</form>
+							</li>
+						))}
+					</ul>
+				) : (
+					<p className="rounded-xl border border-dashed p-3 text-muted-foreground text-sm">
+						None yet — people are only added by hand or from a form.
+					</p>
+				)}
+				{wf.steps.length === 0 ? (
+					<p className="text-muted-foreground text-sm">
+						Add a step first, then choose what starts this workflow.
+					</p>
+				) : (
+					<details
+						className="rounded-xl border border-border p-3"
+						open={auto.rows.length === 0}
+					>
+						<summary className="cursor-pointer font-medium">
+							Add an automation
+						</summary>
+						<div className="mt-3">
+							<TriggerForm
+								workflowId={wf.id}
+								back={`${here}#automations`}
+								choices={auto.choices}
+							/>
+						</div>
+					</details>
+				)}
 			</section>
 
 			<section className="flex flex-col gap-2 rounded-2xl border border-rose-200 p-4 dark:border-rose-900">

@@ -158,8 +158,8 @@ export default async function ServicePlanDetailPage({
 
 	const kindChip: Partial<Record<ItemKind, string>> = {
 		song: "bg-hc-teal text-white",
-		media: "bg-hc-sun text-hc-deep",
-		scripture: "bg-hc-coral text-white",
+		media: "bg-hc-sage text-hc-deep",
+		scripture: "bg-hc-plum text-white",
 		announcement: "bg-muted text-foreground",
 		note: "bg-muted text-foreground",
 		segment: "bg-muted text-foreground",

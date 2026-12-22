@@ -95,7 +95,7 @@ export function MonthGrid(p: {
 									<span
 										className={`flex size-7 items-center justify-center rounded-full font-bold font-heading text-sm tabular-nums sm:text-base ${
 											isToday
-												? "bg-hc-coral text-hc-deep"
+												? "bg-hc-teal-dark text-white"
 												: inMonth(d)
 													? ""
 													: "text-muted-foreground/60"

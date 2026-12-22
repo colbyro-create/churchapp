@@ -50,7 +50,7 @@ function pillFor(r: RegistrationRow): Pill {
 		return { text: "Draft", cls: "bg-hc-sun/25 text-hc-ink dark:text-hc-sun" };
 	const st = registrationStatus(r);
 	if (st.open && r.spotsLeft === 0)
-		return { text: "Full", cls: "bg-hc-coral/15 text-hc-coral" };
+		return { text: "Full", cls: "bg-hc-sun/30 text-foreground" };
 	if (st.open) return { text: "Open", cls: "bg-hc-teal/15 text-hc-accent" };
 	return { text: st.text, cls: "bg-muted text-muted-foreground" };
 }
@@ -245,7 +245,7 @@ export default async function RegistrationsPage({
 													className="h-2 w-full overflow-hidden rounded-full bg-muted"
 												>
 													<span
-														className={`block h-full rounded-full ${pct >= 100 ? "bg-hc-coral" : "bg-hc-teal"}`}
+														className={`block h-full rounded-full ${pct >= 100 ? "bg-hc-sun" : "bg-hc-teal"}`}
 														style={{ width: `${pct}%` }}
 													/>
 												</span>

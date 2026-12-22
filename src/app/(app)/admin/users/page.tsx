@@ -34,8 +34,8 @@ const ROLE_HELP: Record<AppRole, string> = {
 };
 
 const ROLE_CLASS: Record<AppRole, string> = {
-	admin: "bg-hc-sun/20 text-hc-sun",
-	staff: "bg-hc-coral/20 text-hc-coral",
+	admin: "bg-hc-deep text-white dark:bg-hc-sand dark:text-hc-deep",
+	staff: "bg-hc-teal-dark text-white",
 	planner: "bg-primary/15 text-primary",
 	leader: "bg-primary/15 text-primary",
 	volunteer: "bg-primary/10 text-primary",

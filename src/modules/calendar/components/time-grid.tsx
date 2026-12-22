@@ -263,7 +263,7 @@ export function TimeGrid(p: TimeGridProps) {
 								{d.label}
 							</span>
 							<span
-								className={`mt-0.5 flex size-9 items-center justify-center rounded-full font-extrabold font-heading text-lg ${d.isToday ? "bg-hc-coral text-hc-deep" : ""}`}
+								className={`mt-0.5 flex size-9 items-center justify-center rounded-full font-extrabold font-heading text-lg ${d.isToday ? "bg-hc-teal-dark text-white" : ""}`}
 							>
 								{d.num}
 							</span>
@@ -414,14 +414,14 @@ export function TimeGrid(p: TimeGridProps) {
 										<div
 											key="now"
 											aria-hidden="true"
-											className="pointer-events-none absolute z-20 h-0.5 bg-hc-coral"
+											className="pointer-events-none absolute z-20 h-0.5 bg-hc-teal-dark dark:bg-hc-teal"
 											style={{
 												top: (p.nowMin ?? 0) * PX_PER_MIN,
 												left: `${(i * 100) / n}%`,
 												width: `${100 / n}%`,
 											}}
 										>
-											<span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-hc-coral" />
+											<span className="absolute -top-1 -left-1 size-2.5 rounded-full bg-hc-teal-dark dark:bg-hc-teal" />
 										</div>
 									) : null,
 								)

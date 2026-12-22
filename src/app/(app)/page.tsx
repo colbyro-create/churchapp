@@ -348,7 +348,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="Birthdays & anniversaries"
 						icon={Cake}
-						tone="sun"
+						tone="lagoon"
 						updatedLabel={updated}
 					>
 						{celebrations.length === 0 ? (
@@ -374,7 +374,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="New profiles"
 						icon={UserPlus}
-						tone="coral"
+						tone="teal"
 						href="/people"
 						updatedLabel={updated}
 					>
@@ -453,7 +453,7 @@ export default async function HomePage() {
 					<DashboardCard
 						title="Registrations"
 						icon={Ticket}
-						tone="coral"
+						tone="teal"
 						href="/registrations"
 						updatedLabel={updated}
 					>

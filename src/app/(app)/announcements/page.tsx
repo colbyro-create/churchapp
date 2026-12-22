@@ -98,7 +98,7 @@ export default async function AnnouncementsPage({
 										<span className="mt-auto flex flex-wrap items-center gap-2 pt-1">
 											<VisibilityPill value={r.visibility} />
 											{onHomeNow(r, now) ? (
-												<span className="inline-flex items-center gap-1 rounded-full bg-hc-coral/20 px-2.5 py-0.5 font-semibold text-xs">
+												<span className="inline-flex items-center gap-1 rounded-full bg-hc-teal/15 px-2.5 py-0.5 font-semibold text-xs">
 													<Home className="size-3.5" aria-hidden="true" />
 													On Home
 												</span>

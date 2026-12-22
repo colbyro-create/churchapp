@@ -2104,3 +2104,14 @@ The pastor compared four looks (calm dark, bright office, Deep Water menu + ligh
 - **Light tokens** moved from sand toward near-white: background `#faf8f4`, border `#e6e0d5`, muted `#f3efe8`; cards stay white.
 - **Home welcome card** is a solid teal (`#016E82`) card — the one teal card on the page.
 - Not done yet (suggested): one page-header layout everywhere (title left, main button right) and one colour per meaning (teal = go, coral = needs you, sunshine = heads-up).
+
+## 123. One page header + one colour per meaning (Dec 22, 2026)
+
+- **`PageHeader`** (`src/components/page-header.tsx`) on every leader page: round back button on top, big title (`PAGE_TITLE`) with a line about the page on the left, the page's main buttons on the right (they wrap underneath on narrow screens). Small facts/badges go in `meta`. Pages with a picture header (group, registration, plan, series, sermon, profile) keep their layout but use `PAGE_TITLE` for the title. The Check-ins sub-header wraps it. Public and members-app pages are unchanged.
+- **Colours mean one thing:** teal = go (start/create buttons, today, selected), coral = needs you (waiting counts, open spots, declined, errors, unpaid), sunshine = heads-up (half-filled, haven't answered, Full).
+  - Create / New plan / New registration / Add team / Publish buttons are teal (were coral).
+  - Calendar "today" circles and the now-line are teal.
+  - Section icon chips are one calm teal style (`SECTION_CHIP` in `nav-config.ts`) instead of a colour per section; Home cards use teal / Deep Water tones only.
+  - "Full" registrations are sunshine; group/registration picture placeholders are teal; role badges are Deep Water (admin) / teal (staff).
+  - Plan item kinds use sage (media) and plum (scripture) so they don't read as warnings.
+- No new tables or permissions.

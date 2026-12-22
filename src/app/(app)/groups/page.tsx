@@ -49,7 +49,7 @@ function Thumb({ url, className }: { url: string | null; className: string }) {
 	) : (
 		<span
 			aria-hidden
-			className={`flex items-center justify-center bg-hc-coral/15 text-hc-coral ${className}`}
+			className={`flex items-center justify-center bg-hc-teal/15 text-hc-teal-dark ${className}`}
 		>
 			<Users className="size-5" />
 		</span>

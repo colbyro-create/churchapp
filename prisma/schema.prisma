@@ -61,6 +61,8 @@ enum AppModule {
   prayer
   /// Check-ins & attendance (docs/07 § 68)
   checkins
+  /// Heart City Present — slides for Sunday (docs/07 § 125)
+  present
 }
 
 /// view < edit < manage
@@ -270,6 +272,8 @@ model User {
   checkoutsMade           Checkin[]                  @relation("CheckoutBy")
   prechecksMade           Checkin[]                  @relation("PrecheckBy")
   sermonProgress          SermonProgress[]
+  presentBackdrops        PresentBackdrop[]          @relation("PresentBackdropCreator")
+  presentItems            PresentItem[]              @relation("PresentItemUpdater")
 
   @@index([role])
   @@index([deletedAt])
@@ -670,18 +674,22 @@ model ServicePlan {
   deletedAt       DateTime?  @map("deleted_at")
 
   /// Kind of service (docs/07 § 59). Older plans have none.
-  serviceTypeId String? @map("service_type_id")
+  serviceTypeId     String? @map("service_type_id")
   /// Sermon series ("The Table"), shown in lists and on the printout.
   /// Kept in step with the series' title when one is picked (docs/07 § 62).
-  seriesTitle   String? @map("series_title")
+  seriesTitle       String? @map("series_title")
   /// Series from the library (docs/07 § 62): art + title in one place.
-  seriesId      String? @map("series_id")
+  seriesId          String? @map("series_id")
   /// What this week is about ("Bread for the journey").
-  topic         String? @map("topic")
+  topic             String? @map("topic")
   /// Check-ins & headcounts for this service (docs/07 § 71). On by default.
-  checkinsOn    Boolean @default(true) @map("checkins_on")
+  checkinsOn        Boolean @default(true) @map("checkins_on")
+  /// Backdrop behind this service's slides (docs/07 § 125). Empty = the
+  /// church default from Present settings.
+  presentBackdropId String? @map("present_backdrop_id")
 
   event           Event                   @relation(fields: [eventId], references: [id])
+  presentBackdrop PresentBackdrop?        @relation(fields: [presentBackdropId], references: [id], onDelete: SetNull)
   createdBy       User                    @relation("ServicePlanCreator", fields: [createdByUserId], references: [id])
   serviceType     ServiceType?            @relation(fields: [serviceTypeId], references: [id])
   series          SermonSeries?           @relation(fields: [seriesId], references: [id], onDelete: SetNull)
@@ -733,8 +741,9 @@ model ServicePlanItem {
   createdAt       DateTime     @default(now()) @map("created_at")
   updatedAt       DateTime     @updatedAt @map("updated_at")
 
-  plan    ServicePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
-  refSong Song?       @relation(fields: [refSongId], references: [id])
+  plan    ServicePlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  refSong Song?        @relation(fields: [refSongId], references: [id])
+  slides  PresentItem?
 
   @@unique([planId, orderIndex])
   @@index([planId])
@@ -918,6 +927,11 @@ model Song {
   defaultKey       String?   @map("default_key")
   tempoBpm         Int?      @map("tempo_bpm")
   arrangementNotes String?   @map("arrangement_notes")
+  /// Lyrics with [Verse 1] style headings; a blank line starts a new slide
+  /// (docs/07 § 125).
+  lyrics           String?
+  /// Default song order, e.g. "Verse 1, Chorus, Verse 2, Chorus".
+  sequence         String?
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
   deletedAt        DateTime? @map("deleted_at")
@@ -3271,4 +3285,70 @@ model FamilySearch {
 
   @@index([userId, createdAt])
   @@map("family_searches")
+}
+
+// ─── Heart City Present (docs/07 § 125) ──────────────────────────────────
+
+enum PresentBackdropKind {
+  image
+  video
+}
+
+/// A picture or looping video shown behind slides. Object keys only.
+model PresentBackdrop {
+  id              String              @id @default(cuid())
+  name            String
+  kind            PresentBackdropKind
+  storageKey      String              @unique @map("storage_key")
+  contentType     String              @map("content_type")
+  sizeBytes       Int                 @map("size_bytes")
+  createdByUserId String?             @map("created_by_user_id")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  archivedAt      DateTime?           @map("archived_at")
+
+  createdBy User?             @relation("PresentBackdropCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  plans     ServicePlan[]
+  items     PresentItem[]
+  settings  PresentSettings[]
+
+  @@index([archivedAt])
+  @@map("present_backdrops")
+}
+
+/// Slides for one item in a service plan: the song order for this week,
+/// or the words for scripture / sermon points / announcements.
+model PresentItem {
+  id              String   @id @default(cuid())
+  planItemId      String   @unique @map("plan_item_id")
+  /// This week's song order; empty = the song's own order.
+  sequence        String?
+  /// Words for non-song items; a blank line starts a new slide.
+  body            String?
+  /// "ESV" / "NIV" for scripture.
+  translation     String?
+  backdropId      String?  @map("backdrop_id")
+  /// Note for the band, shown on the back-wall screen.
+  stageNote       String?  @map("stage_note")
+  hidden          Boolean  @default(false)
+  updatedByUserId String?  @map("updated_by_user_id")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  planItem  ServicePlanItem  @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+  backdrop  PresentBackdrop? @relation(fields: [backdropId], references: [id], onDelete: SetNull)
+  updatedBy User?            @relation("PresentItemUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([backdropId])
+  @@map("present_items")
+}
+
+/// Church-wide Present settings (one row, id "main").
+model PresentSettings {
+  id                String   @id @default("main")
+  defaultBackdropId String?  @map("default_backdrop_id")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  defaultBackdrop PresentBackdrop? @relation(fields: [defaultBackdropId], references: [id], onDelete: SetNull)
+
+  @@map("present_settings")
 }

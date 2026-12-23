@@ -15,7 +15,13 @@
 //     falls back to the dev stub, which is hard-disabled in production.
 
 import { type NextRequest, NextResponse } from "next/server";
-import { isCongregationHost, MY_HOME, PATH_HEADER } from "@/lib/congregation";
+import {
+	isCongregationHost,
+	isPresentHost,
+	MY_HOME,
+	PATH_HEADER,
+	PRESENT_HOME,
+} from "@/lib/congregation";
 import { guestPathFor } from "@/lib/guest-paths";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { refreshSupabaseSession } from "@/lib/supabase/proxy-session";
@@ -63,6 +69,9 @@ export default async function proxy(req: NextRequest) {
 		isCongregationHost(req.headers.get("host"))
 	) {
 		return NextResponse.redirect(new URL(MY_HOME, req.url));
+	}
+	if (req.nextUrl.pathname === "/" && isPresentHost(req.headers.get("host"))) {
+		return NextResponse.redirect(new URL(PRESENT_HOME, req.url));
 	}
 	const extra = { [PATH_HEADER]: req.nextUrl.pathname + req.nextUrl.search };
 

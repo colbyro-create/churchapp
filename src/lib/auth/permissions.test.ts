@@ -126,6 +126,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"home.manage": true,
 		"pages.manage": true,
 		"views.read": true,
+		"present.view": true,
+		"present.edit": true,
 		"media.watch": true,
 		"messages.send": true,
 		"prayer.read": true,
@@ -223,6 +225,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"home.manage": false,
 		"pages.manage": true,
 		"views.read": true,
+		"present.view": true,
+		"present.edit": true,
 		"media.watch": true,
 		"messages.send": true,
 		"prayer.read": true,
@@ -320,6 +324,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": false,
+		"present.edit": false,
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": false,
@@ -417,6 +423,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": false,
+		"present.edit": false,
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": "scoped",
@@ -514,6 +522,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": false,
+		"present.edit": false,
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": "scoped",
@@ -611,6 +621,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": false,
+		"present.edit": false,
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": false,
@@ -814,6 +826,22 @@ describe("people.read scoped to self + own household", () => {
 // ─── Module grants ───────────────────────────────────────────────────────────
 
 describe("module grants", () => {
+	it("Heart City Present: viewers see, editors build and run (docs/07 § 125)", () => {
+		for (const role of ["leader", "volunteer", "planner"] as const) {
+			const none = fixtureUser(role);
+			expect(can(none, "present.view")).toBe(false);
+			const viewer = fixtureUser(role, { grants: { present: "view" } });
+			expect(can(viewer, "present.view")).toBe(true);
+			expect(can(viewer, "present.edit")).toBe(false);
+			const editor = fixtureUser(role, { grants: { present: "edit" } });
+			expect(can(editor, "present.view")).toBe(true);
+			expect(can(editor, "present.edit")).toBe(true);
+		}
+		// Members never, even with a stray grant.
+		const member = fixtureUser("member", { grants: { present: "edit" } });
+		expect(can(member, "present.view")).toBe(false);
+	});
+
 	it("leader with Services edit can create, update and assign — not delete", () => {
 		const leader = fixtureUser("leader", { grants: { services: "edit" } });
 		expect(can(leader, "serviceplan.read")).toBe(true);

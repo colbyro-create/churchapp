@@ -158,6 +158,10 @@ export type Permission =
 	| "pages.manage"
 	/** See members app page views (counts only; admin + staff). docs/07 § 110. */
 	| "views.read"
+	/** Open Heart City Present and see a service's slides (admin, staff, Present viewers/editors). docs/07 § 125. */
+	| "present.view"
+	/** Build slides, edit song lyrics, upload backdrops, run Sundays (admin, staff, Present editors). docs/07 § 125. */
+	| "present.edit"
 	| "media.watch"
 	/** Send a message (app notification / email) to a group of people from the News tab, and see who opened it (admin + staff). docs/07 § 115. */
 	| "messages.send"
@@ -421,6 +425,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": true,
 		"pages.manage": true,
 		"views.read": true,
+		"present.view": true,
+		"present.edit": true,
 		"media.watch": true,
 		"messages.send": true,
 		"prayer.read": true,
@@ -520,6 +526,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": true,
 		"views.read": true,
+		"present.view": true,
+		"present.edit": true,
 		"media.watch": true,
 		"messages.send": true,
 		"prayer.read": true,
@@ -618,6 +626,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": grant("present", "view"),
+		"present.edit": grant("present", "edit"),
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": false,
@@ -721,6 +731,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": grant("present", "view"),
+		"present.edit": grant("present", "edit"),
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
@@ -826,6 +838,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": grant("present", "view"),
+		"present.edit": grant("present", "edit"),
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
@@ -928,6 +942,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"home.manage": false,
 		"pages.manage": false,
 		"views.read": false,
+		"present.view": false,
+		"present.edit": false,
 		"media.watch": true,
 		"messages.send": false,
 		"prayer.read": false,

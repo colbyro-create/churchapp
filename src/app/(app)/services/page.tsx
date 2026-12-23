@@ -11,7 +11,9 @@ import {
 	Inbox,
 	LayoutGrid,
 	MonitorPlay,
+	Music,
 	Plus,
+	Presentation,
 	Settings,
 	Users,
 } from "lucide-react";
@@ -147,6 +149,7 @@ export default async function PlansHomePage({
 	const canLead = (user.ledTeamIds?.length ?? 0) > 0;
 	const canTeams = can(user, "team.manage") || canAssign || canLead;
 	const canSeries = can(user, "serviceplan.update");
+	const canPresent = can(user, "present.view");
 	const art = home
 		? await signedImageUrls([
 				...home.types.flatMap((t) => t.plans.map((p) => p.seriesImageKey)),
@@ -191,6 +194,22 @@ export default async function PlansHomePage({
 									<MonitorPlay aria-hidden="true" />
 									Sermons
 								</Link>
+							</Button>
+						) : null}
+						{canPresent ? (
+							<Button asChild variant="outline">
+								<Link href="/services/songs">
+									<Music aria-hidden="true" />
+									Songs
+								</Link>
+							</Button>
+						) : null}
+						{canPresent ? (
+							<Button asChild variant="outline">
+								<a href="/present" target="_blank" rel="noopener">
+									<Presentation aria-hidden="true" />
+									Present
+								</a>
 							</Button>
 						) : null}
 						{canCreate ? (

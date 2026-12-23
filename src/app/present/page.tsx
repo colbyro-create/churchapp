@@ -1,0 +1,91 @@
+// Heart City Present home (docs/07 § 125): pick the service to run.
+import { ArrowLeft, Image as ImageIcon, Music, Play } from "lucide-react";
+import Link from "next/link";
+import { HcMark } from "@/components/brand/hc-mark";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
+import { listPresentPlans } from "@/modules/present/queries";
+
+export default async function PresentHome() {
+	const user = await getCurrentUser();
+	const plans = await listPresentPlans(user);
+	const edit = can(user, "present.edit");
+	const next = plans.filter((p) => !p.isPast);
+	const past = plans.filter((p) => p.isPast);
+	const pill =
+		"inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-4 font-semibold text-sm hover:bg-white/15";
+	const row = (p: (typeof plans)[number], first: boolean) => (
+		<li key={p.id}>
+			<Link
+				href={`/present/${p.id}`}
+				className={`flex items-center gap-4 rounded-2xl p-4 ${first ? "bg-[#016E82] hover:bg-[#0197B2]" : "bg-white/5 hover:bg-white/10"}`}
+			>
+				<span
+					className={`flex size-12 shrink-0 items-center justify-center rounded-full ${first ? "bg-white text-[#016E82]" : "bg-white/10"}`}
+				>
+					<Play className="size-5" aria-hidden="true" />
+				</span>
+				<span className="min-w-0 flex-1">
+					<span className="block truncate font-semibold text-lg">
+						{p.title}
+					</span>
+					<span className="block truncate text-sm text-white/70">
+						{p.when} · {p.items} {p.items === 1 ? "item" : "items"}
+					</span>
+				</span>
+			</Link>
+		</li>
+	);
+	return (
+		<main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
+			<header className="flex flex-wrap items-center gap-3">
+				<HcMark className="h-8 w-auto text-[#0197B2]" title="" />
+				<h1 className="flex-1 font-bold font-heading text-2xl">
+					Heart City Present
+				</h1>
+				<Link href="/services" className={pill}>
+					<ArrowLeft className="size-4" aria-hidden="true" />
+					Leader app
+				</Link>
+			</header>
+			<section className="flex flex-col gap-3">
+				<h2 className="font-semibold text-white/70">Coming up</h2>
+				{next.length ? (
+					<ol className="flex flex-col gap-2">
+						{next.map((p, i) => row(p, i === 0))}
+					</ol>
+				) : (
+					<p className="rounded-2xl border border-white/15 border-dashed p-6 text-center text-white/60">
+						No services planned yet. Make a plan in the leader app under
+						Services.
+					</p>
+				)}
+			</section>
+			{past.length ? (
+				<section className="flex flex-col gap-3">
+					<h2 className="font-semibold text-white/70">Recent</h2>
+					<ol className="flex flex-col gap-2">
+						{past.map((p) => row(p, false))}
+					</ol>
+				</section>
+			) : null}
+			{edit ? (
+				<div className="flex flex-wrap gap-2">
+					<Link href="/services/songs" className={pill}>
+						<Music className="size-4" aria-hidden="true" />
+						Songs
+					</Link>
+					<Link href="/services/backdrops" className={pill}>
+						<ImageIcon className="size-4" aria-hidden="true" />
+						Backdrops
+					</Link>
+				</div>
+			) : null}
+			<p className="text-sm text-white/50">
+				On Sunday: open the service, tap Projector and Back wall, drag each
+				window onto its screen and tap Full screen. Then use Next (or the arrow
+				keys / clicker).
+			</p>
+		</main>
+	);
+}

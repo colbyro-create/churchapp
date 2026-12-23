@@ -116,6 +116,7 @@ export default async function ServicePlanDetailPage({
 	const canEdit = can(user, "serviceplan.update");
 	const canDelete = can(user, "serviceplan.delete");
 	const canAssign = can(user, "serviceplan.assign");
+	const canPresent = can(user, "present.view");
 	// Team leaders schedule their own team; leaders of teams that edit
 	// plans (e.g. Worship) change the order of service (docs/07 § 95).
 	const canLead = (user.ledTeamIds?.length ?? 0) > 0;
@@ -357,6 +358,9 @@ export default async function ServicePlanDetailPage({
 					[
 						["order", "Order", here],
 						["teams", "Team", `${here}?tab=teams`],
+						...(canPresent
+							? ([["slides", "Slides", `${here}/slides`]] as const)
+							: []),
 						["connections", "Connections", `${here}?tab=connections`],
 						["invite", "Invite", `${here}?tab=invite`],
 					] as const

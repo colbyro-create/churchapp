@@ -123,6 +123,8 @@ Legend: ✅ allowed, ❌ denied, 🔒 allowed only if the `resource` condition h
 | `home.manage` | ✅ | ❌ | ❌ | ❌ | ❌ | ❌ | Set the members app Home Sunday photo / silent video (docs/07 § 90). |
 | `pages.manage` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | Write News & pages for the members app (docs/07 § 110). |
 | `views.read` | ✅ | ✅ | ❌ | ❌ | ❌ | ❌ | See members app page views (docs/07 § 110). |
+| `present.view` | ✅ | ✅ | G:present view | G:present view | G:present view | ❌ | Open Heart City Present and see slides (docs/07 § 125). |
+| `present.edit` | ✅ | ✅ | G:present edit | G:present edit | G:present edit | ❌ | Songs, slides, backdrops (docs/07 § 125). |
 | `prayer.read` | ✅ | ✅ | ❌ | grant | grant | ❌ | Read prayer requests and mark them prayed for: staff + **prayer partners** (leader/volunteer with any Prayer grant, docs/07 § 51). Opening the list is audited (`prayer.viewed`, at most every 30 min). Partners also get the new-request alert. |
 | `facility.review` | ✅ | ✅ | ❌ | grant | ❌ | ❌ | Read, approve (adds it to the calendar) and decline facility requests — same people as `event.approve` (leaders with Calendar: Manage). The public form at `/rent` needs no sign-in (docs/07 § 52). |
 | `assignment.claim` | own* | own* | own* | own* | own* | own* | *Anyone with a church record: take an open spot on a position they're on the roster for, when the team allows it (sign-up sheets / open to the team), adults only, on a free day (docs/07 § 48). Audited `serviceplan.assignment_claimed`. |

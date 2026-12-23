@@ -1,0 +1,72 @@
+// Zod schemas for Heart City Present (docs/07 § 125).
+import { z } from "zod";
+import { MAX_BODY, MAX_LYRICS } from "./slides";
+
+const id = z.string().min(1).max(64);
+const opt = (max: number, msg: string) =>
+	z
+		.string()
+		.trim()
+		.max(max, msg)
+		.transform((v) => (v === "" ? null : v))
+		.nullable()
+		.optional()
+		.transform((v) => v ?? null);
+
+export const songSchema = z.object({
+	title: z
+		.string()
+		.trim()
+		.min(1, "Type the song's title.")
+		.max(120, "Keep the title under 120 characters."),
+	author: opt(160, "Keep the author shorter."),
+	ccliNumber: opt(20, "Keep the CCLI number shorter."),
+	defaultKey: opt(8, "Keep the key short, like G or Bb."),
+	lyrics: opt(MAX_LYRICS, "Those lyrics are too long."),
+	sequence: opt(400, "Keep the song order shorter."),
+});
+export const updateSongSchema = songSchema.extend({ id });
+
+export const linkSongSchema = z.object({
+	planItemId: id,
+	songId: id.nullable(),
+});
+
+export const TRANSLATIONS = ["ESV", "NIV"] as const;
+
+export const itemSlidesSchema = z.object({
+	planItemId: id,
+	sequence: opt(400, "Keep the song order shorter."),
+	body: opt(MAX_BODY, "That's too many words for one item."),
+	translation: z
+		.enum(TRANSLATIONS)
+		.nullable()
+		.optional()
+		.transform((v) => v ?? null),
+	backdropId: id
+		.nullable()
+		.optional()
+		.transform((v) => v ?? null),
+	stageNote: opt(300, "Keep the band note under 300 characters."),
+	hidden: z.boolean().optional().default(false),
+});
+
+export const planBackdropSchema = z.object({
+	planId: id,
+	backdropId: id.nullable(),
+});
+export const defaultBackdropSchema = z.object({ backdropId: id.nullable() });
+
+export const startBackdropSchema = z.object({
+	fileName: z.string().trim().min(1).max(200),
+	size: z.number().int().positive(),
+});
+export const saveBackdropSchema = z.object({
+	key: z.string().min(1).max(200),
+	name: z.string().trim().max(80).optional(),
+});
+export const renameBackdropSchema = z.object({
+	id,
+	name: z.string().trim().min(1, "Give it a name.").max(80),
+});
+export const idSchema = z.object({ id });

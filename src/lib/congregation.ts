@@ -74,3 +74,12 @@ export function isCongregationHost(host: string | null): boolean {
 	if (!host) return false;
 	return host.toLowerCase().split(":")[0]?.startsWith("my.") ?? false;
 }
+
+/** Heart City Present address (docs/07 § 125). */
+export const PRESENT_HOME = "/present";
+
+/** present.heartcitychurch.net opens Heart City Present. */
+export function isPresentHost(host: string | null): boolean {
+	if (!host) return false;
+	return host.toLowerCase().split(":")[0]?.startsWith("present.") ?? false;
+}

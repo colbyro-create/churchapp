@@ -285,6 +285,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Next four + quick show (§ 129):** Present home and `/present` list the next 4 services with Show all (`comingUp` in `present/quick.ts`); always-there **Quick show** at `/present/quick` (no plan: media, tools, typed words, ESV look-up; no Preach/Remote link), renamed via `present_settings.quick_title` (`_setQuickTitle`, `present.edit`); no new perms.
 
+**This-computer media (§ 130):** operator media strip **This computer** tab reads a folder on the Sunday Mac (Chrome/Edge File System Access, handle in IndexedDB, files via `blob:` links, nothing uploaded); `present/local-folder.ts` (pure) + `components/local-folder.ts` (`useLocalFolder`); no DB change, no new perms.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

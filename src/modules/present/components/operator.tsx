@@ -66,6 +66,7 @@ import {
 	ItemEditor,
 } from "./item-editor";
 import { type LiveMessage, useLiveLink } from "./live-link";
+import { useLocalFolder } from "./local-folder";
 import { MediaStrip } from "./media-strip";
 import { localize, useOfflineMedia } from "./offline";
 import {
@@ -566,6 +567,8 @@ export function Operator({
 		() => ({ frame, live, title }),
 		[frame, live, title],
 	);
+	// Big videos straight from a folder on this computer (docs/07 § 130).
+	const computer = useLocalFolder();
 	const link = useLiveLink({
 		planId,
 		state: liveState,
@@ -1115,6 +1118,7 @@ export function Operator({
 			{simple ? null : (
 				<div className="hidden h-28 md:block">
 					<MediaStrip
+						computer={computer}
 						library={library}
 						announcements={announcements}
 						ready={ready}

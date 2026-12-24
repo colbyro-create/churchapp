@@ -12,14 +12,11 @@ import {
 	CircleOff,
 	CloudDownload,
 	Maximize2,
-	MonitorUp,
 	Pause,
+	Pencil,
 	Play,
-	Radio,
 	RefreshCw,
-	Store,
 	Tablet,
-	Users,
 	Volume2,
 	Wifi,
 	WifiOff,
@@ -49,6 +46,12 @@ import {
 import { addMessageAction, setMessageStatusAction } from "../live-actions";
 import type { RemoteCommand } from "../live-rules";
 import {
+	DEFAULT_MACROS,
+	type Macro,
+	macroCountdown,
+	macroTarget,
+} from "../macros";
+import {
 	type Countdown,
 	type MessageBar,
 	pauseTimer,
@@ -57,6 +60,13 @@ import {
 	startTimer,
 } from "../overlays";
 import { isPartKey, partJump } from "../parts";
+import {
+	DEFAULT_SCREENS_DATA,
+	frameForScreen,
+	type ScreenConfig,
+	type ScreensData,
+	screenUrl,
+} from "../screens";
 import { bodySlides } from "../slides";
 import type { Themes } from "../themes";
 import {
@@ -77,6 +87,12 @@ import {
 	type TakeDownKind,
 	useDeviceSetting,
 } from "./operator-panels";
+import {
+	MacroPad,
+	ScreensMenu,
+	SetupPicker,
+	StageMessageBox,
+} from "./operator-show";
 import { ToolsPanel } from "./operator-tools";
 import { ProjectorScreen, StageScreen } from "./screens";
 import {
@@ -167,6 +183,8 @@ export function Operator({
 	editor,
 	quickShow = false,
 	bible = false,
+	screens = DEFAULT_SCREENS_DATA,
+	macros = DEFAULT_MACROS,
 }: {
 	planId: string;
 	title: string;
@@ -186,6 +204,9 @@ export function Operator({
 	quickShow?: boolean;
 	/** Quick show: Bible look-up allowed (Present editor + ESV key set). */
 	bible?: boolean;
+	/** Named screens + setups and Show buttons (docs/07 § 132). */
+	screens?: ScreensData;
+	macros?: Macro[];
 }) {
 	const router = useRouter();
 	// "Get ready for Sunday": everything this service could show, saved here.
@@ -254,7 +275,15 @@ export function Operator({
 	const [activeProps, setActiveProps] = useState<string[]>([]);
 	const [logoBug, setLogoBugState] = useState(false);
 	const [lastRemote, setLastRemote] = useState<string | null>(null);
-	const [simple, setSimple] = useDeviceSetting("hc-present-simple", false);
+	// Show mode (docs/07 § 132): big buttons, slides, Back / Next — for
+	// Sunday volunteers. Edit mode: everything, including editing.
+	const [simple, setSimple] = useDeviceSetting("hc-present-show", true);
+	const [setupId, setSetupId] = useState(screens.setups[0]?.id ?? "normal");
+	const [stageMessage, setStageMessageState] = useState<{
+		text: string;
+		key: number;
+	} | null>(null);
+	const [lastMacro, setLastMacro] = useState<string | null>(null);
 	const [size, setSize] = useDeviceSetting<ThumbSize>("hc-present-size", "m");
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [filter, setFilter] = useState("");
@@ -266,8 +295,14 @@ export function Operator({
 		() => propFiles.filter((b) => activeProps.includes(b.id)),
 		[propFiles, activeProps],
 	);
+	const screenOff = useMemo(
+		() => screens.setups.find((x) => x.id === setupId)?.off ?? {},
+		[screens.setups, setupId],
+	);
 	const extras = useMemo(
 		() => ({
+			screenOff,
+			stageMessage,
 			showing,
 			announcements,
 			loopSeconds,
@@ -288,6 +323,8 @@ export function Operator({
 			props,
 			logoBug,
 			themes,
+			screenOff,
+			stageMessage,
 		],
 	);
 	const frame = useMemo(
@@ -611,6 +648,49 @@ export function Operator({
 		},
 		[clearAll, toggle, clearShowing, clearProps, setMessage, setCountdown],
 	);
+	const setStageMessage = useCallback(
+		(text: string | null) => {
+			setStageMessageState(text ? { text, key: Date.now() } : null);
+			bump();
+		},
+		[bump],
+	);
+	/** One Show button: each of its steps, in order (docs/07 § 132). */
+	const runMacro = useCallback(
+		(m: Macro) => {
+			const now = Date.now();
+			let at = pos;
+			for (const a of m.actions) {
+				if (a.do === "screen") setMode(a.mode);
+				else if (a.do === "clearAll") clearAll();
+				else if (a.do === "loop") {
+					setShowing({ kind: "loop", key: now });
+					setStatus(null);
+					setReady(null);
+					setMode("live");
+				} else if (a.do === "countdown")
+					setCountdownState(macroCountdown(a.minutes, startsAt, now));
+				else if (a.do === "goto") {
+					const hit = macroTarget(cues, a.target, at);
+					if (hit) {
+						setShowing(null);
+						goTo(hit);
+						at = hit;
+					}
+				} else if (a.do === "setup") {
+					if (screens.setups.some((x) => x.id === a.setupId))
+						setSetupId(a.setupId);
+				} else if (a.do === "message")
+					setMessageState({ text: a.text, key: now });
+				else if (a.do === "stage")
+					setStageMessageState({ text: a.text, key: now });
+				else if (a.do === "timer") setTimerState(startTimer(a.minutes, now));
+			}
+			setLastMacro(m.id);
+			bump();
+		},
+		[pos, clearAll, startsAt, cues, goTo, screens.setups, bump],
+	);
 	// Keep the live slide in view as the service moves along.
 	useEffect(() => {
 		if (!live) return;
@@ -689,13 +769,14 @@ export function Operator({
 		goTo,
 	]);
 
-	const openScreen = (kind: "projector" | "stage" | "lobby" | "stream") => {
+	const openScreen = (sc: ScreenConfig) => {
 		window.open(
-			`/present/${planId}/screen/${kind}`,
-			`hc-${kind}-${planId}`,
+			screenUrl(planId, sc),
+			`hc-${sc.id}-${planId}`,
 			"popup,width=960,height=540",
 		);
 	};
+	const stagePreview = screens.screens.find((x) => x.role === "stage");
 
 	const reload = () => {
 		setReloading(true);
@@ -914,57 +995,44 @@ export function Operator({
 						aria-hidden="true"
 					/>
 				</button>
-				<button
-					type="button"
-					onClick={() => setSimple(!simple)}
-					aria-pressed={simple}
-					className={`${btn} min-h-11 px-4 text-sm ${simple ? "bg-[#F5B841] text-black" : "bg-white/10 hover:bg-white/15"}`}
-					title="Simple view: just the slides and big buttons"
-				>
-					<Maximize2 className="size-4" aria-hidden="true" />
-					Simple view
-				</button>
-				<button
-					type="button"
-					onClick={() => openScreen("projector")}
-					className={`${btn} min-h-11 bg-[#016E82] px-4 text-sm hover:bg-[#0197B2]`}
-				>
-					<MonitorUp className="size-4" aria-hidden="true" />
-					Projector
-				</button>
-				<button
-					type="button"
-					onClick={() => openScreen("stage")}
-					className={`${btn} min-h-11 bg-[#016E82] px-4 text-sm hover:bg-[#0197B2]`}
-				>
-					<Users className="size-4" aria-hidden="true" />
-					Back wall
-				</button>
-				<details className="relative">
-					<summary
-						className={`${btn} min-h-11 cursor-pointer list-none bg-white/10 px-4 text-sm hover:bg-white/15`}
-					>
-						More screens
-					</summary>
-					<div className="absolute right-0 z-30 mt-2 flex w-56 flex-col gap-1 rounded-2xl bg-[#13202a] p-2 shadow-xl ring-1 ring-white/10">
+				<fieldset className="flex rounded-full bg-white/10 p-1">
+					<legend className="sr-only">Mode</legend>
+					{(
+						[
+							[true, "Show", "Big buttons and slides for Sunday"],
+							[false, "Edit", "Everything, including editing"],
+						] as const
+					).map(([on, label, hint]) => (
 						<button
+							key={label}
 							type="button"
-							onClick={() => openScreen("lobby")}
-							className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-white/10"
+							onClick={() => setSimple(on)}
+							aria-pressed={simple === on}
+							title={hint}
+							className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-4 font-semibold text-sm ${simple === on ? "bg-[#F5B841] text-black" : "text-white/80 hover:bg-white/10"}`}
 						>
-							<Store className="size-4" aria-hidden="true" />
-							Lobby (announcements)
+							{on ? (
+								<Maximize2 className="size-4" aria-hidden="true" />
+							) : (
+								<Pencil className="size-4" aria-hidden="true" />
+							)}
+							{label}
 						</button>
-						<button
-							type="button"
-							onClick={() => openScreen("stream")}
-							className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-white/10"
-						>
-							<Radio className="size-4" aria-hidden="true" />
-							Livestream words
-						</button>
-					</div>
-				</details>
+					))}
+				</fieldset>
+				<SetupPicker
+					setups={screens.setups}
+					active={setupId}
+					onPick={(id) => {
+						setSetupId(id);
+						bump();
+					}}
+				/>
+				<ScreensMenu
+					screens={screens.screens}
+					onOpen={openScreen}
+					canEdit={canEdit}
+				/>
 			</header>
 
 			<div
@@ -1053,6 +1121,14 @@ export function Operator({
 							</button>
 						</div>
 					) : null}
+					<MacroPad
+						macros={macros}
+						setups={screens.setups}
+						last={lastMacro}
+						onRun={runMacro}
+						big={simple}
+						canEdit={canEdit && !quickShow}
+					/>
 					<Preview label="On screen now" live>
 						<ProjectorScreen preview frame={frame} />
 					</Preview>
@@ -1071,6 +1147,10 @@ export function Operator({
 						onMessage={() => setMessage(null)}
 						onCountdown={() => setCountdown(null)}
 						onAll={clearAll}
+					/>
+					<StageMessageBox
+						current={stageMessage?.text ?? null}
+						onSend={setStageMessage}
 					/>
 					{simple ? null : (
 						<>
@@ -1094,10 +1174,13 @@ export function Operator({
 							/>
 							<details className="rounded-2xl bg-white/5 p-2">
 								<summary className="cursor-pointer px-1 font-semibold text-sm">
-									Back wall preview
+									{stagePreview?.name ?? "Stage"} preview
 								</summary>
 								<div className="mt-2 aspect-video overflow-hidden rounded-xl ring-1 ring-white/10">
-									<StageScreen frame={frame} />
+									<StageScreen
+										frame={frameForScreen(frame, stagePreview?.id ?? "stage")}
+										layout={stagePreview?.layout}
+									/>
 								</div>
 							</details>
 						</>

@@ -3379,6 +3379,10 @@ model PresentSettings {
   themes            Json?
   /// Name of the always-there on-the-fly presentation (docs/07 § 129).
   quickTitle        String?  @map("quick_title")
+  /// Named screens + screen setups (docs/07 § 132); see screens.ts.
+  screens           Json?
+  /// Show-mode buttons that do several things at once; see macros.ts.
+  macros            Json?
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   defaultBackdrop PresentBackdrop? @relation(fields: [defaultBackdropId], references: [id], onDelete: SetNull)

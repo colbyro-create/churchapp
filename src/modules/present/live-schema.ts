@@ -41,6 +41,10 @@ export const saveAnnotationsSchema = z.object({
 
 export const themesSchema = z.object({ themes: z.unknown() });
 
+/** docs/07 § 132: whole lists, cleaned by normalizeScreens / normalizeMacros. */
+export const screensSchema = z.object({ data: z.unknown() });
+export const macrosSchema = z.object({ macros: z.array(z.unknown()).max(16) });
+
 export const ccliSchema = z.object({
 	license: z
 		.string()

@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { PRESENT_IN_LEADER_APP } from "@/lib/features";
 import { signedImageUrls } from "@/lib/storage/image-url";
 import {
 	monthKey,
@@ -148,7 +149,7 @@ export default async function PlansHomePage({
 	const canLead = (user.ledTeamIds?.length ?? 0) > 0;
 	const canTeams = can(user, "team.manage") || canAssign || canLead;
 	const canSeries = can(user, "serviceplan.update");
-	const canPresent = can(user, "present.view");
+	const canPresent = PRESENT_IN_LEADER_APP && can(user, "present.view");
 	const art = home
 		? await signedImageUrls([
 				...home.types.flatMap((t) => t.plans.map((p) => p.seriesImageKey)),

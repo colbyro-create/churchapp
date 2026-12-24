@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
+import { PRESENT_IN_LEADER_APP } from "@/lib/features";
 import { signedImageUrl } from "@/lib/storage/image-url";
 import { planAttendance, planCheckins } from "@/modules/attendance/queries";
 import {
@@ -117,7 +118,7 @@ export default async function ServicePlanDetailPage({
 	const canEdit = can(user, "serviceplan.update");
 	const canDelete = can(user, "serviceplan.delete");
 	const canAssign = can(user, "serviceplan.assign");
-	const canPresent = can(user, "present.view");
+	const canPresent = PRESENT_IN_LEADER_APP && can(user, "present.view");
 	// Team leaders schedule their own team; leaders of teams that edit
 	// plans (e.g. Worship) change the order of service (docs/07 § 95).
 	const canLead = (user.ledTeamIds?.length ?? 0) > 0;

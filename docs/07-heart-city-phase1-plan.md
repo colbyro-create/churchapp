@@ -2234,3 +2234,10 @@ The pastor asked for Present to work "all in one place" like other presentation 
 - Code: pure `src/modules/present/local-folder.ts` (`localKind`, `groupLocal`, `localId`), browser hook `components/local-folder.ts` (`useLocalFolder`), `MediaStrip` `computer` prop. Media library page points big videos here.
 - Not yet: attaching a this-computer file to a service item ahead of time (items still use library media).
 
+## 131. Present hidden from the leader app (for now)
+
+- The church is focusing on launching the leader and members apps first, so Present is taken out of the leader app until it's polished: no Present section in the side menu / phone bar / Home tiles / Browse, and no Slides buttons on Services or a plan page.
+- One switch: `PRESENT_IN_LEADER_APP` in `src/lib/features.ts` (false). It gates `allowedModules().present` (side menu, phone bar, launchpad, Browse tile) and `canPresent` on `/services` and `/services/[id]`.
+- Still working: the Present site `/present` (operator, screens, quick show, Preach, Remote), the `/slides` pages by direct link, and the Present access row in Settings → Users. Nothing deleted; no database change; permissions unchanged.
+- To bring it back: set `PRESENT_IN_LEADER_APP = true`. Test: `components/shell/__tests__/present-hidden.test.ts` (update it then).
+

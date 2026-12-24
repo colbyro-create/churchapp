@@ -33,18 +33,22 @@ import {
 	esvSchema,
 	idOnlySchema,
 	importSongSchema,
+	macrosSchema,
 	messageStatusSchema,
 	planIdSchema,
 	quickTitleSchema,
 	saveAnnotationsSchema,
 	saveSermonSchema,
+	screensSchema,
 	sendCommandSchema,
 	syncOperatorSchema,
 	syncRemoteSchema,
 	themesSchema,
 } from "./live-schema";
+import { normalizeMacros } from "./macros";
 import { cleanMessage, nurseryText } from "./overlays";
 import { QUICK_TITLE_DEFAULT } from "./quick";
+import { normalizeScreens } from "./screens";
 import { normalizeSermon } from "./sermon";
 import { parseSongSelect } from "./songselect";
 import { normalizeThemes } from "./themes";
@@ -356,6 +360,34 @@ export async function _saveThemes(user: AppUser, input: unknown) {
 		update: { themes },
 	});
 	return { ok: true };
+}
+
+/** Screens + screen setups (docs/07 § 132). */
+export async function _saveScreens(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = screensSchema.parse(input);
+	const data = normalizeScreens(v.data);
+	const json = data as unknown as Prisma.InputJsonValue;
+	await db.presentSettings.upsert({
+		where: { id: "main" },
+		create: { id: "main", screens: json },
+		update: { screens: json },
+	});
+	return data;
+}
+
+/** Show buttons (docs/07 § 132). An empty list is allowed (no buttons). */
+export async function _saveMacros(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = macrosSchema.parse(input);
+	const macros = normalizeMacros(v.macros);
+	const json = macros as unknown as Prisma.InputJsonValue;
+	await db.presentSettings.upsert({
+		where: { id: "main" },
+		create: { id: "main", macros: json },
+		update: { macros: json },
+	});
+	return { macros };
 }
 
 export async function _setCcliLicense(user: AppUser, input: unknown) {

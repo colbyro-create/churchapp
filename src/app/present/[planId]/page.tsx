@@ -40,6 +40,8 @@ export default async function OperatorPage({
 			loopSeconds={deck.loopSeconds}
 			startsAt={deck.startsAt}
 			themes={deck.themes}
+			screens={deck.screens}
+			macros={deck.macros}
 			quickShow={quick}
 			bible={quick && can(user, "present.edit") && !!process.env.ESV_API_KEY}
 			canEdit={!!editor}

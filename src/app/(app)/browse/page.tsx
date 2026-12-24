@@ -3,6 +3,7 @@ import Link from "next/link";
 import { allowedModules } from "@/components/shell/module-access";
 import { MODULE_TILES, type ModuleTile } from "@/components/shell/nav-config";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { PRESENT_IN_LEADER_APP } from "@/lib/features";
 
 export const metadata: Metadata = { title: "Browse" };
 
@@ -12,7 +13,10 @@ export default async function BrowsePage() {
 	const allowed = allowedModules(user);
 	return (
 		<ul className="grid grid-cols-3 gap-2.5 sm:gap-4">
-			{MODULE_TILES.map((tile) => (
+			{MODULE_TILES.filter(
+				// Present is hidden for now (docs/07 § 131).
+				(t) => t.key !== "present" || PRESENT_IN_LEADER_APP,
+			).map((tile) => (
 				<li key={tile.key}>
 					<Tile tile={tile} enabled={Boolean(tile.href && allowed[tile.key])} />
 				</li>

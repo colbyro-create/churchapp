@@ -5,6 +5,7 @@
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { usesCongregationApp } from "@/lib/congregation";
+import { PRESENT_IN_LEADER_APP } from "@/lib/features";
 import { SECTIONS } from "./nav-config";
 
 export function allowedModules(user: AppUser): Record<string, boolean> {
@@ -13,7 +14,8 @@ export function allowedModules(user: AppUser): Record<string, boolean> {
 		people: can(user, "people.read"),
 		calendar: can(user, "calendar.view"),
 		services: can(user, "serviceplan.read"),
-		present: can(user, "present.view"),
+		// Hidden for now (docs/07 § 131) — flip PRESENT_IN_LEADER_APP.
+		present: PRESENT_IN_LEADER_APP && can(user, "present.view"),
 		// Everyone with a person record can see open sign-ups.
 		registrations: can(user, "registration.view") || Boolean(user.personId),
 		groups: can(user, "group.view"),

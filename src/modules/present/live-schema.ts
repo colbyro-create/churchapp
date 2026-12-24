@@ -50,6 +50,14 @@ export const ccliSchema = z.object({
 		.transform((s) => s || null),
 });
 
+export const quickTitleSchema = z.object({
+	title: z
+		.string()
+		.trim()
+		.max(60, "Keep the name under 60 characters.")
+		.transform((s) => s || null),
+});
+
 export const importSongSchema = z.object({
 	text: z
 		.string()

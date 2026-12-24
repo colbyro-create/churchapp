@@ -20,7 +20,7 @@ export default async function NewSongPage({
 	return (
 		<main className="flex w-full max-w-4xl flex-col gap-5">
 			<PageHeader
-				back={{ href: "/services/songs", label: "Songs" }}
+				back={{ href: "/slides/songs", label: "Songs" }}
 				title="Add song"
 			/>
 			<Msg msg={msg} />

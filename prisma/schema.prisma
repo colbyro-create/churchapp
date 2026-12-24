@@ -3350,6 +3350,9 @@ model PresentItem {
   /// Pastor's sermon notes (docs/07 § 127): {steps:[{screen, notes}]}.
   /// When set, each step's "screen" text is one slide.
   sermon          Json?
+  /// Auto-advance (docs/07 § 128): move to the next slide every N seconds
+  /// while this item is up, looping back to its first slide.
+  advanceSeconds  Int?     @map("advance_seconds")
   updatedByUserId String?  @map("updated_by_user_id")
   updatedAt       DateTime @updatedAt @map("updated_at")
   createdAt       DateTime @default(now()) @map("created_at")

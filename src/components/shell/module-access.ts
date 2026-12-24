@@ -13,6 +13,7 @@ export function allowedModules(user: AppUser): Record<string, boolean> {
 		people: can(user, "people.read"),
 		calendar: can(user, "calendar.view"),
 		services: can(user, "serviceplan.read"),
+		present: can(user, "present.view"),
 		// Everyone with a person record can see open sign-ups.
 		registrations: can(user, "registration.view") || Boolean(user.personId),
 		groups: can(user, "group.view"),

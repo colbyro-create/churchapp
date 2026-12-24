@@ -2,7 +2,7 @@
 
 import "server-only";
 import type { AppUser } from "@/lib/auth/get-current-user";
-import { requirePermission } from "@/lib/auth/permissions";
+import { can, requirePermission } from "@/lib/auth/permissions";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { db } from "@/lib/db";
 import { isStorageConfigured, signDownload } from "@/lib/storage/s3";
@@ -254,6 +254,7 @@ async function planWithItems(planId: string) {
 							mediaId: true,
 							announcements: true,
 							sermon: true,
+							advanceSeconds: true,
 						},
 					},
 				},
@@ -437,7 +438,7 @@ export async function listPresentPlans(
 	return [...next.map((p) => row(p, false)), ...past.map((p) => row(p, true))];
 }
 
-/** Slide looks + CCLI licence for /services/looks (docs/07 § 127). */
+/** Slide looks + CCLI licence for /slides/looks (docs/07 § 127). */
 export async function getPresentLooks(user: AppUser) {
 	requirePermission(user, "present.view");
 	const s = await db.presentSettings.findUnique({
@@ -478,3 +479,90 @@ export async function getSermonEditor(
 		sermon: normalizeSermon(item.slides?.sermon ?? null),
 	};
 }
+
+export type EditorItem = {
+	id: string;
+	itemType: string;
+	title: string;
+	refScripture: string | null;
+	song: {
+		id: string;
+		title: string;
+		lyrics: string | null;
+		sequence: string | null;
+	} | null;
+	slides: {
+		sequence: string | null;
+		body: string | null;
+		translation: string | null;
+		backdropId: string | null;
+		stageNote: string | null;
+		hidden: boolean;
+		mediaId: string | null;
+		announcements: boolean;
+		advanceSeconds: number | null;
+		hasSermon: boolean;
+	};
+};
+
+/**
+ * What the operator's in-place editor needs (docs/07 § 128): each item's
+ * saved slide settings and its song's words, the song list and backdrops.
+ * Editors only; `canOrder` = may add and move items in the plan.
+ */
+export async function getOperatorEditor(user: AppUser, planId: string) {
+	if (!can(user, "present.edit")) return null;
+	const plan = await planWithItems(planId);
+	if (!plan) return null;
+	const [songs, backdrops] = await Promise.all([
+		db.song.findMany({
+			where: { deletedAt: null },
+			orderBy: { title: "asc" },
+			select: { id: true, title: true },
+			take: 1000,
+		}),
+		listBackdrops(user),
+	]);
+	const items: EditorItem[] = plan.items.map((i) => ({
+		id: i.id,
+		itemType: i.itemType,
+		title: i.title,
+		refScripture: i.refScripture,
+		song:
+			i.refSong && !i.refSong.deletedAt
+				? {
+						id: i.refSong.id,
+						title: i.refSong.title,
+						lyrics: i.refSong.lyrics,
+						sequence: i.refSong.sequence,
+					}
+				: null,
+		slides: {
+			sequence: i.slides?.sequence ?? null,
+			body: i.slides?.body ?? null,
+			translation: i.slides?.translation ?? null,
+			backdropId: i.slides?.backdropId ?? null,
+			stageNote: i.slides?.stageNote ?? null,
+			hidden: i.slides?.hidden ?? false,
+			mediaId: i.slides?.mediaId ?? null,
+			announcements: i.slides?.announcements ?? false,
+			advanceSeconds: i.slides?.advanceSeconds ?? null,
+			hasSermon: !!i.slides?.sermon,
+		},
+	}));
+	return {
+		items,
+		songs,
+		backdrops: backdrops.backdrops.map((b) => ({
+			id: b.id,
+			name: b.name,
+			kind: b.kind,
+			url: b.url,
+		})),
+		canOrder: can(user, "serviceplan.edit_order"),
+		esv: !!process.env.ESV_API_KEY,
+	};
+}
+export type EditorData = NonNullable<
+	Awaited<ReturnType<typeof getOperatorEditor>>
+>;

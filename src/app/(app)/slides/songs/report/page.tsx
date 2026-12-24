@@ -37,7 +37,7 @@ export default async function CcliReportPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: "/services/songs", label: "Songs" }}
+				back={{ href: "/slides/songs", label: "Songs" }}
 				title="CCLI report"
 				description="Every song put on screen in a service between these dates — what CCLI asks you to report."
 				actions={<CcliDownload from={from} to={to} />}

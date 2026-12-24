@@ -43,6 +43,8 @@ export type Cue = {
 	/** Has the preacher's notes (docs/07 § 127). */
 	hasNotes?: boolean;
 	missingParts: string[];
+	/** Auto-advance every N seconds, looping inside this item (§ 128). */
+	advanceSeconds?: number | null;
 };
 
 export type DeckItemInput = {
@@ -76,6 +78,7 @@ export type DeckItemInput = {
 		mediaId?: string | null;
 		announcements?: boolean;
 		sermon?: unknown;
+		advanceSeconds?: number | null;
 	} | null;
 };
 
@@ -128,6 +131,7 @@ export function buildDeck(
 			title: it.title,
 			backdrop: pick(p?.backdropId),
 			stageNote: p?.stageNote ?? null,
+			advanceSeconds: p?.advanceSeconds ?? null,
 		};
 		const media = p?.mediaId ? backdrops.get(p.mediaId) : undefined;
 		if (p?.announcements || media) {

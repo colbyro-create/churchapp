@@ -21,7 +21,7 @@ export default async function ImportSongPage({
 	return (
 		<main className="flex w-full max-w-4xl flex-col gap-5">
 			<PageHeader
-				back={{ href: "/services/songs", label: "Songs" }}
+				back={{ href: "/slides/songs", label: "Songs" }}
 				title="Paste a song from SongSelect"
 				description="We pick out the title, the parts (Verse 1, Chorus…), the writers and the CCLI song number."
 			/>

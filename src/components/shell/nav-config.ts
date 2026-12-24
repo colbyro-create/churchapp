@@ -10,6 +10,7 @@ import {
 	Megaphone,
 	MonitorPlay,
 	Music,
+	Presentation,
 	QrCode,
 	Search,
 	Settings,
@@ -78,6 +79,15 @@ export const SECTIONS: {
 		match: ["/services"],
 		chip: SECTION_CHIP,
 		blurb: "Plans, teams and sermons",
+	},
+	{
+		key: "present",
+		label: "Present",
+		href: "/slides",
+		icon: Presentation,
+		match: ["/slides"],
+		chip: SECTION_CHIP,
+		blurb: "Slides, songs and media",
 	},
 	{
 		key: "groups",
@@ -200,6 +210,14 @@ export const MODULE_TILES: ModuleTile[] = [
 		icon: Music,
 		chip: SECTION_CHIP,
 		href: "/services",
+	},
+	{
+		key: "present",
+		label: "Present",
+		description: "Slides, songs and media for Sunday",
+		icon: Presentation,
+		chip: SECTION_CHIP,
+		href: "/slides",
 	},
 	{
 		key: "account",
@@ -338,6 +356,12 @@ export const PAGE_TITLES: {
 		prefix: "/services",
 		title: "Services",
 		icon: Music,
+		chip: SECTION_CHIP,
+	},
+	{
+		prefix: "/slides",
+		title: "Present",
+		icon: Presentation,
 		chip: SECTION_CHIP,
 	},
 	{

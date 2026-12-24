@@ -27,30 +27,30 @@ export default async function SongsPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: "/services", label: "Services" }}
+				back={{ href: "/slides", label: "Present" }}
 				title="Songs"
 				description="Lyrics live here once. Every service that uses a song gets its slides from it."
 				actions={
 					<>
 						<Button asChild variant="outline">
-							<Link href="/services/media">
+							<Link href="/slides/media">
 								<ImageIcon className="size-4" aria-hidden="true" />
 								Media library
 							</Link>
 						</Button>
 						{edit ? (
 							<Button asChild variant="outline">
-								<Link href="/services/songs/report">CCLI report</Link>
+								<Link href="/slides/songs/report">CCLI report</Link>
 							</Button>
 						) : null}
 						{edit ? (
 							<Button asChild variant="outline">
-								<Link href="/services/songs/import">Paste from SongSelect</Link>
+								<Link href="/slides/songs/import">Paste from SongSelect</Link>
 							</Button>
 						) : null}
 						{edit ? (
 							<Button asChild>
-								<Link href="/services/songs/new">
+								<Link href="/slides/songs/new">
 									<Plus className="size-4" aria-hidden="true" />
 									Add song
 								</Link>
@@ -103,7 +103,7 @@ export default async function SongsPage({
 								<tr key={r.id} className="border-b last:border-0">
 									<td className="px-4 py-3">
 										<Link
-											href={`/services/songs/${r.id}`}
+											href={`/slides/songs/${r.id}`}
 											className="font-semibold hover:underline"
 										>
 											{r.title}

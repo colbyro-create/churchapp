@@ -17,6 +17,7 @@ import {
 	ListChecks,
 	MoreHorizontal,
 	Pencil,
+	Presentation,
 	Printer,
 	StickyNote,
 	Users,
@@ -274,6 +275,15 @@ export default async function ServicePlanDetailPage({
 							Run sheet
 						</Link>
 					) : null}
+					{canPresent ? (
+						<Link
+							href={`/slides/plans/${plan.id}`}
+							className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 font-semibold text-hc-deep hover:bg-white/90"
+						>
+							<Presentation className="size-4" aria-hidden="true" />
+							Slides
+						</Link>
+					) : null}
 					<Link
 						href={`${here}/print`}
 						className="inline-flex h-12 items-center gap-2 rounded-full border-2 border-white px-5 font-semibold hover:bg-white/10"
@@ -358,9 +368,6 @@ export default async function ServicePlanDetailPage({
 					[
 						["order", "Order", here],
 						["teams", "Team", `${here}?tab=teams`],
-						...(canPresent
-							? ([["slides", "Slides", `${here}/slides`]] as const)
-							: []),
 						["connections", "Connections", `${here}?tab=connections`],
 						["invite", "Invite", `${here}?tab=invite`],
 					] as const

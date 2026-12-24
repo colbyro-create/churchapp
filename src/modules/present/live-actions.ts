@@ -174,7 +174,7 @@ export async function saveThemesFormAction(formData: FormData) {
 		};
 	}
 	return form(
-		"/services/looks",
+		"/slides/looks",
 		() => _saveThemes(user, { themes }),
 		"Looks saved.",
 	);
@@ -183,7 +183,7 @@ export async function saveThemesFormAction(formData: FormData) {
 export async function setCcliLicenseFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	return form(
-		"/services/looks",
+		"/slides/looks",
 		() => _setCcliLicense(user, { license: str(formData, "license") }),
 		"CCLI licence saved.",
 	);
@@ -204,7 +204,7 @@ export async function importSongFormAction(formData: FormData) {
 			throw err;
 		if (e.ok === false) msg = e.error.issues?.[0]?.message ?? e.error.message;
 	}
-	if (msg) backTo("/services/songs/import", "msg", msg);
+	if (msg) backTo("/slides/songs/import", "msg", msg);
 	revalidatePath("/services", "layout");
-	backTo(`/services/songs/${id}`, "done", "Song added — check the parts.");
+	backTo(`/slides/songs/${id}`, "done", "Song added — check the parts.");
 }

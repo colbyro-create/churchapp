@@ -56,6 +56,20 @@ export const itemSlidesSchema = z.object({
 		.transform((v) => v ?? null),
 	/** Play the announcements loop for this item. */
 	announcements: z.boolean().optional().default(false),
+	/** Auto-advance every N seconds (3–600); null = off (docs/07 § 128). */
+	advanceSeconds: z
+		.number()
+		.int()
+		.min(3, "Auto-advance needs at least 3 seconds.")
+		.max(600, "Auto-advance can wait at most 10 minutes.")
+		.nullable()
+		.optional(),
+});
+
+/** Just the words of a library song, from the operator (docs/07 § 128). */
+export const songWordsSchema = z.object({
+	id,
+	lyrics: opt(MAX_LYRICS, "Those lyrics are too long."),
 });
 
 export const planBackdropSchema = z.object({

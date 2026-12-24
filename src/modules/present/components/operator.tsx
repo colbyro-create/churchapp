@@ -11,10 +11,7 @@ import {
 	ArrowRight,
 	CircleOff,
 	CloudDownload,
-	Eraser,
-	Folder,
-	ListOrdered,
-	Megaphone,
+	Maximize2,
 	MonitorUp,
 	Pause,
 	Play,
@@ -26,7 +23,6 @@ import {
 	Volume2,
 	Wifi,
 	WifiOff,
-	Wrench,
 	X,
 } from "lucide-react";
 import Link from "next/link";
@@ -34,10 +30,9 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { HcMark } from "@/components/brand/hc-mark";
 import { openChannel, type PresentMessage, type VideoStatus } from "../channel";
-import { asMediaPlay, type Backdrop, type Cue, type MediaPlay } from "../deck";
+import type { Backdrop, Cue, MediaPlay } from "../deck";
 import {
 	frameFor,
-	isShowCue,
 	type Mode,
 	type Position,
 	positions,
@@ -61,12 +56,33 @@ import {
 	type StageTimer,
 	startTimer,
 } from "../overlays";
+import { isPartKey, partJump } from "../parts";
+import { bodySlides } from "../slides";
 import type { Themes } from "../themes";
-import { BackdropPreview } from "./backdrop-tile";
+import {
+	AddItem,
+	BibleLookup,
+	type EditorData,
+	ItemEditor,
+} from "./item-editor";
 import { type LiveMessage, useLiveLink } from "./live-link";
+import { MediaStrip } from "./media-strip";
 import { localize, useOfflineMedia } from "./offline";
+import {
+	OrderPanel,
+	TAKE_DOWN_KEYS,
+	TakeDown,
+	type TakeDownKind,
+	useDeviceSetting,
+} from "./operator-panels";
 import { ToolsPanel } from "./operator-tools";
 import { ProjectorScreen, StageScreen } from "./screens";
+import {
+	cueDomId,
+	ServiceScroll,
+	slideDomId,
+	type ThumbSize,
+} from "./service-scroll";
 
 type Live = { cueId: string; slide: number } | null;
 
@@ -145,6 +161,8 @@ export function Operator({
 	loopSeconds,
 	startsAt,
 	themes,
+	canEdit = false,
+	editor,
 }: {
 	planId: string;
 	title: string;
@@ -156,6 +174,10 @@ export function Operator({
 	loopSeconds: number;
 	startsAt: string;
 	themes: Themes;
+	/** present.edit: Edit buttons on each item (docs/07 § 128). */
+	canEdit?: boolean;
+	/** Data the in-place editor needs (songs, translations, backdrops). */
+	editor?: EditorData;
 }) {
 	const router = useRouter();
 	// "Get ready for Sunday": everything this service could show, saved here.
@@ -173,15 +195,16 @@ export function Operator({
 	}, [rawBackdrops, rawCues, rawAnnouncements, rawLibrary]);
 	const offline = useOfflineMedia(offlineList);
 	const local = offline.local;
-	const cues = useMemo(
-		() =>
-			rawCues.map((c) => ({
-				...c,
-				backdrop: localize(c.backdrop, local),
-				media: localize(c.media, local),
-			})),
-		[rawCues, local],
-	);
+	// A passage from the quick Bible look-up, shown without saving it.
+	const [quick, setQuick] = useState<Cue | null>(null);
+	const cues = useMemo(() => {
+		const all = rawCues.map((c) => ({
+			...c,
+			backdrop: localize(c.backdrop, local),
+			media: localize(c.media, local),
+		}));
+		return quick ? [...all, quick] : all;
+	}, [rawCues, local, quick]);
 	const backdrops = useMemo(
 		() => rawBackdrops.map((b) => localize(b, local)),
 		[rawBackdrops, local],
@@ -216,7 +239,6 @@ export function Operator({
 	const [ready, setReady] = useState<Ready | null>(null);
 	const [showing, setShowing] = useState<Showing | null>(null);
 	const [status, setStatus] = useState<VideoStatus | null>(null);
-	const [left, setLeft] = useState<"service" | "library" | "tools">("service");
 	const [countdown, setCountdownState] = useState<Countdown | null>(null);
 	const [timer, setTimerState] = useState<StageTimer | null>(null);
 	const [message, setMessageState] = useState<MessageBar | null>(null);
@@ -224,9 +246,11 @@ export function Operator({
 	const [activeProps, setActiveProps] = useState<string[]>([]);
 	const [logoBug, setLogoBugState] = useState(false);
 	const [lastRemote, setLastRemote] = useState<string | null>(null);
-	const [folderId, setFolderId] = useState<string | null>(
-		library[0]?.id ?? null,
-	);
+	const [simple, setSimple] = useDeviceSetting("hc-present-simple", false);
+	const [size, setSize] = useDeviceSetting<ThumbSize>("hc-present-size", "m");
+	const [editingId, setEditingId] = useState<string | null>(null);
+	const [filter, setFilter] = useState("");
+	const scroller = useRef<HTMLElement | null>(null);
 	const channel = useRef<BroadcastChannel | null>(null);
 	const list = useMemo(() => positions(cues), [cues]);
 	const pos = toPos(cues, live);
@@ -561,6 +585,45 @@ export function Operator({
 		return () => clearTimeout(t);
 	}, [countdown, goTo, list, bump]);
 
+	const clearProps = useCallback(() => {
+		setActiveProps([]);
+		setLogoBugState(false);
+		bump();
+	}, [bump]);
+	const takeDown = useCallback(
+		(what: TakeDownKind) => {
+			if (what === "all") clearAll();
+			else if (what === "words") toggle("clear");
+			else if (what === "media") clearShowing();
+			else if (what === "props") clearProps();
+			else if (what === "message") setMessage(null);
+			else if (what === "countdown") setCountdown(null);
+		},
+		[clearAll, toggle, clearShowing, clearProps, setMessage, setCountdown],
+	);
+	// Keep the live slide in view as the service moves along.
+	useEffect(() => {
+		if (!live) return;
+		document
+			.getElementById(slideDomId(live.cueId, live.slide))
+			?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+	}, [live]);
+
+	// Auto-advance (docs/07 § 128): the live item moves on by itself,
+	// looping inside the item, until someone moves somewhere else.
+	const liveCue = live ? cues.find((c) => c.id === live.cueId) : undefined;
+	const advance = liveCue?.advanceSeconds ?? null;
+	useEffect(() => {
+		if (!live || !advance || mode !== "live" || showing || !liveCue) return;
+		const count = liveCue.slides.length;
+		if (count < 2) return;
+		const t = setTimeout(() => {
+			setLive({ cueId: live.cueId, slide: (live.slide + 1) % count });
+			setSeq((n) => n + 1);
+		}, advance * 1000);
+		return () => clearTimeout(t);
+	}, [live, advance, mode, showing, liveCue]);
+
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
 			if (
@@ -569,6 +632,7 @@ export function Operator({
 			)
 				return;
 			const k = e.key;
+			if (e.metaKey || e.ctrlKey || e.altKey) return;
 			if (
 				k === "ArrowRight" ||
 				k === "ArrowDown" ||
@@ -580,18 +644,40 @@ export function Operator({
 			} else if (k === "ArrowLeft" || k === "ArrowUp" || k === "PageUp") {
 				e.preventDefault();
 				move(-1);
-			} else if (k === "b" || k === "B" || k === ".") toggle("black");
-			else if (k === "c" || k === "C") toggle("clear");
+			} else if (k in TAKE_DOWN_KEYS) {
+				e.preventDefault();
+				takeDown(TAKE_DOWN_KEYS[k]);
+			} else if (k === ".") toggle("black");
 			else if (k === "l" || k === "L") toggle("logo");
 			else if (k === "x" || k === "X") clearAll();
 			else if (k === "Enter" && ready) {
 				e.preventDefault();
 				show();
 			} else if (k === "Escape" && showing) clearShowing();
+			else if (isPartKey(k)) {
+				const hit = partJump(cues, pos, k);
+				if (hit) {
+					e.preventDefault();
+					setShowing(null);
+					goTo(hit);
+				}
+			}
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [move, toggle, ready, show, showing, clearShowing, clearAll]);
+	}, [
+		move,
+		toggle,
+		ready,
+		show,
+		showing,
+		clearShowing,
+		clearAll,
+		takeDown,
+		cues,
+		pos,
+		goTo,
+	]);
 
 	const openScreen = (kind: "projector" | "stage" | "lobby" | "stream") => {
 		window.open(
@@ -607,7 +693,6 @@ export function Operator({
 		setTimeout(() => setReloading(false), 1200);
 	};
 
-	const viewCue = cues.find((c) => c.id === viewing) ?? null;
 	const nextFrame = frameFor(cues, step(list, pos, 1), "live", 0, { themes });
 	const readyFrame = ready
 		? frameFor(cues, null, "live", 0, {
@@ -633,13 +718,103 @@ export function Operator({
 			: c.media
 				? { kind: "media", media: c.media, end: c.media.end, from: c.id }
 				: null;
-	const folder = library.find((f) => f.id === folderId) ?? library[0];
+	const showQuick = (ref: string, text: string) => {
+		const slides = bodySlides(text, { reference: ref, translation: "ESV" });
+		if (!slides.length) return;
+		const cue: Cue = {
+			id: "quick-bible",
+			kind: "scripture",
+			title: `${ref} (look-up)`,
+			detail: "Not saved in the service",
+			slides,
+			backdrop: cues.find((c) => c.backdrop)?.backdrop ?? null,
+			stageNote: null,
+			empty: null,
+			credit: null,
+			media: null,
+			loop: false,
+			missingParts: [],
+		};
+		setQuick(cue);
+		setShowing(null);
+		setLive({ cueId: cue.id, slide: 0 });
+		setViewing(cue.id);
+		setMode("live");
+		setSeq((n) => n + 1);
+	};
+	const goToSlide = (p: Position) => {
+		setShowing(null);
+		goTo(p);
+	};
+	const readyCue = (c: Cue) => {
+		setViewing(c.id);
+		const r = cueReady(c);
+		if (r) getReady(r);
+	};
+	const startEdit = (c: Cue) => setEditingId(c.id);
+	const jumpTo = (id: string) =>
+		document
+			.getElementById(cueDomId(id))
+			?.scrollIntoView({ block: "start", behavior: "smooth" });
+	const editingCue = editingId
+		? (cues.find((c) => c.id === editingId) ?? null)
+		: null;
+	const q = filter.trim().toLowerCase();
+	const leftPanel = (
+		<OrderPanel
+			cues={cues}
+			liveId={live?.cueId ?? null}
+			viewing={viewing}
+			filter={filter}
+			onFilter={setFilter}
+			matches={(c) =>
+				!q ||
+				c.title.toLowerCase().includes(q) ||
+				c.slides.some((s) => s.text.toLowerCase().includes(q))
+			}
+			onPick={(c) => {
+				setViewing(c.id);
+				setEditingId(null);
+				requestAnimationFrame(() => jumpTo(c.id));
+			}}
+			add={
+				canEdit && editor ? (
+					<>
+						{editor.canOrder ? (
+							<AddItem planId={planId} songs={editor.songs} />
+						) : null}
+						{editor.esv ? (
+							<BibleLookup
+								planId={planId}
+								canAdd={editor.canOrder}
+								onShow={showQuick}
+							/>
+						) : null}
+					</>
+				) : null
+			}
+		/>
+	);
+	const editorPanel =
+		editingCue && editor ? (
+			<ItemEditor
+				key={editingCue.id}
+				planId={planId}
+				cue={editingCue}
+				data={editor}
+				themes={themes}
+				onClose={() => {
+					setEditingId(null);
+					requestAnimationFrame(() => jumpTo(editingCue.id));
+				}}
+			/>
+		) : null;
 	const live2 =
 		showing?.kind === "media" && status?.key === showing.key ? status : null;
 
 	return (
 		<div className="flex h-dvh flex-col bg-[#0b0f12] text-white">
-			<header className="flex flex-wrap items-center gap-3 border-white/10 border-b px-4 py-2">
+			<header className="flex flex-wrap items-center gap-2 border-white/10 border-b bg-[#0B2E36] px-3 py-2">
 				<Link
 					href="/present"
 					className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-white/80 hover:bg-white/10"
@@ -654,6 +829,11 @@ export function Operator({
 				</div>
 				<span
 					className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${online ? "bg-emerald-500/15 text-emerald-300" : "bg-[#F5B841]/20 text-[#F5B841]"}`}
+					title={
+						preloadList.length
+							? `Loaded ${loaded} of ${preloadList.length} pictures and videos`
+							: undefined
+					}
 				>
 					{online ? (
 						<Wifi className="size-3.5" aria-hidden="true" />
@@ -661,13 +841,10 @@ export function Operator({
 						<WifiOff className="size-3.5" aria-hidden="true" />
 					)}
 					{online ? "Online" : "Offline — keeps going"}
-					{preloadList.length
-						? ` · loaded ${loaded}/${preloadList.length}`
-						: ""}
 				</span>
 				{online ? (
 					<span
-						className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${link.remote ? "bg-[#0197B2]/25 text-[#5fd4e6]" : "bg-white/5 text-white/50"}`}
+						className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs lg:inline-flex ${link.remote ? "bg-[#0197B2]/25 text-[#5fd4e6]" : "bg-white/5 text-white/50"}`}
 						title={
 							lastRemote
 								? `Last remote press ${lastRemote}`
@@ -686,23 +863,38 @@ export function Operator({
 					title="Save every picture and video for this service on this computer, so it keeps going with no internet"
 				>
 					<CloudDownload className="size-4" aria-hidden="true" />
-					{offline.busy
-						? `Saving ${offline.done}/${offline.total}…`
-						: offlineList.length && offline.saved === offlineList.length
-							? "Ready offline"
-							: `Get ready for Sunday${offlineList.length ? ` (${offline.saved}/${offlineList.length})` : ""}`}
+					{offline.busy ? (
+						`Saving ${offline.done}/${offline.total}…`
+					) : offlineList.length && offline.saved === offlineList.length ? (
+						"Ready offline"
+					) : (
+						<>
+							<span className="hidden xl:inline">Get ready for Sunday</span>
+							<span className="xl:hidden">Offline</span>
+						</>
+					)}
 				</button>
 				<button
 					type="button"
 					onClick={reload}
-					className={`${btn} min-h-11 bg-white/10 px-4 text-sm hover:bg-white/15`}
-					title="Get the latest changes from the leader app"
+					className={`${btn} min-h-11 bg-white/10 px-3 text-sm hover:bg-white/15`}
+					title="Get the latest changes made in the leader app"
+					aria-label="Update slides"
 				>
 					<RefreshCw
 						className={`size-4 ${reloading ? "animate-spin" : ""}`}
 						aria-hidden="true"
 					/>
-					Update slides
+				</button>
+				<button
+					type="button"
+					onClick={() => setSimple(!simple)}
+					aria-pressed={simple}
+					className={`${btn} min-h-11 px-4 text-sm ${simple ? "bg-[#F5B841] text-black" : "bg-white/10 hover:bg-white/15"}`}
+					title="Simple view: just the slides and big buttons"
+				>
+					<Maximize2 className="size-4" aria-hidden="true" />
+					Simple view
 				</button>
 				<button
 					type="button"
@@ -720,253 +912,103 @@ export function Operator({
 					<Users className="size-4" aria-hidden="true" />
 					Back wall
 				</button>
-				<button
-					type="button"
-					onClick={() => openScreen("lobby")}
-					className={`${btn} min-h-11 bg-white/10 px-4 text-sm hover:bg-white/15`}
-					title="A third screen that plays the announcements loop"
-				>
-					<Store className="size-4" aria-hidden="true" />
-					Lobby
-				</button>
-				<button
-					type="button"
-					onClick={() => openScreen("stream")}
-					className={`${btn} min-h-11 bg-white/10 px-4 text-sm hover:bg-white/15`}
-					title="Words in a lower third over green, for the livestream switcher"
-				>
-					<Radio className="size-4" aria-hidden="true" />
-					Livestream
-				</button>
+				<details className="relative">
+					<summary
+						className={`${btn} min-h-11 cursor-pointer list-none bg-white/10 px-4 text-sm hover:bg-white/15`}
+					>
+						More screens
+					</summary>
+					<div className="absolute right-0 z-30 mt-2 flex w-56 flex-col gap-1 rounded-2xl bg-[#13202a] p-2 shadow-xl ring-1 ring-white/10">
+						<button
+							type="button"
+							onClick={() => openScreen("lobby")}
+							className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-white/10"
+						>
+							<Store className="size-4" aria-hidden="true" />
+							Lobby (announcements)
+						</button>
+						<button
+							type="button"
+							onClick={() => openScreen("stream")}
+							className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-left text-sm hover:bg-white/10"
+						>
+							<Radio className="size-4" aria-hidden="true" />
+							Livestream words
+						</button>
+					</div>
+				</details>
 			</header>
 
-			<div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_22rem]">
-				<nav
-					aria-label="Service and library"
-					className="hidden min-h-0 flex-col border-white/10 border-r md:flex"
-				>
-					<div className="grid grid-cols-3 gap-1 border-white/10 border-b p-2">
-						{(
-							[
-								["service", "Service", ListOrdered],
-								["library", "Library", Folder],
-								["tools", "Tools", Wrench],
-							] as const
-						).map(([key, label, Icon]) => (
-							<button
-								key={key}
-								type="button"
-								onClick={() => setLeft(key)}
-								aria-pressed={left === key}
-								className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-semibold text-sm ${left === key ? "bg-[#016E82]" : "bg-white/5 hover:bg-white/10"}`}
-							>
-								<Icon className="size-4" aria-hidden="true" />
-								{label}
-								{key === "tools" &&
-								link.messages.some((m) => m.status === "waiting") ? (
-									<span className="size-2 rounded-full bg-[#F26B4F]" />
-								) : null}
-							</button>
-						))}
-					</div>
-					{left === "tools" ? (
-						<ToolsPanel
-							startsAt={startsAt}
-							countdown={countdown}
-							setCountdown={setCountdown}
-							timer={timer}
-							setTimer={setTimer}
-							message={message}
-							setMessage={setMessage}
-							liveMessages={link.messages}
-							onShowLive={showLive}
-							onDoneLive={doneLive}
-							onTyped={typedMessage}
-							props={propFiles}
-							activeProps={activeProps}
-							toggleProp={toggleProp}
-							logoBug={logoBug}
-							setLogoBug={setLogoBug}
-						/>
-					) : left === "library" ? (
-						<LibraryPanel
-							library={library}
-							folder={folder}
-							onFolder={setFolderId}
-							announcements={announcements}
-							ready={ready}
-							onReady={getReady}
-						/>
-					) : (
-						<ol className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2">
-							{cues.map((c) =>
-								c.kind === "header" ? (
-									<li
-										key={c.id}
-										className="px-3 pt-3 pb-1 font-semibold text-[11px] text-white/45 uppercase tracking-wide"
-									>
-										{c.title}
-									</li>
-								) : (
-									<li key={c.id}>
-										<button
-											type="button"
-											onClick={() => {
-												setViewing(c.id);
-												const r = cueReady(c);
-												if (r) getReady(r);
-											}}
-											className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm ${viewing === c.id ? "bg-white/12 bg-white/10" : "hover:bg-white/5"}`}
-										>
-											<span
-												className={`size-2 shrink-0 rounded-full ${live?.cueId === c.id ? "bg-[#F26B4F]" : "bg-transparent"}`}
-												aria-hidden="true"
-											/>
-											<span className="min-w-0 flex-1">
-												<span className="block truncate font-medium">
-													{c.title}
-												</span>
-												<span className="block truncate text-white/50 text-xs">
-													{isShowCue(c)
-														? `${c.detail} · tap to get ready`
-														: c.slides.length
-															? `${c.slides.length} ${c.slides.length === 1 ? "slide" : "slides"}`
-															: c.empty}
-													{!isShowCue(c) && c.detail ? ` · ${c.detail}` : ""}
-												</span>
-											</span>
-										</button>
-									</li>
-								),
-							)}
-						</ol>
-					)}
-				</nav>
+			<div
+				className={`grid min-h-0 flex-1 grid-cols-1 ${simple ? "lg:grid-cols-[minmax(0,1fr)_24rem]" : "md:grid-cols-[13rem_minmax(0,1fr)] lg:grid-cols-[13rem_minmax(0,1fr)_18rem] xl:grid-cols-[15rem_minmax(0,1fr)_21rem]"}`}
+			>
+				{simple ? null : (
+					<nav
+						aria-label="Service order"
+						className="hidden min-h-0 flex-col border-white/10 border-r bg-[#10171b] md:flex"
+					>
+						{leftPanel}
+					</nav>
+				)}
 
-				<section aria-label="Slides" className="min-h-0 overflow-y-auto p-4">
-					{/* Phones/narrow: pick an item here. */}
-					<label className="mb-3 block md:hidden">
-						<span className="sr-only">Item</span>
-						<select
-							value={viewing ?? ""}
-							onChange={(e) => setViewing(e.target.value)}
-							className="h-11 w-full rounded-xl bg-white/10 px-3"
-						>
-							{cues
-								.filter((c) => c.kind !== "header")
-								.map((c) => (
-									<option key={c.id} value={c.id}>
-										{c.title}
-									</option>
-								))}
-						</select>
-					</label>
-					{viewCue ? (
-						<>
-							<div className="mb-3 flex flex-wrap items-baseline gap-x-3">
-								<h2 className="font-semibold text-xl">{viewCue.title}</h2>
-								{viewCue.detail ? (
-									<span className="text-sm text-white/55">
-										{viewCue.detail}
-									</span>
-								) : null}
-								{viewCue.stageNote ? (
-									<span className="text-[#F26B4F] text-sm">
-										Band: {viewCue.stageNote}
-									</span>
-								) : null}
-							</div>
-							{isShowCue(viewCue) ? (
-								<ShowCueCard
-									cue={viewCue}
-									announcements={announcements}
-									isReady={ready?.from === viewCue.id}
-									isShowing={
-										!!showing &&
-										(viewCue.loop
-											? showing.kind === "loop"
-											: showing.kind === "media" &&
-												showing.media.id === viewCue.media?.id)
-									}
-									onReady={() => {
-										const r = cueReady(viewCue);
-										if (r) getReady(r);
-									}}
-								/>
-							) : viewCue.slides.length === 0 ? (
-								<button
-									type="button"
-									onClick={() =>
-										goTo({
-											cue: cues.indexOf(viewCue),
-											slide: -1,
-										})
-									}
-									className={`w-full max-w-md rounded-2xl border-2 p-1 text-left ${live?.cueId === viewCue.id ? "border-[#F26B4F]" : "border-transparent hover:border-white/30"}`}
-								>
-									<div className="aspect-video overflow-hidden rounded-xl">
-										<ProjectorScreen
-											preview
-											frame={frameFor(
-												cues,
-												{ cue: cues.indexOf(viewCue), slide: -1 },
-												"live",
-												0,
-												{ themes },
-											)}
-										/>
-									</div>
-									<p className="px-2 py-1 text-sm text-white/60">
-										{viewCue.empty} Tap to show it.
-									</p>
-								</button>
-							) : (
-								<ol className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-4">
-									{viewCue.slides.map((s, i) => {
-										const isLive =
-											live?.cueId === viewCue.id && pos?.slide === i;
-										return (
-											// biome-ignore lint/suspicious/noArrayIndexKey: fixed order
-											<li key={i}>
-												<button
-													type="button"
-													onClick={() =>
-														goTo({ cue: cues.indexOf(viewCue), slide: i })
-													}
-													aria-current={isLive ? "true" : undefined}
-													className={`w-full rounded-2xl border-2 p-1 text-left ${isLive ? "border-[#F26B4F]" : "border-transparent hover:border-white/30"}`}
-												>
-													<div className="aspect-video overflow-hidden rounded-xl">
-														<ProjectorScreen
-															preview
-															frame={{
-																...frameFor(
-																	cues,
-																	{ cue: cues.indexOf(viewCue), slide: i },
-																	"live",
-																	0,
-																	{ themes },
-																),
-															}}
-														/>
-													</div>
-													<p className="flex justify-between px-2 py-1 text-white/60 text-xs">
-														<span>{s.label ?? `Slide ${i + 1}`}</span>
-														<span>{i + 1}</span>
-													</p>
-												</button>
-											</li>
-										);
-									})}
-								</ol>
-							)}
-						</>
+				<section
+					aria-label="Slides"
+					className="relative min-h-0 overflow-y-auto"
+					ref={scroller}
+				>
+					{editorPanel ? (
+						editorPanel
 					) : (
-						<p className="text-white/60">This service has no items yet.</p>
+						<>
+							<div className="sticky top-0 z-20 flex items-center gap-2 border-white/10 border-b bg-[#0b0f12]/95 px-4 py-1.5 backdrop-blur">
+								<span className="text-white/50 text-xs">
+									Tap a slide to show it · keys V C B P E jump to song parts
+								</span>
+								<span className="flex-1" />
+								<label className="flex items-center gap-2 text-white/60 text-xs">
+									Size
+									<input
+										type="range"
+										min={0}
+										max={2}
+										step={1}
+										value={["s", "m", "l"].indexOf(size)}
+										onChange={(e) =>
+											setSize(
+												(["s", "m", "l"] as const)[Number(e.target.value)] ??
+													"m",
+											)
+										}
+										className="w-24 accent-[#0197B2]"
+									/>
+								</label>
+							</div>
+							<ServiceScroll
+								cues={cues}
+								live={pos}
+								themes={themes}
+								size={simple ? "l" : size}
+								announcements={announcements}
+								readyFrom={ready?.from ?? null}
+								showingId={
+									showing
+										? showing.kind === "loop"
+											? "loop"
+											: showing.media.id
+										: null
+								}
+								canEdit={canEdit && !simple}
+								onGo={goToSlide}
+								onReady={readyCue}
+								onEdit={startEdit}
+							/>
+						</>
 					)}
 				</section>
 
-				<aside className="hidden min-h-0 flex-col gap-3 overflow-y-auto border-white/10 border-l p-4 xl:flex">
+				<aside
+					className={`hidden min-h-0 flex-col gap-3 overflow-y-auto border-white/10 border-l bg-[#10171b] p-3 lg:flex`}
+				>
 					{ready && readyFrame ? (
 						<div className="flex flex-col gap-2 rounded-2xl bg-[#F5B841]/10 p-2 ring-1 ring-[#F5B841]/40">
 							<Preview label={`Ready · ${readyName(ready)}`} ready>
@@ -988,9 +1030,49 @@ export function Operator({
 					<Preview label="Up next">
 						<ProjectorScreen preview frame={nextFrame} />
 					</Preview>
-					<Preview label="Back wall">
-						<StageScreen frame={frame} />
-					</Preview>
+					<TakeDown
+						words={mode === "live" && !!frame.slide?.text && !showing}
+						media={!!showing}
+						props={activeProps.length > 0 || logoBug}
+						message={!!message}
+						countdown={!!countdown}
+						onWords={() => toggle("clear")}
+						onMedia={clearShowing}
+						onProps={clearProps}
+						onMessage={() => setMessage(null)}
+						onCountdown={() => setCountdown(null)}
+						onAll={clearAll}
+					/>
+					{simple ? null : (
+						<>
+							<ToolsPanel
+								startsAt={startsAt}
+								countdown={countdown}
+								setCountdown={setCountdown}
+								timer={timer}
+								setTimer={setTimer}
+								message={message}
+								setMessage={setMessage}
+								liveMessages={link.messages}
+								onShowLive={showLive}
+								onDoneLive={doneLive}
+								onTyped={typedMessage}
+								props={propFiles}
+								activeProps={activeProps}
+								toggleProp={toggleProp}
+								logoBug={logoBug}
+								setLogoBug={setLogoBug}
+							/>
+							<details className="rounded-2xl bg-white/5 p-2">
+								<summary className="cursor-pointer px-1 font-semibold text-sm">
+									Back wall preview
+								</summary>
+								<div className="mt-2 aspect-video overflow-hidden rounded-xl ring-1 ring-white/10">
+									<StageScreen frame={frame} />
+								</div>
+							</details>
+						</>
+					)}
 				</aside>
 			</div>
 
@@ -1004,6 +1086,16 @@ export function Operator({
 					onSeek={seekTo}
 				/>
 			) : null}
+			{simple ? null : (
+				<div className="hidden h-28 md:block">
+					<MediaStrip
+						library={library}
+						announcements={announcements}
+						ready={ready}
+						onReady={getReady}
+					/>
+				</div>
+			)}
 			<footer className="flex flex-wrap items-center justify-center gap-2 border-white/10 border-t bg-black/40 p-3">
 				{ready ? (
 					<div className="flex items-center gap-2 rounded-full bg-[#F5B841]/15 py-1 pr-1 pl-4 ring-1 ring-[#F5B841]/40">
@@ -1050,34 +1142,15 @@ export function Operator({
 						</button>
 					</div>
 				) : null}
-				{showing ? (
-					<button
-						type="button"
-						onClick={clearShowing}
-						className={`${btn} bg-[#F5B841] text-black`}
-					>
-						<X className="size-4" aria-hidden="true" />
-						{showing.kind === "loop"
-							? "Stop loop"
-							: showing.media.kind === "video"
-								? "Clear video"
-								: "Clear picture"}
-					</button>
-				) : null}
-				{link.messages.some((m) => m.status === "waiting") &&
-				left !== "tools" ? (
-					<button
-						type="button"
-						onClick={() => setLeft("tools")}
-						className={`${btn} bg-[#F26B4F]`}
-					>
-						Nursery call waiting
-					</button>
+				{link.messages.some((m) => m.status === "waiting") ? (
+					<span className="inline-flex min-h-12 items-center rounded-full bg-[#F26B4F] px-4 font-semibold">
+						Nursery call waiting →
+					</span>
 				) : null}
 				<button
 					type="button"
 					onClick={() => move(-1)}
-					className={`${btn} bg-white/10 hover:bg-white/15`}
+					className={`${btn} ${simple ? "min-h-16 px-8 text-xl" : ""} bg-white/10 hover:bg-white/15`}
 				>
 					<ArrowLeft className="size-5" aria-hidden="true" />
 					Back
@@ -1085,7 +1158,7 @@ export function Operator({
 				<button
 					type="button"
 					onClick={() => move(1)}
-					className={`${btn} min-w-40 bg-[#016E82] text-lg hover:bg-[#0197B2]`}
+					className={`${btn} ${simple ? "min-h-16 min-w-64 text-2xl" : "min-w-40 text-lg"} bg-[#016E82] hover:bg-[#0197B2]`}
 				>
 					Next
 					<ArrowRight className="size-5" aria-hidden="true" />
@@ -1093,21 +1166,12 @@ export function Operator({
 				<span className="mx-1 hidden h-8 w-px bg-white/15 sm:block" />
 				<button
 					type="button"
-					onClick={() => toggle("clear")}
-					aria-pressed={mode === "clear"}
-					className={`${btn} ${mode === "clear" ? "bg-[#F5B841] text-black" : "bg-white/10 hover:bg-white/15"}`}
-				>
-					<Eraser className="size-4" aria-hidden="true" />
-					Clear words
-				</button>
-				<button
-					type="button"
 					onClick={() => toggle("logo")}
 					aria-pressed={mode === "logo"}
 					className={`${btn} ${mode === "logo" ? "bg-[#F5B841] text-black" : "bg-white/10 hover:bg-white/15"}`}
 				>
 					<HcMark className="h-3.5 w-auto" title="" />
-					Logo
+					Logo <kbd className="text-xs opacity-60">L</kbd>
 				</button>
 				<button
 					type="button"
@@ -1116,20 +1180,10 @@ export function Operator({
 					className={`${btn} ${mode === "black" ? "bg-[#F5B841] text-black" : "bg-white/10 hover:bg-white/15"}`}
 				>
 					<CircleOff className="size-4" aria-hidden="true" />
-					Black
+					Black <kbd className="text-xs opacity-60">.</kbd>
 				</button>
-				<button
-					type="button"
-					onClick={clearAll}
-					className={`${btn} bg-white/10 hover:bg-white/15`}
-					title="Take everything down (words, video, countdown, message, props) and show the logo"
-				>
-					<X className="size-4" aria-hidden="true" />
-					Clear all
-				</button>
-				<span className="hidden text-white/40 text-xs lg:inline">
-					Keys: → Next · ← Back · Enter show · Esc stop · C clear · L logo · B
-					black · X clear all
+				<span className="hidden text-white/40 text-xs 2xl:inline">
+					→ Next · ← Back · Enter show · Esc stop video · F1 clear all
 				</span>
 			</footer>
 		</div>
@@ -1157,143 +1211,6 @@ function Preview({
 			<div className="aspect-video overflow-hidden rounded-xl ring-1 ring-white/10">
 				{children}
 			</div>
-		</div>
-	);
-}
-
-/** The Library tab: folders of pictures/videos plus the announcements loop. */
-function LibraryPanel({
-	library,
-	folder,
-	onFolder,
-	announcements,
-	ready,
-	onReady,
-}: {
-	library: LibraryFolder[];
-	folder: LibraryFolder | undefined;
-	onFolder: (id: string) => void;
-	announcements: Backdrop[];
-	ready: Ready | null;
-	onReady: (r: Ready) => void;
-}) {
-	return (
-		<div className="flex min-h-0 flex-1 flex-col">
-			<div className="flex flex-col gap-1 border-white/10 border-b p-2">
-				<button
-					type="button"
-					onClick={() => onReady({ kind: "loop", from: "library-loop" })}
-					aria-pressed={ready?.kind === "loop"}
-					className={`flex min-h-11 items-center gap-2 rounded-xl px-3 text-left font-semibold text-sm ${ready?.kind === "loop" ? "bg-[#F5B841]/20 text-[#F5B841]" : "bg-white/5 hover:bg-white/10"}`}
-				>
-					<Megaphone className="size-4 shrink-0" aria-hidden="true" />
-					<span className="min-w-0 flex-1 truncate">Announcements loop</span>
-					<span className="text-white/50 text-xs">{announcements.length}</span>
-				</button>
-				<label className="sr-only" htmlFor="lib-folder">
-					Folder
-				</label>
-				<select
-					id="lib-folder"
-					value={folder?.id ?? ""}
-					onChange={(e) => onFolder(e.target.value)}
-					className="h-11 rounded-xl bg-white/10 px-3 text-sm"
-				>
-					{library.map((f) => (
-						<option key={f.id} value={f.id}>
-							{f.name} ({f.items.length})
-						</option>
-					))}
-				</select>
-			</div>
-			<ul className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-2 overflow-y-auto p-2">
-				{folder?.items.length ? (
-					folder.items.map((m) => {
-						const on = ready?.kind === "media" && ready.media.id === m.id;
-						return (
-							<li key={m.id}>
-								<button
-									type="button"
-									onClick={() => {
-										const media = asMediaPlay(m);
-										onReady({
-											kind: "media",
-											media,
-											end: media.end,
-											from: `library-${m.id}`,
-										});
-									}}
-									aria-pressed={on}
-									className={`w-full rounded-xl border-2 p-0.5 text-left ${on ? "border-[#F5B841]" : "border-transparent hover:border-white/30"}`}
-								>
-									<BackdropPreview b={m} play={false} className="rounded-lg" />
-									<span className="block truncate px-1 py-0.5 text-white/70 text-xs">
-										{m.name}
-									</span>
-								</button>
-							</li>
-						);
-					})
-				) : (
-					<li className="col-span-2 p-3 text-sm text-white/50">
-						Nothing here yet. Add files in the leader app: Services → Media.
-					</li>
-				)}
-			</ul>
-		</div>
-	);
-}
-
-/** A service item that shows a picture, video or the loop. */
-function ShowCueCard({
-	cue,
-	announcements,
-	isReady,
-	isShowing,
-	onReady,
-}: {
-	cue: Cue;
-	announcements: Backdrop[];
-	isReady: boolean;
-	isShowing: boolean;
-	onReady: () => void;
-}) {
-	const first = cue.loop ? announcements[0] : cue.media;
-	return (
-		<div className="flex max-w-xl flex-col gap-3">
-			<div
-				className={`rounded-2xl border-2 p-1 ${isShowing ? "border-[#F26B4F]" : isReady ? "border-[#F5B841]" : "border-transparent"}`}
-			>
-				{first ? (
-					<BackdropPreview b={first} play={false} />
-				) : (
-					<div className="flex aspect-video items-center justify-center rounded-xl bg-white/5 text-sm text-white/50">
-						The announcements loop is empty.
-					</div>
-				)}
-			</div>
-			<p className="text-sm text-white/60">
-				{cue.loop
-					? `Plays ${announcements.length} announcement ${announcements.length === 1 ? "slide" : "slides"} one after another.`
-					: cue.media?.kind === "video"
-						? "Plays with sound on the projector."
-						: "Shows this picture full screen."}
-			</p>
-			{isShowing ? (
-				<p className="font-semibold text-[#F26B4F]">On screen now</p>
-			) : isReady ? (
-				<p className="font-semibold text-[#F5B841]">
-					Ready — tap Show when it's time.
-				</p>
-			) : (
-				<button
-					type="button"
-					onClick={onReady}
-					className={`${btn} self-start bg-white/10 hover:bg-white/15`}
-				>
-					Get it ready
-				</button>
-			)}
 		</div>
 	);
 }

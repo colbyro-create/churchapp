@@ -25,7 +25,7 @@ import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Announcements loop" };
 
-const BACK = "/services/media/announcements";
+const BACK = "/slides/media/announcements";
 
 export default async function AnnouncementsLoopPage({
 	searchParams,
@@ -51,12 +51,12 @@ export default async function AnnouncementsLoopPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: "/services/media", label: "Media library" }}
+				back={{ href: "/slides/media", label: "Media library" }}
 				title="Announcements loop"
 				description="Announcement slides that play one after another before service. Set it up once; it plays every week until you change it."
 				actions={
 					<Button asChild variant="outline">
-						<Link href="/services/media?folder=folder-announcements">
+						<Link href="/slides/media?folder=folder-announcements">
 							<Folder className="size-4" aria-hidden="true" />
 							Announcements folder
 						</Link>
@@ -199,7 +199,7 @@ export default async function AnnouncementsLoopPage({
 						<p className="rounded-3xl border border-dashed p-6 text-center text-muted-foreground text-sm">
 							Upload announcement slides to the{" "}
 							<Link
-								href="/services/media?folder=folder-announcements"
+								href="/slides/media?folder=folder-announcements"
 								className="font-medium underline"
 							>
 								Announcements folder

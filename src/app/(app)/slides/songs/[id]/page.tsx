@@ -38,14 +38,14 @@ export default async function SongPage({
 		sp.back && /^\/services\/[\w-]+\/slides(\?item=[\w-]+)?$/.test(sp.back)
 			? sp.back
 			: undefined;
-	const here = `/services/songs/${song.id}${back ? `?back=${encodeURIComponent(back)}` : ""}`;
+	const here = `/slides/songs/${song.id}${back ? `?back=${encodeURIComponent(back)}` : ""}`;
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
 				back={
 					back
 						? { href: back, label: "Slides" }
-						: { href: "/services/songs", label: "Songs" }
+						: { href: "/slides/songs", label: "Songs" }
 				}
 				title={song.title}
 				description={

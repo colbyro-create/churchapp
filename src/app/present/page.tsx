@@ -90,15 +90,15 @@ export default async function PresentHome() {
 			) : null}
 			{edit ? (
 				<div className="flex flex-wrap gap-2">
-					<Link href="/services/songs" className={pill}>
+					<Link href="/slides/songs" className={pill}>
 						<Music className="size-4" aria-hidden="true" />
 						Songs
 					</Link>
-					<Link href="/services/media" className={pill}>
+					<Link href="/slides/media" className={pill}>
 						<ImageIcon className="size-4" aria-hidden="true" />
 						Media library
 					</Link>
-					<Link href="/services/looks" className={pill}>
+					<Link href="/slides/looks" className={pill}>
 						Slide looks
 					</Link>
 				</div>

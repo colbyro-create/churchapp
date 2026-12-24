@@ -1,6 +1,26 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+	// Present moved out of Services into its own section (docs/07 § 128).
+	async redirects() {
+		return [
+			...["songs", "media", "looks", "backdrops"].map((p) => ({
+				source: `/services/${p}/:rest*`,
+				destination: `/slides/${p}/:rest*`,
+				permanent: false,
+			})),
+			{
+				source: "/services/:id/slides/:item/notes",
+				destination: "/slides/plans/:id/:item/notes",
+				permanent: false,
+			},
+			{
+				source: "/services/:id/slides",
+				destination: "/slides/plans/:id",
+				permanent: false,
+			},
+		];
+	},
 	// Share images (calendar) read brand fonts + SVGs from disk.
 	outputFileTracingIncludes: {
 		"/calendar/share/image": ["./assets/fonts/*", "./public/brand/*.svg"],

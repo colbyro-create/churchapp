@@ -55,6 +55,7 @@ import {
 	renameFolderSchema,
 	saveBackdropSchema,
 	songSchema,
+	songWordsSchema,
 	startBackdropSchema,
 	updateSongSchema,
 } from "./schema";
@@ -86,6 +87,18 @@ export async function _updateSong(user: AppUser, input: unknown) {
 	const r = await db.song.updateMany({
 		where: { id, deletedAt: null },
 		data: v,
+	});
+	if (r.count === 0) throw new NotFoundError("Song", id);
+	return { id };
+}
+
+/** Change only a song's words, from the operator screen (docs/07 § 128). */
+export async function _saveSongWords(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const { id, lyrics } = songWordsSchema.parse(input);
+	const r = await db.song.updateMany({
+		where: { id, deletedAt: null },
+		data: { lyrics },
 	});
 	if (r.count === 0) throw new NotFoundError("Song", id);
 	return { id };
@@ -186,6 +199,10 @@ export async function _saveItemSlides(user: AppUser, input: unknown) {
 		backdropId: v.backdropId,
 		stageNote: v.stageNote,
 		hidden: v.hidden,
+		// Left out (leader-app form) = keep what the operator set.
+		...(v.advanceSeconds !== undefined
+			? { advanceSeconds: v.advanceSeconds }
+			: {}),
 		updatedByUserId: user.id,
 	};
 	await db.presentItem.upsert({
@@ -574,16 +591,16 @@ export async function createSongFormAction(formData: FormData) {
 		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
 		msg = e.error.issues?.[0]?.message ?? e.error.message;
 	}
-	if (msg) redirect(`/services/songs/new?msg=${encodeURIComponent(msg)}`);
-	revalidatePath("/services/songs");
-	redirect(`/services/songs/${id}?done=${encodeURIComponent("Song added.")}`);
+	if (msg) redirect(`/slides/songs/new?msg=${encodeURIComponent(msg)}`);
+	revalidatePath("/slides/songs");
+	redirect(`/slides/songs/${id}?done=${encodeURIComponent("Song added.")}`);
 }
 
 export async function updateSongFormAction(formData: FormData) {
 	const id = str(formData, "id");
 	return run(
 		formData,
-		`/services/songs/${id}`,
+		`/slides/songs/${id}`,
 		(user) => _updateSong(user, { id, ...songInput(formData) }),
 		"Saved.",
 	);
@@ -592,7 +609,7 @@ export async function updateSongFormAction(formData: FormData) {
 export async function deleteSongFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/songs",
+		"/slides/songs",
 		(user) => _deleteSong(user, { id: str(formData, "id") }),
 		"Song removed.",
 	);
@@ -659,7 +676,7 @@ export async function setPlanBackdropFormAction(formData: FormData) {
 export async function setDefaultBackdropFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media",
+		"/slides/media",
 		(user) =>
 			_setDefaultBackdrop(user, {
 				backdropId: str(formData, "backdropId") || null,
@@ -671,7 +688,7 @@ export async function setDefaultBackdropFormAction(formData: FormData) {
 export async function renameBackdropFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media",
+		"/slides/media",
 		(user) =>
 			_renameBackdrop(user, {
 				id: str(formData, "id"),
@@ -684,7 +701,7 @@ export async function renameBackdropFormAction(formData: FormData) {
 export async function archiveBackdropFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media",
+		"/slides/media",
 		(user) => _archiveBackdrop(user, { id: str(formData, "id") }),
 		"Backdrop removed.",
 	);
@@ -693,7 +710,7 @@ export async function archiveBackdropFormAction(formData: FormData) {
 export async function createFolderFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media",
+		"/slides/media",
 		(user) => _createFolder(user, { name: str(formData, "name") }),
 		"Folder added.",
 	);
@@ -702,7 +719,7 @@ export async function createFolderFormAction(formData: FormData) {
 export async function renameFolderFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media",
+		"/slides/media",
 		(user) =>
 			_renameFolder(user, {
 				id: str(formData, "id"),
@@ -715,7 +732,7 @@ export async function renameFolderFormAction(formData: FormData) {
 export async function deleteFolderFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media",
+		"/slides/media",
 		(user) => _deleteFolder(user, { id: str(formData, "id") }),
 		"Folder removed.",
 	);
@@ -724,7 +741,7 @@ export async function deleteFolderFormAction(formData: FormData) {
 export async function moveMediaFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media",
+		"/slides/media",
 		(user) =>
 			_moveMedia(user, {
 				id: str(formData, "id"),
@@ -737,7 +754,7 @@ export async function moveMediaFormAction(formData: FormData) {
 export async function addAnnouncementFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media/announcements",
+		"/slides/media/announcements",
 		(user) => _addAnnouncement(user, { mediaId: str(formData, "mediaId") }),
 		"Added to the announcements loop.",
 	);
@@ -746,14 +763,14 @@ export async function addAnnouncementFormAction(formData: FormData) {
 export async function removeAnnouncementFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media/announcements",
+		"/slides/media/announcements",
 		(user) => _removeAnnouncement(user, { id: str(formData, "id") }),
 		"Taken out of the loop.",
 	);
 }
 
 export async function moveAnnouncementFormAction(formData: FormData) {
-	return run(formData, "/services/media/announcements", (user) =>
+	return run(formData, "/slides/media/announcements", (user) =>
 		_moveAnnouncement(user, {
 			id: str(formData, "id"),
 			by: str(formData, "by") === "up" ? -1 : 1,
@@ -764,7 +781,7 @@ export async function moveAnnouncementFormAction(formData: FormData) {
 export async function setAnnouncementUntilFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media/announcements",
+		"/slides/media/announcements",
 		(user) =>
 			_setAnnouncementUntil(user, {
 				id: str(formData, "id"),
@@ -777,7 +794,7 @@ export async function setAnnouncementUntilFormAction(formData: FormData) {
 export async function setAnnounceSecondsFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/media/announcements",
+		"/slides/media/announcements",
 		(user) => _setAnnounceSeconds(user, { seconds: str(formData, "seconds") }),
 		"Saved.",
 	);
@@ -805,7 +822,7 @@ export async function saveBackdropAction(input: {
 	try {
 		const user = await getCurrentUser();
 		const r = await _saveBackdrop(user, input);
-		revalidatePath("/services/media");
+		revalidatePath("/slides/media");
 		return { ok: true, data: r };
 	} catch (err) {
 		return toActionError(err);

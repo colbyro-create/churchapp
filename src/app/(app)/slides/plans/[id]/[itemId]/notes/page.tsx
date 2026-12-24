@@ -24,7 +24,7 @@ export default async function SermonNotesPage({
 		<main className="flex w-full max-w-5xl flex-col gap-5">
 			<PageHeader
 				back={{
-					href: `/services/${id}/slides?item=${itemId}`,
+					href: `/slides/plans/${id}?item=${itemId}`,
 					label: "Slides",
 				}}
 				title={`Sermon notes · ${data.title}`}

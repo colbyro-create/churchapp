@@ -11,7 +11,6 @@ import {
 	Inbox,
 	LayoutGrid,
 	MonitorPlay,
-	Music,
 	Plus,
 	Presentation,
 	Settings,
@@ -198,26 +197,10 @@ export default async function PlansHomePage({
 						) : null}
 						{canPresent ? (
 							<Button asChild variant="outline">
-								<Link href="/services/songs">
-									<Music aria-hidden="true" />
-									Songs
-								</Link>
-							</Button>
-						) : null}
-						{canPresent ? (
-							<Button asChild variant="outline">
-								<Link href="/services/media">
-									<Images aria-hidden="true" />
-									Media
-								</Link>
-							</Button>
-						) : null}
-						{canPresent ? (
-							<Button asChild variant="outline">
-								<a href="/present" target="_blank" rel="noopener">
+								<Link href="/slides">
 									<Presentation aria-hidden="true" />
-									Present
-								</a>
+									Slides
+								</Link>
 							</Button>
 						) : null}
 						{canCreate ? (

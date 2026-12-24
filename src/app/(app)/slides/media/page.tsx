@@ -59,7 +59,7 @@ export default async function MediaLibraryPage({
 	const lib = await getMediaLibrary(user);
 	const edit = can(user, "present.edit");
 	const folder = lib.folders.find((f) => f.id === sp.folder) ?? lib.folders[0];
-	const here = `/services/media?folder=${folder.id}`;
+	const here = `/slides/media?folder=${folder.id}`;
 	const rows = lib.rows.filter((r) => r.folderId === folder.id);
 	const inLoop = new Set(lib.announcements.map((a) => a.mediaId));
 	const isBackdrops = folder.id === BACKDROPS_FOLDER;
@@ -67,25 +67,25 @@ export default async function MediaLibraryPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: "/services", label: "Services" }}
+				back={{ href: "/slides", label: "Present" }}
 				title="Media library"
 				description="Pictures and videos you use week after week. They show up in Heart City Present's left panel, ready to go on screen."
 				actions={
 					<>
 						<Button asChild variant="outline">
-							<Link href="/services/media/announcements">
+							<Link href="/slides/media/announcements">
 								<Megaphone className="size-4" aria-hidden="true" />
 								Announcements loop
 							</Link>
 						</Button>
 						<Button asChild variant="outline">
-							<Link href="/services/songs">
+							<Link href="/slides/songs">
 								<Music className="size-4" aria-hidden="true" />
 								Songs
 							</Link>
 						</Button>
 						<Button asChild variant="outline">
-							<Link href="/services/looks">Slide looks</Link>
+							<Link href="/slides/looks">Slide looks</Link>
 						</Button>
 					</>
 				}
@@ -101,7 +101,7 @@ export default async function MediaLibraryPage({
 							return (
 								<li key={f.id} className="shrink-0">
 									<Link
-										href={`/services/media?folder=${f.id}`}
+										href={`/slides/media?folder=${f.id}`}
 										aria-current={on ? "page" : undefined}
 										className={`flex min-h-11 items-center gap-2 rounded-full px-4 font-medium text-sm lg:rounded-xl ${
 											on

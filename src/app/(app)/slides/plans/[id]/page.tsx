@@ -1,11 +1,16 @@
 // Slides tab of a service plan (docs/07 § 125): build what Heart City
 // Present shows — song lyrics from the library, verses, sermon points and
 // announcements, each with an optional backdrop and a note for the band.
-import { ExternalLink, MonitorPlay, NotebookPen, Tablet } from "lucide-react";
+import {
+	ExternalLink,
+	ListOrdered,
+	MonitorPlay,
+	NotebookPen,
+	Tablet,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { bigTab, bigTabsRow } from "@/components/big-tabs";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +65,7 @@ export default async function SlidesPage({
 	if (!data) notFound();
 	const { plan, deck, songs, backdrops } = data;
 	const edit = can(user, "present.edit");
-	const here = `/services/${plan.id}/slides`;
+	const here = `/slides/plans/${plan.id}`;
 	const items = plan.items.filter((i) => i.itemType !== "header");
 	const selected =
 		plan.items.find((i) => i.id === sp.item && i.itemType !== "header") ??
@@ -78,42 +83,26 @@ export default async function SlidesPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: `/services/${plan.id}`, label: "Plan" }}
+				back={{ href: "/slides", label: "Present" }}
 				title={`Slides · ${deck.title}`}
 				description={deck.when}
 				actions={
-					<Button asChild>
-						<a href={`/present/${plan.id}`} target="_blank" rel="noopener">
-							<MonitorPlay className="size-4" aria-hidden="true" />
-							Open in Present
-						</a>
-					</Button>
+					<>
+						<Button asChild variant="outline">
+							<Link href={`/services/${plan.id}`}>
+								<ListOrdered className="size-4" aria-hidden="true" />
+								Service plan
+							</Link>
+						</Button>
+						<Button asChild>
+							<a href={`/present/${plan.id}`} target="_blank" rel="noopener">
+								<MonitorPlay className="size-4" aria-hidden="true" />
+								Open in Present
+							</a>
+						</Button>
+					</>
 				}
 			/>
-			<nav className={bigTabsRow} aria-label="Plan">
-				{(
-					[
-						["order", "Order", `/services/${plan.id}`],
-						["teams", "Team", `/services/${plan.id}?tab=teams`],
-						["slides", "Slides", here],
-						[
-							"connections",
-							"Connections",
-							`/services/${plan.id}?tab=connections`,
-						],
-						["invite", "Invite", `/services/${plan.id}?tab=invite`],
-					] as const
-				).map(([key, label, href]) => (
-					<Link
-						key={key}
-						href={href}
-						aria-current={key === "slides" ? "page" : undefined}
-						className={bigTab(key === "slides")}
-					>
-						{label}
-					</Link>
-				))}
-			</nav>
 			<Msg msg={sp.msg} />
 			<Done msg={sp.done} />
 
@@ -151,7 +140,7 @@ export default async function SlidesPage({
 					</Button>
 				) : null}
 				<Button asChild variant="ghost">
-					<Link href="/services/media">Media library</Link>
+					<Link href="/slides/media">Media library</Link>
 				</Button>
 			</form>
 
@@ -251,7 +240,7 @@ export default async function SlidesPage({
 											variant={cue?.hasNotes ? "outline" : "default"}
 										>
 											<Link
-												href={`/services/${plan.id}/slides/${selected.id}/notes`}
+												href={`/slides/plans/${plan.id}/${selected.id}/notes`}
 											>
 												{cue?.hasNotes ? "Edit notes" : "Write notes"}
 											</Link>
@@ -313,7 +302,7 @@ export default async function SlidesPage({
 										{selected.refSong && !selected.refSong.deletedAt ? (
 											<Button asChild variant="outline">
 												<Link
-													href={`/services/songs/${selected.refSong.id}?back=${encodeURIComponent(itemHere)}`}
+													href={`/slides/songs/${selected.refSong.id}?back=${encodeURIComponent(itemHere)}`}
 												>
 													<ExternalLink className="size-4" aria-hidden="true" />
 													{edit ? "Edit lyrics" : "See lyrics"}
@@ -549,7 +538,7 @@ export default async function SlidesPage({
 									<p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">
 										Plays the{" "}
 										<Link
-											href="/services/media/announcements"
+											href="/slides/media/announcements"
 											className="font-medium underline"
 										>
 											announcements loop

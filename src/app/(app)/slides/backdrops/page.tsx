@@ -2,5 +2,5 @@
 import { redirect } from "next/navigation";
 
 export default function BackdropsPage() {
-	redirect("/services/media?folder=folder-backdrops");
+	redirect("/slides/media?folder=folder-backdrops");
 }

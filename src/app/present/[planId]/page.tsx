@@ -22,6 +22,11 @@ export default async function OperatorPage({
 			when={deck.when}
 			cues={deck.cues}
 			backdrops={deck.backdrops}
+			library={deck.library}
+			announcements={deck.announcements}
+			loopSeconds={deck.loopSeconds}
+			startsAt={deck.startsAt}
+			themes={deck.themes}
 		/>
 	);
 }

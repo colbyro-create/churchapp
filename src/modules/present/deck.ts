@@ -1,6 +1,8 @@
 // Heart City Present (docs/07 § 125): one service's "deck" — every plan item
 // in order with its slides, backdrop and band note. Pure.
 
+import { type FolderKind, playStyle, type VideoEnd } from "./library-rules";
+import { normalizeSermon, sermonSlides } from "./sermon";
 import { bodySlides, type Slide, songSlides } from "./slides";
 
 export type Backdrop = {
@@ -8,7 +10,16 @@ export type Backdrop = {
 	kind: "image" | "video";
 	url: string;
 	name: string;
+	/** Library folder kind — decides sound + what happens at the end. */
+	folderKind?: FolderKind | null;
 };
+
+/** A picture or video put on screen by itself (docs/07 § 126). */
+export type MediaPlay = Backdrop & { sound: boolean; end: VideoEnd };
+
+export function asMediaPlay(b: Backdrop): MediaPlay {
+	return { ...b, ...playStyle(b.folderKind ?? null) };
+}
 
 export type CueKind = "song" | "scripture" | "words" | "header";
 
@@ -25,6 +36,12 @@ export type Cue = {
 	empty: string | null;
 	/** Song credit for the first slide ("Title · Writer · CCLI Song #…"). */
 	credit: string | null;
+	/** Shows this picture/video instead of words (Ready → Show). */
+	media: MediaPlay | null;
+	/** Plays the announcements loop (Ready → Show). */
+	loop: boolean;
+	/** Has the preacher's notes (docs/07 § 127). */
+	hasNotes?: boolean;
 	missingParts: string[];
 };
 
@@ -56,6 +73,9 @@ export type DeckItemInput = {
 		backdropId: string | null;
 		stageNote: string | null;
 		hidden: boolean;
+		mediaId?: string | null;
+		announcements?: boolean;
+		sermon?: unknown;
 	} | null;
 };
 
@@ -98,6 +118,8 @@ export function buildDeck(
 				empty: null,
 				missingParts: [],
 				credit: null,
+				media: null,
+				loop: false,
 			});
 			continue;
 		}
@@ -107,6 +129,42 @@ export function buildDeck(
 			backdrop: pick(p?.backdropId),
 			stageNote: p?.stageNote ?? null,
 		};
+		const media = p?.mediaId ? backdrops.get(p.mediaId) : undefined;
+		if (p?.announcements || media) {
+			cues.push({
+				...base,
+				kind: "words",
+				detail: p?.announcements
+					? "Announcements loop"
+					: media?.kind === "video"
+						? "Video"
+						: "Picture",
+				slides: [],
+				empty: null,
+				missingParts: [],
+				credit: null,
+				media: media && !p?.announcements ? asMediaPlay(media) : null,
+				loop: !!p?.announcements,
+			});
+			continue;
+		}
+		// Sermon notes win over typed words (any item but a song).
+		const sermon = normalizeSermon(p?.sermon ?? null);
+		if (sermon.steps.length && it.itemType !== "song") {
+			cues.push({
+				...base,
+				kind: "words",
+				detail: "Sermon notes",
+				slides: sermonSlides(sermon),
+				empty: null,
+				missingParts: [],
+				credit: null,
+				media: null,
+				loop: false,
+				hasNotes: true,
+			});
+			continue;
+		}
 		if (it.itemType === "song") {
 			if (!it.song) {
 				cues.push({
@@ -117,6 +175,8 @@ export function buildDeck(
 					empty: "Not linked to a song in the library yet.",
 					missingParts: [],
 					credit: null,
+					media: null,
+					loop: false,
 				});
 				continue;
 			}
@@ -129,6 +189,8 @@ export function buildDeck(
 				empty: r.slides.length ? null : "No lyrics yet.",
 				missingParts: r.missing,
 				credit: songCredit(it.song),
+				media: null,
+				loop: false,
 			});
 			continue;
 		}
@@ -146,6 +208,8 @@ export function buildDeck(
 				empty: slides.length ? null : "No verses typed yet.",
 				missingParts: [],
 				credit: null,
+				media: null,
+				loop: false,
 			});
 			continue;
 		}
@@ -159,6 +223,8 @@ export function buildDeck(
 			empty: slides.length ? null : "No slides — shows the backdrop only.",
 			missingParts: [],
 			credit: null,
+			media: null,
+			loop: false,
 		});
 	}
 	return cues;

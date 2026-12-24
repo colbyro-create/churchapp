@@ -274,6 +274,7 @@ model User {
   sermonProgress          SermonProgress[]
   presentBackdrops        PresentBackdrop[]          @relation("PresentBackdropCreator")
   presentItems            PresentItem[]              @relation("PresentItemUpdater")
+  presentAnnotations      PresentAnnotation[]
 
   @@index([role])
   @@index([deletedAt])
@@ -699,6 +700,9 @@ model ServicePlan {
   gapAlerts       TeamGapAlert[]
   checkinSessions CheckinSession[]
 
+  presentLive     PresentLive?
+  presentCommands PresentCommand[]
+
   @@index([serviceTypeId])
   @@index([seriesId])
   @@index([status])
@@ -744,6 +748,8 @@ model ServicePlanItem {
   plan    ServicePlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
   refSong Song?        @relation(fields: [refSongId], references: [id])
   slides  PresentItem?
+
+  presentAnnotations PresentAnnotation[]
 
   @@unique([planId, orderIndex])
   @@index([planId])
@@ -3305,13 +3311,19 @@ model PresentBackdrop {
   createdByUserId String?             @map("created_by_user_id")
   createdAt       DateTime            @default(now()) @map("created_at")
   archivedAt      DateTime?           @map("archived_at")
+  /// Media library folder (docs/07 § 126). Empty = Backdrops.
+  folderId        String?             @map("folder_id")
 
-  createdBy User?             @relation("PresentBackdropCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  plans     ServicePlan[]
-  items     PresentItem[]
-  settings  PresentSettings[]
+  createdBy    User?                @relation("PresentBackdropCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  folder       PresentMediaFolder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  plans        ServicePlan[]
+  items        PresentItem[]
+  shownByItems PresentItem[]        @relation("PresentItemMedia")
+  settings     PresentSettings[]
+  announcement PresentAnnouncement?
 
   @@index([archivedAt])
+  @@index([folderId])
   @@map("present_backdrops")
 }
 
@@ -3330,15 +3342,25 @@ model PresentItem {
   /// Note for the band, shown on the back-wall screen.
   stageNote       String?  @map("stage_note")
   hidden          Boolean  @default(false)
+  /// Show a picture or video from the media library instead of words
+  /// (docs/07 § 126).
+  mediaId         String?  @map("media_id")
+  /// Play the announcements loop for this item.
+  announcements   Boolean  @default(false)
+  /// Pastor's sermon notes (docs/07 § 127): {steps:[{screen, notes}]}.
+  /// When set, each step's "screen" text is one slide.
+  sermon          Json?
   updatedByUserId String?  @map("updated_by_user_id")
   updatedAt       DateTime @updatedAt @map("updated_at")
   createdAt       DateTime @default(now()) @map("created_at")
 
   planItem  ServicePlanItem  @relation(fields: [planItemId], references: [id], onDelete: Cascade)
   backdrop  PresentBackdrop? @relation(fields: [backdropId], references: [id], onDelete: SetNull)
+  media     PresentBackdrop? @relation("PresentItemMedia", fields: [mediaId], references: [id], onDelete: SetNull)
   updatedBy User?            @relation("PresentItemUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
 
   @@index([backdropId])
+  @@index([mediaId])
   @@map("present_items")
 }
 
@@ -3346,9 +3368,125 @@ model PresentItem {
 model PresentSettings {
   id                String   @id @default("main")
   defaultBackdropId String?  @map("default_backdrop_id")
+  /// Seconds each announcement picture stays up in the loop (docs/07 § 126).
+  announceSeconds   Int      @default(8) @map("announce_seconds")
+  /// Church CCLI licence number, shown on song credits (docs/07 § 127).
+  ccliLicense       String?  @map("ccli_license")
+  /// Looks per slide kind (lyrics, scripture, words); see themes.ts.
+  themes            Json?
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   defaultBackdrop PresentBackdrop? @relation(fields: [defaultBackdropId], references: [id], onDelete: SetNull)
 
   @@map("present_settings")
+}
+
+enum PresentFolderKind {
+  backdrops
+  announcements
+  graphics
+  videos
+  custom
+  /// See-through pictures laid over everything (docs/07 § 127).
+  props
+}
+
+/// Media library folders (docs/07 § 126). The four built-in folders are
+/// made on first use with fixed ids; churches can add their own.
+model PresentMediaFolder {
+  id        String            @id @default(cuid())
+  name      String
+  kind      PresentFolderKind @default(custom)
+  sortOrder Int               @default(100) @map("sort_order")
+  createdAt DateTime          @default(now()) @map("created_at")
+
+  media PresentBackdrop[]
+
+  @@map("present_media_folders")
+}
+
+/// The announcements loop: which pictures / videos run, in order, and until
+/// when (docs/07 § 126).
+model PresentAnnouncement {
+  id        String    @id @default(cuid())
+  mediaId   String    @unique @map("media_id")
+  sortOrder Int       @default(0) @map("sort_order")
+  /// Last day it's shown (church time); empty = until removed.
+  showUntil DateTime? @map("show_until") @db.Date
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  media PresentBackdrop @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@index([sortOrder])
+  @@map("present_announcements")
+}
+
+enum PresentMessageStatus {
+  waiting
+  shown
+  done
+}
+
+/// A short line along the bottom of the projector (docs/07 § 127) — typed
+/// by the operator, or a "parent of A4K7" call from the kids check-in
+/// station. Never a child's name: only the 4-character code and the room.
+model PresentMessage {
+  id                String               @id @default(cuid())
+  text              String
+  code              String?
+  room              String?
+  checkinId         String?              @map("checkin_id")
+  status            PresentMessageStatus @default(waiting)
+  requestedByUserId String?              @map("requested_by_user_id")
+  createdAt         DateTime             @default(now()) @map("created_at")
+  shownAt           DateTime?            @map("shown_at")
+  doneAt            DateTime?            @map("done_at")
+
+  @@index([status, createdAt])
+  @@map("present_messages")
+}
+
+/// What's on screen right now, written by the operator so the pastor's iPad
+/// and phone remotes can follow (docs/07 § 127).
+model PresentLive {
+  planId       String    @id @map("plan_id")
+  state        Json
+  version      Int       @default(0)
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  /// Last time an iPad / phone remote checked in.
+  remoteSeenAt DateTime? @map("remote_seen_at")
+
+  plan ServicePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@map("present_live")
+}
+
+/// Next / Back / go-to sent from an iPad or phone to the operator.
+model PresentCommand {
+  id              Int      @id @default(autoincrement())
+  planId          String   @map("plan_id")
+  kind            String
+  payload         Json?
+  createdByUserId String?  @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  plan ServicePlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId, id])
+  @@map("present_commands")
+}
+
+/// The pastor's Apple Pencil marks on their sermon notes (own only).
+model PresentAnnotation {
+  id         String   @id @default(cuid())
+  userId     String   @map("user_id")
+  planItemId String   @map("plan_item_id")
+  data       Json
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user     User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planItem ServicePlanItem @relation(fields: [planItemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, planItemId])
+  @@map("present_annotations")
 }

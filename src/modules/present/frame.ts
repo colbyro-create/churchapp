@@ -2,8 +2,11 @@
 // Pure — the operator works out a Frame and sends it to the projector and
 // back-wall windows, which just draw it.
 
-import type { Backdrop, Cue } from "./deck";
+import type { Backdrop, Cue, CueKind, MediaPlay } from "./deck";
+import type { VideoEnd } from "./library-rules";
+import type { Countdown, MessageBar, StageTimer } from "./overlays";
 import type { Slide } from "./slides";
+import { DEFAULT_THEMES, type Themes } from "./themes";
 
 /** slide = -1: an item with no slides (backdrop only). */
 export type Position = { cue: number; slide: number };
@@ -14,8 +17,40 @@ export type Position = { cue: number; slide: number };
  */
 export type Mode = "live" | "clear" | "logo" | "black";
 
+/**
+ * A picture/video or the announcements loop put on screen with Show
+ * (docs/07 § 126). It covers the slide until it's cleared or Next is used.
+ * `key` changes each time Show is pressed so the video starts again.
+ */
+export type Showing =
+	| {
+			kind: "media";
+			media: MediaPlay;
+			end: VideoEnd;
+			key: number;
+			/** Videos only: paused by the operator. */
+			paused: boolean;
+			/** Videos only: 0–1. */
+			volume: number;
+	  }
+	| { kind: "loop"; key: number };
+
 export type Frame = {
 	mode: Mode;
+	showing: Showing | null;
+	/** docs/07 § 127 overlays — independent of the slide/showing layer. */
+	countdown: Countdown | null;
+	timer: StageTimer | null;
+	message: MessageBar | null;
+	/** See-through pictures over everything (Props folder). */
+	props: Backdrop[];
+	/** Small HC mark in the bottom-right corner. */
+	logoBug: boolean;
+	themes: Themes;
+	cueKind: CueKind | null;
+	/** The announcements loop (also drawn on the lobby screen). */
+	announcements: Backdrop[];
+	loopSeconds: number;
 	slide: Slide | null;
 	backdrop: Backdrop | null;
 	credit: string | null;
@@ -30,6 +65,16 @@ export type Frame = {
 
 export const EMPTY_FRAME: Frame = {
 	mode: "logo",
+	showing: null,
+	countdown: null,
+	timer: null,
+	message: null,
+	props: [],
+	logoBug: false,
+	themes: DEFAULT_THEMES,
+	cueKind: null,
+	announcements: [],
+	loopSeconds: 8,
 	slide: null,
 	backdrop: null,
 	credit: null,
@@ -40,11 +85,19 @@ export const EMPTY_FRAME: Frame = {
 	seq: 0,
 };
 
-/** Every place Next/Back can land, in order. Section headings are skipped. */
+/** Items put on screen with Ready → Show rather than Next. */
+export function isShowCue(c: Cue): boolean {
+	return !!c.media || c.loop;
+}
+
+/**
+ * Every place Next/Back can land, in order. Section headings and
+ * video/picture/loop items (Ready → Show) are skipped.
+ */
 export function positions(cues: Cue[]): Position[] {
 	const out: Position[] = [];
 	for (const [cue, c] of cues.entries()) {
-		if (c.kind === "header") continue;
+		if (c.kind === "header" || isShowCue(c)) continue;
 		if (c.slides.length === 0) out.push({ cue, slide: -1 });
 		for (let slide = 0; slide < c.slides.length; slide++) {
 			out.push({ cue, slide });
@@ -70,13 +123,37 @@ export function step(
 	return list[Math.max(0, Math.min(list.length - 1, i + by))];
 }
 
+export type FrameExtras = {
+	showing?: Showing | null;
+	announcements?: Backdrop[];
+	loopSeconds?: number;
+	countdown?: Countdown | null;
+	timer?: StageTimer | null;
+	message?: MessageBar | null;
+	props?: Backdrop[];
+	logoBug?: boolean;
+	themes?: Themes;
+};
+
 export function frameFor(
 	cues: Cue[],
 	p: Position | null,
 	mode: Mode,
 	seq: number,
+	extras: FrameExtras = {},
 ): Frame {
-	if (!p || !cues[p.cue]) return { ...EMPTY_FRAME, mode, seq };
+	const more = {
+		showing: extras.showing ?? null,
+		announcements: extras.announcements ?? [],
+		loopSeconds: extras.loopSeconds ?? 8,
+		countdown: extras.countdown ?? null,
+		timer: extras.timer ?? null,
+		message: extras.message ?? null,
+		props: extras.props ?? [],
+		logoBug: extras.logoBug ?? false,
+		themes: extras.themes ?? DEFAULT_THEMES,
+	};
+	if (!p || !cues[p.cue]) return { ...EMPTY_FRAME, ...more, mode, seq };
 	const cue = cues[p.cue];
 	const slide = p.slide >= 0 ? (cue.slides[p.slide] ?? null) : null;
 	const list = positions(cues);
@@ -84,6 +161,8 @@ export function frameFor(
 	const n = i >= 0 ? list[i + 1] : undefined;
 	const nextCue = n ? cues[n.cue] : null;
 	return {
+		...more,
+		cueKind: cue.kind,
 		mode,
 		slide,
 		backdrop: cue.backdrop,
@@ -106,4 +185,29 @@ export function fitClass(text: string): "xl" | "lg" | "md" | "sm" {
 	if (lines.length <= 4 && longest <= 44 && total <= 140) return "lg";
 	if (total <= 260) return "md";
 	return "sm";
+}
+
+/**
+ * What the projector draws, in order of priority: black, logo, a shown
+ * picture/video/loop, then the slide over its backdrop.
+ */
+export function projectorLayer(
+	f: Frame,
+): "black" | "logo" | "media" | "loop" | "slide" {
+	if (f.mode === "black") return "black";
+	if (f.mode === "logo") return "logo";
+	if (f.showing?.kind === "media") return "media";
+	if (f.showing?.kind === "loop") return "loop";
+	return "slide";
+}
+
+/** Which loop item is up after `elapsed` seconds (pictures only; videos
+ * advance when they end, so the screen drives those itself). */
+export function loopIndex(
+	count: number,
+	elapsedSeconds: number,
+	seconds: number,
+): number {
+	if (count <= 0) return 0;
+	return Math.floor(Math.max(0, elapsedSeconds) / Math.max(1, seconds)) % count;
 }

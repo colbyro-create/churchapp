@@ -15,6 +15,8 @@ export type Slide = {
 	text: string;
 	/** Small line under the words, e.g. "Psalm 23:1–3 (ESV)". */
 	caption: string | null;
+	/** Preacher's notes for this step (sermon notes only, docs/07 § 127). */
+	notes?: string | null;
 };
 
 export type LyricSection = { label: string; slides: string[] };

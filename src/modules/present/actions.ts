@@ -1,4 +1,4 @@
-// Heart City Present (docs/07 § 125) — building slides in the leader app.
+// Heart City Present (docs/07 §§ 125–126) — building slides in the leader app.
 //
 // Permissions: every change here is `present.edit` (admin, staff, Present
 // editors). Song lyrics, this week's slides, backdrops. Files go straight
@@ -31,15 +31,28 @@ import {
 	backdropType,
 	checkBackdropFile,
 	isBackdropKey,
-	MAX_BACKDROP_BYTES,
 } from "./backdrop-rules";
+import { ensureMediaFolders } from "./folders";
 import {
+	BACKDROPS_FOLDER,
+	MAX_FOLDERS,
+	maxUploadBytes,
+	moveInOrder,
+} from "./library-rules";
+import {
+	announcementSchema,
+	announcementUntilSchema,
+	announceSecondsSchema,
+	createFolderSchema,
 	defaultBackdropSchema,
 	idSchema,
 	itemSlidesSchema,
 	linkSongSchema,
+	moveAnnouncementSchema,
+	moveMediaSchema,
 	planBackdropSchema,
 	renameBackdropSchema,
+	renameFolderSchema,
 	saveBackdropSchema,
 	songSchema,
 	startBackdropSchema,
@@ -160,7 +173,13 @@ export async function _saveItemSlides(user: AppUser, input: unknown) {
 	const v = itemSlidesSchema.parse(input);
 	const item = await livePlanItem(v.planItemId);
 	await checkBackdrop(v.backdropId);
+	await checkBackdrop(v.mediaId);
+	// One thing on screen per item: the loop wins over a picked video.
+	const announcements = item.itemType !== "header" && v.announcements;
+	const mediaId = announcements ? null : v.mediaId;
 	const data = {
+		mediaId,
+		announcements,
 		sequence: item.itemType === "song" ? v.sequence : null,
 		body: item.itemType === "song" ? null : v.body,
 		translation: item.itemType === "scripture" ? v.translation : null,
@@ -213,7 +232,11 @@ export async function _startBackdropUpload(
 	const f = startBackdropSchema.parse(input);
 	if (!storage.configured())
 		throw new ForbiddenError("File storage isn't set up yet.");
-	const check = checkBackdropFile(f.fileName, f.size);
+	const check = checkBackdropFile(
+		f.fileName,
+		f.size,
+		maxUploadBytes(process.env.PRESENT_MAX_UPLOAD_MB),
+	);
 	if (!check.ok) throw new ValidationError(check.message, []);
 	const key = backdropKey(randomUUID(), check.ext);
 	const uploadUrl = await storage.sign(key, check.contentType, f.size);
@@ -237,11 +260,12 @@ export async function _saveBackdrop(
 		select: { id: true },
 	});
 	if (existing) return existing;
+	const folderId = await folderOrDefault(f.folderId ?? null);
 	const stored = await storage.head(f.key);
 	if (
 		!stored ||
 		stored.size <= 0 ||
-		stored.size > MAX_BACKDROP_BYTES ||
+		stored.size > maxUploadBytes(process.env.PRESENT_MAX_UPLOAD_MB) ||
 		stored.contentType !== type.contentType
 	) {
 		if (stored) await storage.remove(f.key);
@@ -255,6 +279,7 @@ export async function _saveBackdrop(
 			contentType: type.contentType,
 			sizeBytes: stored.size,
 			createdByUserId: user.id,
+			folderId,
 		},
 		select: { id: true },
 	});
@@ -294,11 +319,25 @@ export async function _archiveBackdrop(
 		select: {
 			id: true,
 			storageKey: true,
-			_count: { select: { plans: true, items: true, settings: true } },
+			_count: {
+				select: {
+					plans: true,
+					items: true,
+					settings: true,
+					shownByItems: true,
+				},
+			},
 		},
 	});
 	if (!b) throw new NotFoundError("PresentBackdrop", id);
-	const inUse = b._count.plans + b._count.items + b._count.settings > 0;
+	const inUse =
+		b._count.plans +
+			b._count.items +
+			b._count.settings +
+			b._count.shownByItems >
+		0;
+	// Out of the announcements loop either way.
+	await db.presentAnnouncement.deleteMany({ where: { mediaId: id } });
 	if (inUse) {
 		await db.presentBackdrop.update({
 			where: { id },
@@ -316,6 +355,163 @@ export async function _archiveBackdrop(
 		metadata: { kept: inUse },
 	});
 	return { id };
+}
+
+// ─── Media library folders (docs/07 § 126) ─────────────────────────────────
+
+async function folderOrDefault(folderId: string | null): Promise<string> {
+	await ensureMediaFolders();
+	if (!folderId) return BACKDROPS_FOLDER;
+	const f = await db.presentMediaFolder.findUnique({
+		where: { id: folderId },
+		select: { id: true },
+	});
+	if (!f) throw new ValidationError("Pick a folder from the list.", []);
+	return f.id;
+}
+
+export async function _createFolder(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = createFolderSchema.parse(input);
+	await ensureMediaFolders();
+	const count = await db.presentMediaFolder.count();
+	if (count >= MAX_FOLDERS)
+		throw new ValidationError(`You can have up to ${MAX_FOLDERS} folders.`, []);
+	const clash = await db.presentMediaFolder.findFirst({
+		where: { name: { equals: v.name, mode: "insensitive" } },
+		select: { id: true },
+	});
+	if (clash)
+		throw new ValidationError("There's already a folder with that name.", []);
+	return db.presentMediaFolder.create({
+		data: { name: v.name, kind: "custom" },
+		select: { id: true },
+	});
+}
+
+export async function _renameFolder(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = renameFolderSchema.parse(input);
+	const f = await db.presentMediaFolder.findUnique({ where: { id: v.id } });
+	if (!f) throw new NotFoundError("PresentMediaFolder", v.id);
+	if (f.kind !== "custom")
+		throw new ValidationError("The built-in folders keep their names.", []);
+	await db.presentMediaFolder.update({
+		where: { id: v.id },
+		data: { name: v.name },
+	});
+	return { id: v.id };
+}
+
+/** Only an empty folder you made can go. */
+export async function _deleteFolder(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const { id } = idSchema.parse(input);
+	const f = await db.presentMediaFolder.findUnique({
+		where: { id },
+		select: {
+			kind: true,
+			_count: { select: { media: { where: { archivedAt: null } } } },
+		},
+	});
+	if (!f) throw new NotFoundError("PresentMediaFolder", id);
+	if (f.kind !== "custom")
+		throw new ValidationError("The built-in folders can't be removed.", []);
+	if (f._count.media > 0)
+		throw new ValidationError("Move or remove what's in it first.", []);
+	// Archived media in it fall back to Backdrops.
+	await db.presentBackdrop.updateMany({
+		where: { folderId: id },
+		data: { folderId: BACKDROPS_FOLDER },
+	});
+	await db.presentMediaFolder.delete({ where: { id } });
+	return { id };
+}
+
+export async function _moveMedia(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = moveMediaSchema.parse(input);
+	const folderId = await folderOrDefault(v.folderId);
+	const r = await db.presentBackdrop.updateMany({
+		where: { id: v.id, archivedAt: null },
+		data: { folderId },
+	});
+	if (r.count === 0) throw new NotFoundError("PresentBackdrop", v.id);
+	return { id: v.id };
+}
+
+// ─── Announcements loop (docs/07 § 126) ────────────────────────────────────
+
+export async function _addAnnouncement(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = announcementSchema.parse(input);
+	await checkBackdrop(v.mediaId);
+	const last = await db.presentAnnouncement.aggregate({
+		_max: { sortOrder: true },
+	});
+	return db.presentAnnouncement.upsert({
+		where: { mediaId: v.mediaId },
+		create: { mediaId: v.mediaId, sortOrder: (last._max.sortOrder ?? 0) + 1 },
+		update: {},
+		select: { id: true },
+	});
+}
+
+export async function _removeAnnouncement(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const { id } = idSchema.parse(input);
+	const r = await db.presentAnnouncement.deleteMany({ where: { id } });
+	if (r.count === 0) throw new NotFoundError("PresentAnnouncement", id);
+	return { id };
+}
+
+export async function _moveAnnouncement(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = moveAnnouncementSchema.parse(input);
+	await db.$transaction(async (tx) => {
+		const rows = await tx.presentAnnouncement.findMany({
+			orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+			select: { id: true },
+		});
+		if (!rows.some((r) => r.id === v.id))
+			throw new NotFoundError("PresentAnnouncement", v.id);
+		const order = moveInOrder(
+			rows.map((r) => r.id),
+			v.id,
+			v.by,
+		);
+		for (const [i, rid] of order.entries()) {
+			await tx.presentAnnouncement.update({
+				where: { id: rid },
+				data: { sortOrder: i + 1 },
+			});
+		}
+	});
+	return { id: v.id };
+}
+
+export async function _setAnnouncementUntil(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = announcementUntilSchema.parse(input);
+	const r = await db.presentAnnouncement.updateMany({
+		where: { id: v.id },
+		data: {
+			showUntil: v.showUntil ? new Date(`${v.showUntil}T00:00:00Z`) : null,
+		},
+	});
+	if (r.count === 0) throw new NotFoundError("PresentAnnouncement", v.id);
+	return { id: v.id };
+}
+
+export async function _setAnnounceSeconds(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = announceSecondsSchema.parse(input);
+	await db.presentSettings.upsert({
+		where: { id: "main" },
+		create: { id: "main", announceSeconds: v.seconds },
+		update: { announceSeconds: v.seconds },
+	});
+	return v;
 }
 
 // ─── Form actions ──────────────────────────────────────────────────────────
@@ -437,6 +633,11 @@ export async function saveItemSlidesFormAction(formData: FormData) {
 				backdropId: str(formData, "backdropId") || null,
 				stageNote: str(formData, "stageNote"),
 				hidden: str(formData, "hidden") === "on",
+				mediaId:
+					str(formData, "show") === "media"
+						? str(formData, "mediaId") || null
+						: null,
+				announcements: str(formData, "show") === "announcements",
 			}),
 		"Saved.",
 	);
@@ -458,7 +659,7 @@ export async function setPlanBackdropFormAction(formData: FormData) {
 export async function setDefaultBackdropFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/backdrops",
+		"/services/media",
 		(user) =>
 			_setDefaultBackdrop(user, {
 				backdropId: str(formData, "backdropId") || null,
@@ -470,7 +671,7 @@ export async function setDefaultBackdropFormAction(formData: FormData) {
 export async function renameBackdropFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/backdrops",
+		"/services/media",
 		(user) =>
 			_renameBackdrop(user, {
 				id: str(formData, "id"),
@@ -483,9 +684,102 @@ export async function renameBackdropFormAction(formData: FormData) {
 export async function archiveBackdropFormAction(formData: FormData) {
 	return run(
 		formData,
-		"/services/backdrops",
+		"/services/media",
 		(user) => _archiveBackdrop(user, { id: str(formData, "id") }),
 		"Backdrop removed.",
+	);
+}
+
+export async function createFolderFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media",
+		(user) => _createFolder(user, { name: str(formData, "name") }),
+		"Folder added.",
+	);
+}
+
+export async function renameFolderFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media",
+		(user) =>
+			_renameFolder(user, {
+				id: str(formData, "id"),
+				name: str(formData, "name"),
+			}),
+		"Saved.",
+	);
+}
+
+export async function deleteFolderFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media",
+		(user) => _deleteFolder(user, { id: str(formData, "id") }),
+		"Folder removed.",
+	);
+}
+
+export async function moveMediaFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media",
+		(user) =>
+			_moveMedia(user, {
+				id: str(formData, "id"),
+				folderId: str(formData, "folderId"),
+			}),
+		"Moved.",
+	);
+}
+
+export async function addAnnouncementFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media/announcements",
+		(user) => _addAnnouncement(user, { mediaId: str(formData, "mediaId") }),
+		"Added to the announcements loop.",
+	);
+}
+
+export async function removeAnnouncementFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media/announcements",
+		(user) => _removeAnnouncement(user, { id: str(formData, "id") }),
+		"Taken out of the loop.",
+	);
+}
+
+export async function moveAnnouncementFormAction(formData: FormData) {
+	return run(formData, "/services/media/announcements", (user) =>
+		_moveAnnouncement(user, {
+			id: str(formData, "id"),
+			by: str(formData, "by") === "up" ? -1 : 1,
+		}),
+	);
+}
+
+export async function setAnnouncementUntilFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media/announcements",
+		(user) =>
+			_setAnnouncementUntil(user, {
+				id: str(formData, "id"),
+				showUntil: str(formData, "showUntil") || null,
+			}),
+		"Saved.",
+	);
+}
+
+export async function setAnnounceSecondsFormAction(formData: FormData) {
+	return run(
+		formData,
+		"/services/media/announcements",
+		(user) => _setAnnounceSeconds(user, { seconds: str(formData, "seconds") }),
+		"Saved.",
 	);
 }
 
@@ -506,11 +800,12 @@ export async function startBackdropUploadAction(input: {
 export async function saveBackdropAction(input: {
 	key: string;
 	name?: string;
+	folderId?: string | null;
 }): Promise<ActionResult<{ id: string }>> {
 	try {
 		const user = await getCurrentUser();
 		const r = await _saveBackdrop(user, input);
-		revalidatePath("/services/backdrops");
+		revalidatePath("/services/media");
 		return { ok: true, data: r };
 	} catch (err) {
 		return toActionError(err);

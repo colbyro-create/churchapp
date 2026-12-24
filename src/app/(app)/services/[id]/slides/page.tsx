@@ -1,7 +1,7 @@
 // Slides tab of a service plan (docs/07 § 125): build what Heart City
 // Present shows — song lyrics from the library, verses, sermon points and
 // announcements, each with an optional backdrop and a note for the band.
-import { ExternalLink, MonitorPlay } from "lucide-react";
+import { ExternalLink, MonitorPlay, NotebookPen, Tablet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -17,6 +17,8 @@ import {
 	saveItemSlidesFormAction,
 	setPlanBackdropFormAction,
 } from "@/modules/present/actions";
+import { BackdropPreview } from "@/modules/present/components/backdrop-tile";
+import { EsvFill } from "@/modules/present/components/esv-fill";
 import { SlideThumb } from "@/modules/present/components/slide-thumb";
 import { textareaClass } from "@/modules/present/components/song-form";
 import { getSlidesEditor } from "@/modules/present/queries";
@@ -66,6 +68,12 @@ export default async function SlidesPage({
 	const cue = selected ? deck.cues.find((c) => c.id === selected.id) : null;
 	const itemHere = selected ? `${here}?item=${selected.id}` : here;
 	const cueById = new Map(deck.cues.map((c) => [c.id, c]));
+	const library = deck.library;
+	const showNow = selected?.slides?.announcements
+		? "announcements"
+		: selected?.slides?.mediaId
+			? "media"
+			: "words";
 
 	return (
 		<main className="flex w-full flex-col gap-5">
@@ -129,7 +137,7 @@ export default async function SlidesPage({
 								? ` (${backdrops.rows.find((b) => b.id === deck.defaultBackdropId)?.name ?? "set"})`
 								: " (plain dark)"}
 						</option>
-						{backdrops.rows.map((b) => (
+						{backdrops.backdrops.map((b) => (
 							<option key={b.id} value={b.id}>
 								{b.name}
 								{b.kind === "video" ? " · motion" : ""}
@@ -143,7 +151,7 @@ export default async function SlidesPage({
 					</Button>
 				) : null}
 				<Button asChild variant="ghost">
-					<Link href="/services/backdrops">Manage backdrops</Link>
+					<Link href="/services/media">Media library</Link>
 				</Button>
 			</form>
 
@@ -189,7 +197,7 @@ export default async function SlidesPage({
 										</span>
 										<span
 											className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
-												count
+												count || c?.loop || c?.media
 													? active
 														? "bg-white/20"
 														: "bg-muted"
@@ -200,7 +208,15 @@ export default async function SlidesPage({
 															: "bg-muted"
 											}`}
 										>
-											{i.slides?.hidden ? "—" : count}
+											{i.slides?.hidden
+												? "—"
+												: c?.loop
+													? "Loop"
+													: c?.media
+														? c.media.kind === "video"
+															? "Video"
+															: "Picture"
+														: count}
 										</span>
 									</Link>
 								</li>
@@ -216,6 +232,43 @@ export default async function SlidesPage({
 								</p>
 								<h2 className="font-semibold text-xl">{selected.title}</h2>
 							</div>
+
+							{selected.itemType !== "song" && selected.itemType !== "media" ? (
+								<div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#0197B2]/10 p-4">
+									<NotebookPen
+										className="size-6 shrink-0 text-hc-accent"
+										aria-hidden="true"
+									/>
+									<p className="min-w-0 flex-1 text-sm">
+										<span className="block font-semibold">Sermon notes</span>
+										{cue?.hasNotes
+											? `${cue.slides.length} ${cue.slides.length === 1 ? "step" : "steps"} — your notes on one side, the screen on the other.`
+											: "Write what goes on screen and your own notes, step by step. Preach from your iPad."}
+									</p>
+									{edit ? (
+										<Button
+											asChild
+											variant={cue?.hasNotes ? "outline" : "default"}
+										>
+											<Link
+												href={`/services/${plan.id}/slides/${selected.id}/notes`}
+											>
+												{cue?.hasNotes ? "Edit notes" : "Write notes"}
+											</Link>
+										</Button>
+									) : null}
+									<Button asChild variant="outline">
+										<a
+											href={`/present/${plan.id}/preach`}
+											target="_blank"
+											rel="noopener"
+										>
+											<Tablet className="size-4" aria-hidden="true" />
+											Preach from iPad
+										</a>
+									</Button>
+								</div>
+							) : null}
 
 							{selected.itemType === "song" ? (
 								<div className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4">
@@ -289,6 +342,65 @@ export default async function SlidesPage({
 							>
 								<input type="hidden" name="planItemId" value={selected.id} />
 								<input type="hidden" name="back" value={itemHere} />
+								<fieldset className="flex flex-col gap-2 rounded-2xl bg-muted/50 p-4">
+									<legend className="float-left mb-1 font-medium text-sm">
+										What shows on screen
+									</legend>
+									{(
+										[
+											[
+												"words",
+												selected.itemType === "song"
+													? "The lyrics"
+													: selected.itemType === "scripture"
+														? "The verses"
+														: "Words (below)",
+											],
+											["media", "A picture or video from the media library"],
+											["announcements", "The announcements loop"],
+										] as const
+									).map(([value, label]) => (
+										<label
+											key={value}
+											className="flex min-h-11 items-center gap-3 text-sm"
+										>
+											<input
+												type="radio"
+												name="show"
+												value={value}
+												defaultChecked={value === showNow}
+												disabled={!edit}
+												className="size-5"
+											/>
+											{label}
+										</label>
+									))}
+									<select
+										name="mediaId"
+										aria-label="Picture or video"
+										defaultValue={selected.slides?.mediaId ?? ""}
+										className={selectClass}
+										disabled={!edit}
+									>
+										<option value="">Pick a picture or video…</option>
+										{library.map((f) =>
+											f.items.length ? (
+												<optgroup key={f.id} label={f.name}>
+													{f.items.map((m) => (
+														<option key={m.id} value={m.id}>
+															{m.name}
+															{m.kind === "video" ? " · video" : ""}
+														</option>
+													))}
+												</optgroup>
+											) : null,
+										)}
+									</select>
+									<p className="text-muted-foreground text-xs">
+										Pictures, videos and the loop get ready in Present but only
+										go on screen when you tap Show. Next skips them.
+									</p>
+								</fieldset>
 								{selected.itemType === "song" ? (
 									<Field
 										label="Order for this week"
@@ -340,7 +452,7 @@ export default async function SlidesPage({
 											htmlFor="slides-body"
 											hint={
 												selected.itemType === "scripture"
-													? "Paste the verses from your Bible app. A blank line starts a new slide."
+													? "Paste the verses from your Bible app, or tap Get the ESV words. A blank line starts a new slide."
 													: "Sermon points, an announcement, a welcome… A blank line starts a new slide. Leave empty to show just the backdrop."
 											}
 										>
@@ -354,6 +466,14 @@ export default async function SlidesPage({
 												disabled={!edit}
 											/>
 										</Field>
+										{edit &&
+										selected.itemType === "scripture" &&
+										selected.refScripture ? (
+											<EsvFill
+												reference={selected.refScripture}
+												target="slides-body"
+											/>
+										) : null}
 									</>
 								)}
 								<div className="grid gap-4 sm:grid-cols-2">
@@ -366,7 +486,7 @@ export default async function SlidesPage({
 											disabled={!edit}
 										>
 											<option value="">Same as the service</option>
-											{backdrops.rows.map((b) => (
+											{backdrops.backdrops.map((b) => (
 												<option key={b.id} value={b.id}>
 													{b.name}
 													{b.kind === "video" ? " · motion" : ""}
@@ -417,6 +537,26 @@ export default async function SlidesPage({
 								{!cue ? (
 									<p className="text-muted-foreground text-sm">
 										Left out of Present.
+									</p>
+								) : cue.media ? (
+									<div className="max-w-md">
+										<BackdropPreview b={cue.media} play={false} />
+										<p className="mt-1 text-muted-foreground text-sm">
+											{cue.media.name} — goes up when you tap Show.
+										</p>
+									</div>
+								) : cue.loop ? (
+									<p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">
+										Plays the{" "}
+										<Link
+											href="/services/media/announcements"
+											className="font-medium underline"
+										>
+											announcements loop
+										</Link>{" "}
+										({deck.announcements.length}{" "}
+										{deck.announcements.length === 1 ? "slide" : "slides"}) when
+										you tap Show.
 									</p>
 								) : cue.slides.length === 0 ? (
 									<p className="rounded-2xl border border-dashed p-6 text-center text-muted-foreground text-sm">

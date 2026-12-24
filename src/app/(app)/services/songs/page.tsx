@@ -33,11 +33,21 @@ export default async function SongsPage({
 				actions={
 					<>
 						<Button asChild variant="outline">
-							<Link href="/services/backdrops">
+							<Link href="/services/media">
 								<ImageIcon className="size-4" aria-hidden="true" />
-								Backdrops
+								Media library
 							</Link>
 						</Button>
+						{edit ? (
+							<Button asChild variant="outline">
+								<Link href="/services/songs/report">CCLI report</Link>
+							</Button>
+						) : null}
+						{edit ? (
+							<Button asChild variant="outline">
+								<Link href="/services/songs/import">Paste from SongSelect</Link>
+							</Button>
+						) : null}
 						{edit ? (
 							<Button asChild>
 								<Link href="/services/songs/new">

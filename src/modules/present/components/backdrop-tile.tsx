@@ -4,9 +4,12 @@ import type { Backdrop } from "../deck";
 export function BackdropPreview({
 	b,
 	className = "",
+	play = true,
 }: {
 	b: Pick<Backdrop, "url" | "kind" | "name">;
 	className?: string;
+	/** Loop silently in the preview (backdrops). Off = first frame only. */
+	play?: boolean;
 }) {
 	return (
 		<div
@@ -20,8 +23,8 @@ export function BackdropPreview({
 				<video
 					src={b.url}
 					muted
-					loop
-					autoPlay
+					loop={play}
+					autoPlay={play}
 					playsInline
 					preload="metadata"
 					className="size-full object-cover"
@@ -29,7 +32,7 @@ export function BackdropPreview({
 			) : null}
 			{b.kind === "video" ? (
 				<span className="absolute top-2 left-2 rounded-full bg-black/60 px-2 py-0.5 font-medium text-white text-xs">
-					Motion
+					{play ? "Motion" : "Video"}
 				</span>
 			) : null}
 		</div>

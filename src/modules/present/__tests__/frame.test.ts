@@ -13,6 +13,8 @@ const cue = (p: Partial<Cue>): Cue => ({
 	empty: null,
 	missingParts: [],
 	credit: null,
+	media: null,
+	loop: false,
 	...p,
 });
 const s = (text: string) => ({ label: null, text, caption: null });
@@ -71,5 +73,45 @@ describe("fitClass", () => {
 	it("short words get big type, long passages smaller", () => {
 		expect(fitClass("Amazing grace\nHow sweet")).toBe("xl");
 		expect(fitClass("x".repeat(300))).toBe("sm");
+	});
+});
+
+describe("Ready → Show layers (docs/07 § 126)", () => {
+	const media = {
+		id: "v",
+		kind: "video" as const,
+		url: "",
+		name: "Video",
+		sound: true,
+		end: "logo" as const,
+	};
+	it("black and logo beat a shown video, which beats the slide", async () => {
+		const { projectorLayer, EMPTY_FRAME } = await import("../frame");
+		const shown = {
+			...EMPTY_FRAME,
+			mode: "live" as const,
+			showing: {
+				kind: "media" as const,
+				media,
+				end: "logo" as const,
+				key: 1,
+				paused: false,
+				volume: 1,
+			},
+		};
+		expect(projectorLayer(shown)).toBe("media");
+		expect(projectorLayer({ ...shown, mode: "black" })).toBe("black");
+		expect(projectorLayer({ ...shown, mode: "logo" })).toBe("logo");
+		expect(
+			projectorLayer({ ...shown, showing: { kind: "loop", key: 2 } }),
+		).toBe("loop");
+		expect(projectorLayer({ ...shown, showing: null })).toBe("slide");
+	});
+	it("loop pictures advance by the seconds chosen", async () => {
+		const { loopIndex } = await import("../frame");
+		expect(loopIndex(3, 0, 8)).toBe(0);
+		expect(loopIndex(3, 17, 8)).toBe(2);
+		expect(loopIndex(3, 25, 8)).toBe(0);
+		expect(loopIndex(0, 25, 8)).toBe(0);
 	});
 });

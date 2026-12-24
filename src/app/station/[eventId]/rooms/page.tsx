@@ -6,6 +6,7 @@ import { roomRosters } from "@/modules/attendance/checkin";
 import { undoCheckinFormAction } from "@/modules/attendance/checkin-actions";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { callParentFormAction } from "@/modules/present/live-actions";
 import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
 
 export default async function StationRoomsPage({
@@ -59,6 +60,18 @@ export default async function StationRoomsPage({
 													? `out ${formatInCampusTz(r.checkedOutAt, timezone, "time")}`
 													: formatInCampusTz(r.checkedInAt, timezone, "time")}
 											</span>
+											{r.checkedOutAt ? null : (
+												<form action={callParentFormAction}>
+													<input type="hidden" name="eventId" value={eventId} />
+													<input type="hidden" name="checkinId" value={r.id} />
+													<ConfirmSubmit
+														message={`Put "Parent of ${r.code}" on the screens in the service? Only the code and room are shown.`}
+														className="inline-flex min-h-11 items-center rounded-full bg-[#F26B4F] px-3 font-semibold text-white text-xs"
+													>
+														Call parent
+													</ConfirmSubmit>
+												</form>
+											)}
 											<form action={undoCheckinFormAction}>
 												<input type="hidden" name="eventId" value={eventId} />
 												<input type="hidden" name="checkinId" value={r.id} />

@@ -70,6 +70,7 @@ import { MediaStrip } from "./media-strip";
 import { localize, useOfflineMedia } from "./offline";
 import {
 	OrderPanel,
+	QuickWords,
 	TAKE_DOWN_KEYS,
 	TakeDown,
 	type TakeDownKind,
@@ -163,6 +164,8 @@ export function Operator({
 	themes,
 	canEdit = false,
 	editor,
+	quickShow = false,
+	bible = false,
 }: {
 	planId: string;
 	title: string;
@@ -178,6 +181,10 @@ export function Operator({
 	canEdit?: boolean;
 	/** Data the in-place editor needs (songs, translations, backdrops). */
 	editor?: EditorData;
+	/** The always-there quick show: no plan, so no iPad/phone link. */
+	quickShow?: boolean;
+	/** Quick show: Bible look-up allowed (Present editor + ESV key set). */
+	bible?: boolean;
 }) {
 	const router = useRouter();
 	// "Get ready for Sunday": everything this service could show, saved here.
@@ -562,7 +569,7 @@ export function Operator({
 	const link = useLiveLink({
 		planId,
 		state: liveState,
-		online,
+		online: online && !quickShow,
 		onCommand,
 	});
 	// Countdown reaches zero → logo, first item, or just come down.
@@ -718,14 +725,25 @@ export function Operator({
 			: c.media
 				? { kind: "media", media: c.media, end: c.media.end, from: c.id }
 				: null;
-	const showQuick = (ref: string, text: string) => {
-		const slides = bodySlides(text, { reference: ref, translation: "ESV" });
+	const showQuick = (ref: string, text: string) =>
+		showLookUp(
+			"scripture",
+			`${ref} (look-up)`,
+			bodySlides(text, { reference: ref, translation: "ESV" }),
+		);
+	const showWords = (text: string) =>
+		showLookUp("words", "Typed words", bodySlides(text));
+	const showLookUp = (
+		kind: "scripture" | "words",
+		title: string,
+		slides: Cue["slides"],
+	) => {
 		if (!slides.length) return;
 		const cue: Cue = {
 			id: "quick-bible",
-			kind: "scripture",
-			title: `${ref} (look-up)`,
-			detail: "Not saved in the service",
+			kind,
+			title,
+			detail: quickShow ? "Not saved" : "Not saved in the service",
 			slides,
 			backdrop: cues.find((c) => c.backdrop)?.backdrop ?? null,
 			stageNote: null,
@@ -778,7 +796,14 @@ export function Operator({
 				requestAnimationFrame(() => jumpTo(c.id));
 			}}
 			add={
-				canEdit && editor ? (
+				quickShow ? (
+					<>
+						<QuickWords onShow={showWords} />
+						{bible ? (
+							<BibleLookup planId={planId} canAdd={false} onShow={showQuick} />
+						) : null}
+					</>
+				) : canEdit && editor ? (
 					<>
 						{editor.canOrder ? (
 							<AddItem planId={planId} songs={editor.songs} />
@@ -842,7 +867,7 @@ export function Operator({
 					)}
 					{online ? "Online" : "Offline — keeps going"}
 				</span>
-				{online ? (
+				{online && !quickShow ? (
 					<span
 						className={`hidden items-center gap-1.5 rounded-full px-3 py-1 text-xs lg:inline-flex ${link.remote ? "bg-[#0197B2]/25 text-[#5fd4e6]" : "bg-white/5 text-white/50"}`}
 						title={
@@ -998,6 +1023,7 @@ export function Operator({
 										: null
 								}
 								canEdit={canEdit && !simple}
+								quick={quickShow}
 								onGo={goToSlide}
 								onReady={readyCue}
 								onEdit={startEdit}

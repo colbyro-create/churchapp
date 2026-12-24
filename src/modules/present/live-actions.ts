@@ -20,6 +20,7 @@ import {
 	_sendCommand,
 	_setCcliLicense,
 	_setMessageStatus,
+	_setQuickTitle,
 	_syncOperator,
 	_syncRemote,
 	type OperatorSync,
@@ -186,6 +187,16 @@ export async function setCcliLicenseFormAction(formData: FormData) {
 		"/slides/looks",
 		() => _setCcliLicense(user, { license: str(formData, "license") }),
 		"CCLI licence saved.",
+	);
+}
+
+export async function setQuickTitleFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const back = str(formData, "back") === "/present" ? "/present" : "/slides";
+	return form(
+		back,
+		() => _setQuickTitle(user, { title: str(formData, "title") }),
+		"Name saved.",
 	);
 }
 

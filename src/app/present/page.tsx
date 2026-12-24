@@ -6,18 +6,29 @@ import {
 	Play,
 	Smartphone,
 	Tablet,
+	Zap,
 } from "lucide-react";
 import Link from "next/link";
 import { HcMark } from "@/components/brand/hc-mark";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
-import { listPresentPlans } from "@/modules/present/queries";
+import { getQuickTitle, listPresentPlans } from "@/modules/present/queries";
+import { comingUp, QUICK_SHOW_ID } from "@/modules/present/quick";
 
-export default async function PresentHome() {
+export default async function PresentHome({
+	searchParams,
+}: {
+	searchParams: Promise<{ all?: string }>;
+}) {
 	const user = await getCurrentUser();
-	const plans = await listPresentPlans(user);
+	const all = (await searchParams).all === "1";
+	const [plans, quickTitle] = await Promise.all([
+		listPresentPlans(user),
+		getQuickTitle(user),
+	]);
 	const edit = can(user, "present.edit");
-	const next = plans.filter((p) => !p.isPast);
+	const upcoming = plans.filter((p) => !p.isPast);
+	const { shown: next, hidden } = comingUp(upcoming, all);
 	const past = plans.filter((p) => p.isPast);
 	const pill =
 		"inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-4 font-semibold text-sm hover:bg-white/15";
@@ -67,13 +78,39 @@ export default async function PresentHome() {
 					Leader app
 				</Link>
 			</header>
+			<Link
+				href={`/present/${QUICK_SHOW_ID}`}
+				className="flex items-center gap-4 rounded-2xl border border-white/25 border-dashed p-4 hover:bg-white/5"
+			>
+				<span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white/10">
+					<Zap className="size-5" aria-hidden="true" />
+				</span>
+				<span className="min-w-0 flex-1">
+					<span className="block truncate font-semibold text-lg">
+						{quickTitle}
+					</span>
+					<span className="block text-sm text-white/70">
+						Always here — put up any media, words or verse, no plan needed
+					</span>
+				</span>
+			</Link>
 			<section className="flex flex-col gap-3">
 				<h2 className="font-semibold text-white/70">Coming up</h2>
 				{next.length ? (
 					<ol className="flex flex-col gap-2">
 						{next.map((p, i) => row(p, i === 0))}
 					</ol>
-				) : (
+				) : null}
+				{hidden > 0 ? (
+					<Link href="/present?all=1" className={`${pill} self-start`}>
+						Show all ({upcoming.length})
+					</Link>
+				) : all && upcoming.length > 4 ? (
+					<Link href="/present" className={`${pill} self-start`}>
+						Show the next 4 only
+					</Link>
+				) : null}
+				{next.length ? null : (
 					<p className="rounded-2xl border border-white/15 border-dashed p-6 text-center text-white/60">
 						No services planned yet. Make a plan in the leader app under
 						Services.

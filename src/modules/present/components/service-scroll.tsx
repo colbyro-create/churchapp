@@ -50,9 +50,24 @@ type Props = {
 	onGo: (p: Position) => void;
 	onReady: (cue: Cue) => void;
 	onEdit: (cue: Cue) => void;
+	/** Quick show (no plan): explain where things come from instead. */
+	quick?: boolean;
 };
 
 export const ServiceScroll = memo(function ServiceScroll(p: Props) {
+	if (p.cues.length === 0 && p.quick)
+		return (
+			<div className="flex flex-col gap-2 p-6 text-white/70">
+				<p className="font-semibold text-lg text-white">
+					Nothing planned — put up whatever you need.
+				</p>
+				<p>
+					Tap a picture or video in the media strip below, then Show. Type words
+					or look up a verse on the left. Countdown, message bar and logo are in
+					the tools on the right.
+				</p>
+			</div>
+		);
 	if (p.cues.length === 0)
 		return (
 			<p className="p-6 text-white/60">

@@ -236,3 +236,39 @@ export function TakeDown(p: {
 		</section>
 	);
 }
+
+/**
+ * Quick show (docs/07 § 129): type words and put them straight up — a
+ * welcome line, a wedding couple's names, a verse read aloud. A blank line
+ * starts a new slide. Nothing is saved.
+ */
+export function QuickWords({ onShow }: { onShow: (text: string) => void }) {
+	const [text, setText] = useState("");
+	return (
+		<form
+			className="flex flex-col gap-2"
+			onSubmit={(e) => {
+				e.preventDefault();
+				if (text.trim()) onShow(text);
+			}}
+		>
+			<label className="flex flex-col gap-1 text-white/70 text-xs">
+				Type words to show
+				<textarea
+					value={text}
+					onChange={(e) => setText(e.target.value)}
+					rows={4}
+					placeholder={"Welcome!\n\nA blank line starts a new slide."}
+					className="rounded-xl bg-white/10 p-2 text-base text-white placeholder:text-white/40"
+				/>
+			</label>
+			<button
+				type="submit"
+				disabled={!text.trim()}
+				className="min-h-11 rounded-full bg-[#016E82] px-4 font-semibold text-sm hover:bg-[#0197B2] disabled:opacity-40"
+			>
+				Show words
+			</button>
+		</form>
+	);
+}

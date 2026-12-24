@@ -17,6 +17,7 @@ import {
 	type FolderKind,
 	maxUploadBytes,
 } from "./library-rules";
+import { QUICK_SHOW_ID, QUICK_TITLE_DEFAULT } from "./quick";
 import { normalizeSermon } from "./sermon";
 import { parseLyrics } from "./slides";
 import { normalizeThemes, type Themes } from "./themes";
@@ -417,7 +418,8 @@ export async function listPresentPlans(
 		db.servicePlan.findMany({
 			where: { deletedAt: null, event: { startsAt: { gte: dayAgo } } },
 			orderBy: { event: { startsAt: "asc" } },
-			take: 8,
+			// Pages show the next 4 with "Show all" (docs/07 § 129).
+			take: 60,
 			select,
 		}),
 		db.servicePlan.findMany({
@@ -436,6 +438,67 @@ export async function listPresentPlans(
 		isPast,
 	});
 	return [...next.map((p) => row(p, false)), ...past.map((p) => row(p, true))];
+}
+
+/** The quick show's name (docs/07 § 129). */
+export async function getQuickTitle(user: AppUser): Promise<string> {
+	requirePermission(user, "present.view");
+	const s = await db.presentSettings.findUnique({
+		where: { id: "main" },
+		select: { quickTitle: true },
+	});
+	return s?.quickTitle ?? QUICK_TITLE_DEFAULT;
+}
+
+/**
+ * The always-there quick show (docs/07 § 129): no service plan, no slides of
+ * its own — just the media library, announcements loop, tools and Bible
+ * look-up, for events with no plan or a last-minute need.
+ */
+export async function getQuickDeck(user: AppUser): Promise<DeckView> {
+	requirePermission(user, "present.view");
+	await ensureMediaFolders();
+	const [settings, rows, place, folders, loop] = await Promise.all([
+		db.presentSettings.findUnique({ where: { id: "main" } }),
+		backdropRows(true),
+		getChurchPlace(),
+		db.presentMediaFolder.findMany({
+			orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+			select: { id: true, name: true, kind: true },
+		}),
+		db.presentAnnouncement.findMany({
+			orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+			select: { mediaId: true, sortOrder: true, showUntil: true },
+		}),
+	]);
+	const map = new Map(rows.map((r) => [r.id, r as Backdrop]));
+	return {
+		planId: QUICK_SHOW_ID,
+		title: settings?.quickTitle ?? QUICK_TITLE_DEFAULT,
+		when: "Anytime — no service plan needed",
+		cues: [],
+		backdrops: [],
+		serviceBackdropId: settings?.defaultBackdropId ?? null,
+		planBackdropId: null,
+		defaultBackdropId: settings?.defaultBackdropId ?? null,
+		library: folders.map((f) => ({
+			id: f.id,
+			name: f.name,
+			kind: f.kind as FolderKind,
+			items: rows.filter((r) => !r.archivedAt && r.folderId === f.id),
+		})),
+		announcements: activeAnnouncements(
+			loop,
+			churchToday(new Date(), place.timezone),
+		).flatMap((a) => {
+			const m = map.get(a.mediaId);
+			return m ? [m] : [];
+		}),
+		loopSeconds: settings?.announceSeconds ?? 8,
+		startsAt: new Date().toISOString(),
+		themes: normalizeThemes(settings?.themes ?? null),
+		ccliLicense: settings?.ccliLicense ?? null,
+	};
 }
 
 /** Slide looks + CCLI licence for /slides/looks (docs/07 § 127). */

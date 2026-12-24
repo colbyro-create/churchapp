@@ -35,6 +35,7 @@ import {
 	importSongSchema,
 	messageStatusSchema,
 	planIdSchema,
+	quickTitleSchema,
 	saveAnnotationsSchema,
 	saveSermonSchema,
 	sendCommandSchema,
@@ -43,6 +44,7 @@ import {
 	themesSchema,
 } from "./live-schema";
 import { cleanMessage, nurseryText } from "./overlays";
+import { QUICK_TITLE_DEFAULT } from "./quick";
 import { normalizeSermon } from "./sermon";
 import { parseSongSelect } from "./songselect";
 import { normalizeThemes } from "./themes";
@@ -365,6 +367,18 @@ export async function _setCcliLicense(user: AppUser, input: unknown) {
 		update: { ccliLicense: v.license },
 	});
 	return { license: v.license };
+}
+
+/** Rename the always-there quick show (docs/07 § 129); blank = default. */
+export async function _setQuickTitle(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = quickTitleSchema.parse(input);
+	await db.presentSettings.upsert({
+		where: { id: "main" },
+		create: { id: "main", quickTitle: v.title },
+		update: { quickTitle: v.title },
+	});
+	return { title: v.title ?? QUICK_TITLE_DEFAULT };
 }
 
 /** Paste a SongSelect copy → a new song (or an error saying what's missing). */

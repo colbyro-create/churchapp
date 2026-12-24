@@ -3377,6 +3377,8 @@ model PresentSettings {
   ccliLicense       String?  @map("ccli_license")
   /// Looks per slide kind (lyrics, scripture, words); see themes.ts.
   themes            Json?
+  /// Name of the always-there on-the-fly presentation (docs/07 § 129).
+  quickTitle        String?  @map("quick_title")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   defaultBackdrop PresentBackdrop? @relation(fields: [defaultBackdropId], references: [id], onDelete: SetNull)

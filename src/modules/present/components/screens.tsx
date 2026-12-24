@@ -1,11 +1,20 @@
 "use client";
-// The two outputs of Heart City Present (docs/07 § 125). Sizes use
-// container units (cqw) so the same drawing works full screen on the
-// projector and as a small preview on the operator screen.
+// The outputs of Heart City Present (docs/07 §§ 125–126): projector, back
+// wall and lobby. Sizes use container units (cqw) so the same drawing works
+// full screen and as a small preview on the operator screen.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HcMark } from "@/components/brand/hc-mark";
-import { type Frame, fitClass } from "../frame";
+import type { VideoStatus } from "../channel";
+import type { Backdrop as BackdropFile } from "../deck";
+import { type Frame, fitClass, projectorLayer, type Showing } from "../frame";
+import { clockText } from "../library-rules";
+
+/** Live-window extras: only the real projector plays sound and reports. */
+export type ScreenLink = {
+	seek: { key: number; t: number } | null;
+	onStatus: (s: VideoStatus) => void;
+};
 
 const FIT: Record<ReturnType<typeof fitClass>, string> = {
 	xl: "6.4cqw",
@@ -53,22 +62,202 @@ function Logo() {
 	);
 }
 
-/** Congregation projector: backdrop + big centred words. */
+/** A picture or image, filling the screen. */
+function Still({ file }: { file: BackdropFile }) {
+	return file.url ? (
+		// biome-ignore lint/performance/noImgElement: signed storage link
+		<img
+			src={file.url}
+			alt=""
+			className="absolute inset-0 size-full bg-black object-contain"
+		/>
+	) : null;
+}
+
+/** A shown video (Ready → Show). Preview = first frame only, silent. */
+function ShownVideo({
+	showing,
+	preview,
+	link,
+}: {
+	showing: Extract<Showing, { kind: "media" }>;
+	preview?: boolean;
+	link?: ScreenLink;
+}) {
+	const ref = useRef<HTMLVideoElement>(null);
+	const [ended, setEnded] = useState(false);
+	const [blocked, setBlocked] = useState(false);
+	const m = showing.media;
+	const report = (over: Partial<VideoStatus> = {}) => {
+		const v = ref.current;
+		if (!v || !link) return;
+		link.onStatus({
+			key: showing.key,
+			t: v.currentTime,
+			duration: Number.isFinite(v.duration) ? v.duration : 0,
+			paused: v.paused,
+			ended: false,
+			blocked,
+			...over,
+		});
+	};
+	// biome-ignore lint/correctness/useExhaustiveDependencies: new Show = start again
+	useEffect(() => setEnded(false), [showing.key]);
+	// Play / pause as the operator says. Sound may need a click first.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: report is stable enough
+	useEffect(() => {
+		const v = ref.current;
+		if (!v || preview) return;
+		v.volume = Math.max(0, Math.min(1, showing.volume));
+		if (showing.paused) {
+			v.pause();
+			return;
+		}
+		v.muted = !m.sound;
+		v.play().catch(() => {
+			v.muted = true;
+			setBlocked(true);
+			v.play().catch(() => {});
+			report({ blocked: true });
+		});
+	}, [showing.paused, showing.volume, showing.key, preview]);
+	useEffect(() => {
+		const v = ref.current;
+		if (!v || !link?.seek || link.seek.key !== showing.key) return;
+		v.currentTime = link.seek.t;
+	}, [link?.seek, showing.key]);
+	// Clicking the window unlocks sound if the browser held it back.
+	useEffect(() => {
+		if (!blocked || preview) return;
+		const unlock = () => {
+			const v = ref.current;
+			if (!v) return;
+			v.muted = !m.sound;
+			setBlocked(false);
+			report({ blocked: false });
+		};
+		window.addEventListener("pointerdown", unlock, { once: true });
+		return () => window.removeEventListener("pointerdown", unlock);
+	});
+	if (ended && showing.end === "black") return null;
+	if (ended && showing.end === "logo") return <Logo />;
+	return (
+		<video
+			key={showing.key}
+			ref={ref}
+			src={m.url || undefined}
+			muted={preview || !m.sound}
+			loop={showing.end === "loop"}
+			playsInline
+			preload={preview ? "metadata" : "auto"}
+			className="absolute inset-0 size-full bg-black object-contain"
+			onTimeUpdate={() => report()}
+			onLoadedMetadata={() => report()}
+			onPause={() => report()}
+			onPlay={() => report()}
+			onEnded={() => {
+				setEnded(true);
+				report({ ended: true });
+			}}
+		/>
+	);
+}
+
+/** The announcements loop: pictures for `seconds`, videos to the end. */
+export function LoopPlayer({
+	items,
+	seconds,
+	sound,
+	preview,
+	startKey,
+}: {
+	items: BackdropFile[];
+	seconds: number;
+	sound: boolean;
+	preview?: boolean;
+	startKey: number;
+}) {
+	const [i, setI] = useState(0);
+	const count = items.length;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: restart on each Show
+	useEffect(() => setI(0), [startKey, count]);
+	const item = count ? items[i % count] : null;
+	const itemId = item?.id;
+	const itemKind = item?.kind;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: i restarts the timer per slide
+	useEffect(() => {
+		if (preview || !itemId || itemKind === "video") return;
+		const t = setTimeout(
+			() => setI((n) => (n + 1) % count),
+			Math.max(3, seconds) * 1000,
+		);
+		return () => clearTimeout(t);
+	}, [itemId, itemKind, preview, seconds, count, i]);
+	if (!item) return <Logo />;
+	if (item.kind === "image") {
+		return (
+			<div key={`${item.id}-${i}`} className="hc-present-fade absolute inset-0">
+				<Still file={item} />
+			</div>
+		);
+	}
+	return (
+		<video
+			key={`${item.id}-${i}`}
+			src={item.url || undefined}
+			autoPlay={!preview}
+			muted={preview || !sound}
+			loop={count === 1}
+			playsInline
+			preload={preview ? "metadata" : "auto"}
+			className="absolute inset-0 size-full bg-black object-contain"
+			onEnded={() => setI((n) => (n + 1) % count)}
+			onError={() => setI((n) => (n + 1) % count)}
+		/>
+	);
+}
+
+/** Congregation projector: backdrop + big centred words, or a shown
+ * picture / video / announcements loop on top. */
 export function ProjectorScreen({
 	frame,
 	preview,
+	link,
 }: {
 	frame: Frame;
 	preview?: boolean;
+	link?: ScreenLink;
 }) {
-	const words = frame.mode === "live" ? frame.slide : null;
+	const layer = projectorLayer(frame);
+	const words = layer === "slide" && frame.mode === "live" ? frame.slide : null;
 	return (
 		<div
 			className="relative size-full overflow-hidden bg-black text-white"
 			style={{ containerType: "size" }}
 		>
-			<Backdrop frame={frame} preview={preview} />
+			{layer === "slide" ? <Backdrop frame={frame} preview={preview} /> : null}
 			{frame.mode === "logo" ? <Logo /> : null}
+			{layer === "media" && frame.showing?.kind === "media" ? (
+				frame.showing.media.kind === "video" ? (
+					<ShownVideo showing={frame.showing} preview={preview} link={link} />
+				) : (
+					<div
+						key={frame.showing.key}
+						className="hc-present-fade absolute inset-0"
+					>
+						<Still file={frame.showing.media} />
+					</div>
+				)
+			) : null}
+			{layer === "loop" && frame.showing ? (
+				<LoopPlayer
+					items={frame.announcements}
+					seconds={frame.loopSeconds}
+					sound
+					preview={preview}
+					startKey={frame.showing.key}
+				/>
+			) : null}
 			{words ? (
 				<div
 					key={frame.seq}
@@ -99,7 +288,7 @@ export function ProjectorScreen({
 					) : null}
 				</div>
 			) : null}
-			{frame.mode === "live" && frame.credit ? (
+			{layer === "slide" && frame.mode === "live" && frame.credit ? (
 				<p
 					className="absolute inset-x-0 text-center opacity-80"
 					style={{
@@ -131,9 +320,28 @@ function Clock() {
 	);
 }
 
+/** What the back wall says while a picture / video / loop is up. */
+function showingText(frame: Frame, status: VideoStatus | null): string | null {
+	const s = frame.showing;
+	if (!s || frame.mode === "black" || frame.mode === "logo") return null;
+	if (s.kind === "loop") return "Announcements playing";
+	if (s.media.kind === "image") return s.media.name;
+	const live = status && status.key === s.key ? status : null;
+	if (!live?.duration) return `Video · ${s.media.name}`;
+	if (live.ended) return "Video finished";
+	return `${clockText(live.duration - live.t)} left${s.paused ? " · paused" : ""}`;
+}
+
 /** Back wall for the singers: words now, what's next, band note, clock. */
-export function StageScreen({ frame }: { frame: Frame }) {
-	const now = frame.mode === "black" ? null : frame.slide;
+export function StageScreen({
+	frame,
+	status = null,
+}: {
+	frame: Frame;
+	status?: VideoStatus | null;
+}) {
+	const showing = showingText(frame, status);
+	const now = frame.mode === "black" || showing ? null : frame.slide;
 	return (
 		<div
 			className="relative flex size-full flex-col overflow-hidden bg-black text-white"
@@ -167,9 +375,13 @@ export function StageScreen({ frame }: { frame: Frame }) {
 			<div className="flex min-h-0 flex-[3] items-center">
 				<p
 					className="whitespace-pre-line font-bold font-heading"
-					style={{ fontSize: now ? "5cqw" : "3cqw", lineHeight: 1.18 }}
+					style={{
+						fontSize: now ? "5cqw" : showing ? "6cqw" : "3cqw",
+						lineHeight: 1.18,
+					}}
 				>
 					{now?.text ??
+						showing ??
 						(frame.mode === "black"
 							? "Screen is black"
 							: frame.mode === "logo"
@@ -195,6 +407,23 @@ export function StageScreen({ frame }: { frame: Frame }) {
 					{frame.next?.text ?? (frame.nextTitle ? "" : "End of the service")}
 				</p>
 			</div>
+		</div>
+	);
+}
+
+/** Lobby screen: the announcements loop, silent, all the time. */
+export function LobbyScreen({ frame }: { frame: Frame }) {
+	return (
+		<div
+			className="relative size-full overflow-hidden bg-black text-white"
+			style={{ containerType: "size" }}
+		>
+			<LoopPlayer
+				items={frame.announcements}
+				seconds={frame.loopSeconds}
+				sound={false}
+				startKey={0}
+			/>
 		</div>
 	);
 }

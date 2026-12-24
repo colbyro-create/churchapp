@@ -49,6 +49,13 @@ export const itemSlidesSchema = z.object({
 		.transform((v) => v ?? null),
 	stageNote: opt(300, "Keep the band note under 300 characters."),
 	hidden: z.boolean().optional().default(false),
+	/** Show a picture/video from the library instead of words. */
+	mediaId: id
+		.nullable()
+		.optional()
+		.transform((v) => v ?? null),
+	/** Play the announcements loop for this item. */
+	announcements: z.boolean().optional().default(false),
 });
 
 export const planBackdropSchema = z.object({
@@ -64,6 +71,34 @@ export const startBackdropSchema = z.object({
 export const saveBackdropSchema = z.object({
 	key: z.string().min(1).max(200),
 	name: z.string().trim().max(80).optional(),
+	folderId: id.nullable().optional(),
+});
+const folderName = z
+	.string()
+	.trim()
+	.min(1, "Give the folder a name.")
+	.max(40, "Keep the folder name under 40 characters.");
+export const createFolderSchema = z.object({ name: folderName });
+export const renameFolderSchema = z.object({ id, name: folderName });
+export const moveMediaSchema = z.object({ id, folderId: id });
+export const announcementSchema = z.object({ mediaId: id });
+export const moveAnnouncementSchema = z.object({
+	id,
+	by: z.union([z.literal(1), z.literal(-1)]),
+});
+export const announcementUntilSchema = z.object({
+	id,
+	showUntil: z
+		.string()
+		.regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date.")
+		.nullable(),
+});
+export const announceSecondsSchema = z.object({
+	seconds: z.coerce
+		.number()
+		.int()
+		.min(3, "At least 3 seconds.")
+		.max(60, "At most 60 seconds."),
 });
 export const renameBackdropSchema = z.object({
 	id,

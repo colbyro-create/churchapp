@@ -3305,13 +3305,19 @@ model PresentBackdrop {
   createdByUserId String?             @map("created_by_user_id")
   createdAt       DateTime            @default(now()) @map("created_at")
   archivedAt      DateTime?           @map("archived_at")
+  /// Media library folder (docs/07 § 126). Empty = Backdrops.
+  folderId        String?             @map("folder_id")
 
-  createdBy User?             @relation("PresentBackdropCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
-  plans     ServicePlan[]
-  items     PresentItem[]
-  settings  PresentSettings[]
+  createdBy    User?                @relation("PresentBackdropCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  folder       PresentMediaFolder?  @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  plans        ServicePlan[]
+  items        PresentItem[]
+  shownByItems PresentItem[]        @relation("PresentItemMedia")
+  settings     PresentSettings[]
+  announcement PresentAnnouncement?
 
   @@index([archivedAt])
+  @@index([folderId])
   @@map("present_backdrops")
 }
 
@@ -3330,15 +3336,22 @@ model PresentItem {
   /// Note for the band, shown on the back-wall screen.
   stageNote       String?  @map("stage_note")
   hidden          Boolean  @default(false)
+  /// Show a picture or video from the media library instead of words
+  /// (docs/07 § 126).
+  mediaId         String?  @map("media_id")
+  /// Play the announcements loop for this item.
+  announcements   Boolean  @default(false)
   updatedByUserId String?  @map("updated_by_user_id")
   updatedAt       DateTime @updatedAt @map("updated_at")
   createdAt       DateTime @default(now()) @map("created_at")
 
   planItem  ServicePlanItem  @relation(fields: [planItemId], references: [id], onDelete: Cascade)
   backdrop  PresentBackdrop? @relation(fields: [backdropId], references: [id], onDelete: SetNull)
+  media     PresentBackdrop? @relation("PresentItemMedia", fields: [mediaId], references: [id], onDelete: SetNull)
   updatedBy User?            @relation("PresentItemUpdater", fields: [updatedByUserId], references: [id], onDelete: SetNull)
 
   @@index([backdropId])
+  @@index([mediaId])
   @@map("present_items")
 }
 
@@ -3346,9 +3359,49 @@ model PresentItem {
 model PresentSettings {
   id                String   @id @default("main")
   defaultBackdropId String?  @map("default_backdrop_id")
+  /// Seconds each announcement picture stays up in the loop (docs/07 § 126).
+  announceSeconds   Int      @default(8) @map("announce_seconds")
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   defaultBackdrop PresentBackdrop? @relation(fields: [defaultBackdropId], references: [id], onDelete: SetNull)
 
   @@map("present_settings")
+}
+
+enum PresentFolderKind {
+  backdrops
+  announcements
+  graphics
+  videos
+  custom
+}
+
+/// Media library folders (docs/07 § 126). The four built-in folders are
+/// made on first use with fixed ids; churches can add their own.
+model PresentMediaFolder {
+  id        String            @id @default(cuid())
+  name      String
+  kind      PresentFolderKind @default(custom)
+  sortOrder Int               @default(100) @map("sort_order")
+  createdAt DateTime          @default(now()) @map("created_at")
+
+  media PresentBackdrop[]
+
+  @@map("present_media_folders")
+}
+
+/// The announcements loop: which pictures / videos run, in order, and until
+/// when (docs/07 § 126).
+model PresentAnnouncement {
+  id        String    @id @default(cuid())
+  mediaId   String    @unique @map("media_id")
+  sortOrder Int       @default(0) @map("sort_order")
+  /// Last day it's shown (church time); empty = until removed.
+  showUntil DateTime? @map("show_until") @db.Date
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  media PresentBackdrop @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@index([sortOrder])
+  @@map("present_announcements")
 }

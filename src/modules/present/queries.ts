@@ -8,14 +8,25 @@ import { db } from "@/lib/db";
 import { isStorageConfigured, signDownload } from "@/lib/storage/s3";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { type Backdrop, buildDeck, type Cue } from "./deck";
+import { ensureMediaFolders } from "./folders";
+import {
+	activeAnnouncements,
+	BACKDROPS_FOLDER,
+	churchToday,
+	dateOnly,
+	type FolderKind,
+	maxUploadBytes,
+} from "./library-rules";
 import { parseLyrics } from "./slides";
 
 /** Signed backdrop links last a whole Sunday morning. */
 const LINK_SECONDS = 12 * 60 * 60;
 
 export type BackdropRow = Backdrop & {
+	archivedAt: Date | null;
 	sizeBytes: number;
 	createdAt: Date;
+	folderId: string | null;
 };
 
 async function backdropRows(includeArchived = false): Promise<BackdropRow[]> {
@@ -29,6 +40,9 @@ async function backdropRows(includeArchived = false): Promise<BackdropRow[]> {
 			storageKey: true,
 			sizeBytes: true,
 			createdAt: true,
+			folderId: true,
+			archivedAt: true,
+			folder: { select: { kind: true } },
 		},
 	});
 	const signed = isStorageConfigured();
@@ -39,6 +53,9 @@ async function backdropRows(includeArchived = false): Promise<BackdropRow[]> {
 			kind: r.kind,
 			sizeBytes: r.sizeBytes,
 			createdAt: r.createdAt,
+			folderId: r.folderId,
+			archivedAt: r.archivedAt,
+			folderKind: (r.folder?.kind ?? null) as FolderKind | null,
 			url: signed
 				? await signDownload(r.storageKey, LINK_SECONDS).catch(() => "")
 				: "",
@@ -54,8 +71,77 @@ export async function listBackdrops(user: AppUser) {
 	]);
 	return {
 		rows,
+		/** Pictures/videos for behind the words: the Backdrops folder. */
+		backdrops: rows.filter(
+			(r) => !r.folderId || r.folderId === BACKDROPS_FOLDER,
+		),
 		defaultBackdropId: settings?.defaultBackdropId ?? null,
 		storageReady: isStorageConfigured(),
+	};
+}
+
+export type FolderRow = {
+	id: string;
+	name: string;
+	kind: FolderKind;
+	count: number;
+};
+
+export type AnnouncementRow = {
+	id: string;
+	mediaId: string;
+	showUntil: string | null;
+	ended: boolean;
+	media: BackdropRow;
+};
+
+/** The whole media library (docs/07 § 126): folders, files, the loop. */
+export async function getMediaLibrary(user: AppUser, now = new Date()) {
+	requirePermission(user, "present.view");
+	await ensureMediaFolders();
+	const [folders, rows, loop, settings, place] = await Promise.all([
+		db.presentMediaFolder.findMany({
+			orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+			select: { id: true, name: true, kind: true },
+		}),
+		backdropRows(),
+		db.presentAnnouncement.findMany({
+			orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+			select: { id: true, mediaId: true, sortOrder: true, showUntil: true },
+		}),
+		db.presentSettings.findUnique({ where: { id: "main" } }),
+		getChurchPlace(),
+	]);
+	const byId = new Map(rows.map((r) => [r.id, r]));
+	const today = churchToday(now, place.timezone);
+	const live = new Set(activeAnnouncements(loop, today).map((a) => a.id));
+	const announcements: AnnouncementRow[] = loop.flatMap((a) => {
+		const media = byId.get(a.mediaId);
+		return media
+			? [
+					{
+						id: a.id,
+						mediaId: a.mediaId,
+						showUntil: a.showUntil ? dateOnly(a.showUntil) : null,
+						ended: !live.has(a.id),
+						media,
+					},
+				]
+			: [];
+	});
+	return {
+		folders: folders.map((f) => ({
+			...f,
+			count: rows.filter((r) => r.folderId === f.id).length,
+		})) as FolderRow[],
+		rows,
+		announcements,
+		announceSeconds: settings?.announceSeconds ?? 8,
+		defaultBackdropId: settings?.defaultBackdropId ?? null,
+		storageReady: isStorageConfigured(),
+		maxMb: Math.round(
+			maxUploadBytes(process.env.PRESENT_MAX_UPLOAD_MB) / 1024 / 1024,
+		),
 	};
 }
 
@@ -163,6 +249,8 @@ async function planWithItems(planId: string) {
 							backdropId: true,
 							stageNote: true,
 							hidden: true,
+							mediaId: true,
+							announcements: true,
 						},
 					},
 				},
@@ -180,6 +268,11 @@ export type DeckView = {
 	serviceBackdropId: string | null;
 	planBackdropId: string | null;
 	defaultBackdropId: string | null;
+	/** Media library folders + files for the Present app's left panel. */
+	library: { id: string; name: string; kind: FolderKind; items: Backdrop[] }[];
+	/** Announcements still running today, in order. */
+	announcements: Backdrop[];
+	loopSeconds: number;
 };
 
 /** One service's slides — the leader Slides tab and the Present app. */
@@ -188,11 +281,20 @@ export async function getDeck(
 	planId: string,
 ): Promise<DeckView | null> {
 	requirePermission(user, "present.view");
-	const [plan, settings, rows, place] = await Promise.all([
+	await ensureMediaFolders();
+	const [plan, settings, rows, place, folders, loop] = await Promise.all([
 		planWithItems(planId),
 		db.presentSettings.findUnique({ where: { id: "main" } }),
 		backdropRows(true),
 		getChurchPlace(),
+		db.presentMediaFolder.findMany({
+			orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+			select: { id: true, name: true, kind: true },
+		}),
+		db.presentAnnouncement.findMany({
+			orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+			select: { mediaId: true, sortOrder: true, showUntil: true },
+		}),
 	]);
 	if (!plan) return null;
 	const map = new Map(rows.map((r) => [r.id, r as Backdrop]));
@@ -227,6 +329,20 @@ export async function getDeck(
 		serviceBackdropId,
 		planBackdropId: plan.presentBackdropId,
 		defaultBackdropId: settings?.defaultBackdropId ?? null,
+		library: folders.map((f) => ({
+			id: f.id,
+			name: f.name,
+			kind: f.kind as FolderKind,
+			items: rows.filter((r) => !r.archivedAt && r.folderId === f.id),
+		})),
+		announcements: activeAnnouncements(
+			loop,
+			churchToday(new Date(), place.timezone),
+		).flatMap((a) => {
+			const m = map.get(a.mediaId);
+			return m ? [m] : [];
+		}),
+		loopSeconds: settings?.announceSeconds ?? 8,
 	};
 }
 

@@ -79,7 +79,9 @@ describe("permissions", () => {
 		await expect(getDeck(member, "seed-plan-sunday")).rejects.toThrow(
 			ForbiddenError,
 		);
-		const { id } = await _createSong(leader("edit"), { title: "Amazing Grace" });
+		const { id } = await _createSong(leader("edit"), {
+			title: "Amazing Grace",
+		});
 		const rows = await listSongs(leader("view"));
 		expect(rows.map((r) => r.id)).toContain(id);
 		expect(await listPresentPlans(leader("view"))).not.toHaveLength(0);
@@ -213,7 +215,10 @@ describe("backdrops", () => {
 		});
 		expect(audit).toBe(1);
 
-		await _setPlanBackdrop(admin, { planId: "seed-plan-sunday", backdropId: id });
+		await _setPlanBackdrop(admin, {
+			planId: "seed-plan-sunday",
+			backdropId: id,
+		});
 		await _saveItemSlides(admin, {
 			planItemId: "seed-item-scripture",
 			body: "Words",

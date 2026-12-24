@@ -33,9 +33,9 @@ export default async function SongsPage({
 				actions={
 					<>
 						<Button asChild variant="outline">
-							<Link href="/services/backdrops">
+							<Link href="/services/media">
 								<ImageIcon className="size-4" aria-hidden="true" />
-								Backdrops
+								Media library
 							</Link>
 						</Button>
 						{edit ? (

@@ -1,13 +1,19 @@
 "use client";
-// Upload a backdrop (docs/07 § 125): straight from this device to private
-// storage with a signed link, then checked and added to the library.
+// Upload to the media library (docs/07 §§ 125–126): straight from this device
+// to private storage with a signed link, then checked and added to a folder.
 import { Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { saveBackdropAction, startBackdropUploadAction } from "../actions";
 
-export function BackdropUpload() {
+export function BackdropUpload({
+	folderId,
+	label = "Upload pictures or videos",
+}: {
+	folderId?: string;
+	label?: string;
+} = {}) {
 	const input = useRef<HTMLInputElement>(null);
 	const router = useRouter();
 	const [busy, setBusy] = useState<string | null>(null);
@@ -40,7 +46,11 @@ export function BackdropUpload() {
 				continue;
 			}
 			const name = file.name.replace(/\.[a-z0-9]+$/i, "").slice(0, 80);
-			const saved = await saveBackdropAction({ key: started.data.key, name });
+			const saved = await saveBackdropAction({
+				key: started.data.key,
+				name,
+				folderId: folderId ?? null,
+			});
 			if (!saved.ok) setMessage(`${file.name}: ${saved.error.message}`);
 		}
 		setBusy(null);
@@ -66,7 +76,7 @@ export function BackdropUpload() {
 				disabled={!!busy}
 			>
 				<Upload className="size-4" aria-hidden="true" />
-				{busy ? "Uploading…" : "Upload pictures or videos"}
+				{busy ? "Uploading…" : label}
 			</Button>
 			{busy ? (
 				<p role="status" className="text-muted-foreground text-sm">

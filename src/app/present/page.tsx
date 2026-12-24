@@ -75,9 +75,9 @@ export default async function PresentHome() {
 						<Music className="size-4" aria-hidden="true" />
 						Songs
 					</Link>
-					<Link href="/services/backdrops" className={pill}>
+					<Link href="/services/media" className={pill}>
 						<ImageIcon className="size-4" aria-hidden="true" />
-						Backdrops
+						Media library
 					</Link>
 				</div>
 			) : null}

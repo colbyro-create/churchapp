@@ -2,7 +2,8 @@
 // Pictures and looping videos go straight from the browser to private
 // storage with a signed link, then are checked before they're saved.
 
-export const MAX_BACKDROP_BYTES = 50 * 1024 * 1024; // Supabase Free's limit
+/** Default limit (Supabase Free); see library-rules `maxUploadBytes`. */
+export const MAX_BACKDROP_BYTES = 50 * 1024 * 1024;
 export const BACKDROP_TYPES: Record<
 	string,
 	{ kind: "image" | "video"; contentType: string }
@@ -23,6 +24,7 @@ const ext = (name: string) =>
 export function checkBackdropFile(
 	fileName: string,
 	size: number,
+	maxBytes: number = MAX_BACKDROP_BYTES,
 ):
 	| { ok: true; ext: string; kind: "image" | "video"; contentType: string }
 	| { ok: false; message: string } {
@@ -37,10 +39,10 @@ export function checkBackdropFile(
 	if (!Number.isFinite(size) || size <= 0) {
 		return { ok: false, message: "That file is empty." };
 	}
-	if (size > MAX_BACKDROP_BYTES) {
+	if (size > maxBytes) {
 		return {
 			ok: false,
-			message: "That file is over 50 MB. Try a shorter or smaller version.",
+			message: `That file is over ${Math.round(maxBytes / 1024 / 1024)} MB. Try a shorter or smaller version.`,
 		};
 	}
 	return { ok: true, ext: e === "jpeg" ? "jpg" : e, ...t };

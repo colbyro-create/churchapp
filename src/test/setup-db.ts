@@ -19,9 +19,11 @@ import { seedDatabase } from "../../prisma/seed-fixtures";
 /** Tables in dependency order (children before parents). TRUNCATE CASCADE
  *  handles the FK graph, but an explicit list keeps the intent visible. */
 const TABLES = [
+	"present_announcements",
 	"present_items",
 	"present_settings",
 	"present_backdrops",
+	"present_media_folders",
 	"audit_log",
 	"assistant_email_drafts",
 	"staff_digests",

@@ -10,7 +10,7 @@ export default async function ScreenPage({
 	params: Promise<{ planId: string; kind: string }>;
 }) {
 	const { planId, kind } = await params;
-	if (kind !== "projector" && kind !== "stage") notFound();
+	if (kind !== "projector" && kind !== "stage" && kind !== "lobby") notFound();
 	if (!/^[\w-]{1,64}$/.test(planId)) notFound();
 	return <ScreenWindow planId={planId} kind={kind} />;
 }

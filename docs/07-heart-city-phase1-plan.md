@@ -2225,3 +2225,12 @@ The pastor asked for Present to work "all in one place" like other presentation 
 - **Name**: Present editors rename it on the Present home ("Rename it"); blank goes back to "Quick show". Stored in `present_settings.quick_title` (migration `20270418000000_present_quick_show`, additive). `getQuickDeck`, `getQuickTitle`, `_setQuickTitle` (`present.edit`), `setQuickTitleFormAction`.
 - No new perms: viewing/running = `present.view`, renaming = `present.edit`. Tests: `quick.test.ts`, `quick-show.integration.test.ts`.
 
+## 130. Present: big videos from a folder on this computer
+
+- **Why:** videos of a few GB don't belong in cloud storage (Supabase Free = 1 GB total, 50 MB a file, and streaming them on Sunday depends on the Wi-Fi). ProPresenter keeps media on the computer's own disk; Present now can too.
+- **How:** in the operator's media strip a **This computer** tab → **Choose folder** (Chrome / Edge on the Sunday Mac; File System Access API, read-only). The folder handle is kept in IndexedDB on that computer only (`hc-present` → `handles` → `media-folder`). Files play straight from the disk through `blob:` links, which the projector / back-wall / lobby / livestream windows already accept (same path as offline copies). Next visit Chrome may ask once: **Open my folder**. **Check for new files** picks up downloads dragged in; **Change folder** picks another.
+- **What shows:** pictures (jpg, png, gif, webp, avif) and videos (mp4, m4v, mov, webm); files straight in the folder are one tab, each sub-folder (one level) its own tab, names in number order; hidden files and documents skipped; up to 2,000 files. Videos play once with sound then go to the logo (same as the Videos folder).
+- **Privacy / server:** nothing is uploaded and the server never sees file names; no database change, no new perms. Safari / iPad show a note to use Chrome or Edge.
+- Code: pure `src/modules/present/local-folder.ts` (`localKind`, `groupLocal`, `localId`), browser hook `components/local-folder.ts` (`useLocalFolder`), `MediaStrip` `computer` prop. Media library page points big videos here.
+- Not yet: attaching a this-computer file to a service item ahead of time (items still use library media).
+

@@ -149,7 +149,10 @@ export default async function MediaLibraryPage({
 							</p>
 							<p className="text-muted-foreground text-sm">
 								Pictures (JPG, PNG, WebP) or videos (MP4, MOV, WebM), up to{" "}
-								{lib.maxMb} MB each. Best size 1920 × 1080.
+								{lib.maxMb} MB each. Best size 1920 × 1080. Bigger videos? Put
+								them in a folder on the Sunday computer and open the{" "}
+								<strong>This computer</strong> tab in Present — nothing to
+								upload.
 							</p>
 						</div>
 						{edit ? (

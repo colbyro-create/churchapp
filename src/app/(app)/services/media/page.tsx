@@ -84,6 +84,9 @@ export default async function MediaLibraryPage({
 								Songs
 							</Link>
 						</Button>
+						<Button asChild variant="outline">
+							<Link href="/services/looks">Slide looks</Link>
+						</Button>
 					</>
 				}
 			/>

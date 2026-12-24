@@ -2,6 +2,7 @@
 // in order with its slides, backdrop and band note. Pure.
 
 import { type FolderKind, playStyle, type VideoEnd } from "./library-rules";
+import { normalizeSermon, sermonSlides } from "./sermon";
 import { bodySlides, type Slide, songSlides } from "./slides";
 
 export type Backdrop = {
@@ -39,6 +40,8 @@ export type Cue = {
 	media: MediaPlay | null;
 	/** Plays the announcements loop (Ready → Show). */
 	loop: boolean;
+	/** Has the preacher's notes (docs/07 § 127). */
+	hasNotes?: boolean;
 	missingParts: string[];
 };
 
@@ -72,6 +75,7 @@ export type DeckItemInput = {
 		hidden: boolean;
 		mediaId?: string | null;
 		announcements?: boolean;
+		sermon?: unknown;
 	} | null;
 };
 
@@ -141,6 +145,23 @@ export function buildDeck(
 				credit: null,
 				media: media && !p?.announcements ? asMediaPlay(media) : null,
 				loop: !!p?.announcements,
+			});
+			continue;
+		}
+		// Sermon notes win over typed words (any item but a song).
+		const sermon = normalizeSermon(p?.sermon ?? null);
+		if (sermon.steps.length && it.itemType !== "song") {
+			cues.push({
+				...base,
+				kind: "words",
+				detail: "Sermon notes",
+				slides: sermonSlides(sermon),
+				empty: null,
+				missingParts: [],
+				credit: null,
+				media: null,
+				loop: false,
+				hasNotes: true,
 			});
 			continue;
 		}

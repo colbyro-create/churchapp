@@ -39,6 +39,16 @@ export default async function SongsPage({
 							</Link>
 						</Button>
 						{edit ? (
+							<Button asChild variant="outline">
+								<Link href="/services/songs/report">CCLI report</Link>
+							</Button>
+						) : null}
+						{edit ? (
+							<Button asChild variant="outline">
+								<Link href="/services/songs/import">Paste from SongSelect</Link>
+							</Button>
+						) : null}
+						{edit ? (
 							<Button asChild>
 								<Link href="/services/songs/new">
 									<Plus className="size-4" aria-hidden="true" />

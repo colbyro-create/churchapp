@@ -78,6 +78,7 @@ describe("folders", () => {
 			"Graphics",
 			"Videos",
 			"Backdrops",
+			"Props",
 		]);
 		expect(lib.rows.find((r) => r.id === a.id)?.folderId).toBe(
 			"folder-backdrops",

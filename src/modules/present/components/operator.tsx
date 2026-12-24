@@ -10,6 +10,7 @@ import {
 	ArrowLeft,
 	ArrowRight,
 	CircleOff,
+	CloudDownload,
 	Eraser,
 	Folder,
 	ListOrdered,
@@ -17,12 +18,15 @@ import {
 	MonitorUp,
 	Pause,
 	Play,
+	Radio,
 	RefreshCw,
 	Store,
+	Tablet,
 	Users,
 	Volume2,
 	Wifi,
 	WifiOff,
+	Wrench,
 	X,
 } from "lucide-react";
 import Link from "next/link";
@@ -47,7 +51,21 @@ import {
 	VIDEO_ENDS,
 	type VideoEnd,
 } from "../library-rules";
+import { addMessageAction, setMessageStatusAction } from "../live-actions";
+import type { RemoteCommand } from "../live-rules";
+import {
+	type Countdown,
+	type MessageBar,
+	pauseTimer,
+	resumeTimer,
+	type StageTimer,
+	startTimer,
+} from "../overlays";
+import type { Themes } from "../themes";
 import { BackdropPreview } from "./backdrop-tile";
+import { type LiveMessage, useLiveLink } from "./live-link";
+import { localize, useOfflineMedia } from "./offline";
+import { ToolsPanel } from "./operator-tools";
 import { ProjectorScreen, StageScreen } from "./screens";
 
 type Live = { cueId: string; slide: number } | null;
@@ -120,11 +138,13 @@ export function Operator({
 	planId,
 	title,
 	when,
-	cues,
-	backdrops,
-	library,
-	announcements,
+	cues: rawCues,
+	backdrops: rawBackdrops,
+	library: rawLibrary,
+	announcements: rawAnnouncements,
 	loopSeconds,
+	startsAt,
+	themes,
 }: {
 	planId: string;
 	title: string;
@@ -134,8 +154,57 @@ export function Operator({
 	library: LibraryFolder[];
 	announcements: Backdrop[];
 	loopSeconds: number;
+	startsAt: string;
+	themes: Themes;
 }) {
 	const router = useRouter();
+	// "Get ready for Sunday": everything this service could show, saved here.
+	const offlineList = useMemo(() => {
+		const all = new Map<string, Backdrop>();
+		for (const b of rawBackdrops) all.set(b.id, b);
+		for (const c of rawCues) {
+			if (c.media) all.set(c.media.id, c.media);
+			if (c.backdrop) all.set(c.backdrop.id, c.backdrop);
+		}
+		for (const a of rawAnnouncements) all.set(a.id, a);
+		for (const f of rawLibrary)
+			if (f.kind === "props") for (const b of f.items) all.set(b.id, b);
+		return [...all.values()];
+	}, [rawBackdrops, rawCues, rawAnnouncements, rawLibrary]);
+	const offline = useOfflineMedia(offlineList);
+	const local = offline.local;
+	const cues = useMemo(
+		() =>
+			rawCues.map((c) => ({
+				...c,
+				backdrop: localize(c.backdrop, local),
+				media: localize(c.media, local),
+			})),
+		[rawCues, local],
+	);
+	const backdrops = useMemo(
+		() => rawBackdrops.map((b) => localize(b, local)),
+		[rawBackdrops, local],
+	);
+	const announcements = useMemo(
+		() => rawAnnouncements.map((b) => localize(b, local)),
+		[rawAnnouncements, local],
+	);
+	const library = useMemo(
+		() =>
+			rawLibrary.map((f) => ({
+				...f,
+				items: f.items.map((b) => localize(b, local)),
+			})),
+		[rawLibrary, local],
+	);
+	const propFiles = useMemo(
+		() =>
+			library
+				.filter((f) => f.kind === "props")
+				.flatMap((f) => f.items.filter((b) => b.kind === "image")),
+		[library],
+	);
 	const [live, setLive] = useState<Live>(null);
 	const [mode, setMode] = useState<Mode>("logo");
 	const [viewing, setViewing] = useState<string | null>(
@@ -147,16 +216,47 @@ export function Operator({
 	const [ready, setReady] = useState<Ready | null>(null);
 	const [showing, setShowing] = useState<Showing | null>(null);
 	const [status, setStatus] = useState<VideoStatus | null>(null);
-	const [left, setLeft] = useState<"service" | "library">("service");
+	const [left, setLeft] = useState<"service" | "library" | "tools">("service");
+	const [countdown, setCountdownState] = useState<Countdown | null>(null);
+	const [timer, setTimerState] = useState<StageTimer | null>(null);
+	const [message, setMessageState] = useState<MessageBar | null>(null);
+	const [shownLive, setShownLive] = useState<string | null>(null);
+	const [activeProps, setActiveProps] = useState<string[]>([]);
+	const [logoBug, setLogoBugState] = useState(false);
+	const [lastRemote, setLastRemote] = useState<string | null>(null);
 	const [folderId, setFolderId] = useState<string | null>(
 		library[0]?.id ?? null,
 	);
 	const channel = useRef<BroadcastChannel | null>(null);
 	const list = useMemo(() => positions(cues), [cues]);
 	const pos = toPos(cues, live);
+	const props = useMemo(
+		() => propFiles.filter((b) => activeProps.includes(b.id)),
+		[propFiles, activeProps],
+	);
 	const extras = useMemo(
-		() => ({ showing, announcements, loopSeconds }),
-		[showing, announcements, loopSeconds],
+		() => ({
+			showing,
+			announcements,
+			loopSeconds,
+			countdown,
+			timer,
+			message,
+			props,
+			logoBug,
+			themes,
+		}),
+		[
+			showing,
+			announcements,
+			loopSeconds,
+			countdown,
+			timer,
+			message,
+			props,
+			logoBug,
+			themes,
+		],
 	);
 	const frame = useMemo(
 		() => frameFor(cues, pos, mode, seq, extras),
@@ -301,6 +401,165 @@ export function Operator({
 		setMode((cur) => (cur === m ? "live" : m));
 		setSeq((n) => n + 1);
 	}, []);
+	const bump = useCallback(() => setSeq((n) => n + 1), []);
+	const setCountdown = useCallback(
+		(c: Countdown | null) => {
+			setCountdownState(c);
+			bump();
+		},
+		[bump],
+	);
+	const setTimer = useCallback(
+		(t: StageTimer | null) => {
+			setTimerState(t);
+			bump();
+		},
+		[bump],
+	);
+	const setMessage = useCallback(
+		(m: MessageBar | null) => {
+			setMessageState(m);
+			if (!m) {
+				setShownLive((id) => {
+					if (id)
+						setMessageStatusAction({ id, status: "done" }).catch(() => {});
+					return null;
+				});
+			}
+			bump();
+		},
+		[bump],
+	);
+	const toggleProp = useCallback(
+		(id: string) => {
+			setActiveProps((a) =>
+				a.includes(id) ? a.filter((x) => x !== id) : [...a, id],
+			);
+			bump();
+		},
+		[bump],
+	);
+	const setLogoBug = useCallback(
+		(on: boolean) => {
+			setLogoBugState(on);
+			bump();
+		},
+		[bump],
+	);
+	/** Clear all: words, pictures/videos, countdown, message and props. */
+	const clearAll = useCallback(() => {
+		setShowing(null);
+		setStatus(null);
+		setCountdownState(null);
+		setMessage(null);
+		setActiveProps([]);
+		setMode("logo");
+		bump();
+	}, [bump, setMessage]);
+	const showLive = useCallback(
+		(m: LiveMessage) => {
+			setShownLive((old) => {
+				if (old && old !== m.id)
+					setMessageStatusAction({ id: old, status: "done" }).catch(() => {});
+				return m.id;
+			});
+			setMessageState({ text: m.text, key: Date.now() });
+			setMessageStatusAction({ id: m.id, status: "shown" }).catch(() => {});
+			bump();
+		},
+		[bump],
+	);
+	const doneLive = useCallback(
+		(m: LiveMessage) => {
+			setMessageStatusAction({ id: m.id, status: "done" }).catch(() => {});
+			if (shownLive === m.id) {
+				setShownLive(null);
+				setMessageState(null);
+				bump();
+			}
+		},
+		[bump, shownLive],
+	);
+	const typedMessage = useCallback(
+		(text: string) => {
+			setMessage({ text, key: Date.now() });
+			addMessageAction(text).catch(() => {});
+		},
+		[setMessage],
+	);
+	// iPad / phone remote → this computer.
+	const onCommand = useCallback(
+		(c: RemoteCommand) => {
+			if (c.kind === "next") move(1);
+			else if (c.kind === "back") move(-1);
+			else if (c.kind === "goto") {
+				const cue = cues.findIndex((x) => x.id === c.cueId);
+				if (cue !== -1) {
+					setShowing(null);
+					goTo({
+						cue,
+						slide: cues[cue].slides.length
+							? Math.min(c.slide, cues[cue].slides.length - 1)
+							: -1,
+					});
+				}
+			} else if (c.kind === "mode") {
+				setMode(c.mode);
+				bump();
+			} else if (c.kind === "timer") {
+				const now = Date.now();
+				setTimerState((t) =>
+					c.action === "start"
+						? startTimer(c.minutes ?? 35, now)
+						: c.action === "reset"
+							? null
+							: t
+								? c.action === "pause"
+									? pauseTimer(t, now)
+									: resumeTimer(t, now)
+								: t,
+				);
+				bump();
+			}
+			setLastRemote(
+				new Date().toLocaleTimeString([], {
+					hour: "numeric",
+					minute: "2-digit",
+					second: "2-digit",
+				}),
+			);
+		},
+		[move, cues, goTo, bump],
+	);
+	const liveState = useMemo(
+		() => ({ frame, live, title }),
+		[frame, live, title],
+	);
+	const link = useLiveLink({
+		planId,
+		state: liveState,
+		online,
+		onCommand,
+	});
+	// Countdown reaches zero → logo, first item, or just come down.
+	useEffect(() => {
+		if (!countdown) return;
+		const ms = countdown.endsAt - Date.now();
+		const t = setTimeout(
+			() => {
+				const at = countdown.atZero;
+				setCountdownState(null);
+				if (at === "logo") setMode("logo");
+				else if (at === "start") {
+					setShowing(null);
+					goTo(list[0] ?? null);
+				}
+				bump();
+			},
+			Math.max(0, ms + 900),
+		);
+		return () => clearTimeout(t);
+	}, [countdown, goTo, list, bump]);
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => {
@@ -324,6 +583,7 @@ export function Operator({
 			} else if (k === "b" || k === "B" || k === ".") toggle("black");
 			else if (k === "c" || k === "C") toggle("clear");
 			else if (k === "l" || k === "L") toggle("logo");
+			else if (k === "x" || k === "X") clearAll();
 			else if (k === "Enter" && ready) {
 				e.preventDefault();
 				show();
@@ -331,9 +591,9 @@ export function Operator({
 		};
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
-	}, [move, toggle, ready, show, showing, clearShowing]);
+	}, [move, toggle, ready, show, showing, clearShowing, clearAll]);
 
-	const openScreen = (kind: "projector" | "stage" | "lobby") => {
+	const openScreen = (kind: "projector" | "stage" | "lobby" | "stream") => {
 		window.open(
 			`/present/${planId}/screen/${kind}`,
 			`hc-${kind}-${planId}`,
@@ -348,9 +608,10 @@ export function Operator({
 	};
 
 	const viewCue = cues.find((c) => c.id === viewing) ?? null;
-	const nextFrame = frameFor(cues, step(list, pos, 1), "live", 0);
+	const nextFrame = frameFor(cues, step(list, pos, 1), "live", 0, { themes });
 	const readyFrame = ready
 		? frameFor(cues, null, "live", 0, {
+				themes,
 				announcements,
 				loopSeconds,
 				showing:
@@ -404,6 +665,33 @@ export function Operator({
 						? ` · loaded ${loaded}/${preloadList.length}`
 						: ""}
 				</span>
+				{online ? (
+					<span
+						className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${link.remote ? "bg-[#0197B2]/25 text-[#5fd4e6]" : "bg-white/5 text-white/50"}`}
+						title={
+							lastRemote
+								? `Last remote press ${lastRemote}`
+								: "Open Preach on the iPad or Remote on a phone"
+						}
+					>
+						<Tablet className="size-3.5" aria-hidden="true" />
+						{link.remote ? "Remote connected" : "No remote"}
+					</span>
+				) : null}
+				<button
+					type="button"
+					onClick={offline.download}
+					disabled={offline.busy || !online}
+					className={`${btn} min-h-11 px-4 text-sm ${offline.saved === offlineList.length && offlineList.length ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 hover:bg-white/15"}`}
+					title="Save every picture and video for this service on this computer, so it keeps going with no internet"
+				>
+					<CloudDownload className="size-4" aria-hidden="true" />
+					{offline.busy
+						? `Saving ${offline.done}/${offline.total}…`
+						: offlineList.length && offline.saved === offlineList.length
+							? "Ready offline"
+							: `Get ready for Sunday${offlineList.length ? ` (${offline.saved}/${offlineList.length})` : ""}`}
+				</button>
 				<button
 					type="button"
 					onClick={reload}
@@ -441,6 +729,15 @@ export function Operator({
 					<Store className="size-4" aria-hidden="true" />
 					Lobby
 				</button>
+				<button
+					type="button"
+					onClick={() => openScreen("stream")}
+					className={`${btn} min-h-11 bg-white/10 px-4 text-sm hover:bg-white/15`}
+					title="Words in a lower third over green, for the livestream switcher"
+				>
+					<Radio className="size-4" aria-hidden="true" />
+					Livestream
+				</button>
 			</header>
 
 			<div className="grid min-h-0 flex-1 grid-cols-1 md:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[17rem_minmax(0,1fr)_22rem]">
@@ -448,11 +745,12 @@ export function Operator({
 					aria-label="Service and library"
 					className="hidden min-h-0 flex-col border-white/10 border-r md:flex"
 				>
-					<div className="grid grid-cols-2 gap-1 border-white/10 border-b p-2">
+					<div className="grid grid-cols-3 gap-1 border-white/10 border-b p-2">
 						{(
 							[
 								["service", "Service", ListOrdered],
 								["library", "Library", Folder],
+								["tools", "Tools", Wrench],
 							] as const
 						).map(([key, label, Icon]) => (
 							<button
@@ -464,10 +762,33 @@ export function Operator({
 							>
 								<Icon className="size-4" aria-hidden="true" />
 								{label}
+								{key === "tools" &&
+								link.messages.some((m) => m.status === "waiting") ? (
+									<span className="size-2 rounded-full bg-[#F26B4F]" />
+								) : null}
 							</button>
 						))}
 					</div>
-					{left === "library" ? (
+					{left === "tools" ? (
+						<ToolsPanel
+							startsAt={startsAt}
+							countdown={countdown}
+							setCountdown={setCountdown}
+							timer={timer}
+							setTimer={setTimer}
+							message={message}
+							setMessage={setMessage}
+							liveMessages={link.messages}
+							onShowLive={showLive}
+							onDoneLive={doneLive}
+							onTyped={typedMessage}
+							props={propFiles}
+							activeProps={activeProps}
+							toggleProp={toggleProp}
+							logoBug={logoBug}
+							setLogoBug={setLogoBug}
+						/>
+					) : left === "library" ? (
 						<LibraryPanel
 							library={library}
 							folder={folder}
@@ -591,6 +912,7 @@ export function Operator({
 												{ cue: cues.indexOf(viewCue), slide: -1 },
 												"live",
 												0,
+												{ themes },
 											)}
 										/>
 									</div>
@@ -623,6 +945,7 @@ export function Operator({
 																	{ cue: cues.indexOf(viewCue), slide: i },
 																	"live",
 																	0,
+																	{ themes },
 																),
 															}}
 														/>
@@ -741,6 +1064,16 @@ export function Operator({
 								: "Clear picture"}
 					</button>
 				) : null}
+				{link.messages.some((m) => m.status === "waiting") &&
+				left !== "tools" ? (
+					<button
+						type="button"
+						onClick={() => setLeft("tools")}
+						className={`${btn} bg-[#F26B4F]`}
+					>
+						Nursery call waiting
+					</button>
+				) : null}
 				<button
 					type="button"
 					onClick={() => move(-1)}
@@ -785,9 +1118,18 @@ export function Operator({
 					<CircleOff className="size-4" aria-hidden="true" />
 					Black
 				</button>
+				<button
+					type="button"
+					onClick={clearAll}
+					className={`${btn} bg-white/10 hover:bg-white/15`}
+					title="Take everything down (words, video, countdown, message, props) and show the logo"
+				>
+					<X className="size-4" aria-hidden="true" />
+					Clear all
+				</button>
 				<span className="hidden text-white/40 text-xs lg:inline">
 					Keys: → Next · ← Back · Enter show · Esc stop · C clear · L logo · B
-					black
+					black · X clear all
 				</span>
 			</footer>
 		</div>

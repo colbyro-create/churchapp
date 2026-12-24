@@ -17,7 +17,9 @@ import {
 	type FolderKind,
 	maxUploadBytes,
 } from "./library-rules";
+import { normalizeSermon } from "./sermon";
 import { parseLyrics } from "./slides";
+import { normalizeThemes, type Themes } from "./themes";
 
 /** Signed backdrop links last a whole Sunday morning. */
 const LINK_SECONDS = 12 * 60 * 60;
@@ -251,6 +253,7 @@ async function planWithItems(planId: string) {
 							hidden: true,
 							mediaId: true,
 							announcements: true,
+							sermon: true,
 						},
 					},
 				},
@@ -273,6 +276,10 @@ export type DeckView = {
 	/** Announcements still running today, in order. */
 	announcements: Backdrop[];
 	loopSeconds: number;
+	/** docs/07 § 127 */
+	startsAt: string;
+	themes: Themes;
+	ccliLicense: string | null;
 };
 
 /** One service's slides — the leader Slides tab and the Present app. */
@@ -300,7 +307,8 @@ export async function getDeck(
 	const map = new Map(rows.map((r) => [r.id, r as Backdrop]));
 	const serviceBackdropId =
 		plan.presentBackdropId ?? settings?.defaultBackdropId ?? null;
-	const cues = buildDeck(
+	const ccliLicense = settings?.ccliLicense ?? null;
+	const built = buildDeck(
 		plan.items.map((i) => ({
 			id: i.id,
 			itemType: i.itemType,
@@ -312,6 +320,14 @@ export async function getDeck(
 		map,
 		serviceBackdropId,
 	);
+	// Songs show the church's CCLI licence on their first slide.
+	const cues = ccliLicense
+		? built.map((c) =>
+				c.credit
+					? { ...c, credit: `${c.credit} · CCLI License #${ccliLicense}` }
+					: c,
+			)
+		: built;
 	return {
 		planId: plan.id,
 		title: plan.serviceType?.name ?? plan.title,
@@ -343,6 +359,9 @@ export async function getDeck(
 			return m ? [m] : [];
 		}),
 		loopSeconds: settings?.announceSeconds ?? 8,
+		startsAt: plan.event.startsAt.toISOString(),
+		themes: normalizeThemes(settings?.themes ?? null),
+		ccliLicense,
 	};
 }
 
@@ -416,4 +435,46 @@ export async function listPresentPlans(
 		isPast,
 	});
 	return [...next.map((p) => row(p, false)), ...past.map((p) => row(p, true))];
+}
+
+/** Slide looks + CCLI licence for /services/looks (docs/07 § 127). */
+export async function getPresentLooks(user: AppUser) {
+	requirePermission(user, "present.view");
+	const s = await db.presentSettings.findUnique({
+		where: { id: "main" },
+		select: { themes: true, ccliLicense: true },
+	});
+	return {
+		themes: normalizeThemes(s?.themes ?? null),
+		ccliLicense: s?.ccliLicense ?? null,
+	};
+}
+
+/** One item's sermon notes for the notes editor (docs/07 § 127). */
+export async function getSermonEditor(
+	user: AppUser,
+	planId: string,
+	itemId: string,
+) {
+	requirePermission(user, "present.edit");
+	const item = await db.servicePlanItem.findFirst({
+		where: { id: itemId, planId, plan: { deletedAt: null } },
+		select: {
+			id: true,
+			title: true,
+			itemType: true,
+			refScripture: true,
+			slides: { select: { sermon: true } },
+			plan: { select: { id: true, title: true } },
+		},
+	});
+	if (!item || item.itemType === "song" || item.itemType === "header")
+		return null;
+	return {
+		id: item.id,
+		title: item.title,
+		planId: item.plan.id,
+		refScripture: item.refScripture,
+		sermon: normalizeSermon(item.slides?.sermon ?? null),
+	};
 }

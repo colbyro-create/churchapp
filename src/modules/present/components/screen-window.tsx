@@ -5,23 +5,31 @@
 // along the video is.
 import { Maximize } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ScreenKind } from "../channel";
 import { openChannel, type PresentMessage, type VideoStatus } from "../channel";
 import { EMPTY_FRAME, type Frame } from "../frame";
-import { LobbyScreen, ProjectorScreen, StageScreen } from "./screens";
+import {
+	LobbyScreen,
+	ProjectorScreen,
+	StageScreen,
+	StreamScreen,
+} from "./screens";
 
-export type ScreenKind = "projector" | "stage" | "lobby";
 const NAME: Record<ScreenKind, string> = {
 	projector: "Projector",
 	stage: "Back wall",
 	lobby: "Lobby",
+	stream: "Livestream words",
 };
 
 export function ScreenWindow({
 	planId,
 	kind,
+	bg,
 }: {
 	planId: string;
 	kind: ScreenKind;
+	bg?: "green" | "black";
 }) {
 	const [frame, setFrame] = useState<Frame>(EMPTY_FRAME);
 	const [status, setStatus] = useState<VideoStatus | null>(null);
@@ -85,6 +93,8 @@ export function ScreenWindow({
 				<ProjectorScreen frame={frame} link={{ seek, onStatus }} />
 			) : kind === "lobby" ? (
 				<LobbyScreen frame={frame} />
+			) : kind === "stream" ? (
+				<StreamScreen frame={frame} bg={bg} />
 			) : (
 				<StageScreen frame={frame} status={status} />
 			)}

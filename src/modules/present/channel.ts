@@ -25,6 +25,15 @@ export type VideoStatus = {
 	blocked: boolean;
 };
 
+/** The windows the operator can open (docs/07 § 127 adds "stream"). */
+export type ScreenKind = "projector" | "stage" | "lobby" | "stream";
+export const SCREEN_KINDS: ScreenKind[] = [
+	"projector",
+	"stage",
+	"lobby",
+	"stream",
+];
+
 export function channelName(planId: string): string {
 	return `hc-present:${planId}`;
 }

@@ -5,7 +5,8 @@ export type FolderKind =
 	| "announcements"
 	| "graphics"
 	| "videos"
-	| "custom";
+	| "custom"
+	| "props";
 
 /** The four folders every church has. Made on first use, fixed ids. */
 export const BUILT_IN_FOLDERS: {
@@ -28,8 +29,10 @@ export const BUILT_IN_FOLDERS: {
 		kind: "backdrops",
 		sortOrder: 4,
 	},
+	{ id: "folder-props", name: "Props", kind: "props", sortOrder: 5 },
 ];
 export const BACKDROPS_FOLDER = "folder-backdrops";
+export const PROPS_FOLDER = "folder-props";
 export const MAX_FOLDERS = 30;
 
 /** What a video does when it reaches the end. */

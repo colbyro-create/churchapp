@@ -1,7 +1,7 @@
 // Slides tab of a service plan (docs/07 § 125): build what Heart City
 // Present shows — song lyrics from the library, verses, sermon points and
 // announcements, each with an optional backdrop and a note for the band.
-import { ExternalLink, MonitorPlay } from "lucide-react";
+import { ExternalLink, MonitorPlay, NotebookPen, Tablet } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,6 +18,7 @@ import {
 	setPlanBackdropFormAction,
 } from "@/modules/present/actions";
 import { BackdropPreview } from "@/modules/present/components/backdrop-tile";
+import { EsvFill } from "@/modules/present/components/esv-fill";
 import { SlideThumb } from "@/modules/present/components/slide-thumb";
 import { textareaClass } from "@/modules/present/components/song-form";
 import { getSlidesEditor } from "@/modules/present/queries";
@@ -232,6 +233,43 @@ export default async function SlidesPage({
 								<h2 className="font-semibold text-xl">{selected.title}</h2>
 							</div>
 
+							{selected.itemType !== "song" && selected.itemType !== "media" ? (
+								<div className="flex flex-wrap items-center gap-3 rounded-2xl bg-[#0197B2]/10 p-4">
+									<NotebookPen
+										className="size-6 shrink-0 text-hc-accent"
+										aria-hidden="true"
+									/>
+									<p className="min-w-0 flex-1 text-sm">
+										<span className="block font-semibold">Sermon notes</span>
+										{cue?.hasNotes
+											? `${cue.slides.length} ${cue.slides.length === 1 ? "step" : "steps"} — your notes on one side, the screen on the other.`
+											: "Write what goes on screen and your own notes, step by step. Preach from your iPad."}
+									</p>
+									{edit ? (
+										<Button
+											asChild
+											variant={cue?.hasNotes ? "outline" : "default"}
+										>
+											<Link
+												href={`/services/${plan.id}/slides/${selected.id}/notes`}
+											>
+												{cue?.hasNotes ? "Edit notes" : "Write notes"}
+											</Link>
+										</Button>
+									) : null}
+									<Button asChild variant="outline">
+										<a
+											href={`/present/${plan.id}/preach`}
+											target="_blank"
+											rel="noopener"
+										>
+											<Tablet className="size-4" aria-hidden="true" />
+											Preach from iPad
+										</a>
+									</Button>
+								</div>
+							) : null}
+
 							{selected.itemType === "song" ? (
 								<div className="flex flex-col gap-3 rounded-2xl bg-muted/50 p-4">
 									{edit ? (
@@ -414,7 +452,7 @@ export default async function SlidesPage({
 											htmlFor="slides-body"
 											hint={
 												selected.itemType === "scripture"
-													? "Paste the verses from your Bible app. A blank line starts a new slide."
+													? "Paste the verses from your Bible app, or tap Get the ESV words. A blank line starts a new slide."
 													: "Sermon points, an announcement, a welcome… A blank line starts a new slide. Leave empty to show just the backdrop."
 											}
 										>
@@ -428,6 +466,14 @@ export default async function SlidesPage({
 												disabled={!edit}
 											/>
 										</Field>
+										{edit &&
+										selected.itemType === "scripture" &&
+										selected.refScripture ? (
+											<EsvFill
+												reference={selected.refScripture}
+												target="slides-body"
+											/>
+										) : null}
 									</>
 								)}
 								<div className="grid gap-4 sm:grid-cols-2">

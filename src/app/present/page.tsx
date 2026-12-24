@@ -1,5 +1,12 @@
 // Heart City Present home (docs/07 § 125): pick the service to run.
-import { ArrowLeft, Image as ImageIcon, Music, Play } from "lucide-react";
+import {
+	ArrowLeft,
+	Image as ImageIcon,
+	Music,
+	Play,
+	Smartphone,
+	Tablet,
+} from "lucide-react";
 import Link from "next/link";
 import { HcMark } from "@/components/brand/hc-mark";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -15,7 +22,7 @@ export default async function PresentHome() {
 	const pill =
 		"inline-flex min-h-11 items-center gap-2 rounded-full bg-white/10 px-4 font-semibold text-sm hover:bg-white/15";
 	const row = (p: (typeof plans)[number], first: boolean) => (
-		<li key={p.id}>
+		<li key={p.id} className="flex flex-col gap-1">
 			<Link
 				href={`/present/${p.id}`}
 				className={`flex items-center gap-4 rounded-2xl p-4 ${first ? "bg-[#016E82] hover:bg-[#0197B2]" : "bg-white/5 hover:bg-white/10"}`}
@@ -34,6 +41,18 @@ export default async function PresentHome() {
 					</span>
 				</span>
 			</Link>
+			{first ? (
+				<div className="flex flex-wrap gap-2 pl-2">
+					<Link href={`/present/${p.id}/preach`} className={pill}>
+						<Tablet className="size-4" aria-hidden="true" />
+						Preach (iPad)
+					</Link>
+					<Link href={`/present/${p.id}/remote`} className={pill}>
+						<Smartphone className="size-4" aria-hidden="true" />
+						Remote (phone)
+					</Link>
+				</div>
+			) : null}
 		</li>
 	);
 	return (
@@ -79,12 +98,17 @@ export default async function PresentHome() {
 						<ImageIcon className="size-4" aria-hidden="true" />
 						Media library
 					</Link>
+					<Link href="/services/looks" className={pill}>
+						Slide looks
+					</Link>
 				</div>
 			) : null}
 			<p className="text-sm text-white/50">
 				On Sunday: open the service, tap Projector and Back wall, drag each
 				window onto its screen and tap Full screen. Then use Next (or the arrow
-				keys / clicker).
+				keys / clicker). Preaching from an iPad? Open Preach on it — your notes
+				on the left, the screen on the right — while Present runs on the
+				computer.
 			</p>
 		</main>
 	);

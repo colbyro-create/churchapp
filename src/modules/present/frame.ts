@@ -2,9 +2,11 @@
 // Pure — the operator works out a Frame and sends it to the projector and
 // back-wall windows, which just draw it.
 
-import type { Backdrop, Cue, MediaPlay } from "./deck";
+import type { Backdrop, Cue, CueKind, MediaPlay } from "./deck";
 import type { VideoEnd } from "./library-rules";
+import type { Countdown, MessageBar, StageTimer } from "./overlays";
 import type { Slide } from "./slides";
+import { DEFAULT_THEMES, type Themes } from "./themes";
 
 /** slide = -1: an item with no slides (backdrop only). */
 export type Position = { cue: number; slide: number };
@@ -36,6 +38,16 @@ export type Showing =
 export type Frame = {
 	mode: Mode;
 	showing: Showing | null;
+	/** docs/07 § 127 overlays — independent of the slide/showing layer. */
+	countdown: Countdown | null;
+	timer: StageTimer | null;
+	message: MessageBar | null;
+	/** See-through pictures over everything (Props folder). */
+	props: Backdrop[];
+	/** Small HC mark in the bottom-right corner. */
+	logoBug: boolean;
+	themes: Themes;
+	cueKind: CueKind | null;
 	/** The announcements loop (also drawn on the lobby screen). */
 	announcements: Backdrop[];
 	loopSeconds: number;
@@ -54,6 +66,13 @@ export type Frame = {
 export const EMPTY_FRAME: Frame = {
 	mode: "logo",
 	showing: null,
+	countdown: null,
+	timer: null,
+	message: null,
+	props: [],
+	logoBug: false,
+	themes: DEFAULT_THEMES,
+	cueKind: null,
 	announcements: [],
 	loopSeconds: 8,
 	slide: null,
@@ -108,6 +127,12 @@ export type FrameExtras = {
 	showing?: Showing | null;
 	announcements?: Backdrop[];
 	loopSeconds?: number;
+	countdown?: Countdown | null;
+	timer?: StageTimer | null;
+	message?: MessageBar | null;
+	props?: Backdrop[];
+	logoBug?: boolean;
+	themes?: Themes;
 };
 
 export function frameFor(
@@ -121,6 +146,12 @@ export function frameFor(
 		showing: extras.showing ?? null,
 		announcements: extras.announcements ?? [],
 		loopSeconds: extras.loopSeconds ?? 8,
+		countdown: extras.countdown ?? null,
+		timer: extras.timer ?? null,
+		message: extras.message ?? null,
+		props: extras.props ?? [],
+		logoBug: extras.logoBug ?? false,
+		themes: extras.themes ?? DEFAULT_THEMES,
 	};
 	if (!p || !cues[p.cue]) return { ...EMPTY_FRAME, ...more, mode, seq };
 	const cue = cues[p.cue];
@@ -131,6 +162,7 @@ export function frameFor(
 	const nextCue = n ? cues[n.cue] : null;
 	return {
 		...more,
+		cueKind: cue.kind,
 		mode,
 		slide,
 		backdrop: cue.backdrop,

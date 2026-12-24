@@ -9,6 +9,9 @@ import type { VideoStatus } from "../channel";
 import type { Backdrop as BackdropFile } from "../deck";
 import { type Frame, fitClass, projectorLayer, type Showing } from "../frame";
 import { clockText } from "../library-rules";
+import { countdownLeft, signedClock } from "../overlays";
+import { type Theme, themeKindFor } from "../themes";
+import { ProjectorOverlays, TimerBadge, useNow } from "./overlays";
 
 /** Live-window extras: only the real projector plays sound and reports. */
 export type ScreenLink = {
@@ -217,6 +220,22 @@ export function LoopPlayer({
 	);
 }
 
+const FONT_CLASS: Record<Theme["font"], string> = {
+	heading: "font-heading font-bold",
+	body: "font-sans font-semibold",
+	serif: "font-serif italic",
+};
+const PLACE_CLASS: Record<Theme["place"], string> = {
+	middle: "justify-center",
+	lower: "justify-end",
+	top: "justify-start",
+};
+
+/** Text size in cqw for a theme's size % ("6.4cqw" × 1.1). */
+function sized(base: string, pct: number): string {
+	return `${(Number.parseFloat(base) * pct) / 100}cqw`;
+}
+
 /** Congregation projector: backdrop + big centred words, or a shown
  * picture / video / announcements loop on top. */
 export function ProjectorScreen({
@@ -229,7 +248,15 @@ export function ProjectorScreen({
 	link?: ScreenLink;
 }) {
 	const layer = projectorLayer(frame);
-	const words = layer === "slide" && frame.mode === "live" ? frame.slide : null;
+	// A blank sermon step = just the backdrop.
+	const words =
+		layer === "slide" && frame.mode === "live" && frame.slide?.text
+			? frame.slide
+			: null;
+	const theme = frame.themes[themeKindFor(frame.cueKind)];
+	const band = theme.shade === "band";
+	const shadow =
+		theme.shade === "none" ? "none" : "0 0.25cqw 1.2cqw rgba(0,0,0,.85)";
 	return (
 		<div
 			className="relative size-full overflow-hidden bg-black text-white"
@@ -261,15 +288,25 @@ export function ProjectorScreen({
 			{words ? (
 				<div
 					key={frame.seq}
-					className="hc-present-fade absolute inset-0 flex flex-col items-center justify-center text-center"
+					className={`hc-present-fade absolute inset-0 flex flex-col items-center text-center ${PLACE_CLASS[theme.place]}`}
 					style={{ padding: "6cqh 7cqw" }}
 				>
 					<p
-						className="whitespace-pre-line font-bold font-heading"
+						className={`whitespace-pre-line ${FONT_CLASS[theme.font]} ${theme.caps ? "uppercase" : ""}`}
 						style={{
-							fontSize: FIT[fitClass(words.text)],
+							fontSize: sized(
+								FIT[fitClass(words.text)],
+								theme.place === "lower" ? theme.size * 0.7 : theme.size,
+							),
 							lineHeight: 1.22,
-							textShadow: "0 0.25cqw 1.2cqw rgba(0,0,0,.85)",
+							textShadow: shadow,
+							...(band
+								? {
+										background: "rgba(0,0,0,.55)",
+										padding: "1.5cqh 2.5cqw",
+										borderRadius: "1cqw",
+									}
+								: {}),
 						}}
 					>
 						{words.text}
@@ -300,6 +337,7 @@ export function ProjectorScreen({
 					{frame.credit}
 				</p>
 			) : null}
+			<ProjectorOverlays frame={frame} />
 		</div>
 	);
 }
@@ -316,6 +354,16 @@ function Clock() {
 			{now
 				? now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
 				: ""}
+		</span>
+	);
+}
+
+function StageCountdown({ frame }: { frame: Frame }) {
+	const now = useNow(!!frame.countdown);
+	if (!frame.countdown || now === null) return null;
+	return (
+		<span className="rounded-lg bg-white/15 px-[0.6em] py-[0.3em] tabular-nums">
+			{signedClock(countdownLeft(frame.countdown, now))}
 		</span>
 	);
 }
@@ -360,10 +408,20 @@ export function StageScreen({
 						</span>
 					) : null}
 				</span>
-				<span className="shrink-0 font-semibold text-white">
+				<span className="flex shrink-0 items-center gap-[1.5cqw] font-semibold text-white">
+					<StageCountdown frame={frame} />
+					<TimerBadge frame={frame} size="3.2cqw" />
 					<Clock />
 				</span>
 			</div>
+			{frame.message ? (
+				<p
+					className="rounded-lg bg-[#0197B2] font-semibold text-white"
+					style={{ fontSize: "2cqw", padding: "0.8cqh 1.5cqw" }}
+				>
+					On screen: {frame.message.text}
+				</p>
+			) : null}
 			{frame.stageNote ? (
 				<p
 					className="rounded-lg bg-[#F26B4F] font-semibold text-white"
@@ -424,6 +482,66 @@ export function LobbyScreen({ frame }: { frame: Frame }) {
 				sound={false}
 				startKey={0}
 			/>
+		</div>
+	);
+}
+
+/**
+ * Livestream lower third (docs/07 § 127): the words in a band along the
+ * bottom over solid green (or black) so the video switcher can key the
+ * background out. Videos, pictures and the loop are left to the camera.
+ */
+export function StreamScreen({
+	frame,
+	bg = "green",
+}: {
+	frame: Frame;
+	bg?: "green" | "black";
+}) {
+	const words =
+		frame.mode === "live" &&
+		projectorLayer(frame) === "slide" &&
+		frame.slide?.text
+			? frame.slide
+			: null;
+	return (
+		<div
+			className="relative size-full overflow-hidden text-white"
+			style={{
+				containerType: "size",
+				background: bg === "green" ? "#00B140" : "#000",
+			}}
+		>
+			{words ? (
+				<div
+					key={frame.seq}
+					className="hc-present-fade absolute inset-x-0 bottom-0 flex flex-col items-center bg-[#0B2E36]/90 text-center"
+					style={{ padding: "2.2cqh 6cqw 3cqh", gap: "0.8cqh" }}
+				>
+					<p
+						className="whitespace-pre-line font-bold font-heading"
+						style={{ fontSize: "3.1cqw", lineHeight: 1.2 }}
+					>
+						{words.text}
+					</p>
+					{words.caption ? (
+						<p
+							className="font-semibold text-[#5fd4e6]"
+							style={{ fontSize: "1.7cqw" }}
+						>
+							{words.caption}
+						</p>
+					) : null}
+				</div>
+			) : null}
+			{frame.message ? (
+				<div
+					className="absolute inset-x-0 top-0 bg-[#0B2E36]/90 text-center font-bold"
+					style={{ padding: "1.2cqh 3cqw", fontSize: "2.2cqw" }}
+				>
+					{frame.message.text}
+				</div>
+			) : null}
 		</div>
 	);
 }

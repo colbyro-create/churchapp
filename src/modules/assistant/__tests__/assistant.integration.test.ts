@@ -1,5 +1,7 @@
 // The Claude connector against a real database (docs/07 § 105).
+
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { workflowFromTemplate } from "@/modules/workflows/__tests__/templates";
 
 type Mail = { to: string; subject: string; text: string };
 const mail = vi.hoisted(() => ({ on: true, sent: [] as Mail[] }));
@@ -25,7 +27,6 @@ import { db } from "@/lib/db";
 import { RoomConflictError } from "@/modules/calendar/rooms/check";
 import { _createList } from "@/modules/lists/actions";
 import { EMPTY_RULES } from "@/modules/lists/rules";
-import { _createWorkflow } from "@/modules/workflows/actions";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { asAssistant, assistantUserFromHeader } from "../auth";
 import { explain } from "../server";
@@ -438,9 +439,7 @@ describe("services and follow-up", () => {
 	it("adds someone to a workflow and finishes their task", async () => {
 		const u = await claude();
 		const admin = (await appUserById("seed-user-admin")) as AppUser;
-		const { id: workflowId } = await _createWorkflow(admin, {
-			template: "next_steps",
-		});
+		const { id: workflowId } = await workflowFromTemplate(admin, "next_steps");
 		await adult("guest");
 		const added = await run(u, "add_to_workflow", {
 			person_id: "guest",

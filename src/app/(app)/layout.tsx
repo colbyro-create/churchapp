@@ -5,6 +5,7 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { leaderSections } from "@/components/shell/module-access";
+import { NavProgress } from "@/components/shell/nav-progress";
 import {
 	NAV_FOLD_COOKIE,
 	PHONE_BAR_COOKIE,
@@ -63,6 +64,7 @@ export default async function AppLayout({
 		: null;
 	return (
 		<div className="hc-app-bg flex min-h-dvh">
+			<NavProgress />
 			<SideNav
 				allowed={sections}
 				badges={badges}

@@ -142,8 +142,13 @@ export async function listEventsInRange(
 	user: AppUser,
 	from: Date,
 	to: Date,
-	/** approvedOnly: leave out pending events (share images). */
-	opts: { calendarIds?: string[]; approvedOnly?: boolean } = {},
+	/** approvedOnly: leave out pending events; notPrivate: leave out
+	 *  Private (leaders-only) events — both for share images. */
+	opts: {
+		calendarIds?: string[];
+		approvedOnly?: boolean;
+		notPrivate?: boolean;
+	} = {},
 ): Promise<CalendarEvent[]> {
 	requirePermission(user, "calendar.view");
 	const ids = opts.calendarIds;
@@ -161,6 +166,7 @@ export async function listEventsInRange(
 			deletedAt: null,
 			// Turned-down events leave the calendar.
 			approvalStatus: opts.approvedOnly ? "approved" : { not: "rejected" },
+			...(opts.notPrivate ? { visibility: { not: "private" as const } } : {}),
 			startsAt: { lt: to },
 			AND: [
 				{

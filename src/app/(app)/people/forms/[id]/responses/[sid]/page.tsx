@@ -38,7 +38,7 @@ export default async function FormResponsePage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: `/people/forms/${id}/responses`, label: "Responses" }}
+				back={{ href: `/people/forms/${id}/responses`, label: "Submissions" }}
 				title={r.person?.name ?? r.email ?? "Response"}
 				description={
 					<>

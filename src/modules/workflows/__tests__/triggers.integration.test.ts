@@ -43,7 +43,7 @@ const leader: AppUser = {
 };
 
 async function workflow() {
-	const { id } = await _createWorkflow(admin, { template: "blank" });
+	const { id } = await _createWorkflow(admin, {});
 	await _addStep(admin, {
 		workflowId: id,
 		name: "Call them",

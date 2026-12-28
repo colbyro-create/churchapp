@@ -281,6 +281,12 @@ describe("approvals", () => {
 	});
 
 	it("events from people who can't approve start pending; approvers' don't", async () => {
+		// The seed's sample service sits on "next Sunday", which can land in
+		// this January window depending on today's date; move it away.
+		await db.event.update({
+			where: { id: "seed-event-sunday" },
+			data: { startsAt: new Date("2031-01-05T16:00:00Z") },
+		});
 		const ask = await _createEvent(leaderEdit, form);
 		const mine = await _createEvent(staff, { ...form, name: "Staff meeting" });
 		expect((await getEvent(admin, ask.id))?.approvalStatus).toBe("pending");

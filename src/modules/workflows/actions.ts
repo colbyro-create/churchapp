@@ -21,7 +21,7 @@ import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import { isProtectedMinor } from "@/modules/dashboard/dates";
 import { addCard, advanceCard, applyEffects, moveCardTo } from "./engine";
-import { MAX_STEPS, TEMPLATES } from "./rules";
+import { MAX_STEPS } from "./rules";
 import {
 	addCardSchema,
 	addStepSchema,
@@ -60,30 +60,18 @@ async function checkAssignee(userId: string | null, forMinor: boolean) {
 
 // ─── Building ──────────────────────────────────────────────────────────────
 
+/** Every new workflow starts blank (docs/07 § 135): a name, no steps. */
 export async function _createWorkflow(
 	user: AppUser,
 	input: unknown,
 ): Promise<{ id: string }> {
 	requirePermission(user, "workflow.manage");
-	const { template } = createWorkflowSchema.parse(input);
-	const t = TEMPLATES.find((x) => x.key === template) ?? TEMPLATES[2];
+	const { name } = createWorkflowSchema.parse(input ?? {});
 	const wf = await db.workflow.create({
 		data: {
-			name: t.name,
-			description: t.description || null,
+			name: name || "New workflow",
 			defaultAssigneeUserId: user.id,
 			createdByUserId: user.id,
-			steps: {
-				create: t.steps.map((s, i) => ({
-					position: i,
-					name: s.name,
-					description: s.description ?? null,
-					kind: s.kind,
-					dueAfterDays: s.dueAfterDays,
-					emailSubject: s.emailSubject ?? null,
-					emailBody: s.emailBody ?? null,
-				})),
-			},
 		},
 		select: { id: true },
 	});
@@ -92,7 +80,7 @@ export async function _createWorkflow(
 		action: "workflow.created",
 		entityType: "Workflow",
 		entityId: wf.id,
-		metadata: { template },
+		metadata: {},
 	});
 	return wf;
 }
@@ -536,8 +524,7 @@ export async function createWorkflowFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	let id: string | null = null;
 	try {
-		id = (await _createWorkflow(user, { template: str(formData, "template") }))
-			.id;
+		id = (await _createWorkflow(user, { name: str(formData, "name") })).id;
 	} catch (err) {
 		const e = toActionError(err);
 		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
@@ -545,7 +532,7 @@ export async function createWorkflowFormAction(formData: FormData) {
 	}
 	revalidatePath("/people/workflows", "layout");
 	redirect(
-		`/people/workflows/${id}/settings?done=${encodeURIComponent("Workflow made. Check the steps, then add people.")}`,
+		`/people/workflows/${id}/settings?done=${encodeURIComponent("New workflow made. Add its first step below.")}`,
 	);
 }
 

@@ -72,25 +72,30 @@ export function MonthGrid(p: {
 							gridTemplateRows: `2.25rem repeat(${LANES}, 1.375rem) 1.25rem`,
 						}}
 					>
-						{week.map((d, i) => (
-							<div
-								key={`bg-${d}`}
-								aria-hidden="true"
-								className={`${i ? "border-border border-l" : ""} ${inMonth(d) ? "" : "bg-muted/50"} ${d === p.selected ? "bg-hc-teal/10 ring-2 ring-hc-teal ring-inset" : ""}`}
-								style={{ gridColumn: i + 1, gridRow: "1 / -1" }}
-							/>
-						))}
+						{week.map((d, i) => {
+							const list = dots.get(d) ?? [];
+							// The whole day box is the tap target (number, dots and
+							// empty space); event bars sit on top and open the event.
+							return (
+								<Link
+									key={`bg-${d}`}
+									href={pick(d)}
+									aria-label={`${d}${list.length ? `, ${list.length} event${list.length === 1 ? "" : "s"}` : ""}`}
+									aria-current={d === p.selected ? "date" : undefined}
+									className={`block transition-colors hover:bg-muted/60 active:bg-hc-teal/15 ${i ? "border-border border-l" : ""} ${inMonth(d) ? "" : "bg-muted/50"} ${d === p.selected ? "bg-hc-teal/10 ring-2 ring-hc-teal ring-inset" : ""}`}
+									style={{ gridColumn: i + 1, gridRow: "1 / -1" }}
+								/>
+							);
+						})}
 						{week.map((d, i) => {
 							const isToday = d === p.today;
 							const list = dots.get(d) ?? [];
 							return (
-								<Link
+								<div
 									key={`n-${d}`}
-									href={pick(d)}
-									className="z-10 flex flex-col items-center gap-1 px-1.5 pt-1.5 sm:items-start sm:px-2"
+									aria-hidden="true"
+									className="pointer-events-none z-10 flex flex-col items-center gap-1 px-1.5 pt-1.5 sm:items-start sm:px-2"
 									style={{ gridColumn: i + 1, gridRow: 1 }}
-									aria-label={`${d}${list.length ? `, ${list.length} event${list.length === 1 ? "" : "s"}` : ""}`}
-									aria-current={d === p.selected ? "date" : undefined}
 								>
 									<span
 										className={`flex size-7 items-center justify-center rounded-full font-bold font-heading text-sm tabular-nums sm:text-base ${
@@ -117,7 +122,7 @@ export function MonthGrid(p: {
 											))}
 										</span>
 									) : null}
-								</Link>
+								</div>
 							);
 						})}
 						{segments

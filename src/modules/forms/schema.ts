@@ -23,6 +23,9 @@ export const fieldTypeSchema = z.enum([
 	"checkboxes",
 	"yes_no",
 	"heading",
+	"single_checkbox",
+	"dropdown",
+	"address",
 ]);
 export const personFieldSchema = z.enum([
 	"first_name",
@@ -30,13 +33,67 @@ export const personFieldSchema = z.enum([
 	"email",
 	"phone",
 	"birthdate",
+	"gender",
+	"marital_status",
+	"anniversary",
+	"address",
 ]);
 
+/** Every new form starts blank (docs/07 § 135): name + email only. */
 export const createFormSchema = z.object({
-	template: z.enum(["connect", "serve", "baptism", "blank"]),
+	title: z.string().trim().max(TITLE_MAX).optional(),
 });
 
-export const formSettingsSchema = z.object({
+// ─── Builder (docs/07 § 135) ───────────────────────────────────────────────
+
+export const paletteFieldSchema = z.object({
+	formId: id,
+	key: z.enum([
+		"p_phone",
+		"p_address",
+		"p_birthdate",
+		"p_gender",
+		"p_marital",
+		"p_anniversary",
+		"w_single",
+		"w_checkboxes",
+		"w_dropdown",
+		"b_text",
+		"b_paragraph",
+		"b_single",
+		"b_checkboxes",
+		"b_choice",
+		"b_dropdown",
+		"b_yes_no",
+		"b_date",
+		"b_number",
+		"b_heading",
+	]),
+});
+
+export const saveFieldSchema = z.object({
+	id,
+	label: z
+		.string()
+		.trim()
+		.min(1, "Type the question.")
+		.max(LABEL_MAX, `Keep the question under ${LABEL_MAX} characters.`),
+	help: optionalText(HELP_MAX, "Keep the help text shorter."),
+	required: z.boolean(),
+	options: z.array(z.string()).max(100).default([]),
+	workflowMap: z.record(z.string(), z.string()).nullable().default(null),
+	showIf: z
+		.object({ fieldId: id, values: z.array(z.string()).min(1).max(40) })
+		.nullable()
+		.default(null),
+});
+
+export const reorderFieldsSchema = z.object({
+	formId: id,
+	ids: z.array(id).max(200),
+});
+
+export const formBasicsSchema = z.object({
 	id,
 	title: z
 		.string()
@@ -44,15 +101,27 @@ export const formSettingsSchema = z.object({
 		.min(1, "Give the form a title.")
 		.max(TITLE_MAX, `Keep the title under ${TITLE_MAX} characters.`),
 	description: optionalText(2000, "Keep the description shorter."),
+});
+
+/** Any part of a form's settings; parts left out stay as they are. */
+export const formSettingsSchema = z.object({
+	id,
+	title: z
+		.string()
+		.trim()
+		.min(1, "Give the form a title.")
+		.max(TITLE_MAX, `Keep the title under ${TITLE_MAX} characters.`)
+		.optional(),
+	description: optionalText(2000, "Keep the description shorter.").optional(),
 	confirmationMessage: optionalText(
 		1000,
 		"Keep the thank-you message shorter.",
-	),
-	isOpen: z.boolean(),
-	requireSignIn: z.boolean(),
-	notifyStaff: z.boolean(),
-	tagId: id.nullable(),
-	workflowId: id.nullable().default(null),
+	).optional(),
+	isOpen: z.boolean().optional(),
+	requireSignIn: z.boolean().optional(),
+	notifyStaff: z.boolean().optional(),
+	tagId: id.nullable().optional(),
+	workflowId: id.nullable().optional(),
 });
 
 export const fieldSchema = z.object({

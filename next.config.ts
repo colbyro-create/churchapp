@@ -26,6 +26,10 @@ const nextConfig: NextConfig = {
 		"/calendar/share/image": ["./assets/fonts/*", "./public/brand/*.svg"],
 	},
 	experimental: {
+		// Keep pages visited in the last 30 seconds ready in the browser, so
+		// going back and forth between sections is instant (docs/07 § 134).
+		// Saving anything still refreshes the page it changes.
+		staleTimes: { dynamic: 30, static: 180 },
 		serverActions: {
 			// The Planning Center import preview sends the whole file's rows
 			// (up to 5,000 people, ~2 MB) in one call. Photos stay < 1 MB.

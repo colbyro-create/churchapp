@@ -2267,6 +2267,12 @@ enum FormFieldType {
   yes_no
   /// A heading / paragraph between questions; no answer.
   heading
+  /// One tick box ("Yes, I'd like to…") — docs/07 § 135.
+  single_checkbox
+  /// Pick one from a drop-down list.
+  dropdown
+  /// Street, city, state, ZIP.
+  address
 }
 
 /// Which profile detail a question fills (to find or make the person's record).
@@ -2276,6 +2282,10 @@ enum FormPersonField {
   email
   phone
   birthdate
+  gender
+  marital_status
+  anniversary
+  address
 }
 
 enum FormSubmissionStatus {
@@ -2325,6 +2335,13 @@ model FormField {
   required Boolean          @default(false)
   position Int
   mapsTo   FormPersonField? @map("maps_to")
+  /// Workflow question (docs/07 § 135): answer → workflow id, e.g.
+  /// { "Get baptized": "<workflowId>" }; a single tick box uses "yes".
+  /// {} = a workflow question with nothing picked yet; null = basic question.
+  workflowMap Json? @map("workflow_map")
+  /// Show only when an earlier question's answer is one of these:
+  /// { "fieldId": "…", "values": ["Yes"] }.
+  showIf      Json? @map("show_if")
 
   form Form @relation(fields: [formId], references: [id], onDelete: Cascade)
 

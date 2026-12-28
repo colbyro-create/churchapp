@@ -1,5 +1,7 @@
 // Workflows against a real database (docs/07 § 65).
+
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { workflowFromTemplate } from "./templates";
 
 const mail = vi.hoisted(() => ({
 	on: false,
@@ -126,10 +128,8 @@ async function child() {
 
 describe("who can do what", () => {
 	it("only admins and staff build; leaders with People: Edit work cards", async () => {
-		await expect(
-			_createWorkflow(leader, { template: "blank" }),
-		).rejects.toThrow(ForbiddenError);
-		const { id } = await _createWorkflow(admin, { template: "next_steps" });
+		await expect(_createWorkflow(leader, {})).rejects.toThrow(ForbiddenError);
+		const { id } = await workflowFromTemplate(admin, "next_steps");
 		const p = await adult();
 		await expect(
 			_addToWorkflow(viewer, { workflowId: id, personId: p.id }),
@@ -142,15 +142,20 @@ describe("who can do what", () => {
 		expect(await listPersonCards(member, p.id)).toBeNull();
 		const r = await _addToWorkflow(leader, { workflowId: id, personId: p.id });
 		expect(r.created).toBe(true);
+		// New workflows start blank (docs/07 § 135) and are audited.
+		const blank = await _createWorkflow(admin, { name: "Baptism" });
+		expect(
+			await db.workflowStep.count({ where: { workflowId: blank.id } }),
+		).toBe(0);
 		expect(
 			await db.auditLog.count({
-				where: { action: "workflow.created", entityId: id },
+				where: { action: "workflow.created", entityId: blank.id },
 			}),
 		).toBe(1);
 	});
 
 	it("children's cards are hidden from leaders and only go to staff", async () => {
-		const { id } = await _createWorkflow(admin, { template: "next_steps" });
+		const { id } = await workflowFromTemplate(admin, "next_steps");
 		const kid = await child();
 		await expect(
 			_addToWorkflow(leader, { workflowId: id, personId: kid.id }, NOW),
@@ -178,7 +183,7 @@ describe("who can do what", () => {
 
 describe("moving through steps", () => {
 	it("adds once, follows due dates and assignees, and finishes", async () => {
-		const { id } = await _createWorkflow(admin, { template: "next_steps" });
+		const { id } = await workflowFromTemplate(admin, "next_steps");
 		const steps = await db.workflowStep.findMany({
 			where: { workflowId: id },
 			orderBy: { position: "asc" },
@@ -237,7 +242,7 @@ describe("moving through steps", () => {
 	});
 
 	it("move, assign, remove (audited) and restore", async () => {
-		const { id } = await _createWorkflow(admin, { template: "next_steps" });
+		const { id } = await workflowFromTemplate(admin, "next_steps");
 		const steps = await db.workflowStep.findMany({
 			where: { workflowId: id },
 			orderBy: { position: "asc" },
@@ -275,7 +280,7 @@ describe("moving through steps", () => {
 	});
 
 	it("refuses a workflow with no steps; deleting hides it", async () => {
-		const { id } = await _createWorkflow(admin, { template: "blank" });
+		const { id } = await _createWorkflow(admin, {});
 		const p = await adult();
 		await expect(
 			_addToWorkflow(admin, { workflowId: id, personId: p.id }),
@@ -303,7 +308,7 @@ describe("moving through steps", () => {
 
 describe("email steps", () => {
 	it("wait until email is set up, then send once and move on", async () => {
-		const { id } = await _createWorkflow(admin, { template: "guest_welcome" });
+		const { id } = await workflowFromTemplate(admin, "guest_welcome");
 		const p = await adult();
 		const { cardId } = await _addToWorkflow(
 			admin,
@@ -351,7 +356,7 @@ describe("email steps", () => {
 
 	it("children and people without email are skipped, never emailed", async () => {
 		mail.on = true;
-		const { id } = await _createWorkflow(admin, { template: "guest_welcome" });
+		const { id } = await workflowFromTemplate(admin, "guest_welcome");
 		const kid = await child();
 		const noEmail = await adult(null);
 		await _addToWorkflow(admin, { workflowId: id, personId: kid.id }, NOW);
@@ -374,7 +379,7 @@ describe("email steps", () => {
 
 describe("forms and merging", () => {
 	it("a form adds the person to its workflow", async () => {
-		const wf = await _createWorkflow(admin, { template: "next_steps" });
+		const wf = await workflowFromTemplate(admin, "next_steps");
 		const { id: formId } = await _createForm(admin, { template: "connect" });
 		await _saveFormSettings(admin, {
 			id: formId,
@@ -409,7 +414,7 @@ describe("forms and merging", () => {
 	});
 
 	it("merging keeps one active card per workflow", async () => {
-		const { id } = await _createWorkflow(admin, { template: "next_steps" });
+		const { id } = await workflowFromTemplate(admin, "next_steps");
 		const a = await adult("a@example.test");
 		const b = await adult("b@example.test");
 		await _addToWorkflow(admin, { workflowId: id, personId: a.id }, NOW);

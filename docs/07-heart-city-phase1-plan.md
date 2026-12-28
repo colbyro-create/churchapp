@@ -2264,3 +2264,35 @@ The church runs MultiTracks / stems from a tracks computer (e.g. Playback) and u
 - No new perms, no new tables. Tests: `tracks-link.test.ts`, `tracks-link.integration.test.ts`; checked with a simulated MIDI input in Playwright.
 - Next: song imports (ProPresenter, ChordPro, OpenLyrics, Keynote text), then Claude builds the Sunday.
 
+## 134. Faster taps + whole-day calendar boxes
+
+- **Tap feedback:** `src/components/shell/nav-progress.tsx` — a thin teal bar the instant an in-app link is tapped (both apps), finishing when the address changes (10 s cap). Pure `isInternalNav` decides (not new tabs, other sites, downloads or #jumps).
+- **Back-and-forth is instant:** `next.config.ts` `experimental.staleTimes` = 30 s for dynamic pages (180 s static). Server actions that save still refresh the pages they change (`revalidatePath`).
+- **Calendar month view:** the whole day box is the link (`month-grid.tsx`), not just the number; event bars sit on top and still open the event. Pressed / hover shading on the box.
+- No new perms. Tip for speed: keep Vercel's function region next to the Supabase database region.
+
+
+## 135. Forms v2 (builder, workflow questions) + blank workflows
+
+The pastor asked for forms that "run good" and work hand in hand with workflows, with blank starts only. Layout ideas follow Planning Center's form builder; the look, names and wording are ours.
+
+- **Blank starts only.** New forms start Private with first name, last name and email (required, locked — every answer must match a person). New workflows start with a name and no steps; the old pre-built templates are gone (a test-only copy lives in `workflows/__tests__/templates.ts`).
+- **Forms list** (`/people/forms`): table with Name, Submissions (+ coral "N new"), Automations, Last submission, Created on, an Actions menu (Edit questions, Submissions, View form, Settings & sharing, Make a copy), search and an All / Link only / Private filter.
+- **Form page** (`/people/forms/[id]` layout): View + Actions in the header; tabs **Submissions · Fields · Automations · Settings** (submissions-only users see just Submissions).
+- **Fields = full-page builder** (`components/form-builder.tsx`): the form on the left (title + description edit in place, drag to reorder, tap a question to edit), **Add a field** on the right in three groups — **Profile fields** (phone, address, birthdate, gender, marital status, anniversary; each once; fill only blank details on the person's own record or a guest record without an account, never a child's), **Workflow questions** (single checkbox, checkboxes, drop-down — each answer can add the person to a chosen workflow), **Basic fields** (text, paragraph, single checkbox, checkboxes, multiple choice, drop-down, yes/no, date, number, section heading). Every question: Required, help text, and **Only show this when…** an earlier answer matches (hidden questions are skipped and not saved, even when required). A short "Tips for a great form" box (keep it 5–7 questions, ask for phone, one "I'd like to…" workflow question, say what happens next).
+- **Workflow questions:** `form_fields.workflow_map` (answer → workflow id), checked against live workflows on save; on send the person is added once per workflow (union with the form's whole-form workflow), only to workflows that have steps; children get staff-only cards as before. The public page never receives workflow ids.
+- **Automations tab:** tag + whole-form workflow, and a read-out of every workflow question and where each answer goes. Counted on both lists (`countAutomations`; workflows count triggers + forms + workflow answers).
+- **Submissions tab:** table with first name, last name, email, submitted at and one column per question; search, From / To dates (church time), column picker (remembered on the device), **Download** CSV (formula-safe). Audited `form.submissions_listed` (≤ once / 30 min) and `form.submissions_exported`.
+- **Workflows list** (`/people/workflows`): Name (+ steps), My cards, In it, Due today, Overdue, Unassigned, Automations, Actions (Open board, Edit steps & settings); New workflow asks only for a name, then opens settings to add the first step.
+- Data: migration `20270427000000_forms_v2` — new field types `single_checkbox`, `dropdown`, `address`; person fields `gender`, `marital_status`, `anniversary`, `address`; JSONB `form_fields.workflow_map` + `show_if`. No new tables, no new perms (`forms.manage` builds, `forms.submissions` reads, as before).
+- Pure rules in `forms/rules.ts` (`PALETTE`, `workflowsFor`, `isShown`, `conditionChoices`, `profileFill`, `countAutomations`); actions `_addPaletteField`, `_saveField`, `_reorderFields`, `_saveFormBasics`, `_copyForm`; queries `listSubmissionTable`, `submissionsCsv`. Tests: `builder-rules.test.ts`, `builder.integration.test.ts`.
+
+## 136. Calendar share = one Facebook graphic
+
+The pastor only needs one picture to post on social media, showing every event, with our logo — no headline or verse, and the month title must not tuck behind the calendar.
+
+- `/calendar/share` now offers a single **Facebook post (1080 × 1350)** (the 4×5 size Facebook recommends; it fits Instagram too). Story (9×16) and Slide (16×9) are gone, as are the Headline and Verse boxes. Still: pick the month and calendars → Update preview → Download.
+- New look (`share/render.tsx`): Deep Water background with a soft teal fade (no pattern behind the title), HC logo + "Angleton, TX" on top, the month and year in their own box tall enough for letters like the "y" in January, a sand calendar card, and a footer with service time, address and website.
+- **Every event is shown** (`share/month-plan.ts`, pure): all-day / multi-day events are bars across the week (split at week ends, up to 3 rows); timed events — weekly ones included — are chips in their day (time on top, name wrapped to two lines, cut with "…" only when very long). A day that can't fit them all ends with "+N more". Text widths are estimated per letter so names wrap without clipping.
+- Only approved events that aren't **Private** go on the picture (`listEventsInRange` option `notPrivate`).
+- No new perms (still `calendar.view`). Tests: `share-month-plan.test.ts`. Two calendar tests now move the seed's "next Sunday" service out of their January window so they don't fail depending on today's date.

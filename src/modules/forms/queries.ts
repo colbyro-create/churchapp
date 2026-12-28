@@ -6,9 +6,13 @@ import { ForbiddenError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
+import { toCsv } from "@/modules/people-export/csv";
 import {
+	countAutomations,
+	displayAnswer,
 	type FieldDef,
 	type FieldType,
+	isLocked,
 	type PersonField,
 	readAnswers,
 	type StoredAnswer,
@@ -33,6 +37,10 @@ export type FormListRow = {
 	total: number;
 	fresh: number;
 	updatedAt: Date;
+	createdAt: Date;
+	/** Tag + whole-form workflow + each workflow an answer can start. */
+	automations: number;
+	lastSubmission: Date | null;
 };
 
 export async function listForms(user: AppUser): Promise<FormListRow[]> {
@@ -46,15 +54,28 @@ export async function listForms(user: AppUser): Promise<FormListRow[]> {
 			isOpen: true,
 			requireSignIn: true,
 			updatedAt: true,
+			createdAt: true,
+			tagId: true,
+			workflowId: true,
+			fields: { select: { workflowMap: true } },
 			_count: { select: { submissions: true } },
 		},
 	});
-	const fresh = await db.formSubmission.groupBy({
-		by: ["formId"],
-		where: { status: "new", formId: { in: forms.map((f) => f.id) } },
-		_count: { _all: true },
-	});
+	const ids = forms.map((f) => f.id);
+	const [fresh, last] = await Promise.all([
+		db.formSubmission.groupBy({
+			by: ["formId"],
+			where: { status: "new", formId: { in: ids } },
+			_count: { _all: true },
+		}),
+		db.formSubmission.groupBy({
+			by: ["formId"],
+			where: { formId: { in: ids } },
+			_max: { createdAt: true },
+		}),
+	]);
 	const freshOf = new Map(fresh.map((r) => [r.formId, r._count._all]));
+	const lastOf = new Map(last.map((r) => [r.formId, r._max.createdAt]));
 	return forms.map((f) => ({
 		id: f.id,
 		title: f.title,
@@ -63,6 +84,9 @@ export async function listForms(user: AppUser): Promise<FormListRow[]> {
 		total: f._count.submissions,
 		fresh: freshOf.get(f.id) ?? 0,
 		updatedAt: f.updatedAt,
+		createdAt: f.createdAt,
+		automations: countAutomations(f),
+		lastSubmission: lastOf.get(f.id) ?? null,
 	}));
 }
 
@@ -74,7 +98,12 @@ export async function countNewResponses(user: AppUser): Promise<number> {
 	});
 }
 
-export type FormFieldRow = FieldDef & { help: string | null; position: number };
+export type FormFieldRow = FieldDef & {
+	help: string | null;
+	position: number;
+	workflowMap: unknown;
+	showIf: unknown;
+};
 
 export type FormDetail = {
 	id: string;
@@ -100,6 +129,8 @@ const fieldSelect = {
 	required: true,
 	mapsTo: true,
 	position: true,
+	workflowMap: true,
+	showIf: true,
 } as const;
 
 export async function getForm(
@@ -172,7 +203,11 @@ export async function getPublicForm(
 			isOpen: true,
 			requireSignIn: true,
 			confirmationMessage: true,
-			fields: { orderBy: { position: "asc" }, select: fieldSelect },
+			// Never send workflow ids to the public page.
+			fields: {
+				orderBy: { position: "asc" },
+				select: { ...fieldSelect, workflowMap: false },
+			},
 		},
 	});
 	if (!f) return null;
@@ -391,6 +426,200 @@ export async function listPersonResponses(user: AppUser, personId: string) {
 		createdAt: r.createdAt,
 		status: r.status,
 	}));
+}
+
+// ─── Submissions table (docs/07 § 135) ─────────────────────────────────────
+
+export type SubmissionFilters = { q?: string; from?: string; to?: string };
+
+export type SubmissionTable = {
+	columns: { id: string; label: string }[];
+	rows: {
+		id: string;
+		createdAt: Date;
+		status: "new" | "reviewed";
+		firstName: string;
+		lastName: string;
+		email: string;
+		personId: string | null;
+		cells: Record<string, string>;
+	}[];
+	/** All responses before search / dates. */
+	total: number;
+};
+
+const DAY = 86_400_000;
+/** A Central-time calendar day → [start, end) in UTC (CST/CDT safe). */
+function dayStart(ymd: string): Date | null {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+	const noonUtc = new Date(`${ymd}T12:00:00Z`);
+	const hour = Number(
+		new Intl.DateTimeFormat("en-US", {
+			hour: "numeric",
+			hourCycle: "h23",
+			timeZone: "America/Chicago",
+		}).format(noonUtc),
+	);
+	// Chicago midnight = UTC midnight + (12 - local noon hour) hours.
+	return new Date(Date.parse(`${ymd}T00:00:00Z`) + (12 - hour) * 3600_000);
+}
+
+async function buildTable(
+	formId: string,
+	f: SubmissionFilters,
+): Promise<SubmissionTable> {
+	const fields = await db.formField.findMany({
+		where: { formId },
+		orderBy: { position: "asc" },
+		select: { id: true, label: true, type: true, mapsTo: true },
+	});
+	const from = f.from ? dayStart(f.from) : null;
+	const toDay = f.to ? dayStart(f.to) : null;
+	const to = toDay ? new Date(toDay.getTime() + DAY) : null;
+	const [total, subs] = await Promise.all([
+		db.formSubmission.count({ where: { formId } }),
+		db.formSubmission.findMany({
+			where: {
+				formId,
+				...(from || to
+					? {
+							createdAt: {
+								...(from ? { gte: from } : {}),
+								...(to ? { lt: to } : {}),
+							},
+						}
+					: {}),
+			},
+			orderBy: { createdAt: "desc" },
+			take: 2000,
+			select: {
+				id: true,
+				createdAt: true,
+				status: true,
+				email: true,
+				personId: true,
+				answers: true,
+				person: { select: { firstName: true, nickname: true, lastName: true } },
+			},
+		}),
+	]);
+	const columns = fields
+		.filter((x) => x.type !== "heading" && !isLocked(x))
+		.map((x) => ({ id: x.id, label: x.label }));
+	const fieldOf = (m: PersonField) => fields.find((x) => x.mapsTo === m)?.id;
+	const q = (f.q ?? "").trim().toLowerCase();
+	const rows = subs
+		.map((r) => {
+			const answers = readAnswers(r.answers);
+			const typed = (m: PersonField) => {
+				const v = answers.find((a) => a.fieldId === fieldOf(m))?.value;
+				return typeof v === "string" ? v : "";
+			};
+			const cells: Record<string, string> = {};
+			for (const c of columns) {
+				const a = answers.find((x) => x.fieldId === c.id);
+				cells[c.id] = a ? displayAnswer(a) : "—";
+			}
+			return {
+				id: r.id,
+				createdAt: r.createdAt,
+				status: r.status,
+				firstName: r.person
+					? r.person.nickname || r.person.firstName
+					: typed("first_name"),
+				lastName: r.person ? r.person.lastName : typed("last_name"),
+				email: r.email ?? typed("email"),
+				personId: r.personId,
+				cells,
+			};
+		})
+		.filter(
+			(r) =>
+				!q ||
+				[r.firstName, r.lastName, r.email, ...Object.values(r.cells)]
+					.join(" ")
+					.toLowerCase()
+					.includes(q),
+		);
+	return { columns, rows, total };
+}
+
+/** Every response in a table, one column per question. Answers can be
+ * personal, so each look is audited (once per form per half hour). */
+export async function listSubmissionTable(
+	user: AppUser,
+	formId: string,
+	f: SubmissionFilters = {},
+): Promise<SubmissionTable> {
+	requirePermission(user, "forms.submissions");
+	const recent = await db.auditLog.findFirst({
+		where: {
+			actorUserId: user.id,
+			action: "form.submissions_listed",
+			entityId: formId,
+			createdAt: { gte: new Date(Date.now() - 30 * 60_000) },
+		},
+		select: { id: true },
+	});
+	if (!recent)
+		await audit({
+			actorUserId: user.id,
+			action: "form.submissions_listed",
+			entityType: "Form",
+			entityId: formId,
+			metadata: {},
+		});
+	return buildTable(formId, f);
+}
+
+/** The same table as a CSV file (formula-safe). Audited every time. */
+export async function submissionsCsv(
+	user: AppUser,
+	formId: string,
+	f: SubmissionFilters = {},
+): Promise<{ csv: string; filename: string }> {
+	requirePermission(user, "forms.submissions");
+	const form = await db.form.findFirst({
+		where: { id: formId, deletedAt: null },
+		select: { title: true },
+	});
+	if (!form) throw new ForbiddenError("forms.submissions");
+	const t = await buildTable(formId, f);
+	const when = new Intl.DateTimeFormat("en-US", {
+		dateStyle: "short",
+		timeStyle: "short",
+		timeZone: "America/Chicago",
+	});
+	const rows = [
+		[
+			"First name",
+			"Last name",
+			"Email",
+			"Submitted at",
+			...t.columns.map((c) => c.label),
+		],
+		...t.rows.map((r) => [
+			r.firstName,
+			r.lastName,
+			r.email,
+			when.format(r.createdAt),
+			...t.columns.map((c) => (r.cells[c.id] === "—" ? "" : r.cells[c.id])),
+		]),
+	];
+	await audit({
+		actorUserId: user.id,
+		action: "form.submissions_exported",
+		entityType: "Form",
+		entityId: formId,
+		metadata: { rows: t.rows.length },
+	});
+	const slug =
+		form.title
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^-|-$/g, "")
+			.slice(0, 40) || "form";
+	return { csv: toCsv(rows), filename: `${slug}-responses.csv` };
 }
 
 export type { FieldType };

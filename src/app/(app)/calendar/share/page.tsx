@@ -2,7 +2,6 @@ import { Download } from "lucide-react";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import {
@@ -13,10 +12,7 @@ import {
 	shiftMonth,
 } from "@/modules/calendar/grid";
 import { getChurchPlace, listCalendars } from "@/modules/calendar/queries";
-import {
-	SHARE_FORMATS,
-	type ShareFormat,
-} from "@/modules/calendar/share/church";
+import { SHARE_FORMATS } from "@/modules/calendar/share/church";
 
 export const dynamic = "force-dynamic";
 
@@ -26,8 +22,6 @@ export default async function SharePage({
 	searchParams: Promise<{
 		month?: string;
 		cal?: string | string[];
-		headline?: string;
-		verse?: string;
 		go?: string;
 	}>;
 }) {
@@ -46,15 +40,12 @@ export default async function SharePage({
 	const picked = sp.go
 		? [sp.cal ?? []].flat().filter((id) => calendars.some((c) => c.id === id))
 		: calendars.map((c) => c.id);
-	const headline = (sp.headline ?? "").slice(0, 60);
-	const verse = (sp.verse ?? "").slice(0, 60);
 
 	const q = new URLSearchParams({ month: key });
 	for (const id of picked) q.append("cal", id);
-	if (headline) q.set("headline", headline);
-	if (verse) q.set("verse", verse);
-	const img = (f: ShareFormat, download = false) =>
-		`/calendar/share/image?format=${f}&${q.toString()}${download ? "&download=1" : ""}`;
+	const post = SHARE_FORMATS.post;
+	const img = (download = false) =>
+		`/calendar/share/image?format=post&${q.toString()}${download ? "&download=1" : ""}`;
 	const months = [-1, 0, 1, 2].map((d) => shiftMonth(m.year, m.month, d));
 
 	return (
@@ -62,7 +53,7 @@ export default async function SharePage({
 			<PageHeader
 				back={{ href: `/calendar?month=${key}`, label: "Calendar" }}
 				title={`Share ${monthTitle(m.year, m.month)}`}
-				description="Ready-made images for Instagram, Facebook and Sunday slides. Pick what to include, then tap Download."
+				description="A month calendar graphic sized for Facebook (it fits Instagram too). Pick the calendars, then tap Download."
 			/>
 
 			<form className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-4">
@@ -116,32 +107,6 @@ export default async function SharePage({
 						))}
 					</div>
 				</fieldset>
-				<div className="grid gap-3 sm:grid-cols-2">
-					<div className="flex flex-col gap-1">
-						<label htmlFor="sh-head" className="font-semibold text-sm">
-							Headline (optional)
-						</label>
-						<Input
-							id="sh-head"
-							name="headline"
-							maxLength={60}
-							defaultValue={headline}
-							placeholder="A fresh start, together."
-						/>
-					</div>
-					<div className="flex flex-col gap-1">
-						<label htmlFor="sh-verse" className="font-semibold text-sm">
-							Verse (optional)
-						</label>
-						<Input
-							id="sh-verse"
-							name="verse"
-							maxLength={60}
-							defaultValue={verse}
-							placeholder="Isaiah 43:19"
-						/>
-					</div>
-				</div>
 				<Button type="submit" className="w-fit">
 					Update preview
 				</Button>
@@ -152,30 +117,28 @@ export default async function SharePage({
 					Tick at least one calendar.
 				</p>
 			) : (
-				<ul className="grid gap-5 sm:grid-cols-3">
-					{(Object.keys(SHARE_FORMATS) as ShareFormat[]).map((f) => (
-						<li
-							key={f}
-							className={`flex flex-col gap-2 ${f === "slide" ? "sm:col-span-3" : ""}`}
-						>
-							<p className="font-semibold text-sm">{SHARE_FORMATS[f].label}</p>
-							{/* biome-ignore lint/performance/noImgElement: generated PNG, not a static asset. */}
-							<img
-								src={img(f)}
-								alt={`${SHARE_FORMATS[f].label} preview`}
-								width={SHARE_FORMATS[f].width}
-								height={SHARE_FORMATS[f].height}
-								loading="lazy"
-								className="h-auto w-full rounded-2xl border border-border bg-hc-deep"
-							/>
-							<Button asChild variant="outline" className="w-fit">
-								<a href={img(f, true)} download>
-									<Download className="size-4" aria-hidden="true" /> Download
-								</a>
-							</Button>
-						</li>
-					))}
-				</ul>
+				<section className="flex max-w-xl flex-col gap-3">
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<p className="font-semibold">{post.label}</p>
+						<Button asChild>
+							<a href={img(true)} download>
+								<Download className="size-4" aria-hidden="true" /> Download
+							</a>
+						</Button>
+					</div>
+					{/* biome-ignore lint/performance/noImgElement: generated PNG, not a static asset. */}
+					<img
+						src={img()}
+						alt={`${monthTitle(m.year, m.month)} calendar graphic`}
+						width={post.width}
+						height={post.height}
+						className="h-auto w-full rounded-2xl border border-border bg-hc-deep"
+					/>
+					<p className="text-muted-foreground text-sm">
+						Shows approved events that aren&rsquo;t Private. If a day is too
+						full, it says &ldquo;+N more&rdquo;.
+					</p>
+				</section>
 			)}
 		</main>
 	);

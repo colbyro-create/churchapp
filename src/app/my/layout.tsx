@@ -7,6 +7,7 @@
 import type { Metadata, Viewport } from "next";
 import { CongregationHeader } from "@/components/shell/congregation-header";
 import { CongregationNav } from "@/components/shell/congregation-nav";
+import { NavProgress } from "@/components/shell/nav-progress";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isMfaEnforced } from "@/lib/auth/mfa";
 import { countMyAlerts } from "@/modules/congregation/queries";
@@ -50,6 +51,7 @@ export default async function CongregationLayout({
 	const alertCount = await countMyAlerts(user);
 	return (
 		<div className="hc-warm flex min-h-dvh flex-col">
+			<NavProgress />
 			<CongregationHeader
 				alertCount={alertCount}
 				user={{

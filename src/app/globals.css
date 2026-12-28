@@ -511,3 +511,28 @@
 .hc-present-fade {
 	animation: hc-present-in 0.25s ease-out;
 }
+
+/* Navigation bar (docs/07 § 134): grows fast, then creeps toward the end. */
+@keyframes hc-nav-busy {
+	0% {
+		width: 0;
+	}
+	20% {
+		width: 45%;
+	}
+	60% {
+		width: 75%;
+	}
+	100% {
+		width: 92%;
+	}
+}
+.hc-nav-busy {
+	animation: hc-nav-busy 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+	.hc-nav-busy {
+		animation: none;
+		width: 60%;
+	}
+}

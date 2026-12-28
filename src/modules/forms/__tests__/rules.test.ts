@@ -9,7 +9,6 @@ import {
 	readAnswers,
 	staffAlertEmail,
 	staffAlertPayload,
-	TEMPLATES,
 } from "../rules";
 
 const field = (over: Partial<FieldDef>): FieldDef => ({
@@ -135,15 +134,6 @@ describe("helpers", () => {
 
 	it("parses choices one per line", () => {
 		expect(parseOptions(" A \n\nB\r\nA\n")).toEqual(["A", "B"]);
-	});
-
-	it("templates with names fill name + email", () => {
-		for (const t of TEMPLATES.filter((x) => x.key !== "blank")) {
-			const maps = t.fields.map((f) => f.mapsTo);
-			expect(maps).toEqual(
-				expect.arrayContaining(["first_name", "last_name", "email"]),
-			);
-		}
 	});
 
 	it("staff alerts carry the name only, never answers", () => {

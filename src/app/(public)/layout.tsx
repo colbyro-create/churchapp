@@ -29,7 +29,17 @@ export default function PublicLayout({
 				<ViewBeacon />
 			</div>
 			<footer className="border-border border-t px-4 py-5 text-center text-muted-foreground text-sm">
-				Heart City Church · {CHURCH_INFO.address} · {CHURCH_INFO.serviceTimes}
+				<p>
+					Heart City Church · {CHURCH_INFO.address} · {CHURCH_INFO.serviceTimes}
+				</p>
+				<p className="mt-2 flex justify-center gap-4">
+					<Link href="/privacy" className="hover:underline">
+						Privacy
+					</Link>
+					<Link href="/support" className="hover:underline">
+						Help & support
+					</Link>
+				</p>
 			</footer>
 		</div>
 	);

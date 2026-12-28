@@ -7,11 +7,14 @@ import {
 	ChevronRight,
 	HandHelping,
 	KeyRound,
+	LifeBuoy,
 	LogOut,
 	Mail,
 	MapPin,
 	Pencil,
 	Phone,
+	ShieldCheck,
+	Trash2,
 	UsersRound,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -230,6 +233,8 @@ export default async function MyProfilePage({
 				{user.role !== "member" ? (
 					<Row href="/" icon={ArrowLeftRight} label="Go to the leader app" />
 				) : null}
+				<Row href="/support" icon={LifeBuoy} label="Help & support" />
+				<Row href="/privacy" icon={ShieldCheck} label="Privacy policy" />
 				{user.authUserId ? (
 					<form action={signOutAction}>
 						<button
@@ -241,6 +246,12 @@ export default async function MyProfilePage({
 						</button>
 					</form>
 				) : null}
+				<Row
+					href="/my/profile/delete"
+					icon={Trash2}
+					label="Delete my account"
+					note="Remove your sign-in for this app"
+				/>
 			</section>
 		</main>
 	);

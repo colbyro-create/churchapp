@@ -3,6 +3,7 @@ export const CHURCH_INFO = {
 	city: "Angleton, TX",
 	address: "1280 Hospital Dr, Angleton",
 	website: "heartcitychurch.net",
+	email: "info@heartcitychurch.net",
 	serviceTimes: "Sundays at 10 AM",
 };
 

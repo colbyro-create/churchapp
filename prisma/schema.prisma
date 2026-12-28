@@ -1014,6 +1014,9 @@ model Invite {
   /// Lowercased.
   email            String
   role             Role
+  /// Area levels to give when accepted ({ module: level }), set from a
+  /// profile's Permissions page (docs/07 § 137).
+  grants           Json?
   invitedByUserId  String    @map("invited_by_user_id")
   expiresAt        DateTime  @map("expires_at")
   acceptedAt       DateTime? @map("accepted_at")

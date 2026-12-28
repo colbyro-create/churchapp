@@ -2296,3 +2296,16 @@ The pastor only needs one picture to post on social media, showing every event, 
 - **Every event is shown** (`share/month-plan.ts`, pure): all-day / multi-day events are bars across the week (split at week ends, up to 3 rows); timed events — weekly ones included — are chips in their day (time on top, name wrapped to two lines, cut with "…" only when very long). A day that can't fit them all ends with "+N more". Text widths are estimated per letter so names wrap without clipping.
 - Only approved events that aren't **Private** go on the picture (`listEventsInRange` option `notPrivate`).
 - No new perms (still `calendar.view`). Tests: `share-month-plan.test.ts`. Two calendar tests now move the seed's "next Sunday" service out of their January window so they don't fail depending on today's date.
+
+## 137. Permissions on each profile + share graphic shows Private events
+
+**Permissions page.** The pastor asked to set, on a person's profile, what they can do in each area, like Planning Center's per-product permissions: staff have full access automatically, everyone else none until given.
+
+- Profile → **Permissions** button (admins only, `user.role_change`) → `/people/[id]/permissions`.
+- **Account type:** Member · Leader · Volunteer · Staff · Admin. Staff and admins have full access to every area (nothing to pick; the area cards hide). A member given any area becomes a Leader. Admins can't change their own role here.
+- **Areas**, each with No access · Viewer · Editor · Manager and a plain line about what each lets them do: People, Calendar, Check-ins, Groups, Registrations, Services, Prayer requests (No access · Prayer partner · Manager), Heart City Present (No access · Viewer · Editor). These are the existing `module_grants` (§ 11); no new permissions. Services also links to the hand-set Services options (§ 96).
+- **No account yet:** needs an email (otherwise "needs an email address" + Add an email). Saving makes or replaces a pending invite for that email holding the role and areas (`invites.grants`, migration `20270428000000_invite_grants`, additive); they start at first sign-in (`provision-user.ts`). The page shows the sign-in message to send. Back to Member cancels the waiting invite. An account with that email that isn't tied to the profile → merge the duplicates first.
+- **Never for children** (18 and under, or a child in a household).
+- Code: `src/modules/identity/access-rules.ts` (pure), `person-access-queries.ts`, `person-access-actions.ts` (`_setPersonAccess`, audited `user.role_changed` / `user.grants_changed` / `user.invited`). Tests: `access-rules.test.ts`, `person-access.integration.test.ts`.
+
+**Share graphic fix.** Events on a calendar that isn't public are Private by default, so services and most events were missing from `/calendar/share`. The graphic now shows every approved event on the ticked calendars; a **Leave out Private (leaders-only) events** box (`hide=1`) brings back the old behaviour.

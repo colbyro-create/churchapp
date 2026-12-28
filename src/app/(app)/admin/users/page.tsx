@@ -26,7 +26,7 @@ const ROLE_LABEL: Record<AppRole, string> = {
 
 const ROLE_HELP: Record<AppRole, string> = {
 	admin: "Everything, including roles and the audit log.",
-	staff: "All people (including children), calendar and all of Services.",
+	staff: "Full access to every area, including children.",
 	planner: "Older role: a leader with Services access.",
 	leader: "Only the areas given below.",
 	volunteer: "Own schedule and profile; view-only for the areas below.",

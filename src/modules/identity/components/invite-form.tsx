@@ -20,11 +20,17 @@ export function inviteMessage(origin: string, email: string): string {
 	].join("\n");
 }
 
-function CopyMessage({ text }: { text: string }) {
+export function CopyMessage({
+	text,
+	heading = "Invite saved. Send them this message:",
+}: {
+	text: string;
+	heading?: string;
+}) {
 	const [copied, setCopied] = useState(false);
 	return (
 		<div className="flex flex-col gap-2 rounded-xl border border-primary/40 bg-primary/10 p-3 text-sm">
-			<p className="font-medium">Invite saved. Send them this message:</p>
+			<p className="font-medium">{heading}</p>
 			<pre className="whitespace-pre-wrap font-sans text-muted-foreground">
 				{text}
 			</pre>

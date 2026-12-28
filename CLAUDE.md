@@ -297,6 +297,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Forms v2 + blank workflows (§ 135):** forms and workflows start blank (form = locked first/last/email); full-page builder `forms/components/form-builder.tsx` with Add a field (Profile / Workflow questions / Basic), drag order, Required, "Only show this when…" (`form_fields.show_if`); workflow questions (`form_fields.workflow_map`, answer → workflow, once each); form tabs Submissions (table, columns, dates, CSV) · Fields · Automations · Settings; forms + workflows lists are tables; profile fields fill blanks only (never children); no new perms.
 
+**Calendar share graphic (§ 136):** `/calendar/share` = one Facebook post image (1080 × 1350) with every approved, non-Private event (bars for multi-day, chips for timed, "+N more"), logo, no headline/verse; pure `calendar/share/month-plan.ts`; Story/Slide formats removed.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

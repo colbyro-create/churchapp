@@ -2286,3 +2286,13 @@ The pastor asked for forms that "run good" and work hand in hand with workflows,
 - **Workflows list** (`/people/workflows`): Name (+ steps), My cards, In it, Due today, Overdue, Unassigned, Automations, Actions (Open board, Edit steps & settings); New workflow asks only for a name, then opens settings to add the first step.
 - Data: migration `20270427000000_forms_v2` — new field types `single_checkbox`, `dropdown`, `address`; person fields `gender`, `marital_status`, `anniversary`, `address`; JSONB `form_fields.workflow_map` + `show_if`. No new tables, no new perms (`forms.manage` builds, `forms.submissions` reads, as before).
 - Pure rules in `forms/rules.ts` (`PALETTE`, `workflowsFor`, `isShown`, `conditionChoices`, `profileFill`, `countAutomations`); actions `_addPaletteField`, `_saveField`, `_reorderFields`, `_saveFormBasics`, `_copyForm`; queries `listSubmissionTable`, `submissionsCsv`. Tests: `builder-rules.test.ts`, `builder.integration.test.ts`.
+
+## 136. Calendar share = one Facebook graphic
+
+The pastor only needs one picture to post on social media, showing every event, with our logo — no headline or verse, and the month title must not tuck behind the calendar.
+
+- `/calendar/share` now offers a single **Facebook post (1080 × 1350)** (the 4×5 size Facebook recommends; it fits Instagram too). Story (9×16) and Slide (16×9) are gone, as are the Headline and Verse boxes. Still: pick the month and calendars → Update preview → Download.
+- New look (`share/render.tsx`): Deep Water background with a soft teal fade (no pattern behind the title), HC logo + "Angleton, TX" on top, the month and year in their own box tall enough for letters like the "y" in January, a sand calendar card, and a footer with service time, address and website.
+- **Every event is shown** (`share/month-plan.ts`, pure): all-day / multi-day events are bars across the week (split at week ends, up to 3 rows); timed events — weekly ones included — are chips in their day (time on top, name wrapped to two lines, cut with "…" only when very long). A day that can't fit them all ends with "+N more". Text widths are estimated per letter so names wrap without clipping.
+- Only approved events that aren't **Private** go on the picture (`listEventsInRange` option `notPrivate`).
+- No new perms (still `calendar.view`). Tests: `share-month-plan.test.ts`. Two calendar tests now move the seed's "next Sunday" service out of their January window so they don't fail depending on today's date.

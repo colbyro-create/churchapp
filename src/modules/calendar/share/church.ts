@@ -10,28 +10,18 @@ export const CHURCH_INFO = {
  *  members Home countdown when no service plan is made yet. */
 export const SUNDAY_SERVICE = { hour: 10, minute: 0 };
 
+/** One graphic: a month calendar sized for a Facebook post (4×5, also
+ *  right for Instagram) — docs/07 § 136. */
 export const SHARE_FORMATS = {
 	post: {
 		width: 1080,
 		height: 1350,
-		label: "Post (4×5)",
-		file: "Calendar-Post-4x5",
-	},
-	story: {
-		width: 1080,
-		height: 1920,
-		label: "Story (9×16)",
-		file: "Story-9x16",
-	},
-	slide: {
-		width: 1920,
-		height: 1080,
-		label: "Slide (16×9)",
-		file: "Announcement-Slide-16x9",
+		label: "Facebook post (1080 × 1350)",
+		file: "Calendar-Facebook",
 	},
 } as const;
 export type ShareFormat = keyof typeof SHARE_FORMATS;
 
 export function isShareFormat(v: string | null | undefined): v is ShareFormat {
-	return v === "post" || v === "story" || v === "slide";
+	return v === "post";
 }

@@ -151,6 +151,12 @@ describe("events", () => {
 	});
 
 	it("reading needs calendar.view", async () => {
+		// The seed's sample service sits on "next Sunday", which can land in
+		// this January window depending on today's date; move it away.
+		await db.event.update({
+			where: { id: "seed-event-sunday" },
+			data: { startsAt: new Date("2031-01-05T16:00:00Z") },
+		});
 		await expect(listEventsInRange(member, ...jan)).rejects.toBeInstanceOf(
 			ForbiddenError,
 		);

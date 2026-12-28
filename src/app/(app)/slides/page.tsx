@@ -3,6 +3,7 @@
 // media, looks, CCLI. Present has its own section so Services stays about
 // plans and teams; each service still links both ways.
 import {
+	AudioLines,
 	FileBarChart,
 	Images,
 	LayoutGrid,
@@ -86,6 +87,12 @@ export default async function PresentHomePage({
 			label: "Show buttons",
 			note: "One tap does several things",
 			icon: LayoutGrid,
+		},
+		{
+			href: "/slides/tracks",
+			label: "Tracks link",
+			note: "Multitracks move the words",
+			icon: AudioLines,
 		},
 		...(edit
 			? [

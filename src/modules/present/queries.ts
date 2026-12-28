@@ -18,6 +18,7 @@ import {
 	maxUploadBytes,
 } from "./library-rules";
 import { type Macro, normalizeMacros } from "./macros";
+import { type MidiSettings, normalizeMidi } from "./midi";
 import { QUICK_SHOW_ID, QUICK_TITLE_DEFAULT } from "./quick";
 import { normalizeScreens, type ScreensData } from "./screens";
 import { normalizeSermon } from "./sermon";
@@ -287,6 +288,8 @@ export type DeckView = {
 	/** docs/07 § 132 */
 	screens: ScreensData;
 	macros: Macro[];
+	/** docs/07 § 133 */
+	midi: MidiSettings;
 };
 
 /** One service's slides — the leader Slides tab and the Present app. */
@@ -370,6 +373,7 @@ export async function getDeck(
 		themes: normalizeThemes(settings?.themes ?? null),
 		screens: normalizeScreens(settings?.screens ?? null),
 		macros: normalizeMacros(settings?.macros ?? null),
+		midi: normalizeMidi(settings?.midi ?? null),
 		ccliLicense,
 	};
 }
@@ -506,6 +510,7 @@ export async function getQuickDeck(user: AppUser): Promise<DeckView> {
 		themes: normalizeThemes(settings?.themes ?? null),
 		screens: normalizeScreens(settings?.screens ?? null),
 		macros: normalizeMacros(settings?.macros ?? null),
+		midi: normalizeMidi(settings?.midi ?? null),
 		ccliLicense: settings?.ccliLicense ?? null,
 	};
 }
@@ -644,10 +649,11 @@ export async function getPresentShowSettings(user: AppUser) {
 	requirePermission(user, "present.view");
 	const s = await db.presentSettings.findUnique({
 		where: { id: "main" },
-		select: { screens: true, macros: true },
+		select: { screens: true, macros: true, midi: true },
 	});
 	return {
 		screens: normalizeScreens(s?.screens ?? null),
 		macros: normalizeMacros(s?.macros ?? null),
+		midi: normalizeMidi(s?.midi ?? null),
 	};
 }

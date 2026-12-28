@@ -2264,3 +2264,10 @@ The church runs MultiTracks / stems from a tracks computer (e.g. Playback) and u
 - No new perms, no new tables. Tests: `tracks-link.test.ts`, `tracks-link.integration.test.ts`; checked with a simulated MIDI input in Playwright.
 - Next: song imports (ProPresenter, ChordPro, OpenLyrics, Keynote text), then Claude builds the Sunday.
 
+## 134. Faster taps + whole-day calendar boxes
+
+- **Tap feedback:** `src/components/shell/nav-progress.tsx` — a thin teal bar the instant an in-app link is tapped (both apps), finishing when the address changes (10 s cap). Pure `isInternalNav` decides (not new tabs, other sites, downloads or #jumps).
+- **Back-and-forth is instant:** `next.config.ts` `experimental.staleTimes` = 30 s for dynamic pages (180 s static). Server actions that save still refresh the pages they change (`revalidatePath`).
+- **Calendar month view:** the whole day box is the link (`month-grid.tsx`), not just the number; event bars sit on top and still open the event. Pressed / hover shading on the box.
+- No new perms. Tip for speed: keep Vercel's function region next to the Supabase database region.
+

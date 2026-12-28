@@ -20,8 +20,9 @@ const optionalText = (max: number, msg: string) =>
 		.optional()
 		.transform((v) => v || null);
 
+/** Every new workflow starts blank (docs/07 § 135). */
 export const createWorkflowSchema = z.object({
-	template: z.enum(["guest_welcome", "next_steps", "blank"]),
+	name: z.string().trim().max(120).optional(),
 });
 
 export const workflowSettingsSchema = z.object({

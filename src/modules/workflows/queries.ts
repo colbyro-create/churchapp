@@ -2,7 +2,7 @@
 // with people.read_minors (admins + staff).
 
 import "server-only";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { can, requirePermission } from "@/lib/auth/permissions";
 import { notMinorWhere } from "@/lib/date/minors";
@@ -67,6 +67,11 @@ export type WorkflowListRow = {
 	active: number;
 	overdue: number;
 	mine: number;
+	/** Due today. */
+	ready: number;
+	unassigned: number;
+	/** Start-automatically rules + forms that add people (docs/07 § 135). */
+	automations: number;
 };
 
 export async function listWorkflows(
@@ -81,13 +86,33 @@ export async function listWorkflows(
 			id: true,
 			name: true,
 			description: true,
-			_count: { select: { steps: true } },
+			_count: { select: { steps: true, triggers: true } },
 		},
 	});
-	const cards = await db.workflowCard.findMany({
-		where: { ...cardScope(user, now), status: "active" },
-		select: { workflowId: true, dueAt: true, assigneeUserId: true },
-	});
+	const [cards, forms, fields] = await Promise.all([
+		db.workflowCard.findMany({
+			where: { ...cardScope(user, now), status: "active" },
+			select: { workflowId: true, dueAt: true, assigneeUserId: true },
+		}),
+		db.form.groupBy({
+			by: ["workflowId"],
+			where: { deletedAt: null, workflowId: { not: null } },
+			_count: { _all: true },
+		}),
+		db.formField.findMany({
+			where: { workflowMap: { not: Prisma.DbNull }, form: { deletedAt: null } },
+			select: { workflowMap: true },
+		}),
+	]);
+	const autoOf = new Map<string, number>();
+	for (const f of forms)
+		if (f.workflowId) autoOf.set(f.workflowId, f._count._all);
+	for (const f of fields) {
+		const m = f.workflowMap;
+		if (!m || typeof m !== "object" || Array.isArray(m)) continue;
+		for (const wid of new Set(Object.values(m as Record<string, unknown>)))
+			if (typeof wid === "string") autoOf.set(wid, (autoOf.get(wid) ?? 0) + 1);
+	}
 	return wfs.map((w) => {
 		const mine = cards.filter((c) => c.workflowId === w.id);
 		return {
@@ -98,6 +123,9 @@ export async function listWorkflows(
 			active: mine.length,
 			overdue: mine.filter((c) => dueState(c.dueAt, now) === "overdue").length,
 			mine: mine.filter((c) => c.assigneeUserId === user.id).length,
+			ready: mine.filter((c) => dueState(c.dueAt, now) === "today").length,
+			unassigned: mine.filter((c) => !c.assigneeUserId).length,
+			automations: w._count.triggers + (autoOf.get(w.id) ?? 0),
 		};
 	});
 }

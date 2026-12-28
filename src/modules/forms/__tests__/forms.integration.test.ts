@@ -68,7 +68,16 @@ afterAll(async () => {
 });
 
 async function openConnectForm(over: Record<string, unknown> = {}) {
-	const { id } = await _createForm(admin, { template: "connect" });
+	const { id } = await _createForm(admin, { title: "Connect card" });
+	await _addField(admin, {
+		formId: id,
+		label: "How can we pray for you?",
+		type: "long_text",
+		help: "",
+		required: false,
+		mapsTo: null,
+		optionsText: "",
+	});
 	const form = await db.form.findUniqueOrThrow({
 		where: { id },
 		select: { title: true, description: true, confirmationMessage: true },
@@ -101,13 +110,9 @@ async function openConnectForm(over: Record<string, unknown> = {}) {
 
 describe("who can build and read forms", () => {
 	it("only admins and staff", async () => {
-		await expect(_createForm(leader, { template: "blank" })).rejects.toThrow(
-			ForbiddenError,
-		);
-		await expect(_createForm(member, { template: "blank" })).rejects.toThrow(
-			ForbiddenError,
-		);
-		const { id } = await _createForm(admin, { template: "blank" });
+		await expect(_createForm(leader, {})).rejects.toThrow(ForbiddenError);
+		await expect(_createForm(member, {})).rejects.toThrow(ForbiddenError);
+		const { id } = await _createForm(admin, {});
 		await expect(listForms(leader)).rejects.toThrow(ForbiddenError);
 		await expect(listResponses(member, id)).rejects.toThrow(ForbiddenError);
 		expect(await countNewResponses(leader)).toBe(0);
@@ -120,20 +125,25 @@ describe("who can build and read forms", () => {
 });
 
 describe("building", () => {
-	it("makes a closed form from a template with its questions", async () => {
-		const { id } = await _createForm(admin, { template: "baptism" });
+	it("starts blank and Private: only first name, last name and email", async () => {
+		const { id } = await _createForm(admin, { title: "Baptism" });
 		const pub = await getPublicForm(id);
 		expect(pub).toEqual({ state: "closed", title: "Baptism" });
 		const fields = await db.formField.findMany({
 			where: { formId: id },
 			orderBy: { position: "asc" },
 		});
-		expect(fields.map((f) => f.mapsTo)).toContain("birthdate");
-		expect(fields.map((f) => f.position)).toEqual(fields.map((_, i) => i));
+		expect(fields.map((f) => f.mapsTo)).toEqual([
+			"first_name",
+			"last_name",
+			"email",
+		]);
+		expect(fields.every((f) => f.required)).toBe(true);
+		expect(fields.map((f) => f.position)).toEqual([0, 1, 2]);
 	});
 
 	it("checks questions: choices, profile details and one per detail", async () => {
-		const { id } = await _createForm(admin, { template: "connect" });
+		const { id } = await _createForm(admin, { title: "Connect card" });
 		const base = { help: "", required: false, mapsTo: null, optionsText: "" };
 		await expect(
 			_addField(admin, { formId: id, label: "Pick", type: "choice", ...base }),
@@ -192,7 +202,7 @@ describe("building", () => {
 	});
 
 	it("moves questions up and down", async () => {
-		const { id } = await _createForm(admin, { template: "serve" });
+		const { id } = await _createForm(admin, { title: "Serve" });
 		const before = await db.formField.findMany({
 			where: { formId: id },
 			orderBy: { position: "asc" },

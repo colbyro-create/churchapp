@@ -8,7 +8,6 @@ import {
 	fillTemplate,
 	nextStep,
 	stepEmail,
-	TEMPLATES,
 	taskAlertEmail,
 	taskAlertPayload,
 } from "../rules";
@@ -91,17 +90,5 @@ describe("emails", () => {
 		expect(taskAlertPayload({ ...t, personName: "Ann Lee" }).body).toBe(
 			"Welcome · Ann Lee",
 		);
-	});
-});
-
-describe("templates", () => {
-	it("the guest welcome covers about six weeks with emails and tasks", () => {
-		const t = TEMPLATES.find((x) => x.key === "guest_welcome");
-		const days = t?.steps.reduce((n, s) => n + s.dueAfterDays, 0) ?? 0;
-		expect(days).toBe(42);
-		expect(t?.steps.some((s) => s.kind === "email")).toBe(true);
-		for (const s of t?.steps ?? [])
-			if (s.kind === "email")
-				expect(s.emailSubject && s.emailBody).toBeTruthy();
 	});
 });

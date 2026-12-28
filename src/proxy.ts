@@ -48,6 +48,10 @@ const PUBLIC_PREFIXES = [
 	// Church message email links (docs/07 § 115): mark opened, then sign in.
 	"/m/",
 	"/sunday",
+	// Privacy policy, help page, "your account is deleted" (docs/07 § 140).
+	"/privacy",
+	"/support",
+	"/account-deleted",
 	// Claude connector sign-in info (docs/07 § 105); /api/mcp checks its own token.
 	"/.well-known/",
 ];

@@ -88,6 +88,11 @@ export type Permission =
 	| "notifications.subscribe"
 	/** Finish or skip your own first-time welcome steps (everyone, docs/07 § 104). */
 	| "account.welcome"
+	/**
+	 * Delete your own account from the members app (App Store rule, docs/07
+	 * § 140). Admins and staff can't: another admin changes their role first.
+	 */
+	| "account.delete"
 	/** Connect Claude to the leader app (docs/07 § 105). Admin + staff. */
 	| "assistant.connect"
 	/** Make your own Visitor record when the church has none for you (QR join, docs/07 § 45). */
@@ -398,6 +403,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"account.delete": false,
 		"assistant.connect": true,
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
@@ -501,6 +507,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": true,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"account.delete": false,
 		"assistant.connect": true,
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
@@ -603,6 +610,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"account.delete": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
@@ -710,6 +718,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"account.delete": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
@@ -819,6 +828,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"account.delete": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
@@ -925,6 +935,7 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"group.chat_oversee": false,
 		"notifications.subscribe": true,
 		"account.welcome": true,
+		"account.delete": true,
 		"assistant.connect": false,
 		"people.create_self": hasNoRecord,
 		"household.start": hasRecord,
@@ -1054,6 +1065,7 @@ export const ASSISTANT_BLOCKED: ReadonlySet<Permission> = new Set([
 	"audit.read",
 	"account.password_change",
 	"account.two_step",
+	"account.delete",
 	"assistant.connect",
 ]);
 

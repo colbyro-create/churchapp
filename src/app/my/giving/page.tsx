@@ -5,9 +5,12 @@
 // church's Planning Center (Church Center) giving form in a window over the
 // app — Church Center's own modal script — so givers never leave. Card and
 // bank details go straight to Planning Center; we never see or store them.
+// Inside the phone app (docs/07 § 140) the button opens Safari / the phone's
+// browser instead: app stores want donations made outside the app.
 
-import { Heart, Lock } from "lucide-react";
+import { ExternalLink, Heart, Lock } from "lucide-react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Script from "next/script";
 import { HcMark } from "@/components/brand/hc-mark";
 import {
@@ -15,13 +18,16 @@ import {
 	churchGivingUrl,
 	isChurchCenter,
 } from "@/lib/giving";
+import { isNativeApp } from "@/lib/native-app";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Giving" };
 
-export default function MyGivingPage() {
+export default async function MyGivingPage() {
 	const url = churchGivingUrl();
-	const modal = isChurchCenter(url);
+	const inApp = isNativeApp((await headers()).get("user-agent"));
+	// The in-app Planning Center window is for the website only.
+	const modal = !inApp && isChurchCenter(url);
 	return (
 		<main className="mx-auto flex min-h-[70dvh] w-full max-w-2xl flex-col justify-center gap-5 py-4">
 			{modal ? (
@@ -71,6 +77,12 @@ export default function MyGivingPage() {
 							aria-hidden="true"
 						/>
 						Give now
+						{inApp ? (
+							<ExternalLink
+								className="size-6 text-hc-teal-dark/70"
+								aria-hidden="true"
+							/>
+						) : null}
 					</a>
 				</div>
 
@@ -82,7 +94,9 @@ export default function MyGivingPage() {
 			</section>
 			<p className="flex items-center justify-center gap-2 text-center text-muted-foreground text-sm">
 				<Lock className="size-4 shrink-0" aria-hidden="true" />
-				Secure giving through Planning Center.
+				{inApp
+					? "Opens Planning Center's secure giving page in your browser."
+					: "Secure giving through Planning Center."}
 			</p>
 		</main>
 	);

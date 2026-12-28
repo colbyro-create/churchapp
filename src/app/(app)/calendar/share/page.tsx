@@ -23,6 +23,7 @@ export default async function SharePage({
 		month?: string;
 		cal?: string | string[];
 		go?: string;
+		hide?: string;
 	}>;
 }) {
 	const user = await getCurrentUser();
@@ -43,6 +44,8 @@ export default async function SharePage({
 
 	const q = new URLSearchParams({ month: key });
 	for (const id of picked) q.append("cal", id);
+	const hidePrivate = sp.go ? sp.hide === "1" : false;
+	if (hidePrivate) q.set("hide", "1");
 	const post = SHARE_FORMATS.post;
 	const img = (download = false) =>
 		`/calendar/share/image?format=post&${q.toString()}${download ? "&download=1" : ""}`;
@@ -107,6 +110,16 @@ export default async function SharePage({
 						))}
 					</div>
 				</fieldset>
+				<label className="flex cursor-pointer items-center gap-2 text-sm">
+					<input
+						type="checkbox"
+						name="hide"
+						value="1"
+						defaultChecked={hidePrivate}
+						className="size-5 accent-[var(--color-hc-teal)]"
+					/>
+					Leave out Private (leaders-only) events
+				</label>
 				<Button type="submit" className="w-fit">
 					Update preview
 				</Button>
@@ -135,8 +148,9 @@ export default async function SharePage({
 						className="h-auto w-full rounded-2xl border border-border bg-hc-deep"
 					/>
 					<p className="text-muted-foreground text-sm">
-						Shows approved events that aren&rsquo;t Private. If a day is too
-						full, it says &ldquo;+N more&rdquo;.
+						Shows every approved event on the ticked calendars
+						{hidePrivate ? ", except Private ones" : ""}. If a day is too full,
+						it says &ldquo;+N more&rdquo;.
 					</p>
 				</section>
 			)}

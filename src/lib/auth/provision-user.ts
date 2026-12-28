@@ -12,6 +12,7 @@ import { claimPersonForUser } from "@/lib/auth/claim-person";
 import { UnauthorizedError } from "@/lib/auth/errors";
 import { pickPendingInvite } from "@/lib/auth/invites";
 import { db } from "@/lib/db";
+import { readInviteGrants } from "@/modules/identity/access-rules";
 
 export async function provisionUserFromAuth<S extends Prisma.UserSelect>(
 	input: {
@@ -46,6 +47,18 @@ export async function provisionUserFromAuth<S extends Prisma.UserSelect>(
 				data: { acceptedAt: now, acceptedByUserId: created.id },
 			});
 			if (count !== 1) throw new UnauthorizedError();
+			// Area levels set on their profile before they had an account
+			// (docs/07 § 137).
+			const levels = readInviteGrants(invite.grants);
+			for (const [module, level] of Object.entries(levels)) {
+				await tx.moduleGrant.create({
+					data: {
+						userId: created.id,
+						module: module as keyof typeof levels,
+						level,
+					},
+				});
+			}
 		}
 		await audit(
 			{

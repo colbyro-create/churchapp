@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
 		format: sp.get("format") ?? "post",
 		month: sp.get("month") ?? "",
 		cal: sp.getAll("cal"),
+		hide: sp.get("hide") ?? undefined,
 	});
 	const m = parsed.success ? parseMonth(parsed.data.month) : null;
 	if (!parsed.success || !m || !isShareFormat(parsed.data.format)) {
@@ -38,9 +39,11 @@ export async function GET(req: NextRequest) {
 	const events = (
 		await listEventsInRange(user, from, to, {
 			calendarIds: q.cal.length ? q.cal : undefined,
-			// Only approved, non-Private events go on public posts.
+			// Approved events from the ticked calendars. Most calendars aren't
+			// public, so their events are Private by default — they're still
+			// shown unless the leader ticks "Leave out Private events".
 			approvedOnly: true,
-			notPrivate: true,
+			notPrivate: q.hide === "1",
 		})
 	).map((e) => ({
 		name: e.name,

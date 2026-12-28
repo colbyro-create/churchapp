@@ -299,6 +299,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Calendar share graphic (§ 136):** `/calendar/share` = one Facebook post image (1080 × 1350) with every approved, non-Private event (bars for multi-day, chips for timed, "+N more"), logo, no headline/verse; pure `calendar/share/month-plan.ts`; Story/Slide formats removed.
 
+**Profile permissions (§ 137):** admins set Account type + a level per area on `/people/[id]/permissions` (`access-rules.ts`, `_setPersonAccess`, perm `user.role_change`); staff/admin = everything; members given an area become leaders; no account yet → pending invite with `invites.grants`, applied at first sign-in; never children. Calendar share now includes Private events unless "Leave out Private" is ticked.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

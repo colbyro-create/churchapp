@@ -1,4 +1,4 @@
-import { Mail, MessageSquare, Pencil, Phone } from "lucide-react";
+import { Mail, MessageSquare, Pencil, Phone, ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
@@ -192,7 +192,7 @@ export default async function PersonDetailPage({
 						) : null}
 					</div>
 				</div>
-				<div className="flex gap-2">
+				<div className="flex flex-wrap justify-center gap-2">
 					{canEdit ? (
 						<Button
 							asChild
@@ -202,6 +202,18 @@ export default async function PersonDetailPage({
 						>
 							<Link href={`/people/${person.id}/edit`}>
 								<Pencil className="size-4" /> Edit
+							</Link>
+						</Button>
+					) : null}
+					{can(user, "user.role_change") ? (
+						<Button
+							asChild
+							size="sm"
+							variant="outline"
+							className="rounded-full"
+						>
+							<Link href={`/people/${person.id}/permissions`}>
+								<ShieldCheck className="size-4" /> Permissions
 							</Link>
 						</Button>
 					) : null}

@@ -536,3 +536,20 @@
 		width: 60%;
 	}
 }
+
+/* Sticker test sheet (§ 138): print only the sheet, not the app around it. */
+@media print {
+	body:has(.hc-sticker-sheet) * {
+		visibility: hidden;
+	}
+	.hc-sticker-sheet,
+	.hc-sticker-sheet * {
+		visibility: visible;
+	}
+	.hc-sticker-sheet {
+		position: absolute;
+		inset: 0 auto auto 0;
+		width: 100%;
+		grid-template-columns: repeat(4, 2in);
+	}
+}

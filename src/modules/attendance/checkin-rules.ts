@@ -136,7 +136,8 @@ export function freshCode(
 ): string {
 	for (let i = 0; i < 200; i++) {
 		const c = makeCode(random);
-		if (!inUse.has(c)) return c;
+		// All-digit codes are left for pre-printed stickers (docs/07 § 138).
+		if (!inUse.has(c) && !/^\d+$/.test(c)) return c;
 	}
 	throw new Error("Could not make a free security code.");
 }

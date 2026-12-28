@@ -3,14 +3,14 @@ import { Search, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { getStation, searchFamilies } from "@/modules/attendance/checkin";
-import { Msg } from "@/modules/service-planning/components/plan-ui";
+import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
 
 export default async function StationSearchPage({
 	params,
 	searchParams,
 }: {
 	params: Promise<{ eventId: string }>;
-	searchParams: Promise<{ q?: string; msg?: string }>;
+	searchParams: Promise<{ q?: string; msg?: string; done?: string }>;
 }) {
 	const [{ eventId }, sp] = await Promise.all([params, searchParams]);
 	const user = await getCurrentUser();
@@ -21,6 +21,7 @@ export default async function StationSearchPage({
 	]);
 	return (
 		<div className="flex flex-col gap-5">
+			<Done msg={sp.done} />
 			<Msg msg={sp.msg} />
 			{station.session.closed ? (
 				<p className="rounded-2xl border border-amber-500/50 bg-amber-500/10 p-4">

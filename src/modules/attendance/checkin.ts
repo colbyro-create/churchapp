@@ -42,6 +42,11 @@ import {
 import { ensureSession } from "./core";
 import { dayKeyIn, eventSessions } from "./queries";
 import { parseSessionKey } from "./sessions";
+import {
+	asCheckinStyle,
+	type CheckinStyle,
+	cleanSticker,
+} from "./sticker-rules";
 
 const id = z.string().min(1).max(40);
 
@@ -382,6 +387,8 @@ export type Family = {
 	rooms: RoomRow[];
 	session: TodaySession;
 	activeCode: string | null;
+	/** "printer" | "stickers" (docs/07 § 138). */
+	style: CheckinStyle;
 };
 
 function ageText(birth: string | null, today: string): string | null {
@@ -402,7 +409,7 @@ export async function getFamily(
 	requirePermission(user, "checkin.run");
 	const event = await db.checkinEvent.findFirst({
 		where: { id: checkinEventId, archivedAt: null },
-		select: { id: true },
+		select: { id: true, checkinStyle: true },
 	});
 	if (!event) throw new NotFoundError("That check-in isn't here.");
 	const h = await db.household.findFirst({
@@ -439,6 +446,7 @@ export async function getFamily(
 				select: {
 					personId: true,
 					securityCode: true,
+					stickerCode: true,
 					checkedOutAt: true,
 					pending: true,
 					roomId: true,
@@ -488,8 +496,9 @@ export async function getFamily(
 	}
 	children.sort((a, b) => a.firstName.localeCompare(b.firstName));
 	const activeCode =
-		existing.find((c) => c.checkedOutAt === null && !c.pending)?.securityCode ??
-		null;
+		existing.find(
+			(c) => c.checkedOutAt === null && !c.pending && c.stickerCode === null,
+		)?.securityCode ?? null;
 	return {
 		householdId: h.id,
 		name: h.name,
@@ -498,6 +507,7 @@ export async function getFamily(
 		rooms,
 		session,
 		activeCode,
+		style: asCheckinStyle(event.checkinStyle),
 	};
 }
 
@@ -508,7 +518,14 @@ const checkInSchema = z.object({
 	householdId: id,
 	key: z.string().min(3).max(80),
 	picks: z
-		.array(z.object({ personId: id, roomId: id }))
+		.array(
+			z.object({
+				personId: id,
+				roomId: id,
+				// Sticker check-in (§ 138): the number on this child's sticker.
+				sticker: z.string().max(12).optional(),
+			}),
+		)
 		.min(1, "Tick at least one child.")
 		.max(20),
 });
@@ -552,7 +569,7 @@ export async function syncHeadcounts(
 export async function _checkIn(
 	user: AppUser,
 	input: unknown,
-): Promise<{ sessionId: string; code: string }> {
+): Promise<{ sessionId: string; code: string; stickers: boolean }> {
 	requirePermission(user, "checkin.run");
 	const v = checkInSchema.parse(input);
 	if (new Set(v.picks.map((p) => p.personId)).size !== v.picks.length)
@@ -607,6 +624,21 @@ export async function _checkIn(
 			"There's no service with check-ins on today. Turn check-ins on from the plan in Services.",
 		);
 
+	// Sticker numbers typed at the desk: each must be a real sticker number
+	// and used once.
+	const stickers = new Map<string, string>();
+	for (const p of v.picks) {
+		if (!p.sticker?.trim()) continue;
+		const c = cleanSticker(p.sticker);
+		if (!c)
+			throw new ValidationError(
+				"A sticker number is 4 digits, like 4827. Check the number and try again.",
+			);
+		if ([...stickers.values()].includes(c))
+			throw new ValidationError("Use a different sticker for each child.");
+		stickers.set(p.personId, c);
+	}
+
 	const result = await db.$transaction(async (tx) => {
 		const sessionId = await ensureSession(tx, event, v.key, timezone);
 		const s = await tx.checkinSession.findUniqueOrThrow({
@@ -617,19 +649,39 @@ export async function _checkIn(
 			throw new ValidationError("Check-in is only open for today.");
 		await tx.$queryRaw`SELECT id FROM checkin_sessions WHERE id = ${sessionId} FOR UPDATE`;
 		const active = await tx.checkin.findMany({
+			// Pending (pre-checked) rows included: the parent was given that code.
 			where: { sessionId, checkedOutAt: null },
-			select: { securityCode: true, householdId: true },
+			select: {
+				securityCode: true,
+				householdId: true,
+				personId: true,
+				stickerCode: true,
+			},
 		});
-		const code =
-			active.find((c) => c.householdId === v.householdId)?.securityCode ??
-			freshCode(new Set(active.map((c) => c.securityCode)));
+		for (const [personId, c] of stickers) {
+			if (active.some((a) => a.securityCode === c && a.personId !== personId))
+				throw new ValidationError(
+					`Sticker ${c} is already on another child. Use a new sticker.`,
+				);
+		}
+		// Children without a sticker share the family's printed code.
+		const familyCode =
+			active.find(
+				(c) => c.householdId === v.householdId && c.stickerCode === null,
+			)?.securityCode ??
+			freshCode(
+				new Set([...active.map((c) => c.securityCode), ...stickers.values()]),
+			);
 		for (const p of v.picks) {
+			const sticker = stickers.get(p.personId) ?? null;
+			const code = sticker ?? familyCode;
 			await tx.checkin.upsert({
 				where: { sessionId_personId: { sessionId, personId: p.personId } },
 				update: {
 					roomId: p.roomId,
 					householdId: v.householdId,
 					securityCode: code,
+					stickerCode: sticker,
 					checkedInAt: new Date(),
 					checkedInByUserId: user.id,
 					checkedOutAt: null,
@@ -642,12 +694,18 @@ export async function _checkIn(
 					roomId: p.roomId,
 					householdId: v.householdId,
 					securityCode: code,
+					stickerCode: sticker,
 					checkedInByUserId: user.id,
 				},
 			});
 		}
 		await syncHeadcounts(tx, sessionId, event.id);
-		return { sessionId, code };
+		const allStickers = v.picks.every((p) => stickers.has(p.personId));
+		return {
+			sessionId,
+			code: allStickers ? [...stickers.values()].join("-") : familyCode,
+			stickers: allStickers,
+		};
 	});
 	// "A child is checked in for the first time" automations (docs/07 § 124).
 	fireLater({

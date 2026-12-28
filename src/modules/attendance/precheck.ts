@@ -33,20 +33,20 @@ const dayOf = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 
 // ─── My households ──────────────────────────────────────────────────────────
 
-type MyChild = {
+export type MyChild = {
 	personId: string;
 	firstName: string;
 	birth: string | null;
 	householdId: string;
 };
 
-type MyHouseholds = {
+export type MyHouseholds = {
 	households: { id: string; name: string; adultPersonIds: string[] }[];
 	children: MyChild[];
 };
 
 /** Households where this user is a grown-up, and the children in them. */
-async function myHouseholds(
+export async function myHouseholds(
 	user: AppUser,
 	today: string,
 ): Promise<MyHouseholds> {
@@ -126,6 +126,8 @@ async function myHouseholds(
 type OpenSession = {
 	eventId: string;
 	eventName: string;
+	/** "printer" | "stickers" (docs/07 § 138). */
+	style: string;
 	key: string;
 	sessionId: string | null;
 	startsAt: Date;
@@ -142,6 +144,7 @@ async function openSessions(now: Date): Promise<OpenSession[]> {
 			name: true,
 			serviceTypeId: true,
 			calendarEventId: true,
+			checkinStyle: true,
 		},
 	});
 	const out: OpenSession[] = [];
@@ -159,6 +162,7 @@ async function openSessions(now: Date): Promise<OpenSession[]> {
 			out.push({
 				eventId: e.id,
 				eventName: e.name,
+				style: e.checkinStyle,
 				key: r.key,
 				sessionId: r.sessionId,
 				startsAt: r.startsAt,
@@ -184,6 +188,7 @@ export type PrecheckKid = {
 export type PrecheckService = {
 	eventId: string;
 	eventName: string;
+	style: string;
 	key: string;
 	sessionId: string | null;
 	startsAt: Date;

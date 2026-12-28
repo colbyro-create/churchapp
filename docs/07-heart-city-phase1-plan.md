@@ -2309,3 +2309,14 @@ The pastor only needs one picture to post on social media, showing every event, 
 - Code: `src/modules/identity/access-rules.ts` (pure), `person-access-queries.ts`, `person-access-actions.ts` (`_setPersonAccess`, audited `user.role_changed` / `user.grants_changed` / `user.invited`). Tests: `access-rules.test.ts`, `person-access.integration.test.ts`.
 
 **Share graphic fix.** Events on a calendar that isn't public are Private by default, so services and most events were missing from `/calendar/share`. The graphic now shows every approved event on the ticked calendars; a **Leave out Private (leaders-only) events** box (`hide=1`) brings back the old behaviour.
+
+## 138. Two ways to check kids in: printer labels or stickers
+
+The label printers are unreliable, so the pastor wants to try numbered stickers parents scan with their phone, without giving up the printer yet. Both now work, chosen per check-in event.
+
+- **Choose:** Check-ins → the service → Settings → **How kids check in**: **Printer labels** (as before) or **Stickers**. `checkin_events.checkin_style` (`printer` default | `stickers`), `_setCheckinStyle` (`attendance.manage`, audited `checkin.style_changed`). Switch any week.
+- **Stickers:** each sticker has a 4-digit number (1000–9999) and a QR code for `<members app>/k/<number>`. A parent sticks one on a child, scans it (sign-in first), picks which child → the child is checked in to their room at once (not pending, counted). One sticker per child; the number is that child's pick-up code (`checkins.sticker_code` = `security_code`). Open 90 minutes before to 90 minutes after a planned service (`stickerOpen`). Only the household's grown-ups (`checkin.precheck`, scoped); never a child too old for a room. A sticker already on another child still checked in is refused. `/k?code=` handles a typed number.
+- **Parent's phone:** `/my/check-in` shows sticker services as "scan a sticker" with each child's room and pick-up code, plus a box to type the number.
+- **Kids desk:** for a sticker event the station's family screen has a **Sticker #** box per child. All with stickers → no tags, back to search with a "Checked in" note; a child left blank gets the usual printed family code. Printed family codes are never all digits, so they can't clash with stickers. Pick-up works by sticker number on the same Pick-up screen.
+- **Stickers page** (`/checkins/stickers`, `attendance.manage`, new Check-ins tile): how it works, **Download sticker list** (CSV of 1000–1999 with QR links, to send to a label company), and a **test sheet** (pick start + how many, Print sheet; only the sheet prints).
+- Data: migration `20270429000000_sticker_checkin` (two columns + an index, additive). No new tables, no new perms. Code: `attendance/sticker-rules.ts` (pure), `sticker.ts` (`getStickerScreen`, `_stickerCheckIn`, `_setCheckinStyle`), `sticker-actions.ts`. Tests: `sticker-rules.test.ts`, `sticker.integration.test.ts`.

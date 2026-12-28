@@ -33,12 +33,15 @@ export function CheckinForm({
 	sessionKey,
 	rooms,
 	kids,
+	stickers = false,
 }: {
 	eventId: string;
 	householdId: string;
 	sessionKey: string;
 	rooms: Room[];
 	kids: FamilyChild[];
+	/** Sticker check-in (docs/07 § 138): type each child's sticker number. */
+	stickers?: boolean;
 }) {
 	const [picked, setPicked] = useState<Record<string, boolean>>(() =>
 		Object.fromEntries(
@@ -111,6 +114,21 @@ export function CheckinForm({
 									) : null}
 								</span>
 							</label>
+							{stickers && on ? (
+								<label className="flex items-center gap-2 text-sm">
+									<span className="font-semibold">Sticker #</span>
+									<input
+										name={`sticker_${k.personId}`}
+										inputMode="numeric"
+										pattern="[0-9]{4}"
+										maxLength={4}
+										autoComplete="off"
+										placeholder="4827"
+										aria-label={`Sticker number for ${k.firstName}`}
+										className="h-12 w-24 rounded-xl border bg-background px-3 text-center font-bold text-lg tracking-widest"
+									/>
+								</label>
+							) : null}
 							<label className="flex items-center gap-2 text-sm">
 								<span className="sr-only">Room for {k.firstName}</span>
 								<select
@@ -134,8 +152,9 @@ export function CheckinForm({
 				})}
 			</ul>
 			<p className="text-muted-foreground text-xs">
-				Rooms are picked from each child's age. Change one if needed. Children
-				checked in together share one pick-up code.
+				{stickers
+					? "Put a sticker on each child and type its number. That number is their pick-up code. Leave it blank to print tags instead."
+					: "Rooms are picked from each child's age. Change one if needed. Children checked in together share one pick-up code."}
 			</p>
 			<Submit count={count} />
 		</form>

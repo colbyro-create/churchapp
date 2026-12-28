@@ -2652,6 +2652,9 @@ model CheckinEvent {
   defaultTime     String?   @map("default_time")
   /// Group event it's for (docs/07 § 112); follows its date.
   groupEventId    String?   @map("group_event_id")
+  /// "printer" (desk prints tags) | "stickers" (pre-printed numbered
+  /// stickers parents scan) — docs/07 § 138.
+  checkinStyle    String    @default("printer") @map("checkin_style")
   sortOrder       Int       @default(0) @map("sort_order")
   archivedAt      DateTime? @map("archived_at")
   createdAt       DateTime  @default(now()) @map("created_at")
@@ -2799,6 +2802,9 @@ model Checkin {
   pending            Boolean   @default(false)
   precheckedAt       DateTime? @map("prechecked_at")
   precheckedByUserId String?   @map("prechecked_by_user_id")
+  /// Pre-printed sticker number on this child (sticker check-in, § 138);
+  /// the same as securityCode.
+  stickerCode        String?   @map("sticker_code")
 
   session      CheckinSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   person       Person         @relation(fields: [personId], references: [id], onDelete: Restrict)
@@ -2809,6 +2815,7 @@ model Checkin {
 
   @@unique([sessionId, personId])
   @@index([sessionId, securityCode])
+  @@index([sessionId, stickerCode])
   @@index([personId])
   @@index([roomId])
   @@map("checkins")

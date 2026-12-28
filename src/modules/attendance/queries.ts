@@ -182,6 +182,8 @@ export type CheckinEventDetail = {
 	calendarEventId: string | null;
 	calendarEventName: string | null;
 	defaultTime: string | null;
+	/** "printer" | "stickers" (docs/07 § 138). */
+	checkinStyle: string;
 	archived: boolean;
 	categories: CategoryRow[];
 	counterTeamIds: string[];
@@ -205,6 +207,7 @@ export async function getCheckinEvent(
 			calendarEventId: true,
 			calendarEvent: { select: { name: true } },
 			defaultTime: true,
+			checkinStyle: true,
 			archivedAt: true,
 			categories: {
 				orderBy: [{ isActive: "desc" }, { sortOrder: "asc" }],
@@ -232,6 +235,7 @@ export async function getCheckinEvent(
 		calendarEventId: e.calendarEventId,
 		calendarEventName: e.calendarEvent?.name ?? null,
 		defaultTime: e.defaultTime,
+		checkinStyle: e.checkinStyle,
 		archived: e.archivedAt !== null,
 		categories: e.categories,
 		counterTeamIds: e.counterTeams.map((t) => t.ministry.id),

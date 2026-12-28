@@ -163,6 +163,10 @@ export type Permission =
 	/** Build slides, edit song lyrics, upload backdrops, run Sundays (admin, staff, Present editors). docs/07 § 125. */
 	| "present.edit"
 	| "media.watch"
+	/** See the kids' take-home lessons in the members app (everyone). docs/07 § 139. */
+	| "kids.read"
+	/** Add and change the kids' weekly take-home lessons (admin, staff, Kids editors). docs/07 § 139. */
+	| "kids.manage"
 	/** Send a message (app notification / email) to a group of people from the News tab, and see who opened it (admin + staff). docs/07 § 115. */
 	| "messages.send"
 	/** See notification setup and make the VAPID key pair (admin). docs/07 § 43. */
@@ -428,6 +432,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"present.view": true,
 		"present.edit": true,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": true,
 		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
@@ -529,6 +535,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"present.view": true,
 		"present.edit": true,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": true,
 		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
@@ -629,6 +637,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"present.view": grant("present", "view"),
 		"present.edit": grant("present", "edit"),
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": false,
 		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,
@@ -734,6 +744,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"present.view": grant("present", "view"),
 		"present.edit": grant("present", "edit"),
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": grant("kids", "edit"),
 		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": grant("calendar", "manage"),
@@ -841,6 +853,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"present.view": grant("present", "view"),
 		"present.edit": grant("present", "edit"),
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": grant("kids", "edit"),
 		"messages.send": false,
 		"prayer.read": grant("prayer", "view"),
 		"facility.review": false,
@@ -945,6 +959,8 @@ const matrix: Record<AppRole, Record<Permission, MatrixEntry>> = {
 		"present.view": false,
 		"present.edit": false,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": false,
 		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,

@@ -63,6 +63,8 @@ enum AppModule {
   checkins
   /// Heart City Present — slides for Sunday (docs/07 § 125)
   present
+  /// Kids take-home lessons for parents (docs/07 § 139)
+  kids
 }
 
 /// view < edit < manage
@@ -251,6 +253,8 @@ model User {
   groupUpdatesPosted      Group[]                    @relation("GroupUpdateBy")
   homeHeroUpdates         HomeHero[]                 @relation("HomeHeroUpdatedBy")
   churchPagesCreated      ChurchPage[]               @relation("ChurchPageCreatedBy")
+  kidsWeeksUpdated        KidsWeek[]                 @relation("KidsWeekUpdatedBy")
+  kidsItemsAdded          KidsWeekItem[]             @relation("KidsItemAddedBy")
   churchPagesUpdated      ChurchPage[]               @relation("ChurchPageUpdatedBy")
   appVisitDays            AppVisitDay[]
   groupEventsCreated      GroupEvent[]               @relation("GroupEventCreator")
@@ -2328,23 +2332,23 @@ model Form {
 }
 
 model FormField {
-  id       String           @id @default(cuid())
-  formId   String           @map("form_id")
-  label    String
-  help     String?
-  type     FormFieldType
+  id          String           @id @default(cuid())
+  formId      String           @map("form_id")
+  label       String
+  help        String?
+  type        FormFieldType
   /// Choices for choice / checkboxes questions.
-  options  String[]         @default([])
-  required Boolean          @default(false)
-  position Int
-  mapsTo   FormPersonField? @map("maps_to")
+  options     String[]         @default([])
+  required    Boolean          @default(false)
+  position    Int
+  mapsTo      FormPersonField? @map("maps_to")
   /// Workflow question (docs/07 § 135): answer → workflow id, e.g.
   /// { "Get baptized": "<workflowId>" }; a single tick box uses "yes".
   /// {} = a workflow question with nothing picked yet; null = basic question.
-  workflowMap Json? @map("workflow_map")
+  workflowMap Json?            @map("workflow_map")
   /// Show only when an earlier question's answer is one of these:
   /// { "fieldId": "…", "values": ["Yes"] }.
-  showIf      Json? @map("show_if")
+  showIf      Json?            @map("show_if")
 
   form Form @relation(fields: [formId], references: [id], onDelete: Cascade)
 
@@ -3527,4 +3531,54 @@ model PresentAnnotation {
 
   @@unique([userId, planItemId])
   @@map("present_annotations")
+}
+
+/// Kids take-home lessons (docs/07 § 139): one per week, Sunday to Saturday.
+/// Parents see a week in the members app once it's Ready and its Sunday has
+/// come. Curriculum only — no people data.
+model KidsWeek {
+  id              String         @id @default(cuid())
+  /// The Sunday the week starts (church time).
+  weekOf          DateTime       @map("week_of") @db.Date
+  title           String
+  /// The big idea / bottom line, one or two sentences.
+  bigIdea         String?        @map("big_idea")
+  memoryVerse     String?        @map("memory_verse")
+  verseRef        String?        @map("verse_ref")
+  /// Notes for parents: plain text, blank lines start paragraphs.
+  body            String         @default("")
+  /// Ready for parents (shows once its Sunday comes). False = draft.
+  ready           Boolean        @default(false)
+  updatedByUserId String?        @map("updated_by_user_id")
+  updatedBy       User?          @relation("KidsWeekUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now()) @map("created_at")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+  deletedAt       DateTime?      @map("deleted_at")
+  items           KidsWeekItem[]
+
+  @@index([deletedAt, weekOf])
+  @@map("kids_weeks")
+}
+
+/// A file, link or video on a kids week. Files keep only the storage key.
+model KidsWeekItem {
+  id              String   @id @default(cuid())
+  weekId          String   @map("week_id")
+  week            KidsWeek @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  /// "file" | "link"
+  kind            String
+  title           String
+  description     String?
+  url             String?
+  fileKey         String?  @unique @map("file_key")
+  fileName        String?  @map("file_name")
+  fileType        String?  @map("file_type")
+  fileSize        Int?     @map("file_size")
+  sortOrder       Int      @default(0) @map("sort_order")
+  createdByUserId String?  @map("created_by_user_id")
+  createdBy       User?    @relation("KidsItemAddedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  @@index([weekId, sortOrder])
+  @@map("kids_week_items")
 }

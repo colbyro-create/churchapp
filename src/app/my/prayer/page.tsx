@@ -1,18 +1,21 @@
-// Members app — Ask for prayer (docs/07 § 49). Requests go to the pastors
-// and staff only. You see your own, and when someone has prayed for it.
-import { Check, HandHeart } from "lucide-react";
+// Members app — Prayer (docs/07 §§ 49, 139). Two ways: a private request
+// (pastors, staff and prayer partners only; you see your own and when
+// someone has prayed) or the church-wide prayer group everyone shares in.
+import { Check, ChevronRight, HandHeart, Lock, Users } from "lucide-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { getChurchPlace } from "@/modules/calendar/queries";
+import { listChurchChats } from "@/modules/groups/chat-queries";
 import { submitPrayerFormAction } from "@/modules/prayer/actions";
 import { listMyPrayerRequests } from "@/modules/prayer/queries";
 import { PRAYER_MAX_LENGTH } from "@/modules/prayer/rules";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ask for prayer" };
+export const metadata: Metadata = { title: "Prayer" };
 
 export default async function AskForPrayerPage({
 	searchParams,
@@ -21,10 +24,12 @@ export default async function AskForPrayerPage({
 }) {
 	const user = await getCurrentUser();
 	const { msg, sent } = await searchParams;
-	const [mine, { timezone }] = await Promise.all([
+	const [mine, { timezone }, chats] = await Promise.all([
 		listMyPrayerRequests(user),
 		getChurchPlace(),
+		listChurchChats(user),
 	]);
+	const group = chats[0] ?? null;
 	return (
 		<main className="flex flex-col gap-5">
 			<BackLink href="/my">Home</BackLink>
@@ -34,14 +39,53 @@ export default async function AskForPrayerPage({
 				</span>
 				<div>
 					<h1 className="font-extrabold font-heading text-3xl tracking-tight">
-						Ask for prayer
+						Prayer
 					</h1>
 					<p className="text-muted-foreground text-sm">
-						We&rsquo;d love to pray with you. Only our pastors and church staff
-						see what you write here.
+						We&rsquo;d love to pray with you. Choose how you&rsquo;d like to
+						share.
 					</p>
 				</div>
 			</header>
+			<div className="grid gap-3 sm:grid-cols-2">
+				<a
+					href="#private"
+					className="hc-card flex items-center gap-4 p-4 hover:bg-muted/40"
+				>
+					<span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-deep text-white">
+						<Lock className="size-6" aria-hidden="true" />
+					</span>
+					<span className="min-w-0 flex-1">
+						<span className="block font-bold font-heading text-lg">
+							Private prayer request
+						</span>
+						<span className="block text-muted-foreground text-sm">
+							Only our pastors, staff and prayer team see it.
+						</span>
+					</span>
+					<ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+				</a>
+				{group ? (
+					<Link
+						href={`/my/groups/${group.groupId}`}
+						className="hc-card flex items-center gap-4 p-4 hover:bg-muted/40"
+					>
+						<span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-teal text-white">
+							<Users className="size-6" aria-hidden="true" />
+						</span>
+						<span className="min-w-0 flex-1">
+							<span className="block font-bold font-heading text-lg">
+								{group.name}
+							</span>
+							<span className="block text-muted-foreground text-sm">
+								Share with the church and pray for each other.
+								{group.joined ? "" : " Join to take part."}
+							</span>
+						</span>
+						<ChevronRight className="size-5 shrink-0" aria-hidden="true" />
+					</Link>
+				) : null}
+			</div>
 			{msg ? (
 				<p
 					role="alert"
@@ -59,7 +103,15 @@ export default async function AskForPrayerPage({
 					Thank you. We&rsquo;ve received your request and will be praying.
 				</p>
 			) : null}
-			<section className="hc-card p-4">
+			<section id="private" className="hc-card scroll-mt-24 p-4">
+				<h2 className="mb-1 flex items-center gap-2 font-bold font-heading text-lg">
+					<Lock className="size-4" aria-hidden="true" />
+					Private prayer request
+				</h2>
+				<p className="mb-3 text-muted-foreground text-sm">
+					Only our pastors, church staff and prayer team see what you write
+					here.
+				</p>
 				<form action={submitPrayerFormAction} className="flex flex-col gap-3">
 					<label htmlFor="prayer-body" className="flex flex-col gap-1.5">
 						<span className="font-bold font-heading">

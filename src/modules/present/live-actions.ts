@@ -16,6 +16,7 @@ import {
 	_lookUpEsv,
 	_saveAnnotations,
 	_saveMacros,
+	_saveMidi,
 	_saveScreens,
 	_saveSermon,
 	_saveThemes,
@@ -234,5 +235,13 @@ export async function saveMacrosAction(macros: unknown[]) {
 	const user = await getCurrentUser();
 	const r = await call(() => _saveMacros(user, { macros }));
 	if (r.ok) revalidatePath("/slides/buttons");
+	return r;
+}
+
+/** docs/07 § 133: the tracks link page saves the whole cue map. */
+export async function saveMidiAction(data: unknown) {
+	const user = await getCurrentUser();
+	const r = await call(() => _saveMidi(user, { data }));
+	if (r.ok) revalidatePath("/slides/tracks");
 	return r;
 }

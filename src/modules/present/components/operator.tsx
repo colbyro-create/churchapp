@@ -52,6 +52,16 @@ import {
 	macroTarget,
 } from "../macros";
 import {
+	DEFAULT_MIDI,
+	describeMidi,
+	describeMidiAction,
+	type MidiMsg,
+	type MidiSettings,
+	midiAction,
+	midiSlide,
+	nthSong,
+} from "../midi";
+import {
 	type Countdown,
 	type MessageBar,
 	pauseTimer,
@@ -78,6 +88,7 @@ import {
 import { type LiveMessage, useLiveLink } from "./live-link";
 import { useLocalFolder } from "./local-folder";
 import { MediaStrip } from "./media-strip";
+import { useMidi } from "./midi";
 import { localize, useOfflineMedia } from "./offline";
 import {
 	OrderPanel,
@@ -92,6 +103,7 @@ import {
 	ScreensMenu,
 	SetupPicker,
 	StageMessageBox,
+	TracksMenu,
 } from "./operator-show";
 import { ToolsPanel } from "./operator-tools";
 import { ProjectorScreen, StageScreen } from "./screens";
@@ -185,6 +197,7 @@ export function Operator({
 	bible = false,
 	screens = DEFAULT_SCREENS_DATA,
 	macros = DEFAULT_MACROS,
+	midi = DEFAULT_MIDI,
 }: {
 	planId: string;
 	title: string;
@@ -207,6 +220,8 @@ export function Operator({
 	/** Named screens + setups and Show buttons (docs/07 § 132). */
 	screens?: ScreensData;
 	macros?: Macro[];
+	/** Tracks link cue map (docs/07 § 133). */
+	midi?: MidiSettings;
 }) {
 	const router = useRouter();
 	// "Get ready for Sunday": everything this service could show, saved here.
@@ -691,6 +706,56 @@ export function Operator({
 		},
 		[pos, clearAll, startsAt, cues, goTo, screens.setups, bump],
 	);
+	// Tracks link (docs/07 § 133): MIDI cues from the multitracks computer.
+	const [lastCue, setLastCue] = useState<string | null>(null);
+	const onMidi = (m: MidiMsg) => {
+		// Where part cues count from: the live song, else the one on screen
+		// in the operator (so a cue before the first slide still works).
+		const viewIdx = cues.findIndex((c) => c.id === viewing);
+		const at = pos ?? (viewIdx >= 0 ? { cue: viewIdx, slide: -1 } : null);
+		const slide = midiSlide(midi, m);
+		if (slide !== null) {
+			if (at && slide < (cues[at.cue]?.slides.length ?? 0)) {
+				setShowing(null);
+				goTo({ cue: at.cue, slide });
+				setLastCue(`${describeMidi(m)} → slide ${slide + 1}`);
+			}
+			return;
+		}
+		const a = midiAction(midi, m);
+		if (!a) return;
+		const label = describeMidiAction(
+			a,
+			(id) => macros.find((x) => x.id === id)?.name,
+		);
+		setLastCue(`${describeMidi(m)} → ${label}`);
+		if (a.do === "next") move(1);
+		else if (a.do === "prev") move(-1);
+		else if (a.do === "part" || a.do === "verse") {
+			const hit = partJump(cues, at, a.do === "part" ? a.key : String(a.n));
+			if (hit) {
+				setShowing(null);
+				goTo(hit);
+			}
+		} else if (a.do === "song") {
+			const idx = nthSong(cues, a.n);
+			if (idx !== null) {
+				setShowing(null);
+				goTo({ cue: idx, slide: 0 });
+			}
+		} else if (a.do === "screen") {
+			setMode(a.mode);
+			bump();
+		} else if (a.do === "clearAll") clearAll();
+		else if (a.do === "macro") {
+			const mac = macros.find((x) => x.id === a.id);
+			if (mac) runMacro(mac);
+		}
+	};
+	const midiRef = useRef(onMidi);
+	midiRef.current = onMidi;
+	const tracks = useMidi((m) => midiRef.current(m));
+
 	// Keep the live slide in view as the service moves along.
 	useEffect(() => {
 		if (!live) return;
@@ -1027,6 +1092,16 @@ export function Operator({
 						setSetupId(id);
 						bump();
 					}}
+				/>
+				<TracksMenu
+					state={tracks.state}
+					inputs={tracks.inputs}
+					inputId={tracks.inputId}
+					onInput={tracks.setInputId}
+					onEnable={tracks.enable}
+					onDisable={tracks.disable}
+					last={lastCue}
+					canEdit={canEdit}
 				/>
 				<ScreensMenu
 					screens={screens.screens}

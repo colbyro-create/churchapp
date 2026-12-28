@@ -2,12 +2,13 @@
 // Show-mode pieces of the operator (docs/07 § 132): the big buttons
 // ("macros"), the screen setup picker, the screens menu and the
 // message-to-the-stage box.
-import { Megaphone, MonitorUp, Settings2, X } from "lucide-react";
+import { AudioLines, Megaphone, MonitorUp, Settings2, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { describeAction, type Macro, type MacroColor } from "../macros";
 import { cleanMessage } from "../overlays";
 import type { ScreenConfig, ScreenSetup } from "../screens";
+import type { MidiInputInfo, MidiState } from "./midi";
 
 const btn =
 	"inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 font-semibold transition-colors";
@@ -236,5 +237,112 @@ export function StageMessageBox({
 				</button>
 			</form>
 		</section>
+	);
+}
+
+/** Tracks link status + set-up, in the operator header (docs/07 § 133). */
+export function TracksMenu({
+	state,
+	inputs,
+	inputId,
+	onInput,
+	onEnable,
+	onDisable,
+	last,
+	canEdit,
+}: {
+	state: MidiState;
+	inputs: MidiInputInfo[];
+	inputId: string;
+	onInput: (id: string) => void;
+	onEnable: () => void;
+	onDisable: () => void;
+	last: string | null;
+	canEdit: boolean;
+}) {
+	const on = state === "on";
+	return (
+		<details className="relative">
+			<summary
+				className={`${btn} min-h-11 cursor-pointer list-none px-4 text-sm ring-1 ${on ? "bg-[#0B2E36] ring-[#0197B2]" : "bg-white/5 ring-white/15 hover:bg-white/10"}`}
+			>
+				<span
+					className={`size-2.5 rounded-full ${on ? (last ? "bg-emerald-400" : "bg-[#F5B841]") : "bg-white/30"}`}
+					aria-hidden="true"
+				/>
+				<AudioLines className="size-4" aria-hidden="true" />
+				Tracks
+			</summary>
+			<div className="absolute right-0 z-30 mt-2 flex w-80 flex-col gap-3 rounded-2xl bg-[#13202a] p-4 text-sm shadow-xl ring-1 ring-white/10">
+				<p className="text-white/80">
+					The slides follow MIDI cues from your multitracks computer (e.g.
+					Playback).
+				</p>
+				{state === "unsupported" ? (
+					<p className="rounded-xl bg-[#F5B841]/15 p-3 text-[#F5B841]">
+						This browser can't hear MIDI. Use Chrome or Edge on the Mac.
+					</p>
+				) : state === "denied" ? (
+					<p className="rounded-xl bg-[#F26B4F]/15 p-3 text-[#ffb3a3]">
+						MIDI was blocked. Click the icon at the left of the address bar,
+						allow MIDI, then try again.
+					</p>
+				) : null}
+				{on ? (
+					<>
+						<label className="flex flex-col gap-1" htmlFor="hc-midi-input">
+							<span className="text-white/60">Listen to</span>
+							<select
+								id="hc-midi-input"
+								value={inputId}
+								onChange={(e) => onInput(e.target.value)}
+								className="min-h-11 rounded-xl bg-white/10 px-3"
+							>
+								<option value="any">Every MIDI input</option>
+								{inputs.map((i) => (
+									<option key={i.id} value={i.id}>
+										{i.name}
+									</option>
+								))}
+							</select>
+						</label>
+						{inputs.length === 0 ? (
+							<p className="text-[#F5B841]">
+								No MIDI inputs found. Plug in the MIDI box, or turn on the IAC
+								Driver in Audio MIDI Setup.
+							</p>
+						) : null}
+						<p className="text-white/60">
+							Last cue: <span className="text-white">{last ?? "none yet"}</span>
+						</p>
+						<button
+							type="button"
+							onClick={onDisable}
+							className={`${btn} min-h-11 bg-white/10 text-sm hover:bg-white/15`}
+						>
+							Stop listening
+						</button>
+					</>
+				) : state !== "unsupported" ? (
+					<button
+						type="button"
+						onClick={onEnable}
+						disabled={state === "asking"}
+						className={`${btn} min-h-11 bg-[#016E82] text-sm hover:bg-[#0197B2]`}
+					>
+						Listen for tracks
+					</button>
+				) : null}
+				{canEdit ? (
+					<Link
+						href="/slides/tracks"
+						className="flex min-h-11 items-center gap-2 rounded-xl px-1 text-white/70 hover:text-white"
+					>
+						<Settings2 className="size-4" aria-hidden="true" />
+						Set up cues
+					</Link>
+				) : null}
+			</div>
+		</details>
 	);
 }

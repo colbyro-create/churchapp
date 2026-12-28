@@ -35,6 +35,7 @@ import {
 	importSongSchema,
 	macrosSchema,
 	messageStatusSchema,
+	midiSchema,
 	planIdSchema,
 	quickTitleSchema,
 	saveAnnotationsSchema,
@@ -46,6 +47,7 @@ import {
 	themesSchema,
 } from "./live-schema";
 import { normalizeMacros } from "./macros";
+import { normalizeMidi } from "./midi";
 import { cleanMessage, nurseryText } from "./overlays";
 import { QUICK_TITLE_DEFAULT } from "./quick";
 import { normalizeScreens } from "./screens";
@@ -388,6 +390,20 @@ export async function _saveMacros(user: AppUser, input: unknown) {
 		update: { macros: json },
 	});
 	return { macros };
+}
+
+/** Tracks link cue map (docs/07 § 133). */
+export async function _saveMidi(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = midiSchema.parse(input);
+	const midi = normalizeMidi(v.data);
+	const json = midi as unknown as Prisma.InputJsonValue;
+	await db.presentSettings.upsert({
+		where: { id: "main" },
+		create: { id: "main", midi: json },
+		update: { midi: json },
+	});
+	return midi;
 }
 
 export async function _setCcliLicense(user: AppUser, input: unknown) {

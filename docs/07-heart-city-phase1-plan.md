@@ -2253,3 +2253,14 @@ Part 1 of "combine Churchfront Screens' ideas with ours" (layout ideas only, our
 - Tests: `show-mode.test.ts`, `show-mode.integration.test.ts`.
 - Next: part 2 (slides follow the band + imports), part 3 (Claude builds the Sunday, with undo).
 
+## 133. Present: tracks link (multitracks → slides over MIDI)
+
+The church runs MultiTracks / stems from a tracks computer (e.g. Playback) and used MIDI to make ProPresenter follow. Present now listens to the same MIDI in Chrome / Edge on the Sunday Mac (Web MIDI — nothing to install). Present stays hidden from the leader app (§ 131).
+
+- Pure `src/modules/present/midi.ts`: `parseMidi` (note-on, program change, controllers; note-off / velocity 0 ignored), `midiAction`, `midiSlide`, `normalizeMidi`, `nthSong`, `noteName` (middle C = 60 = C3, as Playback / Ableton show it).
+- Two ways a note works: **Cue list** (default) — each note means Next, Back, a song part (Intro, next Verse, Pre-chorus, Chorus, Bridge, Tag, Ending via `partJump`), Verse N, Words off / Logo / Black, Clear everything, or run a Show button; **Slide numbers** — the note number picks the slide in the song that's up (older ProPresenter style). Program change N = song N of the service (counting from 1 or 0). Optional channel filter. Starter cue list from C1 (36): Next, Back, Intro, Verse, Pre-chorus, Chorus, Bridge, Tag, Ending, Words off, Logo, Black, Verse 1–6.
+- Saved in `present_settings.midi` (migration `20270426000000_present_midi`); `_saveMidi` (`present.edit`); read via the deck and `getPresentShowSettings`.
+- Browser: `components/midi.ts` `useMidi` (which input is remembered per computer; comes back on by itself after the first OK). Operator header **Tracks** menu (status dot, input picker, last cue, link to set-up). Leader page `/slides/tracks` (Present tile "Tracks link"): Listen + live "what that cue did", **Learn** (press Learn, send the cue), mode / channel / numbering.
+- No new perms, no new tables. Tests: `tracks-link.test.ts`, `tracks-link.integration.test.ts`; checked with a simulated MIDI input in Playwright.
+- Next: song imports (ProPresenter, ChordPro, OpenLyrics, Keynote text), then Claude builds the Sunday.
+

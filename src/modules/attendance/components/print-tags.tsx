@@ -4,7 +4,7 @@
 import { Printer } from "lucide-react";
 import { useEffect } from "react";
 
-export function PrintTagsButton() {
+export function PrintTagsButton({ label = "Print tags" }: { label?: string }) {
 	return (
 		<button
 			type="button"
@@ -12,7 +12,7 @@ export function PrintTagsButton() {
 			className="flex h-12 items-center gap-2 rounded-xl bg-primary px-5 font-semibold text-primary-foreground"
 		>
 			<Printer className="size-5" aria-hidden="true" />
-			Print tags
+			{label}
 		</button>
 	);
 }

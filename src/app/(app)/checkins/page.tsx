@@ -8,6 +8,7 @@ import {
 	MonitorSmartphone,
 	Plus,
 	Settings,
+	Sticker,
 	Tablet,
 	Tag,
 	Users,
@@ -78,6 +79,16 @@ export default async function CheckinsPage({
 						icon: Tag,
 						title: "Labels",
 						text: "Choose what name tags show, like allergies.",
+					},
+				]
+			: []),
+		...(manage
+			? [
+					{
+						href: "/checkins/stickers",
+						icon: Sticker,
+						title: "Stickers",
+						text: "Check in with numbered stickers parents scan. No printer.",
 					},
 				]
 			: []),

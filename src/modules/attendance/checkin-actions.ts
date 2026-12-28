@@ -43,11 +43,15 @@ export async function checkInFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	const eventId = safeId(str(formData, "eventId"));
 	const householdId = safeId(str(formData, "householdId"));
-	const picks: { personId: string; roomId: string }[] = [];
+	const picks: { personId: string; roomId: string; sticker: string }[] = [];
 	for (const [k, v] of formData.entries()) {
 		if (!k.startsWith("pick_") || v !== "on") continue;
 		const personId = k.slice(5);
-		picks.push({ personId, roomId: str(formData, `room_${personId}`) });
+		picks.push({
+			personId,
+			roomId: str(formData, `room_${personId}`),
+			sticker: str(formData, `sticker_${personId}`).slice(0, 12),
+		});
 	}
 	let to: string;
 	try {
@@ -57,7 +61,13 @@ export async function checkInFormAction(formData: FormData) {
 			key: str(formData, "key"),
 			picks,
 		});
-		to = `/station/${eventId}/tags/${r.sessionId}?code=${r.code}`;
+		to = r.stickers
+			? withMsg(
+					`/station/${eventId}`,
+					"done",
+					`Checked in with sticker ${r.code.split("-").join(", ")}. No tags to print.`,
+				)
+			: `/station/${eventId}/tags/${r.sessionId}?code=${r.code}`;
 	} catch (err) {
 		to = withMsg(
 			`/station/${eventId}/family/${householdId}`,

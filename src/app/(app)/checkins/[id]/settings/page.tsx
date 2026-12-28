@@ -2,10 +2,11 @@
 // (name, adults/youth/kids/volunteers, chart color, order), who can count
 // from the members app (serve teams such as Ushers), archive.
 
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Printer, Sticker } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { pillLink } from "@/components/big-tabs";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -29,6 +30,7 @@ import {
 	getCheckinEvent,
 } from "@/modules/attendance/queries";
 import { AGE_GROUPS, COLOR_NAMES } from "@/modules/attendance/report";
+import { setCheckinStyleFormAction } from "@/modules/attendance/sticker-actions";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import {
 	Done,
@@ -66,6 +68,21 @@ function Card({
 	);
 }
 
+const STYLE_CHOICES = [
+	{
+		value: "printer",
+		icon: Printer,
+		title: "Printer labels",
+		text: "Families check in at the kids desk iPad. Name tags with allergies and a parent pick-up tag print there.",
+	},
+	{
+		value: "stickers",
+		icon: Sticker,
+		title: "Stickers",
+		text: "Parents put a numbered sticker on each child and scan it with their phone. No printer. The sticker number is the pick-up code.",
+	},
+] as const;
+
 export default async function CheckinSettingsPage({
 	params,
 	searchParams,
@@ -90,6 +107,52 @@ export default async function CheckinSettingsPage({
 		<div className="flex flex-col gap-4">
 			<Done msg={sp.done} />
 			<Msg msg={sp.msg} />
+			<Card
+				id="style"
+				title="How kids check in"
+				note="Pick one for this service. You can switch any week. The kids desk works either way, for guests and anyone without a phone."
+			>
+				<form
+					action={setCheckinStyleFormAction}
+					className="flex flex-col gap-3"
+				>
+					<input type="hidden" name="eventId" value={e.id} />
+					<div className="grid gap-3 sm:grid-cols-2">
+						{STYLE_CHOICES.map((c) => (
+							<label
+								key={c.value}
+								className="flex cursor-pointer gap-3 rounded-2xl border p-4 has-[:checked]:border-primary has-[:checked]:bg-primary/5"
+							>
+								<input
+									type="radio"
+									name="style"
+									value={c.value}
+									defaultChecked={e.checkinStyle === c.value}
+									className="mt-1 size-5 shrink-0 accent-[var(--hc-teal,#0197b2)]"
+								/>
+								<span className="flex flex-col gap-1">
+									<span className="flex items-center gap-2 font-semibold text-lg">
+										<c.icon className="size-5" aria-hidden="true" />
+										{c.title}
+									</span>
+									<span className="text-muted-foreground text-sm">
+										{c.text}
+									</span>
+								</span>
+							</label>
+						))}
+					</div>
+					<div className="flex flex-wrap items-center gap-3">
+						<Button type="submit" className="w-fit">
+							Save
+						</Button>
+						<Link href="/checkins/stickers" className={pillLink}>
+							Stickers: how it works + test sheet
+						</Link>
+					</div>
+				</form>
+			</Card>
+
 			<Card title="Event">
 				<EventForm
 					id={e.id}

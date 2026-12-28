@@ -47,6 +47,7 @@ export default async function StationFamilyPage({
 						ruleText: r.ruleText,
 					}))}
 					kids={family.children}
+					stickers={family.style === "stickers"}
 				/>
 			)}
 			{family.activeCode && family.session.sessionId ? (

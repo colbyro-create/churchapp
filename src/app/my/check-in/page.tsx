@@ -2,7 +2,7 @@
 // are coming to an upcoming service; the kids desk confirms them on arrival
 // and prints their tags.
 
-import { Baby, ShieldCheck, Sticker } from "lucide-react";
+import { Baby, ScanLine, ShieldCheck, Sticker } from "lucide-react";
 import type { Metadata } from "next";
 import { BackLink } from "@/components/back-link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
@@ -12,7 +12,10 @@ import {
 	precheckFormAction,
 } from "@/modules/attendance/checkin-actions";
 import { PrecheckSubmit } from "@/modules/attendance/components/precheck-submit";
-import { getMyPrecheck } from "@/modules/attendance/precheck";
+import {
+	getMyPrecheck,
+	type PrecheckService,
+} from "@/modules/attendance/precheck";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { NoRecordNotice } from "@/modules/congregation/components/no-record";
 import { Done, Msg } from "@/modules/service-planning/components/plan-ui";
@@ -37,6 +40,86 @@ const STATUS: Record<string, string> = {
 	here: "Checked in",
 	out: "Picked up",
 };
+
+/** Sticker check-in (docs/07 § 138): scan a sticker for each child. */
+function StickerService({
+	service: s,
+	when,
+}: {
+	service: PrecheckService;
+	when: string;
+}) {
+	return (
+		<section className="hc-card flex flex-col gap-4 p-5">
+			<div>
+				<p className="font-extrabold font-heading text-xl">{s.eventName}</p>
+				<p className="text-muted-foreground text-sm">
+					{when}
+					{s.title ? ` · ${s.title}` : ""}
+				</p>
+			</div>
+			<div className="flex items-start gap-3.5 rounded-2xl bg-hc-sun/30 p-4">
+				<ScanLine className="mt-1 size-7 shrink-0" aria-hidden="true" />
+				<p className="text-lg">
+					Grab a sticker at the kids area, put it on your child, then scan it
+					with your phone&rsquo;s camera. One sticker per child.
+				</p>
+			</div>
+			<ul className="flex flex-col gap-2">
+				{s.kids.map((k) => (
+					<li
+						key={k.personId}
+						className="flex items-center gap-3 rounded-2xl border p-4"
+					>
+						<span className="min-w-0 flex-1">
+							<span className="block font-bold text-lg">{k.firstName}</span>
+							<span className="block text-muted-foreground text-sm">
+								{k.roomName ?? "Check in at the kids desk"}
+							</span>
+						</span>
+						{k.status === "here" && k.code ? (
+							<span className="text-right">
+								<span className="block text-muted-foreground text-xs">
+									Pick-up code
+								</span>
+								<span className="block font-black font-heading text-2xl tabular-nums tracking-widest">
+									{k.code}
+								</span>
+							</span>
+						) : k.status !== "none" ? (
+							<span className="rounded-full bg-hc-teal/15 px-2.5 py-0.5 font-semibold text-sm">
+								{STATUS[k.status]}
+							</span>
+						) : null}
+					</li>
+				))}
+			</ul>
+			<form method="get" action="/k" className="flex flex-wrap items-end gap-2">
+				<label className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
+					<span className="font-semibold">
+						Camera not working? Type the number
+					</span>
+					<input
+						name="code"
+						inputMode="numeric"
+						pattern="[0-9]{4}"
+						maxLength={4}
+						required
+						autoComplete="off"
+						placeholder="4827"
+						className="h-12 rounded-xl border bg-background px-3 font-bold text-lg tracking-widest"
+					/>
+				</label>
+				<button
+					type="submit"
+					className="h-12 rounded-full border px-5 font-semibold"
+				>
+					Next
+				</button>
+			</form>
+		</section>
+	);
+}
 
 export default async function CheckInPage({
 	searchParams,
@@ -78,6 +161,14 @@ export default async function CheckInPage({
 				</section>
 			) : (
 				screen.services.map((s) => {
+					if (s.style === "stickers")
+						return (
+							<StickerService
+								key={`${s.eventId}-${s.key}`}
+								service={s}
+								when={formatInCampusTz(s.startsAt, timezone, "long")}
+							/>
+						);
 					const open = s.kids.filter((k) => k.status === "none" && k.roomId);
 					const pending = s.kids.filter((k) => k.status === "pending");
 					return (

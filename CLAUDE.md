@@ -289,6 +289,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Present hidden (§ 131):** `PRESENT_IN_LEADER_APP = false` in `src/lib/features.ts` hides Present from the leader app (menus, tiles, Slides buttons); `/present` and `/slides` still work by address; flip to true to bring it back.
 
+**Present Show mode (§ 132):** operator Show / Edit switch; Show buttons (`present_settings.macros`, `macros.ts`, `/slides/buttons`); named screens + screen setups (`present_settings.screens`, `screens.ts` `frameForScreen`, `/slides/screens`); stage layouts Singers / Band / Pastor + message to the stage; `present.edit` saves; no new perms.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

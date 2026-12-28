@@ -47,6 +47,10 @@ export type Frame = {
 	/** Small HC mark in the bottom-right corner. */
 	logoBug: boolean;
 	themes: Themes;
+	/** Active screen setup (docs/07 § 132): screen id → layers turned off. */
+	screenOff: Record<string, string[]>;
+	/** A note only the stage screens show ("Repeat the chorus"). */
+	stageMessage: { text: string; key: number } | null;
 	cueKind: CueKind | null;
 	/** The announcements loop (also drawn on the lobby screen). */
 	announcements: Backdrop[];
@@ -72,6 +76,8 @@ export const EMPTY_FRAME: Frame = {
 	props: [],
 	logoBug: false,
 	themes: DEFAULT_THEMES,
+	screenOff: {},
+	stageMessage: null,
 	cueKind: null,
 	announcements: [],
 	loopSeconds: 8,
@@ -133,6 +139,8 @@ export type FrameExtras = {
 	props?: Backdrop[];
 	logoBug?: boolean;
 	themes?: Themes;
+	screenOff?: Record<string, string[]>;
+	stageMessage?: { text: string; key: number } | null;
 };
 
 export function frameFor(
@@ -152,6 +160,8 @@ export function frameFor(
 		props: extras.props ?? [],
 		logoBug: extras.logoBug ?? false,
 		themes: extras.themes ?? DEFAULT_THEMES,
+		screenOff: extras.screenOff ?? {},
+		stageMessage: extras.stageMessage ?? null,
 	};
 	if (!p || !cues[p.cue]) return { ...EMPTY_FRAME, ...more, mode, seq };
 	const cue = cues[p.cue];

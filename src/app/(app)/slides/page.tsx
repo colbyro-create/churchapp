@@ -5,9 +5,11 @@
 import {
 	FileBarChart,
 	Images,
+	LayoutGrid,
 	ListOrdered,
 	Megaphone,
 	MonitorPlay,
+	MonitorUp,
 	Music,
 	Palette,
 	Pencil,
@@ -72,6 +74,18 @@ export default async function PresentHomePage({
 			label: "Slide looks",
 			note: "Size, place and letters",
 			icon: Palette,
+		},
+		{
+			href: "/slides/screens",
+			label: "Screens",
+			note: "Projector, stage, livestream, lobby",
+			icon: MonitorUp,
+		},
+		{
+			href: "/slides/buttons",
+			label: "Show buttons",
+			note: "One tap does several things",
+			icon: LayoutGrid,
 		},
 		...(edit
 			? [

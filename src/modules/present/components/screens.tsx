@@ -10,6 +10,7 @@ import type { Backdrop as BackdropFile } from "../deck";
 import { type Frame, fitClass, projectorLayer, type Showing } from "../frame";
 import { clockText } from "../library-rules";
 import { countdownLeft, signedClock } from "../overlays";
+import type { StageLayout } from "../screens";
 import { type Theme, themeKindFor } from "../themes";
 import { ProjectorOverlays, TimerBadge, useNow } from "./overlays";
 
@@ -380,16 +381,47 @@ function showingText(frame: Frame, status: VideoStatus | null): string | null {
 	return `${clockText(live.duration - live.t)} left${s.paused ? " · paused" : ""}`;
 }
 
-/** Back wall for the singers: words now, what's next, band note, clock. */
+/** A note only the stage sees ("Repeat the chorus"), big and bright. */
+function StageNoteBar({ frame }: { frame: Frame }) {
+	if (!frame.stageMessage) return null;
+	return (
+		<p
+			key={frame.stageMessage.key}
+			className="hc-present-fade rounded-xl bg-[#F5B841] text-center font-bold text-[#0B2E36]"
+			style={{ fontSize: "4cqw", padding: "1.2cqh 2cqw", lineHeight: 1.15 }}
+		>
+			{frame.stageMessage.text}
+		</p>
+	);
+}
+
+/**
+ * Stage screens (docs/07 §§ 125, 132). Three layouts:
+ * singers — words now, what's next; band — song part, next part, band
+ * note; pastor — big timer and clock with the words small.
+ */
 export function StageScreen({
 	frame,
 	status = null,
+	layout = "singers",
 }: {
 	frame: Frame;
 	status?: VideoStatus | null;
+	layout?: StageLayout;
 }) {
 	const showing = showingText(frame, status);
 	const now = frame.mode === "black" || showing ? null : frame.slide;
+	const idle =
+		showing ??
+		(frame.mode === "black"
+			? "Screen is black"
+			: frame.mode === "logo"
+				? "Logo on screen"
+				: "—");
+	if (layout === "pastor")
+		return <PastorStage frame={frame} now={now} idle={idle} />;
+	if (layout === "band")
+		return <BandStage frame={frame} now={now} idle={idle} />;
 	return (
 		<div
 			className="relative flex size-full flex-col overflow-hidden bg-black text-white"
@@ -414,6 +446,7 @@ export function StageScreen({
 					<Clock />
 				</span>
 			</div>
+			<StageNoteBar frame={frame} />
 			{frame.message ? (
 				<p
 					className="rounded-lg bg-[#0197B2] font-semibold text-white"
@@ -438,31 +471,168 @@ export function StageScreen({
 						lineHeight: 1.18,
 					}}
 				>
-					{now?.text ??
-						showing ??
-						(frame.mode === "black"
-							? "Screen is black"
-							: frame.mode === "logo"
-								? "Logo on screen"
-								: "—")}
+					{now?.text ?? idle}
 				</p>
 			</div>
-			<div
-				className="flex min-h-0 flex-[2] flex-col border-white/20 border-t"
-				style={{ paddingTop: "1.5cqh", gap: "1cqh" }}
+			<NextBlock frame={frame} size="3.4cqw" />
+		</div>
+	);
+}
+
+function NextBlock({ frame, size }: { frame: Frame; size: string }) {
+	return (
+		<div
+			className="flex min-h-0 flex-[2] flex-col border-white/20 border-t"
+			style={{ paddingTop: "1.5cqh", gap: "1cqh" }}
+		>
+			<span
+				className="font-bold text-[#F5B841] uppercase tracking-wide"
+				style={{ fontSize: "1.8cqw" }}
 			>
-				<span
-					className="font-bold text-[#F5B841] uppercase tracking-wide"
-					style={{ fontSize: "1.8cqw" }}
-				>
-					Next{frame.nextTitle ? ` · ${frame.nextTitle}` : ""}
-					{frame.next?.label ? ` · ${frame.next.label}` : ""}
+				Next{frame.nextTitle ? ` · ${frame.nextTitle}` : ""}
+				{frame.next?.label ? ` · ${frame.next.label}` : ""}
+			</span>
+			<p
+				className="whitespace-pre-line text-white/75"
+				style={{ fontSize: size, lineHeight: 1.2 }}
+			>
+				{frame.next?.text ?? (frame.nextTitle ? "" : "End of the service")}
+			</p>
+		</div>
+	);
+}
+
+type StageProps = {
+	frame: Frame;
+	now: Frame["slide"];
+	idle: string;
+};
+
+/** Band: which part we're in and which comes next, plus the band note. */
+function BandStage({ frame, now, idle }: StageProps) {
+	return (
+		<div
+			className="relative flex size-full flex-col overflow-hidden bg-black text-white"
+			style={{ containerType: "size", padding: "2.5cqh 3cqw", gap: "2cqh" }}
+		>
+			<div
+				className="flex items-center justify-between gap-4"
+				style={{ fontSize: "2.4cqw" }}
+			>
+				<span className="min-w-0 truncate font-semibold">
+					{frame.cueTitle ?? "Heart City Present"}
 				</span>
+				<span className="flex shrink-0 items-center gap-[1.5cqw] font-semibold">
+					<StageCountdown frame={frame} />
+					<TimerBadge frame={frame} size="3.2cqw" />
+					<Clock />
+				</span>
+			</div>
+			<StageNoteBar frame={frame} />
+			<div className="grid min-h-0 grid-cols-2" style={{ gap: "2cqw" }}>
+				<div
+					className="rounded-2xl bg-[#0197B2]"
+					style={{ padding: "2cqh 2cqw" }}
+				>
+					<p
+						className="font-semibold opacity-80"
+						style={{ fontSize: "1.8cqw" }}
+					>
+						Now
+					</p>
+					<p
+						className="font-bold font-heading"
+						style={{ fontSize: "6cqw", lineHeight: 1.05 }}
+					>
+						{now ? (now.label ?? "Words") : "—"}
+					</p>
+				</div>
+				<div
+					className="rounded-2xl bg-white/10"
+					style={{ padding: "2cqh 2cqw" }}
+				>
+					<p
+						className="font-semibold text-[#F5B841]"
+						style={{ fontSize: "1.8cqw" }}
+					>
+						Next{frame.nextTitle ? ` · ${frame.nextTitle}` : ""}
+					</p>
+					<p
+						className="font-bold font-heading"
+						style={{ fontSize: "6cqw", lineHeight: 1.05 }}
+					>
+						{frame.next?.label ?? (frame.nextTitle ? "New item" : "End")}
+					</p>
+				</div>
+			</div>
+			{frame.stageNote ? (
 				<p
-					className="whitespace-pre-line text-white/75"
+					className="rounded-xl bg-[#F26B4F] font-bold"
+					style={{ fontSize: "3.2cqw", padding: "1cqh 2cqw" }}
+				>
+					{frame.stageNote}
+				</p>
+			) : null}
+			<p
+				className="min-h-0 flex-1 overflow-hidden whitespace-pre-line text-white/80"
+				style={{ fontSize: "3.2cqw", lineHeight: 1.2 }}
+			>
+				{now?.text ?? idle}
+			</p>
+		</div>
+	);
+}
+
+/** Pastor: time first — the sermon timer (or clock) fills the screen. */
+function PastorStage({ frame, now, idle }: StageProps) {
+	return (
+		<div
+			className="relative flex size-full flex-col overflow-hidden bg-black text-white"
+			style={{ containerType: "size", padding: "2.5cqh 3cqw", gap: "2cqh" }}
+		>
+			<StageNoteBar frame={frame} />
+			<div
+				className="flex min-h-0 flex-1 flex-col items-center justify-center"
+				style={{ gap: "1cqh" }}
+			>
+				{frame.timer ? (
+					<TimerBadge frame={frame} size="16cqw" />
+				) : (
+					<span
+						className="font-bold font-heading"
+						style={{ fontSize: "16cqw", lineHeight: 1 }}
+					>
+						<Clock />
+					</span>
+				)}
+				<span
+					className="flex items-center gap-[2cqw] text-white/70"
+					style={{ fontSize: "3cqw" }}
+				>
+					{frame.timer ? <Clock /> : null}
+					<StageCountdown frame={frame} />
+				</span>
+			</div>
+			{frame.message ? (
+				<p
+					className="rounded-lg bg-[#0197B2] font-semibold"
+					style={{ fontSize: "2.2cqw", padding: "0.8cqh 1.5cqw" }}
+				>
+					On screen: {frame.message.text}
+				</p>
+			) : null}
+			<div
+				className="border-white/20 border-t"
+				style={{ paddingTop: "1.5cqh" }}
+			>
+				<p className="truncate text-white/60" style={{ fontSize: "2cqw" }}>
+					{frame.cueTitle ?? "On screen"}
+				</p>
+				<p
+					className="line-clamp-3 whitespace-pre-line font-semibold"
 					style={{ fontSize: "3.4cqw", lineHeight: 1.2 }}
 				>
-					{frame.next?.text ?? (frame.nextTitle ? "" : "End of the service")}
+					{now?.text ?? idle}
 				</p>
 			</div>
 		</div>

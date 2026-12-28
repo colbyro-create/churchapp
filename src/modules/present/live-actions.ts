@@ -15,6 +15,8 @@ import {
 	_importSong,
 	_lookUpEsv,
 	_saveAnnotations,
+	_saveMacros,
+	_saveScreens,
 	_saveSermon,
 	_saveThemes,
 	_sendCommand,
@@ -218,4 +220,19 @@ export async function importSongFormAction(formData: FormData) {
 	if (msg) backTo("/slides/songs/import", "msg", msg);
 	revalidatePath("/services", "layout");
 	backTo(`/slides/songs/${id}`, "done", "Song added — check the parts.");
+}
+
+/** docs/07 § 132: the screens page saves the whole list as JSON. */
+export async function saveScreensAction(data: unknown) {
+	const user = await getCurrentUser();
+	const r = await call(() => _saveScreens(user, { data }));
+	if (r.ok) revalidatePath("/slides/screens");
+	return r;
+}
+
+export async function saveMacrosAction(macros: unknown[]) {
+	const user = await getCurrentUser();
+	const r = await call(() => _saveMacros(user, { macros }));
+	if (r.ok) revalidatePath("/slides/buttons");
+	return r;
 }

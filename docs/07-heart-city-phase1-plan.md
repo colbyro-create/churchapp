@@ -2241,3 +2241,15 @@ The pastor asked for Present to work "all in one place" like other presentation 
 - Still working: the Present site `/present` (operator, screens, quick show, Preach, Remote), the `/slides` pages by direct link, and the Present access row in Settings → Users. Nothing deleted; no database change; permissions unchanged.
 - To bring it back: set `PRESENT_IN_LEADER_APP = true`. Test: `components/shell/__tests__/present-hidden.test.ts` (update it then).
 
+## 132. Present: Show / Edit, Show buttons, screens + setups, stage layouts
+
+Part 1 of "combine Churchfront Screens' ideas with ours" (layout ideas only, our own name and artwork; Present stays hidden from the leader app per § 131).
+
+- **Show / Edit** switch in the operator header (replaces Simple view; device setting `hc-present-show`, default Show). Show = Show buttons, big slides, Back / Next; Edit = everything incl. editing.
+- **Show buttons ("macros")** — `present_settings.macros` JSON, pure `src/modules/present/macros.ts` (`normalizeMacros`, `macroTarget`, `macroCountdown`, `describeAction`). Each button runs its steps in order: logo / black / background only, clear everything, announcements loop, countdown (to service start — falls back to 5 min when the start is past or > 2 h away — or N minutes), go to the start / first song / sermon (item with notes or "sermon/message" in the title) / next item, switch screen setup, message on screen, message to the stage, sermon timer. Starter set: Walk-in, Countdown, Worship, Prayer, Sermon, End of service. Editor `/slides/buttons`.
+- **Screens + screen setups** — `present_settings.screens` JSON, pure `screens.ts`. Screens have a name and a kind (room / stage / livestream / lobby), stage layout, livestream background; opened from the header's **Open screens** menu (`screenUrl` → `/present/<plan>/screen/<kind>?s=&name=&layout=&bg=`). A setup lists, per screen, layers turned off (words, backgrounds, pictures & videos, messages & countdown, props & corner logo); the frame carries `screenOff` and each window applies `frameForScreen` (old links fall back to the kind's default screen id). Header **Screens:** picker; editor `/slides/screens`.
+- **Stage layouts** — Singers (as before), Band (now / next song part, band note big), Pastor (huge timer or clock, words small). **Message to the stage** (`frame.stageMessage`, sunshine bar, quick picks "Repeat the chorus", "Wrap it up" …) shows only on stage screens.
+- Saving: `_saveScreens` / `_saveMacros` (`present.edit`), viewers read via `getPresentShowSettings` / the deck. Migration `20270425000000_present_screens_macros` (two JSONB columns on `present_settings`, which already has RLS). No new perms, no new tables.
+- Tests: `show-mode.test.ts`, `show-mode.integration.test.ts`.
+- Next: part 2 (slides follow the band + imports), part 3 (Claude builds the Sunday, with undo).
+

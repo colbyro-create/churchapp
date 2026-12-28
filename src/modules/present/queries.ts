@@ -17,7 +17,9 @@ import {
 	type FolderKind,
 	maxUploadBytes,
 } from "./library-rules";
+import { type Macro, normalizeMacros } from "./macros";
 import { QUICK_SHOW_ID, QUICK_TITLE_DEFAULT } from "./quick";
+import { normalizeScreens, type ScreensData } from "./screens";
 import { normalizeSermon } from "./sermon";
 import { parseLyrics } from "./slides";
 import { normalizeThemes, type Themes } from "./themes";
@@ -282,6 +284,9 @@ export type DeckView = {
 	startsAt: string;
 	themes: Themes;
 	ccliLicense: string | null;
+	/** docs/07 § 132 */
+	screens: ScreensData;
+	macros: Macro[];
 };
 
 /** One service's slides — the leader Slides tab and the Present app. */
@@ -363,6 +368,8 @@ export async function getDeck(
 		loopSeconds: settings?.announceSeconds ?? 8,
 		startsAt: plan.event.startsAt.toISOString(),
 		themes: normalizeThemes(settings?.themes ?? null),
+		screens: normalizeScreens(settings?.screens ?? null),
+		macros: normalizeMacros(settings?.macros ?? null),
 		ccliLicense,
 	};
 }
@@ -497,6 +504,8 @@ export async function getQuickDeck(user: AppUser): Promise<DeckView> {
 		loopSeconds: settings?.announceSeconds ?? 8,
 		startsAt: new Date().toISOString(),
 		themes: normalizeThemes(settings?.themes ?? null),
+		screens: normalizeScreens(settings?.screens ?? null),
+		macros: normalizeMacros(settings?.macros ?? null),
 		ccliLicense: settings?.ccliLicense ?? null,
 	};
 }
@@ -629,3 +638,16 @@ export async function getOperatorEditor(user: AppUser, planId: string) {
 export type EditorData = NonNullable<
 	Awaited<ReturnType<typeof getOperatorEditor>>
 >;
+
+/** Screens, setups and Show buttons for /slides/screens + /slides/buttons. */
+export async function getPresentShowSettings(user: AppUser) {
+	requirePermission(user, "present.view");
+	const s = await db.presentSettings.findUnique({
+		where: { id: "main" },
+		select: { screens: true, macros: true },
+	});
+	return {
+		screens: normalizeScreens(s?.screens ?? null),
+		macros: normalizeMacros(s?.macros ?? null),
+	};
+}

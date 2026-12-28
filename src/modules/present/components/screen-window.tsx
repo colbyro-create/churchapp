@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScreenKind } from "../channel";
 import { openChannel, type PresentMessage, type VideoStatus } from "../channel";
 import { EMPTY_FRAME, type Frame } from "../frame";
+import { frameForScreen, type StageLayout } from "../screens";
 import {
 	LobbyScreen,
 	ProjectorScreen,
@@ -26,12 +27,22 @@ export function ScreenWindow({
 	planId,
 	kind,
 	bg,
+	screenId = null,
+	layout = "singers",
+	name,
 }: {
 	planId: string;
 	kind: ScreenKind;
 	bg?: "green" | "black";
+	/** Which named screen this is (docs/07 § 132); setups key on it. */
+	screenId?: string | null;
+	layout?: StageLayout;
+	name?: string;
 }) {
-	const [frame, setFrame] = useState<Frame>(EMPTY_FRAME);
+	const [raw, setFrame] = useState<Frame>(EMPTY_FRAME);
+	// Older links have no screen id: fall back to the default screen of
+	// this kind so setups still apply.
+	const frame = frameForScreen(raw, screenId ?? kind);
 	const [status, setStatus] = useState<VideoStatus | null>(null);
 	const [seek, setSeek] = useState<{ key: number; t: number } | null>(null);
 	const chRef = useRef<BroadcastChannel | null>(null);
@@ -96,11 +107,13 @@ export function ScreenWindow({
 			) : kind === "stream" ? (
 				<StreamScreen frame={frame} bg={bg} />
 			) : (
-				<StageScreen frame={frame} status={status} />
+				<StageScreen frame={frame} status={status} layout={layout} />
 			)}
 			{!full && !idle ? (
 				<div className="absolute inset-x-0 top-0 flex flex-wrap items-center justify-center gap-3 bg-black/70 p-3 text-sm text-white">
-					<span>{NAME[kind]} — drag this window onto that screen, then:</span>
+					<span>
+						{name ?? NAME[kind]} — drag this window onto that screen, then:
+					</span>
 					<button
 						type="button"
 						onClick={() =>

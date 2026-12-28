@@ -1,4 +1,5 @@
 import {
+	Baby,
 	Bell,
 	CalendarDays,
 	HandHeart,
@@ -108,6 +109,15 @@ export const SECTIONS: {
 		blurb: "Kids check-in and headcounts",
 	},
 	{
+		key: "kids",
+		label: "Kids",
+		href: "/kids",
+		icon: Baby,
+		match: ["/kids"],
+		chip: SECTION_CHIP,
+		blurb: "Weekly take-home lessons",
+	},
+	{
 		key: "registrations",
 		label: "Registrations",
 		href: "/registrations",
@@ -186,6 +196,14 @@ export const MODULE_TILES: ModuleTile[] = [
 		icon: Users,
 		chip: SECTION_CHIP,
 		href: "/people/overview",
+	},
+	{
+		key: "kids",
+		label: "Kids",
+		description: "Weekly take-home lessons for parents",
+		icon: Baby,
+		chip: SECTION_CHIP,
+		href: "/kids",
 	},
 	{
 		key: "news",
@@ -269,6 +287,12 @@ export const PAGE_TITLES: {
 		chip: SECTION_CHIP,
 	},
 	{
+		prefix: "/my/kids",
+		title: "Kids",
+		icon: Baby,
+		chip: SECTION_CHIP,
+	},
+	{
 		prefix: "/my/prayer",
 		title: "Prayer",
 		icon: HandHeart,
@@ -332,6 +356,12 @@ export const PAGE_TITLES: {
 		prefix: "/search",
 		title: "Search",
 		icon: Search,
+		chip: SECTION_CHIP,
+	},
+	{
+		prefix: "/kids",
+		title: "Kids",
+		icon: Baby,
 		chip: SECTION_CHIP,
 	},
 	{
@@ -424,6 +454,7 @@ const HOME_PAGES = [
 	"/my/signups",
 	"/my/media",
 	"/my/prayer",
+	"/my/kids",
 	"/my/notifications",
 ];
 

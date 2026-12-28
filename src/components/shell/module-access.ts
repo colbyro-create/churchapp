@@ -20,6 +20,7 @@ export function allowedModules(user: AppUser): Record<string, boolean> {
 		registrations: can(user, "registration.view") || Boolean(user.personId),
 		groups: can(user, "group.view"),
 		"check-ins": can(user, "attendance.view"),
+		kids: can(user, "kids.manage"),
 		news: can(user, "pages.manage"),
 		account: user.role === "admin",
 	};

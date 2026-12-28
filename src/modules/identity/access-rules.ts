@@ -19,6 +19,7 @@ export const AREAS: readonly AppModule[] = [
 	"registrations",
 	"services",
 	"prayer",
+	"kids",
 	"present",
 ];
 
@@ -30,19 +31,21 @@ export const AREA_LABEL: Record<AppModule, string> = {
 	registrations: "Registrations",
 	services: "Services",
 	prayer: "Prayer requests",
+	kids: "Kids lessons",
 	present: "Heart City Present",
 };
 
 /** Levels offered per area (Present has only two). */
 export function areaChoices(area: AppModule): AreaChoice[] {
-	if (area === "present") return ["none", "view", "edit"];
+	if (area === "present" || area === "kids") return ["none", "view", "edit"];
 	if (area === "prayer") return ["none", "view", "manage"];
 	return ["none", "view", "edit", "manage"];
 }
 
 export function choiceLabel(area: AppModule, c: AreaChoice): string {
 	if (c === "none") return "No access";
-	if (area === "present") return c === "view" ? "Viewer" : "Editor";
+	if (area === "present" || area === "kids")
+		return c === "view" ? "Viewer" : "Editor";
 	if (area === "prayer") return c === "manage" ? "Manager" : "Prayer partner";
 	return { view: "Viewer", edit: "Editor", manage: "Manager" }[c];
 }
@@ -85,6 +88,11 @@ export function choiceHelp(area: AppModule, c: AreaChoice): string {
 			"Read members' prayer requests and mark them prayed for.",
 			"Read members' prayer requests and mark them prayed for.",
 			"Also archive requests.",
+		],
+		kids: [
+			"See the kids lessons in the members app like any parent.",
+			"Also add each week's lesson, files and links for parents.",
+			"Also add each week's lesson, files and links for parents.",
 		],
 		present: [
 			"Open Present and run the slides.",
@@ -143,9 +151,9 @@ export function grantsToStore(
 	for (const a of AREAS) {
 		const g = grants[a];
 		if (!g || g === "none") continue;
-		// Present has only view / edit; Prayer only view / manage.
+		// Present and Kids have only view / edit; Prayer only view / manage.
 		out[a] =
-			a === "present" && g === "manage"
+			(a === "present" || a === "kids") && g === "manage"
 				? "edit"
 				: a === "prayer" && g === "edit"
 					? "view"

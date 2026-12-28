@@ -129,6 +129,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"present.view": true,
 		"present.edit": true,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": true,
 		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
@@ -228,6 +230,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"present.view": true,
 		"present.edit": true,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": true,
 		"messages.send": true,
 		"prayer.read": true,
 		"facility.review": true,
@@ -327,6 +331,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"present.view": false,
 		"present.edit": false,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": false,
 		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,
@@ -426,6 +432,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"present.view": false,
 		"present.edit": false,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": false,
 		"messages.send": false,
 		"prayer.read": "scoped",
 		"facility.review": "scoped",
@@ -525,6 +533,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"present.view": false,
 		"present.edit": false,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": false,
 		"messages.send": false,
 		"prayer.read": "scoped",
 		"facility.review": false,
@@ -624,6 +634,8 @@ const EXPECTED: Record<AppRole, Record<Permission, Expected>> = {
 		"present.view": false,
 		"present.edit": false,
 		"media.watch": true,
+		"kids.read": true,
+		"kids.manage": false,
 		"messages.send": false,
 		"prayer.read": false,
 		"facility.review": false,
@@ -826,6 +838,19 @@ describe("people.read scoped to self + own household", () => {
 // ─── Module grants ───────────────────────────────────────────────────────────
 
 describe("module grants", () => {
+	it("Kids lessons: everyone reads, admin / staff / Kids editors manage (docs/07 § 139)", () => {
+		for (const role of ["leader", "volunteer"] as const) {
+			expect(can(fixtureUser(role), "kids.manage")).toBe(false);
+			const viewer = fixtureUser(role, { grants: { kids: "view" } });
+			expect(can(viewer, "kids.manage")).toBe(false);
+			const editor = fixtureUser(role, { grants: { kids: "edit" } });
+			expect(can(editor, "kids.manage")).toBe(true);
+		}
+		const member = fixtureUser("member", { grants: { kids: "edit" } });
+		expect(can(member, "kids.manage")).toBe(false);
+		expect(can(member, "kids.read")).toBe(true);
+	});
+
 	it("Heart City Present: viewers see, editors build and run (docs/07 § 125)", () => {
 		for (const role of ["leader", "volunteer", "planner"] as const) {
 			const none = fixtureUser(role);

@@ -51,6 +51,7 @@ export type AppModule =
 	| "prayer"
 	| "checkins"
 	| "present"
+	| "kids"
 	| "groups";
 export type GrantLevel = "view" | "edit" | "manage";
 /** Per-module access from the `module_grants` table (docs/07 § 3.4). */

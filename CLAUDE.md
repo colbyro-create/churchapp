@@ -303,6 +303,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Printer or stickers (§ 138):** per check-in event `checkin_events.checkin_style` (printer / stickers; event Settings → How kids check in, `attendance.manage`); stickers = 4-digit number + QR to `/k/<n>` → parent picks the child → checked in now, number = pick-up code (`checkins.sticker_code`, `checkin.precheck` scoped, 90 min either side); station takes Sticker # per child; `/checkins/stickers` vendor CSV + test sheet; `attendance/sticker*.ts`; no new perms.
 
+**Kids lessons + prayer choice (§ 139):** members `/my/prayer` = Private prayer request or the prayer group; leader **Kids** section `/kids` (one lesson per week Sunday–Saturday: big idea, memory verse, notes, files/links/YouTube; Ready shows on its Sunday) → members `/my/kids` (This week + earlier weeks); `kids_weeks` + `kids_week_items`, files via `/api/kids-files/[id]`; area `kids` (Viewer/Editor); perms `kids.read` (all) / `kids.manage` (admin, staff, Kids editors). See docs/07 § 139.
+
 **Home picture focus (§ 106):** Home photo upload keeps the whole picture; `home_hero.focus_x/focus_y` = spot kept in view (card `object-position`); Settings → Home picture → Choose what shows (tap/drag + phone and computer previews); `_setHomeFocus` (`home.manage`); no new perms.
 
 **One-tap joins (§ 91):** no "Manage in the leader app" button in `/my/groups/[id]`; `MyNameFields` (account name folded away) for join forms when there's no record; serve teams: one-spot Ask to join is one tap, no-record users ask via `_requestToServeAsNewPerson`; Leaders tile is a locked non-link for non-leaders.

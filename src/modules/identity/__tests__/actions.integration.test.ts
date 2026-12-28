@@ -106,6 +106,7 @@ describe("_setModuleGrants", () => {
 		prayer: "none",
 		checkins: "none",
 		present: "none",
+		kids: "none",
 	} as const;
 
 	it("admin grants, changes and removes access, with one audit row per save", async () => {

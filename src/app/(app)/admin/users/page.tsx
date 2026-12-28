@@ -66,6 +66,7 @@ const MODULE_LABEL: Record<(typeof APP_MODULES)[number], string> = {
 	prayer: "Prayer requests",
 	checkins: "Check-ins & attendance",
 	present: "Heart City Present",
+	kids: "Kids lessons",
 };
 
 const selectClass =
@@ -100,7 +101,7 @@ function GrantsForm({
 							className={selectClass}
 						>
 							<option value="none">No access</option>
-							{m === "present" ? (
+							{m === "present" || m === "kids" ? (
 								<>
 									<option value="view">Viewer</option>
 									<option value="edit">Editor</option>

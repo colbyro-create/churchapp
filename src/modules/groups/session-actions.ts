@@ -5,7 +5,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { siteOrigin } from "@/lib/site-origin";
+import {
+	_connectSessionCalendar,
+	_disconnectSessionCalendar,
+} from "./session-calendar";
 import {
 	_addSessionMeetings,
 	_addSessionMeetingsForAll,
@@ -211,5 +216,37 @@ export async function setSessionGroupsFormAction(formData: FormData) {
 		].filter(Boolean);
 		const msg = bits.join(", ");
 		return `${msg.charAt(0).toUpperCase()}${msg.slice(1)}.`;
+	});
+}
+
+export async function connectSessionCalendarFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	await run(SESSIONS, "/groups", async () => {
+		const sessionId = String(formData.get("sessionId") ?? "");
+		const showMeetings = formData.get("showMeetings") === "on";
+		const r = await _connectSessionCalendar(user, {
+			sessionId,
+			calendarId: formData.get("calendarId"),
+			showMeetings,
+		});
+		// Groups' weekly meetings for the session, straight onto the calendar.
+		let added = 0;
+		if (showMeetings && can(user, "group.edit")) {
+			added = (await _addSessionMeetingsForAll(user, { sessionId })).added;
+		}
+		const total = r.meetings + added;
+		return `On the ${r.calendarName} calendar: first and last day${
+			showMeetings ? ` and ${total} group meeting${total === 1 ? "" : "s"}` : ""
+		}.`;
+	});
+}
+
+export async function disconnectSessionCalendarFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	await run(SESSIONS, "/groups", async () => {
+		await _disconnectSessionCalendar(user, {
+			sessionId: formData.get("sessionId"),
+		});
+		return "Taken off the church calendar. The groups' meetings stay in Groups.";
 	});
 }

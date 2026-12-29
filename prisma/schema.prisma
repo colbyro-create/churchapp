@@ -646,19 +646,21 @@ model Event {
   /// Repeating events share one picture (every row holds the same key).
   imageKey           String?       @map("image_key")
 
-  campus           Campus            @relation(fields: [campusId], references: [id])
-  createdBy        User              @relation("EventCreator", fields: [createdByUserId], references: [id])
-  calendar         Calendar?         @relation(fields: [calendarId], references: [id])
-  servicePlan      ServicePlan?
-  recurrenceParent Event?            @relation("EventRecurrence", fields: [recurrenceParentId], references: [id], onDelete: SetNull)
-  occurrences      Event[]           @relation("EventRecurrence")
-  approvedBy       User?             @relation("EventApprover", fields: [approvedByUserId], references: [id])
-  facilityRequests FacilityRequest[]
-  resources        EventResource[]
-  registration     Registration?
-  checkinEvents    CheckinEvent[]
-  groupEvent       GroupEvent?
-  checkinSessions  CheckinSession[]
+  campus             Campus            @relation(fields: [campusId], references: [id])
+  createdBy          User              @relation("EventCreator", fields: [createdByUserId], references: [id])
+  calendar           Calendar?         @relation(fields: [calendarId], references: [id])
+  servicePlan        ServicePlan?
+  recurrenceParent   Event?            @relation("EventRecurrence", fields: [recurrenceParentId], references: [id], onDelete: SetNull)
+  occurrences        Event[]           @relation("EventRecurrence")
+  approvedBy         User?             @relation("EventApprover", fields: [approvedByUserId], references: [id])
+  facilityRequests   FacilityRequest[]
+  resources          EventResource[]
+  registration       Registration?
+  checkinEvents      CheckinEvent[]
+  groupEvent         GroupEvent?
+  checkinSessions    CheckinSession[]
+  groupSessionStarts GroupSession[]    @relation("GroupSessionStart")
+  groupSessionEnds   GroupSession[]    @relation("GroupSessionEnd")
 
   @@index([campusId, startsAt])
   @@index([approvalStatus, startsAt])
@@ -1241,7 +1243,8 @@ model Calendar {
   isActive         Boolean  @default(true) @map("is_active")
   createdAt        DateTime @default(now()) @map("created_at")
 
-  events Event[]
+  events        Event[]
+  groupSessions GroupSession[]
 
   @@map("calendars")
 }
@@ -1909,8 +1912,17 @@ model GroupSession {
   createdAt       DateTime  @default(now()) @map("created_at")
   updatedAt       DateTime  @updatedAt @map("updated_at")
   deletedAt       DateTime? @map("deleted_at")
+  /// On the church calendar (docs/07 § 141): which calendar, the "begins" /
+  /// "ends" day events, and whether each group's meetings go on it too.
+  calendarId      String?   @map("calendar_id")
+  startEventId    String?   @map("start_event_id")
+  endEventId      String?   @map("end_event_id")
+  showMeetings    Boolean   @default(true) @map("show_meetings")
 
   createdBy   User                @relation("GroupSessionCreator", fields: [createdByUserId], references: [id])
+  calendar    Calendar?           @relation(fields: [calendarId], references: [id])
+  startEvent  Event?              @relation("GroupSessionStart", fields: [startEventId], references: [id])
+  endEvent    Event?              @relation("GroupSessionEnd", fields: [endEventId], references: [id])
   groups      GroupSessionGroup[]
   spots       GroupSessionSpot[]
   pastMembers GroupPastMember[]

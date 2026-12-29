@@ -3,7 +3,13 @@
 // asked "Keep your spot?" when sign-ups open and can join any time during
 // the session.
 
-import { CalendarPlus, CalendarRange, ListChecks, Trash2 } from "lucide-react";
+import {
+	CalendarCheck,
+	CalendarPlus,
+	CalendarRange,
+	ListChecks,
+	Trash2,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
@@ -14,9 +20,17 @@ import { can } from "@/lib/auth/permissions";
 import {
 	addSessionMeetingsForAllFormAction,
 	addSuggestedSessionsFormAction,
+	connectSessionCalendarFormAction,
 	deleteSessionFormAction,
+	disconnectSessionCalendarFormAction,
 	saveSessionFormAction,
 } from "@/modules/groups/session-actions";
+import {
+	type CalendarChoice,
+	listCalendarChoices,
+	NEW_CALENDAR,
+	SESSIONS_CALENDAR_NAME,
+} from "@/modules/groups/session-calendar";
 import {
 	dayLabel,
 	SIGNUP_LEAD_DAYS,
@@ -105,6 +119,113 @@ function SessionFields({ s }: { s?: SessionAdminRow }) {
 	);
 }
 
+function CalendarRow({
+	s,
+	choices,
+	canCalendar,
+}: {
+	s: SessionAdminRow;
+	choices: { calendars: CalendarChoice[]; suggested: string } | null;
+	canCalendar: boolean;
+}) {
+	if (s.calendar) {
+		return (
+			<div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-muted/60 p-3">
+				<CalendarCheck className="size-5 shrink-0 text-hc-accent" aria-hidden />
+				<p className="min-w-0 flex-1 text-sm">
+					<span className="font-semibold">
+						<span
+							className="mr-1.5 inline-block size-2.5 rounded-full align-middle"
+							style={{ backgroundColor: s.calendar.color }}
+							aria-hidden
+						/>
+						On the {s.calendar.name} calendar
+					</span>{" "}
+					<span className="text-muted-foreground">
+						· first and last day
+						{s.showMeetings
+							? ` · ${s.meetingsOnCalendar} group meeting${s.meetingsOnCalendar === 1 ? "" : "s"}`
+							: ""}
+					</span>
+				</p>
+				<Button asChild variant="outline">
+					<a href={`/calendar?cal=${s.calendar.id}&date=${s.startsOn}`}>
+						Open calendar
+					</a>
+				</Button>
+				{canCalendar ? (
+					<form action={disconnectSessionCalendarFormAction}>
+						<input type="hidden" name="sessionId" value={s.id} />
+						<Button type="submit" variant="ghost">
+							Take off calendar
+						</Button>
+					</form>
+				) : null}
+			</div>
+		);
+	}
+	if (!canCalendar || !choices) return null;
+	const pre = `cal-${s.id}`;
+	return (
+		<details className="mt-4 rounded-2xl border border-border p-3">
+			<summary className="inline-flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-hc-accent">
+				<CalendarPlus className="size-4" aria-hidden /> Put on the church
+				calendar
+			</summary>
+			<form
+				action={connectSessionCalendarFormAction}
+				className="mt-3 flex flex-col gap-3"
+			>
+				<input type="hidden" name="sessionId" value={s.id} />
+				<label
+					htmlFor={`${pre}-which`}
+					className="flex max-w-md flex-col gap-1 font-medium text-sm"
+				>
+					Which calendar
+					<select
+						id={`${pre}-which`}
+						name="calendarId"
+						defaultValue={choices.suggested}
+						className="h-11 rounded-full border border-input bg-background px-4 text-base"
+					>
+						{choices.suggested === NEW_CALENDAR ? (
+							<option value={NEW_CALENDAR}>
+								New calendar: {SESSIONS_CALENDAR_NAME}
+							</option>
+						) : null}
+						{choices.calendars.map((c) => (
+							<option key={c.id} value={c.id}>
+								{c.name}
+							</option>
+						))}
+					</select>
+				</label>
+				<label
+					htmlFor={`${pre}-meet`}
+					className="flex items-center gap-3 text-sm"
+				>
+					<input
+						id={`${pre}-meet`}
+						type="checkbox"
+						name="showMeetings"
+						defaultChecked
+						className="size-5 accent-[#016E82]"
+					/>
+					Also show when each group meets (adds every group&rsquo;s weekly
+					meetings for this session)
+				</label>
+				<p className="text-muted-foreground text-xs">
+					Adds “{s.name} begin” on {dayLabel(s.startsOn)} and “{s.name} end” on{" "}
+					{dayLabel(s.endsOn)}. Changing the dates later moves them.
+				</p>
+				<div>
+					<Button type="submit">Put on calendar</Button>
+				</div>
+			</form>
+		</details>
+	);
+}
+
 export default async function GroupSessionsPage({
 	searchParams,
 }: {
@@ -115,7 +236,11 @@ export default async function GroupSessionsPage({
 	const { done, error } = await searchParams;
 	const canManage = can(user, "group.manage");
 	const canEditAll = can(user, "group.edit");
-	const { sessions, today } = await listSessionsForLeaders(user);
+	const canCalendar = canManage && can(user, "event.create");
+	const [{ sessions, today }, choices] = await Promise.all([
+		listSessionsForLeaders(user),
+		canCalendar ? listCalendarChoices() : null,
+	]);
 	const thisYear = Number(today.slice(0, 4));
 	const upcoming = sessions.filter((s) => s.status !== "done");
 	const finished = sessions.filter((s) => s.status === "done");
@@ -232,6 +357,11 @@ export default async function GroupSessionsPage({
 										<a href={`/groups?session=${s.id}`}>See its groups</a>
 									</Button>
 								</div>
+								<CalendarRow
+									s={s}
+									choices={choices}
+									canCalendar={canCalendar}
+								/>
 								{canManage ? (
 									<details className="mt-4">
 										<summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold text-hc-accent">

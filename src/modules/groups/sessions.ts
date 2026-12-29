@@ -36,6 +36,11 @@ import {
 } from "./automations";
 import { churchTodayKey, loadGroupResource } from "./queries";
 import {
+	dropSessionMarkers,
+	placeSessionMeetings,
+	refreshSessionMarkers,
+} from "./session-calendar";
+import {
 	inInviteWindow,
 	reminderDue,
 	rolloverMoves,
@@ -164,6 +169,9 @@ export type SessionAdminRow = SessionRow & {
 	groupCount: number;
 	keptCount: number;
 	meetingCount: number;
+	calendar: { id: string; name: string; color: string } | null;
+	showMeetings: boolean;
+	meetingsOnCalendar: number;
 };
 
 export async function listSessionsForLeaders(
@@ -177,6 +185,8 @@ export async function listSessionsForLeaders(
 			orderBy: { startsOn: "asc" },
 			select: {
 				...SESSION_SELECT,
+				showMeetings: true,
+				calendar: { select: { id: true, name: true, color: true } },
 				_count: {
 					select: {
 						groups: { where: { group: { deletedAt: null } } },
@@ -188,6 +198,18 @@ export async function listSessionsForLeaders(
 		}),
 		churchTodayKey(now),
 	]);
+	const counts = await db.groupEvent.groupBy({
+		by: ["sessionId"],
+		where: {
+			sessionId: { in: rows.filter((r) => r.calendar).map((r) => r.id) },
+			deletedAt: null,
+			calendarEvent: { deletedAt: null },
+		},
+		_count: { _all: true },
+	});
+	const onCal = new Map(
+		counts.map((c) => [c.sessionId ?? "", c._count._all] as const),
+	);
 	return {
 		today,
 		sessions: rows.map((r) => {
@@ -199,6 +221,9 @@ export async function listSessionsForLeaders(
 				groupCount: r._count.groups,
 				keptCount: r._count.spots,
 				meetingCount: r._count.events,
+				calendar: r.calendar,
+				showMeetings: r.showMeetings,
+				meetingsOnCalendar: onCal.get(r.id) ?? 0,
 			};
 		}),
 	};
@@ -233,7 +258,7 @@ export async function _saveSession(
 		endsOn: asDate(f.endsOn),
 		signupsOpenOn: f.signupsOpenOn ? asDate(f.signupsOpenOn) : null,
 	};
-	return db.$transaction(async (tx) => {
+	const saved = await db.$transaction(async (tx) => {
 		let sessionId: string;
 		if (f.id) {
 			const found = await tx.groupSession.findFirst({
@@ -262,6 +287,8 @@ export async function _saveSession(
 		);
 		return { id: sessionId };
 	});
+	if (f.id) await refreshSessionMarkers(user, f.id);
+	return saved;
 }
 
 /** Adds Heart City's 2027 sessions, skipping any that overlap one already there. */
@@ -291,6 +318,7 @@ export async function _deleteSession(
 			data: { deletedAt: new Date() },
 		});
 		if (count !== 1) throw new NotFoundError("GroupSession", sessionId);
+		await dropSessionMarkers(tx, sessionId);
 		await audit(
 			{
 				actorUserId: user.id,
@@ -1228,6 +1256,7 @@ export async function _addSessionMeetings(
 			[],
 		);
 	}
+	if (added > 0) await placeSessionMeetings(session.id, user.id);
 	return { added };
 }
 
@@ -1257,5 +1286,6 @@ export async function _addSessionMeetingsForAll(
 			touched++;
 		}
 	}
+	if (added > 0) await placeSessionMeetings(session.id, user.id);
 	return { added, groups: touched, noSchedule };
 }

@@ -16,6 +16,7 @@ import {
 	_remindSessionSpots,
 	_saveSession,
 	_setGroupSessions,
+	_setSessionGroups,
 } from "./sessions";
 
 function problem(err: unknown): string {
@@ -193,5 +194,22 @@ export async function keepMySpotFormAction(formData: FormData) {
 		return kept === 1
 			? "Your spot is kept. See you there!"
 			: `${kept} spots kept. See you there!`;
+	});
+}
+
+export async function setSessionGroupsFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	await run(SESSIONS, "/groups", async () => {
+		const r = await _setSessionGroups(user, {
+			sessionId: formData.get("sessionId"),
+			groupIds: formData.getAll("groupId").map(String),
+		});
+		if (!r.added && !r.removed) return "No changes.";
+		const bits = [
+			r.added ? `added ${r.added} group${r.added === 1 ? "" : "s"}` : "",
+			r.removed ? `took off ${r.removed}` : "",
+		].filter(Boolean);
+		const msg = bits.join(", ");
+		return `${msg.charAt(0).toUpperCase()}${msg.slice(1)}.`;
 	});
 }

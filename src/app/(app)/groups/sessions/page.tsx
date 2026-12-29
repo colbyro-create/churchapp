@@ -3,7 +3,7 @@
 // asked "Keep your spot?" when sign-ups open and can join any time during
 // the session.
 
-import { CalendarPlus, CalendarRange, Trash2 } from "lucide-react";
+import { CalendarPlus, CalendarRange, ListChecks, Trash2 } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
@@ -128,7 +128,7 @@ export default async function GroupSessionsPage({
 			<PageHeader
 				back={{ href: "/groups", label: "Groups" }}
 				title="Group sessions"
-				description="Church-wide group terms. Groups tick the sessions they meet in; members say “keep my spot” for each one and can join any time during it."
+				description="Church-wide group terms. Choose the groups that meet in each session; members say “keep my spot” for each one and can join any time during it."
 			/>
 			{done || error ? (
 				<p
@@ -138,28 +138,6 @@ export default async function GroupSessionsPage({
 					{error ?? done}
 				</p>
 			) : null}
-
-			<section className="grid gap-3 rounded-3xl border border-border bg-card p-5 md:grid-cols-3">
-				{[
-					[
-						"1. Before a session",
-						`When sign-ups open (${SIGNUP_LEAD_DAYS / 7} weeks before), everyone in a group gets “Keep your spot?”. One tap and they're in. A reminder goes out a week before.`,
-					],
-					[
-						"2. When it starts",
-						"Anyone who didn't keep their spot moves to Past members. The group's chat, resources and history all stay.",
-					],
-					[
-						"3. During the session",
-						"Joining stays open every week. Leaders can invite past members back with one button.",
-					],
-				].map(([t, d]) => (
-					<div key={t}>
-						<p className="font-bold font-heading">{t}</p>
-						<p className="text-muted-foreground text-sm">{d}</p>
-					</div>
-				))}
-			</section>
 
 			{canManage && !has2027 ? (
 				<form
@@ -233,6 +211,14 @@ export default async function GroupSessionsPage({
 									</dl>
 								</div>
 								<div className="mt-4 flex flex-wrap gap-2">
+									{canEditAll ? (
+										<Button asChild>
+											<a href={`/groups/sessions/${s.id}`}>
+												<ListChecks className="size-4" aria-hidden /> Choose
+												groups
+											</a>
+										</Button>
+									) : null}
 									{canEditAll && s.groupCount > 0 ? (
 										<form action={addSessionMeetingsForAllFormAction}>
 											<input type="hidden" name="sessionId" value={s.id} />

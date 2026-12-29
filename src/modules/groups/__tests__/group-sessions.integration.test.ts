@@ -16,8 +16,10 @@ import {
 	_keepMySpot,
 	_saveSession,
 	_setGroupSessions,
+	_setSessionGroups,
 	getGroupSessionPanel,
 	getMySessionPrompts,
+	getSessionGroupPicker,
 	runGroupSessions,
 } from "../sessions";
 
@@ -308,5 +310,37 @@ describe("session meetings", () => {
 		expect(
 			await db.groupEvent.count({ where: { groupId, sessionId: springId } }),
 		).toBe(8);
+	});
+
+	it("staff tick many groups for one session at once; members can't", async () => {
+		const { id: other } = await _createGroup(admin, {
+			name: "Youth Group",
+			joinMode: "open",
+		});
+		const prayer = await db.group.findFirst({ where: { everyone: true } });
+		const r = await _setSessionGroups(admin, {
+			sessionId: springId,
+			groupIds: [groupId, other, ...(prayer ? [prayer.id] : [])],
+		});
+		expect(r.added).toBeGreaterThanOrEqual(1);
+		const spring = await db.groupSessionGroup.findMany({
+			where: { sessionId: springId },
+		});
+		expect(spring.map((x) => x.groupId).sort()).toEqual(
+			[groupId, other].sort(),
+		);
+		const picker = await getSessionGroupPicker(admin, springId);
+		expect(picker.groups.find((g) => g.id === other)?.meets).toBe(true);
+		expect(picker.groups.some((g) => g.id === prayer?.id)).toBe(false);
+		// Unticking takes it off this session only.
+		await _setSessionGroups(admin, { sessionId: springId, groupIds: [other] });
+		expect(
+			await db.groupSessionGroup.count({
+				where: { sessionId: springId, groupId },
+			}),
+		).toBe(0);
+		await expect(
+			_setSessionGroups(member, { sessionId: springId, groupIds: [groupId] }),
+		).rejects.toBeInstanceOf(ForbiddenError);
 	});
 });

@@ -189,9 +189,12 @@ export function MyGroupCard({
 export function JoinGroupCard({
 	group: g,
 	imageUrl,
+	sessionChip,
 }: {
 	group: FinderGroup;
 	imageUrl: string | null | undefined;
+	/** "Winter Groups" / "Not meeting this session" (docs/07 § 141). */
+	sessionChip?: { label: string; muted?: boolean } | null;
 }) {
 	const open = g.enrollment.open;
 	const ask = open && g.enrollment.mode === "request";
@@ -210,6 +213,13 @@ export function JoinGroupCard({
 				<span className="line-clamp-2 font-bold font-heading leading-snug">
 					{g.name}
 				</span>
+				{sessionChip ? (
+					<span
+						className={`w-fit rounded-full px-2 py-0.5 font-semibold text-[0.7rem] ${sessionChip.muted ? "bg-muted text-muted-foreground" : "bg-hc-teal/15 text-hc-accent"}`}
+					>
+						{sessionChip.label}
+					</span>
+				) : null}
 				{g.scheduleText ? (
 					<span className="line-clamp-2 text-muted-foreground text-xs">
 						{g.scheduleText}

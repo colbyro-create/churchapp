@@ -245,6 +245,7 @@ model User {
   invitesAccepted         Invite[]                   @relation("InviteAcceptor")
   prayerRequests          PrayerRequest[]
   groupSessionsCreated    GroupSession[]             @relation("GroupSessionCreator")
+  groupSessionSpotsKept   GroupSessionSpot[]         @relation("GroupSessionSpotKeeper")
   notesWritten            PersonNote[]               @relation("NoteAuthor")
   tagsApplied             PersonTag[]
   savedLists              SavedList[]
@@ -350,6 +351,8 @@ model Person {
   registrations            Registrant[]
   registrationsContact     RegistrationSubmission[]
   groupMemberships         GroupMember[]
+  groupSessionSpots        GroupSessionSpot[]
+  groupPastMemberships     GroupPastMember[]
   groupEventRsvps          GroupEventRsvp[]
   groupAttendance          GroupEventAttendance[]
   servePositions           PositionVolunteer[]
@@ -1696,14 +1699,12 @@ enum GroupMemberStatus {
 
 /// Kinds of group (Small Groups, Men's Ministry, Youth…), for the finder.
 model GroupType {
-  id           String   @id @default(cuid())
-  name         String
-  description  String?
-  sortOrder    Int      @default(0) @map("sort_order")
-  isActive     Boolean  @default(true) @map("is_active")
-  /// Groups of this type follow the church's group sessions (docs/07 § 141).
-  usesSessions Boolean  @default(false) @map("uses_sessions")
-  createdAt    DateTime @default(now()) @map("created_at")
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  sortOrder   Int      @default(0) @map("sort_order")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
 
   groups Group[]
 
@@ -1785,7 +1786,9 @@ model Group {
   members          GroupMember[]
   tags             GroupTagLink[]
   events           GroupEvent[]
-  sessionSkips     GroupSessionSkip[]
+  sessions         GroupSessionGroup[]
+  sessionSpots     GroupSessionSpot[]
+  pastMembers      GroupPastMember[]
   resources        GroupResource[]
   messages         GroupMessage[]
   polls            GroupPoll[]
@@ -1907,25 +1910,69 @@ model GroupSession {
   updatedAt       DateTime  @updatedAt @map("updated_at")
   deletedAt       DateTime? @map("deleted_at")
 
-  createdBy User               @relation("GroupSessionCreator", fields: [createdByUserId], references: [id])
-  skips     GroupSessionSkip[]
-  events    GroupEvent[]
+  createdBy   User                @relation("GroupSessionCreator", fields: [createdByUserId], references: [id])
+  groups      GroupSessionGroup[]
+  spots       GroupSessionSpot[]
+  pastMembers GroupPastMember[]
+  events      GroupEvent[]
 
   @@index([startsOn])
   @@map("group_sessions")
 }
 
-/// A group taking a break for one session.
-model GroupSessionSkip {
-  groupId   String   @map("group_id")
-  sessionId String   @map("session_id")
-  createdAt DateTime @default(now()) @map("created_at")
+/// A group meets in this session (docs/07 § 141).
+model GroupSessionGroup {
+  groupId       String    @map("group_id")
+  sessionId     String    @map("session_id")
+  /// "Keep your spot?" sent to the members.
+  invitedAt     DateTime? @map("invited_at")
+  remindedAt    DateTime? @map("reminded_at")
+  /// Members who didn't keep their spot moved to past members.
+  rolledOverAt  DateTime? @map("rolled_over_at")
+  pastInvitedAt DateTime? @map("past_invited_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
 
   group   Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
   session GroupSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@id([groupId, sessionId])
-  @@map("group_session_skips")
+  @@index([sessionId])
+  @@map("group_session_groups")
+}
+
+/// "Keep my spot" for the next session.
+model GroupSessionSpot {
+  groupId      String   @map("group_id")
+  sessionId    String   @map("session_id")
+  personId     String   @map("person_id")
+  keptByUserId String?  @map("kept_by_user_id")
+  keptAt       DateTime @default(now()) @map("kept_at")
+
+  group   Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  session GroupSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  person  Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  keptBy  User?        @relation("GroupSessionSpotKeeper", fields: [keptByUserId], references: [id], onDelete: SetNull)
+
+  @@id([groupId, sessionId, personId])
+  @@index([personId])
+  @@map("group_session_spots")
+}
+
+/// Someone who was in a group in an earlier session.
+model GroupPastMember {
+  id            String   @id @default(cuid())
+  groupId       String   @map("group_id")
+  personId      String   @map("person_id")
+  lastSessionId String?  @map("last_session_id")
+  leftAt        DateTime @default(now()) @map("left_at")
+
+  group       Group         @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  person      Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  lastSession GroupSession? @relation(fields: [lastSessionId], references: [id], onDelete: SetNull)
+
+  @@unique([groupId, personId])
+  @@index([personId])
+  @@map("group_past_members")
 }
 
 enum RsvpResponse {

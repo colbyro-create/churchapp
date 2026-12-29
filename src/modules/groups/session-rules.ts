@@ -5,7 +5,7 @@
 // "YYYY-MM-DD" keys. Weeks count from the session's first day, so a session
 // from Sunday Jan 17 to Sunday Mar 14 is "8 weeks" (week 8 = Mar 7 – Mar 14).
 
-import { addDays } from "./events-rules";
+import { addDays, meetingDates } from "./events-rules";
 
 export type SessionDates = {
 	startsOn: string;
@@ -130,9 +130,101 @@ export function dayLabel(key: string): string {
 export function sessionMeetingDays(
 	pattern: { every: "weekly" | "biweekly" | "monthly"; day: number },
 	s: Pick<SessionDates, "startsOn" | "endsOn">,
-	meetingDates: (p: typeof pattern, fromKey: string, count: number) => string[],
 ): string[] {
 	return meetingDates(pattern, s.startsOn, 60).filter((d) => d <= s.endsOn);
+}
+
+/** The invite window for the next session: sign-ups open → the day before it starts. */
+export function inInviteWindow(s: SessionDates, today: string): boolean {
+	return sessionStatus(s, today) === "signups";
+}
+
+/** A reminder goes out this many days before the start to anyone who hasn't answered. */
+export const REMINDER_DAYS_BEFORE = 7;
+
+export function reminderDue(s: SessionDates, today: string): boolean {
+	return (
+		inInviteWindow(s, today) &&
+		daysBetween(today, s.startsOn) <= REMINDER_DAYS_BEFORE
+	);
+}
+
+/**
+ * When a session starts: who moves to past members. Leaders always stay.
+ * Members who joined after the "keep your spot" invite went out joined for
+ * this session, so they stay too. Nobody is moved if no invite went out.
+ */
+export function rolloverMoves(
+	members: {
+		personId: string;
+		role: "leader" | "member";
+		joinedAt: Date | null;
+	}[],
+	keptPersonIds: ReadonlySet<string>,
+	invitedAt: Date | null,
+): string[] {
+	if (!invitedAt) return [];
+	return members
+		.filter(
+			(m) =>
+				m.role === "member" &&
+				!keptPersonIds.has(m.personId) &&
+				(m.joinedAt === null || m.joinedAt < invitedAt),
+		)
+		.map((m) => m.personId);
+}
+
+export type SessionMessageKind = "invite" | "reminder" | "past";
+
+/** Words for "keep your spot" / reminder / "come back" messages. */
+export function sessionMessage(m: {
+	kind: SessionMessageKind;
+	groupName: string;
+	sessionName: string;
+	startsOn: string;
+	/** Children this grown-up is answering for (named only to their own family). */
+	childNames: string[];
+	includesSelf: boolean;
+	url: string;
+}): { title: string; body: string; subject: string; text: string } {
+	const starts = dayLabel(m.startsOn);
+	const who =
+		m.childNames.length === 0
+			? "your"
+			: m.includesSelf
+				? "your family's"
+				: `${andList(m.childNames)}'s`;
+	const body =
+		m.kind === "past"
+			? `${m.groupName} is meeting again for ${m.sessionName}, starting ${starts}. We'd love to have you back.`
+			: m.kind === "reminder"
+				? `${m.sessionName} starts ${starts}. Tap to keep ${who} spot in ${m.groupName}.`
+				: `${m.sessionName} starts ${starts}. Keep ${who} spot in ${m.groupName}?`;
+	const action = m.kind === "past" ? "Join again" : `Keep ${who} spot`;
+	return {
+		title: m.kind === "past" ? `Come back to ${m.groupName}` : m.groupName,
+		body,
+		subject:
+			m.kind === "past"
+				? `${m.groupName} is meeting again`
+				: `${m.sessionName}: keep ${who} spot in ${m.groupName}`,
+		text: [
+			body,
+			"",
+			`${action}: ${m.url}`,
+			"",
+			m.kind === "past"
+				? "Joining stays open all session long."
+				: "If you don't keep your spot, you can still join again any time during the session.",
+			"",
+			"— Heart City Church",
+		].join("\n"),
+	};
+}
+
+function andList(items: string[]): string {
+	if (items.length <= 1) return items[0] ?? "";
+	return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 /** Heart City's 2027 small group calendar (pastor, Dec 29 2026). */

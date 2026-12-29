@@ -393,8 +393,55 @@ async function moveGroups(tx: Tx, from: string, to: string) {
 		}
 		await tx.groupMember.delete({ where: { id: m.id } });
 	}
+	await moveSessionRows(tx, from, to);
 	// Tags a group gave the other record now belong with the kept one.
 	return moved;
+}
+
+/** Group sessions (docs/07 § 141): kept spots and past memberships. */
+async function moveSessionRows(tx: Tx, from: string, to: string) {
+	for (const sp of await tx.groupSessionSpot.findMany({
+		where: { personId: from },
+	})) {
+		await tx.groupSessionSpot.upsert({
+			where: {
+				groupId_sessionId_personId: {
+					groupId: sp.groupId,
+					sessionId: sp.sessionId,
+					personId: to,
+				},
+			},
+			create: { ...sp, personId: to },
+			update: {},
+		});
+	}
+	await tx.groupSessionSpot.deleteMany({ where: { personId: from } });
+	const activeGroups = new Set(
+		(
+			await tx.groupMember.findMany({
+				where: { personId: to, status: "active" },
+				select: { groupId: true },
+			})
+		).map((m) => m.groupId),
+	);
+	for (const p of await tx.groupPastMember.findMany({
+		where: { personId: from },
+	})) {
+		const mine = await tx.groupPastMember.findUnique({
+			where: { groupId_personId: { groupId: p.groupId, personId: to } },
+		});
+		if (!mine && !activeGroups.has(p.groupId)) {
+			await tx.groupPastMember.update({
+				where: { id: p.id },
+				data: { personId: to },
+			});
+		} else {
+			await tx.groupPastMember.delete({ where: { id: p.id } });
+		}
+	}
+	await tx.groupPastMember.deleteMany({
+		where: { personId: to, groupId: { in: [...activeGroups] } },
+	});
 }
 
 async function moveRegistrants(tx: Tx, from: string, to: string) {

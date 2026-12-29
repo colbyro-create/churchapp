@@ -47,6 +47,10 @@ import { GroupArt } from "@/modules/groups/components/member-cards";
 import { StatusBadge } from "@/modules/groups/components/member-ui";
 import { ResourceList } from "@/modules/groups/components/resource-views";
 import { RequestList, RosterList } from "@/modules/groups/components/roster";
+import {
+	GroupSessionsPanel,
+	KeepSpotCard,
+} from "@/modules/groups/components/session-ui";
 import { UpdateCard } from "@/modules/groups/components/update-card";
 import { listGroupEvents } from "@/modules/groups/event-queries";
 import {
@@ -59,6 +63,13 @@ import {
 	getGroupForMember,
 } from "@/modules/groups/queries";
 import { listGroupResources } from "@/modules/groups/resource-queries";
+import { dayLabel } from "@/modules/groups/session-rules";
+import {
+	getGroupSessionPanel,
+	getMySessionPrompts,
+	getSessionBanner,
+	groupSessionMap,
+} from "@/modules/groups/sessions";
 import { defaultUpdateUntil, timeAgo } from "@/modules/groups/update-rules";
 import { InviteButton } from "@/modules/invites/components/invite-button";
 import { memberInvite } from "@/modules/invites/links";
@@ -74,10 +85,10 @@ export default async function MyGroupPage({
 	searchParams,
 }: {
 	params: Promise<{ id: string }>;
-	searchParams: Promise<{ msg?: string }>;
+	searchParams: Promise<{ msg?: string; done?: string; error?: string }>;
 }) {
 	const { id } = await params;
-	const { msg } = await searchParams;
+	const { msg, done, error } = await searchParams;
 	const user = await getCurrentUser();
 	// The church-wide prayer group is a full group too (docs/07 § 84): its
 	// own Join (adults only) instead of the family join below.
@@ -96,6 +107,9 @@ export default async function MyGroupPage({
 		recent,
 		todayKey,
 		myHousehold,
+		banner,
+		prompts,
+		groupSessions,
 	] = await Promise.all([
 		listGroupEvents(user, g.id),
 		getChurchPlace(),
@@ -106,7 +120,25 @@ export default async function MyGroupPage({
 		recentChatMessages(user, g.id, 3, now),
 		churchTodayKey(now),
 		myGrownUpHouseholdId(user.personId),
+		getSessionBanner(now),
+		getMySessionPrompts(user, now, id),
+		groupSessionMap([id]),
 	]);
+	const sessionPanel =
+		g.myStatus === "leader" && !churchWide
+			? await getGroupSessionPanel(user, g.id, now)
+			: null;
+	const mySessions = groupSessions.get(id);
+	// "Winter Groups · Week 3 of 8" when this group meets this session (§ 141).
+	const sessionLine =
+		banner.current && mySessions?.has(banner.current.id)
+			? `${banner.current.name} · Week ${banner.current.week} of ${banner.current.weeks}`
+			: mySessions &&
+					mySessions.size > 0 &&
+					banner.next &&
+					mySessions.has(banner.next.id)
+				? `Next: ${banner.next.name}, from ${dayLabel(banner.next.startsOn)}`
+				: null;
 	const back = `/my/groups/${g.id}`;
 	// Anyone who can see a group that isn't Private can invite a friend.
 	const invite =
@@ -128,13 +160,6 @@ export default async function MyGroupPage({
 	]
 		.filter(Boolean)
 		.join(" · ");
-	const dayLabel = (key: string) =>
-		new Date(`${key}T12:00:00Z`).toLocaleDateString("en-US", {
-			weekday: "short",
-			month: "short",
-			day: "numeric",
-			timeZone: "UTC",
-		});
 	const closedText =
 		g.closedMessage ||
 		(!g.enrollment.open && g.enrollment.reason === "full"
@@ -172,6 +197,11 @@ export default async function MyGroupPage({
 					{heroMeta ? (
 						<p className="line-clamp-2 text-sm text-white/90">{heroMeta}</p>
 					) : null}
+					{sessionLine ? (
+						<span className="mt-1 w-fit rounded-full bg-hc-teal px-3 py-0.5 font-bold text-xs">
+							{sessionLine}
+						</span>
+					) : null}
 					{g.myStatus ? (
 						<span className="mt-1 w-fit rounded-full bg-white/20 px-3 py-0.5 font-bold text-xs">
 							{g.myStatus === "leader"
@@ -202,14 +232,26 @@ export default async function MyGroupPage({
 				</Link>
 			) : null}
 
-			{msg ? (
+			{msg || error ? (
 				<p
 					role="alert"
 					className="rounded-xl bg-destructive/10 p-3 text-destructive text-sm"
 				>
-					{msg}
+					{error ?? msg}
 				</p>
 			) : null}
+			{done ? (
+				<p
+					role="status"
+					className="rounded-xl bg-hc-teal/10 p-3 text-hc-accent text-sm"
+				>
+					{done}
+				</p>
+			) : null}
+
+			{prompts.map((p) => (
+				<KeepSpotCard key={p.session.id} prompt={p} back={back} />
+			))}
 
 			{insider ? (
 				<>
@@ -664,6 +706,16 @@ export default async function MyGroupPage({
 					</div>
 					<AutomationsForm groupId={g.id} v={automations} />
 				</section>
+			) : null}
+
+			{sessionPanel ? (
+				<GroupSessionsPanel
+					groupId={g.id}
+					panel={sessionPanel}
+					back={back}
+					tone="warm"
+					canTick
+				/>
 			) : null}
 		</main>
 	);

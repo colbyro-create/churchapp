@@ -5,14 +5,17 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { siteOrigin } from "@/lib/site-origin";
 import {
 	_addSessionMeetings,
 	_addSessionMeetingsForAll,
 	_addSuggestedSessions,
 	_deleteSession,
+	_invitePastMembersBack,
+	_keepMySpot,
+	_remindSessionSpots,
 	_saveSession,
-	_setGroupSessionSkip,
-	_setSessionTypes,
+	_setGroupSessions,
 } from "./sessions";
 
 function problem(err: unknown): string {
@@ -23,7 +26,12 @@ function problem(err: unknown): string {
 			return issues?.[0]?.message ?? "Check the form.";
 		}
 		if (
-			["ValidationError", "ForbiddenError", "NotFoundError"].includes(err.name)
+			[
+				"ValidationError",
+				"ForbiddenError",
+				"NotFoundError",
+				"ConflictError",
+			].includes(err.name)
 		)
 			return err.message;
 	}
@@ -31,13 +39,35 @@ function problem(err: unknown): string {
 }
 
 const SESSIONS = "/groups/sessions";
-const back = (path: string, msg: string, key = "msg") =>
-	`${path}?${key}=${encodeURIComponent(msg)}`;
+const withMsg = (path: string, msg: string, key: "done" | "error") =>
+	`${path}${path.includes("?") ? "&" : "?"}${key}=${encodeURIComponent(msg)}`;
+
+/** Only our own group pages. */
+function safeBack(raw: FormDataEntryValue | null, fallback: string): string {
+	const v = typeof raw === "string" ? raw : "";
+	return /^\/(my\/)?groups(\/[A-Za-z0-9_-]+(\/(settings|events))?)?$/.test(v)
+		? v
+		: fallback;
+}
+
+async function run(
+	path: string,
+	revalidate: string,
+	task: () => Promise<string>,
+): Promise<never> {
+	let target: string;
+	try {
+		target = withMsg(path, await task(), "done");
+	} catch (err) {
+		target = withMsg(path, problem(err), "error");
+	}
+	revalidatePath(revalidate, "layout");
+	redirect(target);
+}
 
 export async function saveSessionFormAction(formData: FormData) {
 	const user = await getCurrentUser();
-	let target: string;
-	try {
+	await run(SESSIONS, "/groups", async () => {
 		await _saveSession(user, {
 			id: String(formData.get("id") ?? ""),
 			name: formData.get("name"),
@@ -45,63 +75,31 @@ export async function saveSessionFormAction(formData: FormData) {
 			endsOn: formData.get("endsOn"),
 			signupsOpenOn: String(formData.get("signupsOpenOn") ?? ""),
 		});
-		target = back(SESSIONS, "Session saved.", "done");
-	} catch (err) {
-		target = back(SESSIONS, problem(err));
-	}
-	revalidatePath("/groups", "layout");
-	redirect(target);
+		return "Session saved.";
+	});
 }
 
 export async function addSuggestedSessionsFormAction() {
 	const user = await getCurrentUser();
-	let target: string;
-	try {
+	await run(SESSIONS, "/groups", async () => {
 		const { added } = await _addSuggestedSessions(user);
-		target = back(
-			SESSIONS,
-			added ? `Added ${added} sessions.` : "Those dates are already set up.",
-			"done",
-		);
-	} catch (err) {
-		target = back(SESSIONS, problem(err));
-	}
-	revalidatePath("/groups", "layout");
-	redirect(target);
+		return added
+			? `Added ${added} sessions.`
+			: "Those dates are already set up.";
+	});
 }
 
 export async function deleteSessionFormAction(formData: FormData) {
 	const user = await getCurrentUser();
-	let target: string;
-	try {
+	await run(SESSIONS, "/groups", async () => {
 		await _deleteSession(user, { sessionId: formData.get("sessionId") });
-		target = back(SESSIONS, "Session deleted.", "done");
-	} catch (err) {
-		target = back(SESSIONS, problem(err));
-	}
-	revalidatePath("/groups", "layout");
-	redirect(target);
-}
-
-export async function setSessionTypesFormAction(formData: FormData) {
-	const user = await getCurrentUser();
-	let target: string;
-	try {
-		await _setSessionTypes(user, {
-			typeIds: formData.getAll("typeId").map(String),
-		});
-		target = back(SESSIONS, "Saved which groups follow sessions.", "done");
-	} catch (err) {
-		target = back(SESSIONS, problem(err));
-	}
-	revalidatePath("/groups", "layout");
-	redirect(target);
+		return "Session deleted.";
+	});
 }
 
 export async function addSessionMeetingsForAllFormAction(formData: FormData) {
 	const user = await getCurrentUser();
-	let target: string;
-	try {
+	await run(SESSIONS, "/groups", async () => {
 		const r = await _addSessionMeetingsForAll(user, {
 			sessionId: formData.get("sessionId"),
 		});
@@ -115,58 +113,85 @@ export async function addSessionMeetingsForAllFormAction(formData: FormData) {
 				`No meeting day set: ${r.noSchedule.slice(0, 5).join(", ")}${r.noSchedule.length > 5 ? "…" : ""}.`,
 			);
 		}
-		target = back(SESSIONS, parts.join(" "), "done");
-	} catch (err) {
-		target = back(SESSIONS, problem(err));
-	}
-	revalidatePath("/groups", "layout");
-	redirect(target);
+		return parts.join(" ");
+	});
 }
 
-/** Group page Sessions card (leader app or members app). */
-export async function setGroupSessionSkipFormAction(formData: FormData) {
+// ─── One group ─────────────────────────────────────────────────────────────
+
+export async function setGroupSessionsFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	const groupId = String(formData.get("groupId") ?? "");
-	const path = safeBack(formData.get("back"), `/groups/${groupId}/events`);
-	let target: string;
-	try {
-		await _setGroupSessionSkip(user, {
+	const path = safeBack(formData.get("back"), `/groups/${groupId}/settings`);
+	await run(path, `/groups/${groupId}`, async () => {
+		await _setGroupSessions(user, {
 			groupId,
-			sessionId: formData.get("sessionId"),
-			skip: formData.get("skip") === "true",
+			sessionIds: formData.getAll("sessionId").map(String),
 		});
-		target = back(path, "Saved.", "done");
-	} catch (err) {
-		target = back(path, problem(err));
-	}
-	revalidatePath(path);
-	redirect(target);
+		return "Sessions saved.";
+	});
+}
+
+export async function remindSessionSpotsFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const groupId = String(formData.get("groupId") ?? "");
+	const path = safeBack(formData.get("back"), `/groups/${groupId}/settings`);
+	await run(path, `/groups/${groupId}`, async () => {
+		const { people } = await _remindSessionSpots(
+			user,
+			{ groupId, sessionId: formData.get("sessionId") },
+			await siteOrigin(),
+		);
+		return people
+			? `Sent to ${people} ${people === 1 ? "person" : "people"}.`
+			: "Everyone has answered.";
+	});
+}
+
+export async function invitePastMembersFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const groupId = String(formData.get("groupId") ?? "");
+	const path = safeBack(formData.get("back"), `/groups/${groupId}/settings`);
+	await run(path, `/groups/${groupId}`, async () => {
+		const { people } = await _invitePastMembersBack(
+			user,
+			{ groupId },
+			await siteOrigin(),
+		);
+		return people
+			? `Invited ${people} past ${people === 1 ? "member" : "members"} back.`
+			: "No past members yet.";
+	});
 }
 
 export async function addSessionMeetingsFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	const groupId = String(formData.get("groupId") ?? "");
-	const path = safeBack(formData.get("back"), `/groups/${groupId}/events`);
-	let target: string;
-	try {
+	const path = safeBack(formData.get("back"), `/groups/${groupId}/settings`);
+	await run(path, `/groups/${groupId}`, async () => {
 		const { added } = await _addSessionMeetings(user, {
 			groupId,
 			sessionId: formData.get("sessionId"),
 		});
-		target = back(
-			path,
-			added ? `Added ${added} meetings.` : "The meetings are already there.",
-			"done",
-		);
-	} catch (err) {
-		target = back(path, problem(err));
-	}
-	revalidatePath(path);
-	redirect(target);
+		return added
+			? `Added ${added} meetings to Events.`
+			: "Those meetings are already there.";
+	});
 }
 
-/** Only our own group pages. */
-function safeBack(raw: FormDataEntryValue | null, fallback: string): string {
-	const v = typeof raw === "string" ? raw : "";
-	return /^\/(my\/)?groups\/[A-Za-z0-9_-]+(\/events)?$/.test(v) ? v : fallback;
+/** Members app: "Keep my spot" (yourself and/or your children). */
+export async function keepMySpotFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const groupId = String(formData.get("groupId") ?? "");
+	const path = safeBack(formData.get("back"), `/my/groups/${groupId}`);
+	await run(path, "/my/groups", async () => {
+		const { kept } = await _keepMySpot(user, {
+			groupId,
+			sessionId: formData.get("sessionId"),
+			personIds: formData.getAll("personId").map(String),
+		});
+		return kept === 1
+			? "Your spot is kept. See you there!"
+			: `${kept} spots kept. See you there!`;
+	});
 }

@@ -60,6 +60,7 @@ import {
 	setGroupTypeActiveSchema,
 	setRoleSchema,
 } from "./schema";
+import { clearPastMembers, setSessionsForNewGroup } from "./sessions";
 
 async function requireGroup(groupId: string) {
 	const loaded = await loadGroupResource(groupId);
@@ -378,6 +379,7 @@ export async function _joinGroup(
 			});
 			if (outcome === "active") {
 				await applyJoinTag(tx, groupId, fresh, user.id);
+				await clearPastMembers(tx, groupId, fresh);
 			}
 			await audit(
 				{
@@ -470,6 +472,7 @@ export async function _decideRequest(
 				data: { status: "active", joinedAt: new Date() },
 			});
 			await applyJoinTag(tx, m.groupId, [m.personId], user.id);
+			await clearPastMembers(tx, m.groupId, [m.personId]);
 		} else {
 			await tx.groupMember.delete({ where: { id: memberId } });
 		}
@@ -552,6 +555,7 @@ export async function _addGroupMember(
 			update: { role, status: "active", joinedAt: new Date() },
 		});
 		await applyJoinTag(tx, groupId, [personId], user.id);
+		await clearPastMembers(tx, groupId, [personId]);
 		await audit(
 			{
 				actorUserId: user.id,
@@ -882,6 +886,11 @@ export async function createGroupFormAction(
 			joinMode: str(formData, "joinMode") || "request",
 			visibility: str(formData, "visibility") || "public",
 		}));
+		await setSessionsForNewGroup(
+			user,
+			id,
+			formData.getAll("sessionId").map(String),
+		);
 	} catch (err) {
 		return failure(err, prev);
 	}

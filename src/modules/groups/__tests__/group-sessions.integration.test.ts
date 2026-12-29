@@ -10,14 +10,20 @@ import { db } from "@/lib/db";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _addGroupMember, _createGroup, _joinGroup } from "../actions";
 import {
+	_connectSessionCalendar,
+	_disconnectSessionCalendar,
+} from "../session-calendar";
+import {
 	_addSessionMeetings,
 	_addSuggestedSessions,
 	_invitePastMembersBack,
 	_keepMySpot,
 	_saveSession,
 	_setGroupSessions,
+	_setSessionGroups,
 	getGroupSessionPanel,
 	getMySessionPrompts,
+	getSessionGroupPicker,
 	runGroupSessions,
 } from "../sessions";
 
@@ -307,6 +313,105 @@ describe("session meetings", () => {
 		).toBe(0);
 		expect(
 			await db.groupEvent.count({ where: { groupId, sessionId: springId } }),
+		).toBe(8);
+	});
+
+	it("staff tick many groups for one session at once; members can't", async () => {
+		const { id: other } = await _createGroup(admin, {
+			name: "Youth Group",
+			joinMode: "open",
+		});
+		const prayer = await db.group.findFirst({ where: { everyone: true } });
+		const r = await _setSessionGroups(admin, {
+			sessionId: springId,
+			groupIds: [groupId, other, ...(prayer ? [prayer.id] : [])],
+		});
+		expect(r.added).toBeGreaterThanOrEqual(1);
+		const spring = await db.groupSessionGroup.findMany({
+			where: { sessionId: springId },
+		});
+		expect(spring.map((x) => x.groupId).sort()).toEqual(
+			[groupId, other].sort(),
+		);
+		const picker = await getSessionGroupPicker(admin, springId);
+		expect(picker.groups.find((g) => g.id === other)?.meets).toBe(true);
+		expect(picker.groups.some((g) => g.id === prayer?.id)).toBe(false);
+		// Unticking takes it off this session only.
+		await _setSessionGroups(admin, { sessionId: springId, groupIds: [other] });
+		expect(
+			await db.groupSessionGroup.count({
+				where: { sessionId: springId, groupId },
+			}),
+		).toBe(0);
+		await expect(
+			_setSessionGroups(member, { sessionId: springId, groupIds: [groupId] }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+	});
+
+	it("puts a session on its own calendar: begin/end days + meetings, kept in step", async () => {
+		await _setGroupSessions(admin, { groupId, sessionIds: [springId] });
+		await db.group.update({
+			where: { id: groupId },
+			data: { meetsEvery: "weekly", meetsDay: 2, meetsStart: "19:00" },
+		});
+		await _addSessionMeetings(pat, { groupId, sessionId: springId }, askDay);
+		await expect(
+			_connectSessionCalendar(member, {
+				sessionId: springId,
+				calendarId: "new",
+			}),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		const r = await _connectSessionCalendar(admin, {
+			sessionId: springId,
+			calendarId: "new",
+			showMeetings: true,
+		});
+		expect(r).toEqual({ calendarName: "Group Sessions", meetings: 8 });
+		const cal = await db.calendar.findFirstOrThrow({
+			where: { name: "Group Sessions" },
+		});
+		const onCal = () =>
+			db.event.findMany({
+				where: { calendarId: cal.id, deletedAt: null },
+				select: { name: true, allDay: true },
+			});
+		const events = await onCal();
+		expect(
+			events
+				.filter((e) => e.allDay)
+				.map((e) => e.name)
+				.sort(),
+		).toEqual(["Spring Groups begin", "Spring Groups end"]);
+		expect(events.filter((e) => !e.allDay)).toHaveLength(8);
+		// Every meeting is tied to its calendar event.
+		expect(
+			await db.groupEvent.count({
+				where: { sessionId: springId, calendarEventId: null },
+			}),
+		).toBe(0);
+		// Renaming moves the begin/end events with it.
+		await _saveSession(admin, {
+			id: springId,
+			name: "Spring Small Groups",
+			startsOn: "2027-03-28",
+			endsOn: "2027-05-23",
+		});
+		expect(
+			(await onCal())
+				.filter((e) => e.allDay)
+				.map((e) => e.name)
+				.sort(),
+		).toEqual(["Spring Small Groups begin", "Spring Small Groups end"]);
+		// Off the calendar: events go, meetings stay in Groups.
+		expect(
+			(await _disconnectSessionCalendar(admin, { sessionId: springId }))
+				.removed,
+		).toBe(8);
+		expect(await onCal()).toHaveLength(0);
+		expect(
+			await db.groupEvent.count({
+				where: { sessionId: springId, deletedAt: null },
+			}),
 		).toBe(8);
 	});
 });

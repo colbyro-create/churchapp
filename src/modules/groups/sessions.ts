@@ -36,6 +36,11 @@ import {
 } from "./automations";
 import { churchTodayKey, loadGroupResource } from "./queries";
 import {
+	dropSessionMarkers,
+	placeSessionMeetings,
+	refreshSessionMarkers,
+} from "./session-calendar";
+import {
 	inInviteWindow,
 	reminderDue,
 	rolloverMoves,
@@ -164,6 +169,9 @@ export type SessionAdminRow = SessionRow & {
 	groupCount: number;
 	keptCount: number;
 	meetingCount: number;
+	calendar: { id: string; name: string; color: string } | null;
+	showMeetings: boolean;
+	meetingsOnCalendar: number;
 };
 
 export async function listSessionsForLeaders(
@@ -177,6 +185,8 @@ export async function listSessionsForLeaders(
 			orderBy: { startsOn: "asc" },
 			select: {
 				...SESSION_SELECT,
+				showMeetings: true,
+				calendar: { select: { id: true, name: true, color: true } },
 				_count: {
 					select: {
 						groups: { where: { group: { deletedAt: null } } },
@@ -188,6 +198,18 @@ export async function listSessionsForLeaders(
 		}),
 		churchTodayKey(now),
 	]);
+	const counts = await db.groupEvent.groupBy({
+		by: ["sessionId"],
+		where: {
+			sessionId: { in: rows.filter((r) => r.calendar).map((r) => r.id) },
+			deletedAt: null,
+			calendarEvent: { deletedAt: null },
+		},
+		_count: { _all: true },
+	});
+	const onCal = new Map(
+		counts.map((c) => [c.sessionId ?? "", c._count._all] as const),
+	);
 	return {
 		today,
 		sessions: rows.map((r) => {
@@ -199,6 +221,9 @@ export async function listSessionsForLeaders(
 				groupCount: r._count.groups,
 				keptCount: r._count.spots,
 				meetingCount: r._count.events,
+				calendar: r.calendar,
+				showMeetings: r.showMeetings,
+				meetingsOnCalendar: onCal.get(r.id) ?? 0,
 			};
 		}),
 	};
@@ -233,7 +258,7 @@ export async function _saveSession(
 		endsOn: asDate(f.endsOn),
 		signupsOpenOn: f.signupsOpenOn ? asDate(f.signupsOpenOn) : null,
 	};
-	return db.$transaction(async (tx) => {
+	const saved = await db.$transaction(async (tx) => {
 		let sessionId: string;
 		if (f.id) {
 			const found = await tx.groupSession.findFirst({
@@ -262,6 +287,8 @@ export async function _saveSession(
 		);
 		return { id: sessionId };
 	});
+	if (f.id) await refreshSessionMarkers(user, f.id);
+	return saved;
 }
 
 /** Adds Heart City's 2027 sessions, skipping any that overlap one already there. */
@@ -291,6 +318,7 @@ export async function _deleteSession(
 			data: { deletedAt: new Date() },
 		});
 		if (count !== 1) throw new NotFoundError("GroupSession", sessionId);
+		await dropSessionMarkers(tx, sessionId);
 		await audit(
 			{
 				actorUserId: user.id,
@@ -356,6 +384,93 @@ export async function _setGroupSessions(
 			},
 			tx,
 		);
+	});
+}
+
+export type SessionGroupPick = {
+	id: string;
+	name: string;
+	typeName: string;
+	members: number;
+	meets: boolean;
+};
+
+/** Every group (not the prayer group), for ticking a whole session at once. */
+export async function getSessionGroupPicker(
+	user: AppUser,
+	sessionId: string,
+): Promise<{ session: SessionRow; groups: SessionGroupPick[] }> {
+	requirePermission(user, "group.edit");
+	const session = await requireSession(id.parse(sessionId));
+	const rows = await db.group.findMany({
+		where: { deletedAt: null, everyone: false },
+		select: {
+			id: true,
+			name: true,
+			groupType: { select: { name: true, sortOrder: true } },
+			sessions: { where: { sessionId: session.id }, select: { groupId: true } },
+			_count: { select: { members: { where: { status: "active" } } } },
+		},
+	});
+	const groups = rows
+		.map((g) => ({
+			id: g.id,
+			name: g.name,
+			typeName: g.groupType?.name ?? "Other groups",
+			sort: g.groupType ? g.groupType.sortOrder : 9999,
+			members: g._count.members,
+			meets: g.sessions.length > 0,
+		}))
+		.sort(
+			(a, b) =>
+				a.sort - b.sort ||
+				a.typeName.localeCompare(b.typeName) ||
+				a.name.localeCompare(b.name),
+		)
+		.map(({ sort: _s, ...g }) => g);
+	return { session, groups };
+}
+
+/** Which groups meet in this session (replaces the list for the session). */
+export async function _setSessionGroups(
+	user: AppUser,
+	input: unknown,
+): Promise<{ added: number; removed: number }> {
+	requirePermission(user, "group.edit");
+	const f = z
+		.object({ sessionId: id, groupIds: z.array(id).max(2000) })
+		.parse(input);
+	const session = await requireSession(f.sessionId);
+	const valid = await db.group.findMany({
+		where: { id: { in: f.groupIds }, deletedAt: null, everyone: false },
+		select: { id: true },
+	});
+	const wanted = valid.map((g) => g.id);
+	return db.$transaction(async (tx) => {
+		const before = await tx.groupSessionGroup.findMany({
+			where: { sessionId: session.id },
+			select: { groupId: true },
+		});
+		const had = new Set(before.map((r) => r.groupId));
+		const removed = await tx.groupSessionGroup.deleteMany({
+			where: { sessionId: session.id, groupId: { notIn: wanted } },
+		});
+		const fresh = wanted.filter((g) => !had.has(g));
+		await tx.groupSessionGroup.createMany({
+			data: fresh.map((groupId) => ({ groupId, sessionId: session.id })),
+			skipDuplicates: true,
+		});
+		await audit(
+			{
+				actorUserId: user.id,
+				action: "group.session_groups_set",
+				entityType: "GroupSession",
+				entityId: session.id,
+				metadata: { added: fresh.length, removed: removed.count },
+			},
+			tx,
+		);
+		return { added: fresh.length, removed: removed.count };
 	});
 }
 
@@ -1141,6 +1256,7 @@ export async function _addSessionMeetings(
 			[],
 		);
 	}
+	if (added > 0) await placeSessionMeetings(session.id, user.id);
 	return { added };
 }
 
@@ -1170,5 +1286,6 @@ export async function _addSessionMeetingsForAll(
 			touched++;
 		}
 	}
+	if (added > 0) await placeSessionMeetings(session.id, user.id);
 	return { added, groups: touched, noSchedule };
 }

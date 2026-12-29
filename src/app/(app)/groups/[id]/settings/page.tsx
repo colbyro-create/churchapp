@@ -18,11 +18,13 @@ import {
 	TagsCard,
 } from "@/modules/groups/components/group-form";
 import { GroupImagePicker } from "@/modules/groups/components/group-image-picker";
+import { GroupSessionsPanel } from "@/modules/groups/components/session-ui";
 import {
 	listGroupTags,
 	listGroupTypes,
 	loadLeaderGroup,
 } from "@/modules/groups/queries";
+import { getGroupSessionPanel } from "@/modules/groups/sessions";
 
 export const metadata: Metadata = { title: "Group settings" };
 export const dynamic = "force-dynamic";
@@ -38,16 +40,20 @@ function Heading({ title, note }: { title: string; note: string }) {
 
 export default async function GroupSettingsPage({
 	params,
+	searchParams,
 }: {
 	params: Promise<{ id: string }>;
+	searchParams: Promise<{ done?: string; error?: string }>;
 }) {
 	const { id } = await params;
+	const { done, error } = await searchParams;
 	const user = await getCurrentUser();
 	const g = await loadLeaderGroup(user, id);
 	if (!g?.canEdit) notFound();
-	const [types, tags] = await Promise.all([
+	const [types, tags, sessionPanel] = await Promise.all([
 		listGroupTypes(),
 		listGroupTags(user),
+		getGroupSessionPanel(user, id),
 	]);
 	// Keep an archived type selectable for a group that still uses it.
 	if (g.typeId && !types.some((t) => t.id === g.typeId)) {
@@ -115,6 +121,23 @@ export default async function GroupSettingsPage({
 				/>
 			</div>
 			<MeetingCard v={v} churchAddress={CHURCH_INFO.address} />
+
+			<div id="sessions" className="scroll-mt-24">
+				{done || error ? (
+					<p
+						role={error ? "alert" : "status"}
+						className={`mb-3 rounded-2xl p-3 text-sm ${error ? "bg-destructive/10 text-destructive" : "bg-hc-teal/10 text-hc-accent"}`}
+					>
+						{error ?? done}
+					</p>
+				) : null}
+				<GroupSessionsPanel
+					groupId={g.id}
+					panel={sessionPanel}
+					back={`/groups/${g.id}/settings`}
+					canTick
+				/>
+			</div>
 
 			<Heading
 				title="Availability"

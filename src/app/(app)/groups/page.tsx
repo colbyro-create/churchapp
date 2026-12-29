@@ -3,6 +3,7 @@
 // tags) and "New group" top right. On a phone the table becomes rows.
 
 import {
+	CalendarRange,
 	Eye,
 	EyeOff,
 	Link2,
@@ -22,11 +23,17 @@ import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrls } from "@/lib/storage/image-url";
+import { SessionStrip } from "@/modules/groups/components/session-ui";
 import {
 	type GroupCard,
 	listGroupsForLeaders,
 	listGroupTypes,
 } from "@/modules/groups/queries";
+import {
+	getSessionBanner,
+	groupSessionMap,
+	listSessionRows,
+} from "@/modules/groups/sessions";
 
 export const metadata: Metadata = { title: "Groups" };
 export const dynamic = "force-dynamic";
@@ -92,6 +99,31 @@ function Status({ g }: { g: GroupCard }) {
 	);
 }
 
+function SessionChips({
+	ids,
+	names,
+}: {
+	ids: Set<string> | undefined;
+	names: Map<string, string>;
+}) {
+	if (!ids?.size) return null;
+	return (
+		<>
+			{[...ids]
+				.map((id) => names.get(id))
+				.filter(Boolean)
+				.map((n) => (
+					<span
+						key={n}
+						className="rounded-full bg-hc-teal/10 px-2 py-0.5 font-medium text-hc-accent"
+					>
+						{n?.replace(/ Groups?$/, "")}
+					</span>
+				))}
+		</>
+	);
+}
+
 function Asking({ g }: { g: GroupCard }) {
 	return g.pendingCount > 0 ? (
 		<span className="rounded-full bg-hc-sun px-2 py-0.5 font-semibold text-hc-deep text-xs">
@@ -103,20 +135,32 @@ function Asking({ g }: { g: GroupCard }) {
 export default async function GroupsPage({
 	searchParams,
 }: {
-	searchParams: Promise<{ type?: string; q?: string }>;
+	searchParams: Promise<{ type?: string; q?: string; session?: string }>;
 }) {
 	const user = await getCurrentUser();
 	if (!can(user, "group.view")) notFound();
-	const { type = "", q = "" } = await searchParams;
+	const { type = "", q = "", session = "" } = await searchParams;
 	const canManage = can(user, "group.manage");
-	const [all, types] = await Promise.all([
+	const [all, types, banner, sessionRows] = await Promise.all([
 		listGroupsForLeaders(user),
 		listGroupTypes(),
+		getSessionBanner(),
+		listSessionRows(),
 	]);
+	const sessionsOf = await groupSessionMap(all.map((g) => g.id));
+	const sessionName = new Map(sessionRows.map((s) => [s.id, s.name]));
+	const shownSessions = sessionRows.filter((s) => s.endsOn >= banner.today);
 	const needle = q.trim().toLowerCase();
 	const groups = all
 		.filter((g) =>
 			type === "none" ? !g.typeId : type ? g.typeId === type : true,
+		)
+		.filter((g) =>
+			session === "none"
+				? !sessionsOf.get(g.id)?.size
+				: session
+					? Boolean(sessionsOf.get(g.id)?.has(session))
+					: true,
 		)
 		.filter((g) =>
 			needle
@@ -129,7 +173,7 @@ export default async function GroupsPage({
 	const pictures = await signedImageUrls(groups.map((g) => g.imageKey));
 	const pic = (g: GroupCard) =>
 		g.imageKey ? (pictures.get(g.imageKey) ?? null) : null;
-	const filtered = Boolean(type || needle);
+	const filtered = Boolean(type || needle || session);
 
 	return (
 		<main className="flex w-full flex-col gap-4">
@@ -147,6 +191,9 @@ export default async function GroupsPage({
 								}
 								summaryClassName={menuButton}
 							>
+								<Link href="/groups/sessions" className={menuItem}>
+									<CalendarRange className="size-4" aria-hidden /> Sessions
+								</Link>
 								<Link href="/groups/types" className={menuItem}>
 									<Users className="size-4" aria-hidden /> Group types
 								</Link>
@@ -163,6 +210,23 @@ export default async function GroupsPage({
 					) : null
 				}
 			/>
+
+			{banner.current || banner.next ? (
+				<Link href="/groups/sessions" className="block">
+					<SessionStrip banner={banner} tone="leader" />
+				</Link>
+			) : canManage ? (
+				<Link
+					href="/groups/sessions"
+					className="flex items-center gap-3 rounded-3xl border border-border border-dashed bg-card p-4 text-sm hover:bg-muted"
+				>
+					<CalendarRange className="size-5 text-hc-accent" aria-hidden />
+					<span>
+						<span className="font-semibold">Set up group sessions</span> — like
+						Winter Groups, Jan 17 – Mar 14. Members sign up for each one.
+					</span>
+				</Link>
+			) : null}
 
 			<section className="overflow-hidden rounded-3xl border border-border bg-card">
 				<form
@@ -185,6 +249,26 @@ export default async function GroupsPage({
 							<option value="none">No type</option>
 						</select>
 					</label>
+					{shownSessions.length > 0 ? (
+						<label className="flex items-center gap-2 rounded-xl bg-muted px-3 py-1.5 text-sm">
+							<span className="font-semibold text-muted-foreground">
+								Session
+							</span>
+							<select
+								name="session"
+								defaultValue={session}
+								className="bg-transparent py-0.5 font-medium outline-none"
+							>
+								<option value="">Any</option>
+								{shownSessions.map((s) => (
+									<option key={s.id} value={s.id}>
+										{s.name}
+									</option>
+								))}
+								<option value="none">No sessions</option>
+							</select>
+						</label>
+					) : null}
 					<label className="flex flex-1 items-center gap-2 rounded-xl border border-border px-3 py-1.5">
 						<Search className="size-4 text-muted-foreground" aria-hidden />
 						<input
@@ -252,6 +336,10 @@ export default async function GroupsPage({
 											</Link>
 											<span className="mt-0.5 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
 												{g.typeName ?? "No type"}
+												<SessionChips
+													ids={sessionsOf.get(g.id)}
+													names={sessionName}
+												/>
 												<Asking g={g} />
 											</span>
 										</td>
@@ -289,6 +377,12 @@ export default async function GroupsPage({
 											</span>
 											<span className="mt-1 flex flex-wrap items-center gap-2">
 												<Status g={g} />
+												<span className="flex flex-wrap gap-1.5 text-xs">
+													<SessionChips
+														ids={sessionsOf.get(g.id)}
+														names={sessionName}
+													/>
+												</span>
 												<Asking g={g} />
 											</span>
 										</span>

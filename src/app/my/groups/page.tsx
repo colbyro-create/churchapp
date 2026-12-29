@@ -13,24 +13,52 @@ import {
 	JoinGroupCard,
 	MyGroupCard,
 } from "@/modules/groups/components/member-cards";
+import {
+	KeepSpotCard,
+	SessionStrip,
+	sessionChipFor,
+} from "@/modules/groups/components/session-ui";
 import { getMyGroupHighlights } from "@/modules/groups/highlight-queries";
 import { listFinderGroups, listMyGroups } from "@/modules/groups/queries";
+import {
+	getMySessionPrompts,
+	getSessionBanner,
+	groupSessionMap,
+} from "@/modules/groups/sessions";
 
 export const metadata: Metadata = { title: "Groups" };
 export const dynamic = "force-dynamic";
 
-export default async function MyGroupsPage() {
+export default async function MyGroupsPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ done?: string; error?: string }>;
+}) {
 	const user = await getCurrentUser();
+	const { done, error } = await searchParams;
 	const now = new Date();
-	const [mine, finder, chats, highlights, { timezone }] = await Promise.all([
-		listMyGroups(user),
-		listFinderGroups(user),
-		listChurchChats(user),
-		getMyGroupHighlights(user, now),
-		getChurchPlace(),
-	]);
+	const [mine, finder, chats, highlights, { timezone }, banner, prompts] =
+		await Promise.all([
+			listMyGroups(user),
+			listFinderGroups(user),
+			listChurchChats(user),
+			getMyGroupHighlights(user, now),
+			getChurchPlace(),
+			getSessionBanner(now),
+			getMySessionPrompts(user, now),
+		]);
 	const mineIds = new Set(mine.map((g) => g.id));
-	const others = finder.filter((g) => !mineIds.has(g.id));
+	const sessionsOf = await groupSessionMap(finder.map((g) => g.id));
+	// Groups meeting this session first; groups on a break last (docs/07 § 141).
+	const rank = (id: string) => {
+		const chip = sessionChipFor(sessionsOf.get(id), banner);
+		return chip ? (chip.muted ? 2 : 0) : 1;
+	};
+	const others = finder
+		.filter((g) => !mineIds.has(g.id))
+		.map((g, i) => ({ g, i }))
+		.sort((a, b) => rank(a.g.id) - rank(b.g.id) || a.i - b.i)
+		.map((x) => x.g);
 	const pictures = await signedImageUrls(
 		[...mine, ...others].map((g) => g.imageKey),
 	);
@@ -45,7 +73,24 @@ export default async function MyGroupsPage() {
 				<p className="mt-1 font-serif text-muted-foreground italic">
 					Life is better together.
 				</p>
+				{done || error ? (
+					<p
+						role="status"
+						className={`mt-3 rounded-2xl p-3 text-sm ${error ? "bg-destructive/10 text-destructive" : "bg-hc-teal/10 text-hc-accent"}`}
+					>
+						{error ?? done}
+					</p>
+				) : null}
 			</header>
+
+			<SessionStrip banner={banner} />
+			{prompts.length > 0 ? (
+				<section aria-label="Keep your spot" className="flex flex-col gap-3">
+					{prompts.map((p) => (
+						<KeepSpotCard key={p.groupId} prompt={p} back="/my/groups" />
+					))}
+				</section>
+			) : null}
 
 			<section aria-labelledby="my-groups" className="flex flex-col gap-3">
 				<h2
@@ -98,6 +143,7 @@ export default async function MyGroupsPage() {
 					</h2>
 					<p className="text-muted-foreground text-sm">
 						Tap a group to see when and where it meets.
+						{banner.focus ? " You can join any time during the session." : ""}
 					</p>
 				</div>
 				{others.length === 0 ? (
@@ -110,7 +156,11 @@ export default async function MyGroupsPage() {
 					<ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
 						{others.map((g) => (
 							<li key={g.id}>
-								<JoinGroupCard group={g} imageUrl={pic(g.imageKey)} />
+								<JoinGroupCard
+									group={g}
+									imageUrl={pic(g.imageKey)}
+									sessionChip={sessionChipFor(sessionsOf.get(g.id), banner)}
+								/>
 							</li>
 						))}
 					</ul>

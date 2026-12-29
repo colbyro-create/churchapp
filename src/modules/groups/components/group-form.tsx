@@ -44,8 +44,11 @@ function Alert({ text }: { text?: string }) {
 
 export function NewGroupForm({
 	types,
+	sessions = [],
 }: {
 	types: { id: string; name: string }[];
+	/** Upcoming group sessions to tick (docs/07 § 141). */
+	sessions?: { id: string; name: string; range: string }[];
 }) {
 	const [state, action, pending] = useActionState<GroupFormState, FormData>(
 		createGroupFormAction,
@@ -74,6 +77,30 @@ export function NewGroupForm({
 					))}
 				</select>
 			</Field>
+			{sessions.length > 0 ? (
+				<fieldset className="flex flex-col gap-1">
+					<legend className="mb-1 font-medium text-sm">
+						Meets in these sessions
+					</legend>
+					{sessions.map((s) => (
+						<label key={s.id} className="flex min-h-11 items-center gap-3">
+							<input
+								type="checkbox"
+								name="sessionId"
+								value={s.id}
+								className="size-5 accent-[#016E82]"
+							/>
+							<span>
+								<span className="font-semibold">{s.name}</span>{" "}
+								<span className="text-muted-foreground text-sm">{s.range}</span>
+							</span>
+						</label>
+					))}
+					<span className="text-muted-foreground text-xs">
+						Leave blank for a group that meets all year.
+					</span>
+				</fieldset>
+			) : null}
 			<Field id="g-desc" label="About this group">
 				<textarea
 					id="g-desc"

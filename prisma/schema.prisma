@@ -244,6 +244,7 @@ model User {
   invitesSent             Invite[]                   @relation("InviteSender")
   invitesAccepted         Invite[]                   @relation("InviteAcceptor")
   prayerRequests          PrayerRequest[]
+  groupSessionsCreated    GroupSession[]             @relation("GroupSessionCreator")
   notesWritten            PersonNote[]               @relation("NoteAuthor")
   tagsApplied             PersonTag[]
   savedLists              SavedList[]
@@ -1695,12 +1696,14 @@ enum GroupMemberStatus {
 
 /// Kinds of group (Small Groups, Men's Ministry, Youth…), for the finder.
 model GroupType {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  sortOrder   Int      @default(0) @map("sort_order")
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at")
+  id           String   @id @default(cuid())
+  name         String
+  description  String?
+  sortOrder    Int      @default(0) @map("sort_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  /// Groups of this type follow the church's group sessions (docs/07 § 141).
+  usesSessions Boolean  @default(false) @map("uses_sessions")
+  createdAt    DateTime @default(now()) @map("created_at")
 
   groups Group[]
 
@@ -1782,6 +1785,7 @@ model Group {
   members          GroupMember[]
   tags             GroupTagLink[]
   events           GroupEvent[]
+  sessionSkips     GroupSessionSkip[]
   resources        GroupResource[]
   messages         GroupMessage[]
   polls            GroupPoll[]
@@ -1866,6 +1870,8 @@ model GroupEvent {
   attendanceTakenAt        DateTime? @map("attendance_taken_at")
   attendanceReminderSentAt DateTime? @map("attendance_reminder_sent_at")
   canceledAt               DateTime? @map("canceled_at")
+  /// Made from a group session's weekly meetings (docs/07 § 141).
+  sessionId                String?   @map("session_id")
   /// On the church calendar (docs/07 § 112): kept in step both ways.
   calendarEventId          String?   @unique @map("calendar_event_id")
   createdByUserId          String    @map("created_by_user_id")
@@ -1880,9 +1886,46 @@ model GroupEvent {
   calendarEvent Event?                 @relation(fields: [calendarEventId], references: [id], onDelete: SetNull)
   registration  Registration?
   checkinEvents CheckinEvent[]
+  session       GroupSession?          @relation(fields: [sessionId], references: [id], onDelete: SetNull)
 
   @@index([groupId, startsAt])
+  @@index([sessionId])
   @@map("group_events")
+}
+
+/// A church-wide term small groups follow, e.g. Winter Groups (docs/07 § 141).
+model GroupSession {
+  id              String    @id @default(cuid())
+  name            String
+  /// First and last day (church dates).
+  startsOn        DateTime  @map("starts_on") @db.Date
+  endsOn          DateTime  @map("ends_on") @db.Date
+  /// Sign-ups shown from this day (null = 3 weeks before the start).
+  signupsOpenOn   DateTime? @map("signups_open_on") @db.Date
+  createdByUserId String    @map("created_by_user_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  createdBy User               @relation("GroupSessionCreator", fields: [createdByUserId], references: [id])
+  skips     GroupSessionSkip[]
+  events    GroupEvent[]
+
+  @@index([startsOn])
+  @@map("group_sessions")
+}
+
+/// A group taking a break for one session.
+model GroupSessionSkip {
+  groupId   String   @map("group_id")
+  sessionId String   @map("session_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  group   Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  session GroupSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, sessionId])
+  @@map("group_session_skips")
 }
 
 enum RsvpResponse {

@@ -290,4 +290,19 @@ describe("leader edits", () => {
 		]);
 		expect((await getSermonLibrary(member)).latest?.id).toBe(trimmed.id);
 	});
+
+	it("a video renamed after upload stops being a livestream", async () => {
+		const v = vid("Heart City Live | 10AM", "2026-12-28T12:52:00Z");
+		await syncSermons(now, async () => [v]);
+		expect((await db.sermon.findFirstOrThrow()).kind).toBe("livestream");
+		const r = await syncSermons(now, async () => [
+			{ ...v, title: "Thus Far | Samuel 4", series: "Thus Far" },
+		]);
+		expect(r.added).toBe(1);
+		const row = await db.sermon.findFirstOrThrow({
+			include: { series: true },
+		});
+		expect([row.kind, row.series?.title]).toEqual(["message", "Thus Far"]);
+		expect((await getSermonLibrary(member)).latest?.id).toBe(v.id);
+	});
 });

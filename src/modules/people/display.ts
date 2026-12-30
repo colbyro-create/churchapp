@@ -62,7 +62,8 @@ export function dateInputValue(d: Date | null): string {
 export const GENDER_LABEL: Record<string, string> = {
 	male: "Male",
 	female: "Female",
-	unspecified: "Prefer not to say",
+	// Older records only; no longer offered as a choice.
+	unspecified: "Not given",
 };
 
 export const MARITAL_LABEL: Record<string, string> = {

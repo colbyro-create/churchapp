@@ -11,6 +11,8 @@ const optionalText = (max: number) =>
 	z.string().trim().max(max).nullable().optional();
 
 export const GENDERS = ["male", "female", "unspecified"] as const;
+/** What people can pick: Male or Female only (no "Prefer not to say"). */
+export const GENDER_CHOICES = ["male", "female"] as const;
 export const MARITAL_STATUSES = [
 	"single",
 	"married",

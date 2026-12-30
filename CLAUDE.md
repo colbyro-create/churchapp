@@ -261,6 +261,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Sermons = videos only (§ 142):** sync reads YouTube's regular-videos list (`UULF…`) and drops anything on the livestream list (`UULV…`), also flipping old rows to `livestream`; leader list hides livestreams/Shorts.
 
+**Gender choices (§ 143):** pickers offer Male / Female only (`GENDER_CHOICES`); old `unspecified` rows show "Not given".
+
 **Side menu + launchpad (§ 117):** leader app navigation = side menu on iPad/computer (`side-nav.tsx`, folds to icons; cookie `hc-nav`), phone bar Home · 3 sections · More with Choose your bar (`phone-bar.tsx`, cookie `hc-bar`, pure `nav-rules.ts`), coral waiting counts (`section-badges.ts`), Home Jump to tiles (`launchpad.tsx`); top-bar section buttons and the floating bar are gone; no new perms.
 
 **Set up your profile (§ 118):** accounts with no person record get `/my/start` (name + 18+ box → `_setUpMyProfile` = Visitor record linked to the account, blank account name filled); `NoRecordNotice` replaces "ask the office" dead ends; members Home card + leader Home banner while unlinked; perm `people.create_self`; no new tables.

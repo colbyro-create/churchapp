@@ -2370,3 +2370,7 @@ Pastor (Dec 30, 2026): Home still showed "Unto us a child is born" (a livestream
 - The leader Sermons list (`/services/sermons`, including "Everything") no longer shows livestreams or Shorts.
 - Code: `youtube.ts` (`videosOnlyPlaylistId`, `livestreamsPlaylistId`), `sermons.ts` (`loadChannelVideos`, `loadLivestreamIds`), `sync.ts` (filter + clean-up). No schema change, no new permissions. Test: "livestreams never count, even with a sermon-like title".
 - **Renamed uploads (follow-up):** a regular video first saved as a livestream or Short (uploaded under a file name or a "Heart City Live" title, then renamed) is switched to a message on the next sync once its title reads like a message, and it takes its series from the new title. This was why "Thus Far | Samuel 4" didn't show. Test: "a video renamed after upload stops being a livestream".
+
+## 143. Gender: Male or Female only
+
+Pastor (Dec 30, 2026): gender questions offer only Male and Female. "Prefer not to say" is gone from every picker: profile edit (both apps), Add a child (members Family page and leader household page). `GENDER_CHOICES` in `people/schema.ts` drives the pickers. The `unspecified` value stays in the database (no destructive migration) for older or imported records, shows as "Not given", and the edit form opens blank for them. Forms already offered Male/Female only.

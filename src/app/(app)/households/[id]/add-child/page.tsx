@@ -7,7 +7,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { addChildFormAction } from "@/modules/households/family-actions";
 import { getHouseholdForFamily } from "@/modules/households/queries";
 import { GENDER_LABEL } from "@/modules/people/display";
-import { GENDERS } from "@/modules/people/schema";
+import { GENDER_CHOICES } from "@/modules/people/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +88,7 @@ export default async function AddChildPage({
 							className="h-10 w-full rounded-xl border border-input bg-transparent px-3 text-sm"
 						>
 							<option value="">—</option>
-							{GENDERS.map((g) => (
+							{GENDER_CHOICES.map((g) => (
 								<option key={g} value={g}>
 									{GENDER_LABEL[g]}
 								</option>

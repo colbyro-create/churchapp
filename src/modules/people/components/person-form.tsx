@@ -13,7 +13,7 @@ import {
 	GENDER_LABEL,
 	MARITAL_LABEL,
 } from "@/modules/people/display";
-import { GENDERS, MARITAL_STATUSES } from "@/modules/people/schema";
+import { GENDER_CHOICES, MARITAL_STATUSES } from "@/modules/people/schema";
 
 export type PersonFormValues = {
 	id?: string;
@@ -260,11 +260,11 @@ export function PersonForm({
 						<select
 							id="p-gender"
 							name="gender"
-							defaultValue={v.gender ?? ""}
+							defaultValue={v.gender === "unspecified" ? "" : (v.gender ?? "")}
 							className={selectClass}
 						>
 							<option value="">—</option>
-							{GENDERS.map((g) => (
+							{GENDER_CHOICES.map((g) => (
 								<option key={g} value={g}>
 									{GENDER_LABEL[g]}
 								</option>

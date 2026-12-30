@@ -411,6 +411,8 @@ export async function listSermonsForLeader(
 	requirePermission(user, "serviceplan.update");
 	const [rows, settings, { visible }] = await Promise.all([
 		db.sermon.findMany({
+			// Livestreams and Shorts aren't sermons: never listed.
+			where: { kind: { notIn: ["livestream", "short"] } },
 			orderBy: { publishedAt: "desc" },
 			take: 300,
 			select: {

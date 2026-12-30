@@ -1,8 +1,9 @@
 // Copy new YouTube uploads into the sermons table (docs/07 § 116).
 // Runs every morning (the daily cron) and whenever someone opens the app,
 // at most every 10 minutes (kickSermonSync). New messages show at once;
-// livestream replays, Shorts and second uploads of the same message are
-// kept out. Series come from the title ("The Table | pt 5") and are matched
+// livestreams, Shorts and second uploads of the same message are kept
+// out: only YouTube's regular-videos list is read, and anything on the
+// channel's livestream list is taken out (docs/07 § 116). Series come from the title ("The Table | pt 5") and are matched
 // to — or added to — the Services series library, so its art is used; a
 // title with no series takes the series planned for that Sunday, if any.
 
@@ -17,7 +18,7 @@ import {
 	isSameMessage,
 	seriesKey,
 } from "./sermon-rules";
-import { loadChannelVideos } from "./sermons";
+import { loadChannelVideos, loadLivestreamIds } from "./sermons";
 import type { Video } from "./youtube";
 
 /** How often an app visit may check YouTube. */
@@ -25,8 +26,13 @@ export const SYNC_EVERY_MS = 10 * 60_000;
 
 type Tx = Prisma.TransactionClient;
 type Loader = () => Promise<Video[] | null>;
+type LiveLoader = () => Promise<Set<string> | null>;
 
-export type SyncResult = { ok: boolean; added: number };
+export type SyncResult = {
+	ok: boolean;
+	added: number;
+	livestreamsRemoved?: number;
+};
 
 async function settingsRow(tx: Tx | typeof db) {
 	return tx.mediaSettings.upsert({
@@ -73,8 +79,17 @@ async function plannedSeries(tx: Tx, at: Date): Promise<string | null> {
 export async function syncSermons(
 	now: Date = new Date(),
 	load: Loader = loadChannelVideos,
+	// Tests pass their own video list; they get no livestream list unless given.
+	loadLive: LiveLoader = load === loadChannelVideos
+		? loadLivestreamIds
+		: async () => null,
 ): Promise<SyncResult> {
-	const videos = await load();
+	const [loaded, liveIds] = await Promise.all([
+		load(),
+		loadLive().catch(() => null),
+	]);
+	// Livestreams are never sermons, whatever their title.
+	const videos = loaded?.filter((v) => !liveIds?.has(v.id)) ?? null;
 	if (!videos) {
 		await settingsRow(db);
 		await db.mediaSettings.update({
@@ -221,12 +236,23 @@ export async function syncSermons(
 		},
 		{ timeout: 30_000 },
 	);
+	// Livestreams that got in before (titled like a message): out again.
+	let livestreamsRemoved = 0;
+	if (liveIds?.size) {
+		({ count: livestreamsRemoved } = await db.sermon.updateMany({
+			where: {
+				youtubeId: { in: [...liveIds] },
+				kind: { in: ["message", "duplicate"] },
+			},
+			data: { kind: "livestream" },
+		}));
+	}
 	await settingsRow(db);
 	await db.mediaSettings.update({
 		where: { id: 1 },
 		data: { lastSyncAt: now, lastSyncOk: true },
 	});
-	return { ok: true, added };
+	return { ok: true, added, livestreamsRemoved };
 }
 
 /**

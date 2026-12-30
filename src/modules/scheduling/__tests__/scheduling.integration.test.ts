@@ -22,6 +22,7 @@ import {
 	_removeBlockout,
 	_setPositionActive,
 } from "../actions";
+import { _sendScheduleNotices } from "../notices";
 import {
 	runServingReminders,
 	schedulerUsers,
@@ -33,6 +34,7 @@ import {
 	getTeam,
 	listMyBlockouts,
 	listTeams,
+	searchPeopleForTeam,
 } from "../queries";
 
 process.env.NEXT_PUBLIC_SITE_URL = "https://my.heartcitychurch.net";
@@ -208,9 +210,12 @@ describe("teams and rosters", () => {
 			p.volunteers.map((v) => v.name),
 		);
 		expect(names).not.toContain("Ellie Thompson");
-		expect(forLeader?.people.map((p) => p.name)).not.toContain(
-			"Ellie Thompson",
-		);
+		expect(
+			(await searchPeopleForTeam(leader, "Ellie")).map((p) => p.name),
+		).not.toContain("Ellie Thompson");
+		expect(
+			(await searchPeopleForTeam(admin, "Ellie Thom")).map((p) => p.name),
+		).toContain("Ellie Thompson");
 		const forAdmin = await getTeam(admin, "seed-ministry-worship");
 		expect(
 			forAdmin?.positions.flatMap((p) => p.volunteers.map((v) => v.name)),
@@ -341,6 +346,8 @@ describe("what volunteers see", () => {
 			teamPositionId: "seed-position-guitarist",
 			personId: "seed-person-ellie",
 		});
+		// Volunteers see a spot once it's sent (docs/07 § 146).
+		await _sendScheduleNotices(admin, { planIds: [planId] });
 		const rows = await listMyAssignments(mikeUser);
 		const mine = rows.find((r) => r.plan.id === planId);
 		expect(mine?.teammates).toEqual([

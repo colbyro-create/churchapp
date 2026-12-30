@@ -180,17 +180,14 @@ export type TeamDetail = {
 	notifyOnAccept: boolean;
 	gapAlertDays: number | null;
 	viewerAccess: ViewerAccess;
-	/** Team leaders (adults), and adults who could be added (team.manage). */
+	/** Team leaders (adults). Add more with searchPeopleForTeam. */
 	leaders: TeamPerson[];
-	leaderChoices: { id: string; name: string }[];
 	positions: {
 		id: string;
 		name: string;
 		isActive: boolean;
 		volunteers: TeamPerson[];
 	}[];
-	/** Everyone the viewer may add (for the "Add someone" pickers). */
-	people: { id: string; name: string }[];
 	/** Everyone on the team once, with how often they want to serve. */
 	members: (TeamPerson & {
 		maxPerMonth: number | null;
@@ -245,7 +242,7 @@ export async function getTeam(
 	// Team leaders open only the teams they lead (docs/07 § 95).
 	if (scope && !scope.includes(id)) return null;
 	const visible = pickableWhere(user);
-	const [team, people, leaderChoices, types] = await Promise.all([
+	const [team, types] = await Promise.all([
 		db.ministry.findUnique({
 			where: { id },
 			select: {
@@ -291,22 +288,6 @@ export async function getTeam(
 				},
 			},
 		}),
-		can(user, "serviceplan.assign") || scope
-			? db.person.findMany({
-					where: visible,
-					orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-					take: 2000,
-					select: { id: true, firstName: true, nickname: true, lastName: true },
-				})
-			: Promise.resolve([]),
-		can(user, "team.manage")
-			? db.person.findMany({
-					where: { deletedAt: null, ...notMinorWhere(new Date()) },
-					orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-					take: 2000,
-					select: { id: true, firstName: true, nickname: true, lastName: true },
-				})
-			: Promise.resolve([]),
 		db.serviceType.findMany({
 			where: {
 				isActive: true,
@@ -320,7 +301,6 @@ export async function getTeam(
 	const leaders = team.leaders
 		.map((l) => teamPerson(l.person))
 		.sort(byFirstName);
-	const leading = new Set(leaders.map((l) => l.id));
 	return {
 		id: team.id,
 		name: team.name,
@@ -340,9 +320,6 @@ export async function getTeam(
 		gapAlertDays: team.gapAlertDays,
 		viewerAccess: team.viewerAccess,
 		leaders,
-		leaderChoices: leaderChoices
-			.filter((p) => !leading.has(p.id))
-			.map((p) => ({ id: p.id, name: nameOf(p) })),
 		positions: team.teamPositions.map((p) => ({
 			id: p.id,
 			name: p.name,
@@ -351,7 +328,6 @@ export async function getTeam(
 				.map((v) => teamPerson(v.person))
 				.sort(byFirstName),
 		})),
-		people: people.map((p) => ({ id: p.id, name: nameOf(p) })),
 		members: teamMembers(team.teamPositions),
 		serviceTypes: types,
 	};
@@ -819,4 +795,42 @@ export async function listMyBlockouts(user: Viewer): Promise<BlockoutRow[]> {
 export async function blockoutDefaults() {
 	const today = await churchTodayKey();
 	return { today, maxDay: addDays(today, 2 * 366) };
+}
+
+/**
+ * Type-a-name search of the whole church for adding people to a serve team
+ * or making them a team leader (pastor, Dec 30 2026: the long pick-list
+ * couldn't be typed into on an iPad). Every word must match a first name,
+ * nickname or last name. Children only for people.read_minors, and never
+ * when looking for leaders (who must be adults).
+ */
+export async function searchPeopleForTeam(
+	user: Viewer,
+	q: string,
+	opts: { adultsOnly?: boolean } = {},
+	today = new Date(),
+): Promise<{ id: string; name: string }[]> {
+	requireTeamsAccess(user);
+	const words = q.trim().split(/\s+/).filter(Boolean).slice(0, 4);
+	if (words.join("").length < 2) return [];
+	const seeMinors = !opts.adultsOnly && can(user, "people.read_minors");
+	const rows = await db.person.findMany({
+		where: {
+			deletedAt: null,
+			AND: [
+				...words.map((w) => ({
+					OR: [
+						{ firstName: { contains: w, mode: "insensitive" as const } },
+						{ lastName: { contains: w, mode: "insensitive" as const } },
+						{ nickname: { contains: w, mode: "insensitive" as const } },
+					],
+				})),
+				...(seeMinors ? [] : [notMinorWhere(today)]),
+			],
+		},
+		orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+		take: 25,
+		select: { id: true, firstName: true, nickname: true, lastName: true },
+	});
+	return rows.map((p) => ({ id: p.id, name: nameOf(p) }));
 }

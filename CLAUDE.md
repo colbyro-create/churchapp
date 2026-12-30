@@ -265,6 +265,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Group leaders in /my (§ 145):** no settings form / automations / session ticking in the members app (`_updateGroupAsLeader`, `_setGroupSessions` need `group.edit`); leaders keep updates, chat, resources, events, requests, roster; no join box once you're in.
 
+**Schedule notices + team search (§§ 146–147):** scheduling in the leader app sends nothing (`service_plan_assignments.notified_at` null = "Not sent", hidden from volunteers); matrix **Send (N)** → `/services/schedule/send` (not sent + not answered, optional note) and a mail button per person (`scheduling/notices.ts`, `notice-actions.ts`; `serviceplan.assign` or own team); members-app team leaders, replacements, auto-asks and Remind waiting still send at once. Serve team pages add people / leaders with a type-a-name search (`searchPeopleForTeam`). No new perms.
+
 **Side menu + launchpad (§ 117):** leader app navigation = side menu on iPad/computer (`side-nav.tsx`, folds to icons; cookie `hc-nav`), phone bar Home · 3 sections · More with Choose your bar (`phone-bar.tsx`, cookie `hc-bar`, pure `nav-rules.ts`), coral waiting counts (`section-badges.ts`), Home Jump to tiles (`launchpad.tsx`); top-bar section buttons and the floating bar are gone; no new perms.
 
 **Set up your profile (§ 118):** accounts with no person record get `/my/start` (name + 18+ box → `_setUpMyProfile` = Visitor record linked to the account, blank account name filled); `NoRecordNotice` replaces "ask the office" dead ends; members Home card + leader Home banner while unlinked; perm `people.create_self`; no new tables.

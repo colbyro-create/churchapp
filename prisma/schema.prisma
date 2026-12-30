@@ -779,6 +779,9 @@ model ServicePlanAssignment {
   reminderSentAt DateTime?        @map("reminder_sent_at")
   // Last "Remind" from the Services Overview (docs/07 § 93): at most once a day.
   nudgedAt       DateTime?        @map("nudged_at")
+  /// Last "you're scheduled" notice (docs/07 § 146). Null = not sent yet:
+  /// schedulers send with the mail buttons; volunteers don't see it till then.
+  notifiedAt     DateTime?        @map("notified_at")
   createdAt      DateTime         @default(now()) @map("created_at")
   updatedAt      DateTime         @updatedAt @map("updated_at")
 

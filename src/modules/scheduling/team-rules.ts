@@ -4,7 +4,7 @@
 
 import { addDays } from "@/modules/groups/events-rules";
 import { clip, type PushPayload } from "@/modules/notifications/payload";
-import { SERVING_PATH, type SpotText } from "./rules";
+import { noteBlock, SERVING_PATH, type SpotText } from "./rules";
 
 const SIGN_OFF = "\n\n— Heart City Church";
 
@@ -124,7 +124,7 @@ export function confirmedEmail(s: SpotText) {
 	const who = s.childName ? `${s.childName} is` : "You're";
 	return {
 		subject: `${who} on the schedule: ${s.positionName} — ${s.planTitle}`,
-		text: `${who} on the schedule to serve.\n\n${s.planTitle}\n${s.when}\nPosition: ${s.positionName}\n\nCan't make it? Let us know: ${s.origin}${SERVING_PATH}${SIGN_OFF}`,
+		text: `${who} on the schedule to serve.\n\n${s.planTitle}\n${s.when}\nPosition: ${s.positionName}${noteBlock(s)}\n\nCan't make it? Let us know: ${s.origin}${SERVING_PATH}${SIGN_OFF}`,
 	};
 }
 

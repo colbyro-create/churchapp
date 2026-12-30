@@ -2,7 +2,7 @@
 // next 4 or 8 services (or a month, or the ones you choose) across, each
 // week a card with how full it is. Tap a box to schedule someone
 // or take them off. "Fill open spots" suggests people for every open box.
-import { ChevronLeft, ChevronRight, Wand2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, Wand2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,6 +29,8 @@ import {
 	type RawMatrixParams,
 	shiftMonth,
 } from "@/modules/scheduling/matrix-params";
+import { sendOneNoticeFormAction } from "@/modules/scheduling/notice-actions";
+import { needsNotice } from "@/modules/scheduling/notices";
 import { teamLook } from "@/modules/scheduling/team-look";
 import {
 	Done,
@@ -56,6 +58,13 @@ const CELL = {
 	declined:
 		"bg-hc-coral/15 text-hc-coral line-through decoration-2 dark:bg-hc-coral/20",
 } as const;
+// Scheduled but not told yet (docs/07 § 146): dashed grey + mail icon.
+const NOT_SENT =
+	"border-2 border-dashed border-muted-foreground/50 bg-transparent text-foreground font-semibold";
+const word = (x: { status: keyof typeof STATUS_WORD; notified: boolean }) =>
+	!x.notified && x.status !== "declined"
+		? "not sent yet"
+		: STATUS_WORD[x.status];
 const STATUS_WORD = {
 	unconfirmed: "waiting",
 	confirmed: "accepted",
@@ -93,16 +102,21 @@ function Cell({
 				{cell.people.map((x) => (
 					<span
 						key={x.assignmentId}
-						className={`flex h-11 min-w-0 flex-1 basis-24 items-center justify-between gap-2 truncate rounded-xl px-3 text-sm ${CELL[x.status]}`}
-						title={`${x.name} (${STATUS_WORD[x.status]})`}
+						className={`flex h-11 min-w-0 flex-1 basis-24 items-center justify-between gap-2 truncate rounded-xl px-3 text-sm ${!x.notified && x.status !== "declined" ? NOT_SENT : CELL[x.status]}`}
+						title={`${x.name} (${word(x)})`}
 					>
 						<span className="truncate">{x.name}</span>
-						{x.status === "unconfirmed" ? (
+						{!x.notified && x.status !== "declined" ? (
+							<Mail
+								className="size-4 shrink-0 text-muted-foreground"
+								aria-hidden="true"
+							/>
+						) : x.status === "unconfirmed" ? (
 							<span className="hidden shrink-0 font-semibold text-hc-sun text-xs xl:inline">
 								waiting
 							</span>
 						) : null}
-						<span className="sr-only"> ({STATUS_WORD[x.status]})</span>
+						<span className="sr-only"> ({word(x)})</span>
 					</span>
 				))}
 				{Array.from({ length: Math.min(cell.open, 3) }, (_, k) => (
@@ -134,9 +148,29 @@ function Cell({
 								<span className="min-w-0 flex-1 truncate">
 									{x.name}{" "}
 									<span className="text-muted-foreground text-xs">
-										({STATUS_WORD[x.status]})
+										({word(x)})
 									</span>
 								</span>
+								{x.status !== "declined" ? (
+									<form action={sendOneNoticeFormAction}>
+										<input
+											type="hidden"
+											name="assignmentId"
+											value={x.assignmentId}
+										/>
+										<input type="hidden" name="back" value={back} />
+										<Button
+											type="submit"
+											size="sm"
+											variant="ghost"
+											className="h-9 px-3"
+											aria-label={`${x.notified ? "Send again to" : "Send to"} ${x.name}`}
+											title={x.notified ? "Send again" : "Send"}
+										>
+											<Mail className="size-4" aria-hidden="true" />
+										</Button>
+									</form>
+								) : null}
 								{x.visible ? (
 									<form action={matrixUnassignFormAction}>
 										<input type="hidden" name="id" value={x.assignmentId} />
@@ -337,6 +371,26 @@ export default async function SchedulePage({
 					? "4"
 					: "count"
 			: "month";
+	// Not sent yet, or sent but not answered, in these weeks (§ 146).
+	const soon = new Set(
+		m.plans
+			.filter((p) => p.startsAt.getTime() > now - 3 * 3600000)
+			.map((p) => p.id),
+	);
+	let toSend = 0;
+	for (const t of m.teams)
+		for (const pos of t.positions)
+			pos.cells.forEach((c, i) => {
+				if (!soon.has(m.plans[i]?.id ?? "")) return;
+				for (const x of c.people)
+					if (
+						needsNotice({
+							status: x.status,
+							notifiedAt: x.notified ? new Date(0) : null,
+						})
+					)
+						toSend += 1;
+			});
 	const cols = `minmax(7rem,11rem) repeat(${Math.max(m.plans.length, 1)}, minmax(10.5rem, 1fr))`;
 
 	return (
@@ -398,6 +452,15 @@ export default async function SchedulePage({
 								className="inline-flex h-11 items-center rounded-full border px-4 font-semibold text-sm hover:bg-muted"
 							>
 								Show last week
+							</Link>
+						) : null}
+						{toSend > 0 ? (
+							<Link
+								href={`/services/schedule/send${query ? `?${query}` : ""}`}
+								className="inline-flex h-11 items-center gap-2 rounded-full border-2 border-hc-teal px-5 font-semibold text-hc-teal hover:bg-hc-teal/10"
+							>
+								<Mail className="size-4" aria-hidden="true" />
+								Send ({toSend})
 							</Link>
 						) : null}
 						{canAssign && m.plans.length && m.openCount ? (
@@ -553,6 +616,10 @@ export default async function SchedulePage({
 						<span className="flex items-center gap-2">
 							<span className="h-3 w-5 rounded bg-hc-teal" />
 							Accepted
+						</span>
+						<span className="flex items-center gap-2">
+							<span className="h-3 w-5 rounded border-2 border-muted-foreground/50 border-dashed" />
+							Not sent yet — tap Send
 						</span>
 						<span className="flex items-center gap-2">
 							<span className="h-3 w-5 rounded border-2 border-hc-sun" />

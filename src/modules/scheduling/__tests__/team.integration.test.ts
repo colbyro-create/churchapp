@@ -1,5 +1,6 @@
 // Team leaders, team options, gap alerts and team leaders scheduling from
 // the members app, against a real database (docs/07 § 63).
+
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
 	ForbiddenError,
@@ -17,6 +18,7 @@ import { listMyAssignments } from "@/modules/service-planning/assignments/querie
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _addVolunteer } from "../actions";
 import { _removeTeamLogo, _saveTeamLook, _setTeamLogo } from "../look-actions";
+import { _sendScheduleNotices } from "../notices";
 import {
 	declineSnapshot,
 	runGapAlerts,
@@ -25,7 +27,7 @@ import {
 	sendScheduled,
 	sendServeRequestAlert,
 } from "../notify";
-import { getTeam, getTeamPlanBoard } from "../queries";
+import { getTeam, getTeamPlanBoard, searchPeopleForTeam } from "../queries";
 import { _decideServeRequest } from "../requests-actions";
 import {
 	_addTeamLeader,
@@ -161,12 +163,11 @@ describe("team leaders", () => {
 		await _addTeamLeader(admin, { teamId: TEAM, personId: "seed-person-pat" });
 		const t = await getTeam(admin, TEAM);
 		expect(t?.leaders.map((l) => l.id)).toEqual(["seed-person-pat"]);
-		expect(t?.leaderChoices.some((c) => c.id === "seed-person-pat")).toBe(
-			false,
-		);
-		expect(t?.leaderChoices.some((c) => c.id === "seed-person-ellie")).toBe(
-			false,
-		);
+		// Leader search never offers children (docs/07 § 147).
+		const kids = await searchPeopleForTeam(admin, "ellie", {
+			adultsOnly: true,
+		});
+		expect(kids).toEqual([]);
 		expect(await myLedTeams(pat)).toEqual([
 			expect.objectContaining({ id: TEAM, name: expect.any(String) }),
 		]);
@@ -312,6 +313,8 @@ describe("team options", () => {
 			teamPositionId: kids.id,
 			personId: "seed-person-pat",
 		});
+		// Volunteers see a spot once it's sent (docs/07 § 146).
+		await _sendScheduleNotices(admin, { planIds: [planId] });
 		const names = async () =>
 			(await listMyAssignments(mike))
 				.find((r) => r.plan.id === planId)

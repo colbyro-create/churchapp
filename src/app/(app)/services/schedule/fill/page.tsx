@@ -1,6 +1,6 @@
 // "Fill open spots" (docs/07 § 60): suggested people for every open box in
 // the matrix. Untick anyone you don't want, then schedule them all at once.
-// Each person gets the usual email + app notification to accept or decline.
+// Nothing is sent yet: the matrix's Send button tells them (docs/07 § 146).
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";

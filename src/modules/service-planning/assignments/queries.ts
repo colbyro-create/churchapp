@@ -45,6 +45,8 @@ export async function listMyAssignments(
 	const rows = await db.servicePlanAssignment.findMany({
 		where: {
 			personId: user.personId,
+			// Not shown until a scheduler sends it (docs/07 § 146).
+			notifiedAt: { not: null },
 			plan: {
 				deletedAt: null,
 				event: {

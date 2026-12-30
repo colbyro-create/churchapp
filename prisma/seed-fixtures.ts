@@ -479,6 +479,8 @@ export async function seedDatabase(
 			teamPositionId: positions["worship-leader"].id,
 			personId: "seed-person-planner",
 			status: AssignmentStatus.unconfirmed,
+			// Already sent their notice (docs/07 § 146).
+			notifiedAt: new Date("2026-01-01T00:00:00Z"),
 		},
 	});
 
@@ -491,6 +493,8 @@ export async function seedDatabase(
 			teamPositionId: positions.vocalist.id,
 			personId: "seed-person-member",
 			status: AssignmentStatus.unconfirmed,
+			// Already sent their notice (docs/07 § 146).
+			notifiedAt: new Date("2026-01-01T00:00:00Z"),
 		},
 	});
 

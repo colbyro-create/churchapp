@@ -113,6 +113,8 @@ export async function syncSermons(
 							youtubeTitle: true,
 							description: true,
 							seriesLocked: true,
+							seriesId: true,
+							kind: true,
 						},
 					})
 				).map((s) => [s.youtubeId, s]),
@@ -131,18 +133,32 @@ export async function syncSermons(
 					.map((s) => [seriesKey(s.title), s.id]),
 			);
 
+			let promoted = 0;
 			// Titles fixed on YouTube: keep the copy in step.
 			for (const v of videos) {
 				const k = known.get(v.id);
 				if (!k) continue;
-				if (k.youtubeTitle === v.title && k.description === v.description) {
+				// A regular video first saved as a livestream / Short (e.g.
+				// uploaded under its file name, then renamed): a message now.
+				const promote =
+					(k.kind === "livestream" || k.kind === "short") &&
+					classifyVideo(v) === "message";
+				if (
+					!promote &&
+					k.youtubeTitle === v.title &&
+					k.description === v.description
+				) {
 					continue;
 				}
 				const data: Prisma.SermonUpdateInput = {
 					youtubeTitle: v.title,
 					description: v.description,
+					...(promote ? { kind: "message" as const } : {}),
 				};
-				if (k.youtubeTitle !== v.title && !k.seriesLocked) {
+				if (
+					(k.youtubeTitle !== v.title || (promote && !k.seriesId)) &&
+					!k.seriesLocked
+				) {
 					const name = v.series;
 					data.part = partNumber(v.title);
 					if (name) {
@@ -152,9 +168,10 @@ export async function syncSermons(
 					}
 				}
 				await tx.sermon.update({ where: { id: k.id }, data });
+				if (promote) promoted++;
 			}
 
-			if (!fresh.length) return 0;
+			if (!fresh.length) return promoted;
 			const earliest = fresh[0].publishedAt.getTime();
 			const recent = await tx.sermon.findMany({
 				where: {
@@ -232,7 +249,7 @@ export async function syncSermons(
 				recent.push(made);
 				count++;
 			}
-			return count;
+			return count + promoted;
 		},
 		{ timeout: 30_000 },
 	);

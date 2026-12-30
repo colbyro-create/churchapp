@@ -310,7 +310,8 @@ export default async function GroupsPage({
 									<th className="py-2 pl-3 font-semibold">Name</th>
 									<th className="py-2 font-semibold">Leaders</th>
 									<th className="py-2 font-semibold">Members</th>
-									<th className="py-2 pr-4 font-semibold">Who can find it</th>
+									<th className="py-2 font-semibold">Who can find it</th>
+									<th className="py-2 pr-4 font-semibold">Tags</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -349,8 +350,11 @@ export default async function GroupsPage({
 										<td className="py-3 pr-3 font-medium tabular-nums">
 											{g.memberCount}
 										</td>
-										<td className="py-3 pr-4">
+										<td className="py-3 pr-3">
 											<Status g={g} />
+										</td>
+										<td className="py-3 pr-4">
+											<TagChips tags={g.tags} />
 										</td>
 									</tr>
 								))}
@@ -385,6 +389,11 @@ export default async function GroupsPage({
 												</span>
 												<Asking g={g} />
 											</span>
+											{g.tags.length ? (
+												<span className="mt-1.5 block">
+													<TagChips tags={g.tags} />
+												</span>
+											) : null}
 										</span>
 									</Link>
 								</li>
@@ -394,5 +403,22 @@ export default async function GroupsPage({
 				)}
 			</section>
 		</main>
+	);
+}
+
+/** The tags put on a group (group Settings → Tags), as small chips. */
+function TagChips({ tags }: { tags: GroupCard["tags"] }) {
+	if (!tags.length) return <span className="text-muted-foreground">—</span>;
+	return (
+		<span className="flex max-w-xs flex-wrap gap-1.5">
+			{tags.map((t) => (
+				<span
+					key={t.id}
+					className="rounded-full bg-muted px-2.5 py-1 font-medium text-xs"
+				>
+					{t.label}
+				</span>
+			))}
+		</span>
 	);
 }

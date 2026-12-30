@@ -114,14 +114,18 @@ describe("making and changing groups", () => {
 		});
 	});
 
-	it("a group's own leader edits how it meets, but not its name", async () => {
+	it("settings are staff-only; a group's leader can't change them", async () => {
 		const id = await makeGroup();
 		await _addGroupMember(
 			admin,
 			{ groupId: id, personId: "seed-person-pat", role: "leader" },
 			today,
 		);
-		await _updateGroupAsLeader(pat, {
+		// Group leaders no longer change settings (docs/07 § 145): staff do.
+		await expect(
+			_updateGroupAsLeader(pat, { id, joinMode: "open" }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await _updateGroupAsLeader(admin, {
 			id,
 			schedule: "Tuesdays at 7 PM",
 			joinMode: "open",

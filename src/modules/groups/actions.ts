@@ -258,14 +258,17 @@ export async function _updateGroupSection(
 	});
 }
 
-/** A group's own leader, from the members app. */
+/**
+ * Meeting time, place and join settings. Group leaders no longer change
+ * these from the members app (docs/07 § 145): staff only (group.edit).
+ */
 export async function _updateGroupAsLeader(
 	user: AppUser,
 	input: unknown,
 ): Promise<void> {
 	const { id, ...f } = leaderGroupFormSchema.parse(input);
-	const { resource } = await requireGroup(id);
-	requirePermission(user, "group.lead", resource);
+	await requireGroup(id);
+	requirePermission(user, "group.edit");
 	await db.$transaction(async (tx) => {
 		await tx.group.update({
 			where: { id },

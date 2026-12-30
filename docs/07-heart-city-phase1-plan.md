@@ -2369,3 +2369,22 @@ Pastor (Dec 30, 2026): Home still showed "Unto us a child is born" (a livestream
 - It also reads the **livestream list** (`UULV…`). Anything on it is never added, and rows already in the table that are on it are switched to `kind = livestream` on every sync, so streams that got in under a sermon-like title come back out. "Check YouTube now" reports how many were taken out.
 - The leader Sermons list (`/services/sermons`, including "Everything") no longer shows livestreams or Shorts.
 - Code: `youtube.ts` (`videosOnlyPlaylistId`, `livestreamsPlaylistId`), `sermons.ts` (`loadChannelVideos`, `loadLivestreamIds`), `sync.ts` (filter + clean-up). No schema change, no new permissions. Test: "livestreams never count, even with a sermon-like title".
+- **Renamed uploads (follow-up):** a regular video first saved as a livestream or Short (uploaded under a file name or a "Heart City Live" title, then renamed) is switched to a message on the next sync once its title reads like a message, and it takes its series from the new title. This was why "Thus Far | Samuel 4" didn't show. Test: "a video renamed after upload stops being a livestream".
+
+## 143. Gender: Male or Female only
+
+Pastor (Dec 30, 2026): gender questions offer only Male and Female. "Prefer not to say" is gone from every picker: profile edit (both apps), Add a child (members Family page and leader household page). `GENDER_CHOICES` in `people/schema.ts` drives the pickers. The `unspecified` value stays in the database (no destructive migration) for older or imported records, shows as "Not given", and the edit form opens blank for them. Forms already offered Male/Female only.
+
+## 144. Tags column on the Groups list
+
+Pastor (Dec 30, 2026): the leader `/groups` table gets a **Tags** column after "Who can find it", showing every tag put on the group (group Settings → Tags) as small chips, or "—" when there are none. On phones the chips sit under each group. The data comes from `GroupCard.tags`, already loaded. No new permissions.
+
+## 145. Group leaders in the members app: messages first, no settings
+
+Pastor (Dec 30, 2026): in the members app a group leader's page is mainly for messaging the group (leader update + chat), then resources, then managing people. Settings belong to the church office in the leader app.
+
+- **Removed from `/my/groups/[id]`:** the "Group details" settings form (meeting time and place, join rules, visibility), the "Welcome & requests" automations, and ticking which sessions a group meets in. All of these stay in the leader app.
+- **Enforced on the server too:** `_updateGroupAsLeader` and `_setGroupSessions` now need `group.edit` (admin, staff, Groups editors), so a group leader can't change them by any route.
+- **Leaders keep:** Post an update, chat, prayer, resources (add/change), events + attendance, approve/decline requests, Who's in this group (+ Remove), Invite link & QR (now beside the member list), session sign-up reminders and "add meetings".
+- **Already in the group:** the "Ask to join / Who's joining?" box is gone once you're a member or leader. You see "You're in this group" + Leave instead. Family members can still be added by a leader or the office.
+- No new permissions. The group tests (158) and the unit suite pass.

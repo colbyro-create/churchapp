@@ -125,12 +125,17 @@ describe("sessions", () => {
 		).rejects.toBeInstanceOf(ForbiddenError);
 	});
 
-	it("lets the group's leader pick sessions, not its members", async () => {
-		await _setGroupSessions(pat, { groupId, sessionIds: [winterId, springId] });
+	it("staff pick a group's sessions; its leader and members can't", async () => {
+		await _setGroupSessions(admin, {
+			groupId,
+			sessionIds: [winterId, springId],
+		});
 		expect(await db.groupSessionGroup.count({ where: { groupId } })).toBe(2);
-		await expect(
-			_setGroupSessions(mike, { groupId, sessionIds: [] }),
-		).rejects.toBeInstanceOf(ForbiddenError);
+		for (const who of [pat, mike]) {
+			await expect(
+				_setGroupSessions(who, { groupId, sessionIds: [] }),
+			).rejects.toBeInstanceOf(ForbiddenError);
+		}
 	});
 });
 

@@ -76,7 +76,7 @@ describe("syncSermons", () => {
 			vid("Unto us a child is born", "2026-12-14T05:21:00Z"),
 		];
 		const r = await syncSermons(now, async () => feed);
-		expect(r).toEqual({ ok: true, added: 4 });
+		expect(r).toMatchObject({ ok: true, added: 4 });
 		const rows = await db.sermon.findMany({ orderBy: { publishedAt: "asc" } });
 		const kinds = Object.fromEntries(rows.map((x) => [x.youtubeId, x.kind]));
 		expect(kinds[feed[2].id]).toBe("duplicate");
@@ -267,5 +267,27 @@ describe("leader edits", () => {
 		const s = await db.sermon.findFirstOrThrow();
 		await _updateSermon(admin, { id: s.id, seriesId: "", show: true });
 		expect((await getSermonLibrary(member)).latest?.id).toBe(s.youtubeId);
+	});
+
+	it("livestreams never count, even with a sermon-like title", async () => {
+		const live = vid("Unto us a child is born", "2026-12-21T04:35:00Z");
+		const trimmed = vid("Thus Far | Samuel 4", "2026-12-28T12:52:00Z");
+		// Before: the stream got in as a message.
+		await syncSermons(now, async () => [live]);
+		expect(await db.sermon.count({ where: { kind: "message" } })).toBe(1);
+		// Now YouTube says it's a livestream: it comes out; the trimmed
+		// video is the latest message.
+		const r = await syncSermons(
+			now,
+			async () => [trimmed, live],
+			async () => new Set([live.id]),
+		);
+		expect(r).toMatchObject({ ok: true, added: 1, livestreamsRemoved: 1 });
+		const rows = await db.sermon.findMany({ orderBy: { publishedAt: "asc" } });
+		expect(rows.map((x) => [x.youtubeTitle, x.kind])).toEqual([
+			["Unto us a child is born", "livestream"],
+			["Thus Far | Samuel 4", "message"],
+		]);
+		expect((await getSermonLibrary(member)).latest?.id).toBe(trimmed.id);
 	});
 });

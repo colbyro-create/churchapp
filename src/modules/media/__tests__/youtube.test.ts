@@ -6,10 +6,12 @@ import {
 	dedupeByTitle,
 	groupBySeries,
 	isVideoId,
+	livestreamsPlaylistId,
 	parsePlaylistPage,
 	parseYouTubeFeed,
 	seriesOf,
 	uploadsPlaylistId,
+	videosOnlyPlaylistId,
 } from "../youtube";
 
 // A real copy of the church channel's feed (Dec 10, 2026).
@@ -108,6 +110,12 @@ describe("YouTube Data API pages", () => {
 	it("finds the uploads playlist", () => {
 		expect(uploadsPlaylistId("UC-I0bKTZ2gvvHpTj89P9jVg")).toBe(
 			"UU-I0bKTZ2gvvHpTj89P9jVg",
+		);
+		expect(videosOnlyPlaylistId("UC-I0bKTZ2gvvHpTj89P9jVg")).toBe(
+			"UULF-I0bKTZ2gvvHpTj89P9jVg",
+		);
+		expect(livestreamsPlaylistId("UC-I0bKTZ2gvvHpTj89P9jVg")).toBe(
+			"UULV-I0bKTZ2gvvHpTj89P9jVg",
 		);
 	});
 	it("parses a page, skipping private, deleted and bad rows", () => {

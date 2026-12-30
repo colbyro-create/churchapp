@@ -198,8 +198,12 @@ export async function checkYouTubeNowFormAction() {
 	return run("/services/sermons", async (u) => {
 		const r = await _checkYouTubeNow(u);
 		if (!r.ok) return "Couldn't reach YouTube just now. Try again in a minute.";
-		return r.added
+		const found = r.added
 			? `Found ${r.added} new ${r.added === 1 ? "message" : "messages"}.`
 			: "Up to date: no new messages on YouTube.";
+		const lives = r.livestreamsRemoved ?? 0;
+		return lives
+			? `${found} Took ${lives} ${lives === 1 ? "livestream" : "livestreams"} out of the sermon library.`
+			: found;
 	});
 }

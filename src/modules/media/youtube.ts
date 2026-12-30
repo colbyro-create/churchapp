@@ -145,6 +145,19 @@ export function uploadsPlaylistId(channelId: string): string {
 	return channelId.startsWith("UC") ? `UU${channelId.slice(2)}` : channelId;
 }
 
+/**
+ * YouTube's own split of a channel's uploads: "UULF…" = regular videos only
+ * (no livestreams, no Shorts), "UULV…" = livestreams only. The church
+ * streams every Sunday and uploads the trimmed message as a regular video,
+ * so the sermon library reads UULF (docs/07 § 116).
+ */
+export function videosOnlyPlaylistId(channelId: string): string {
+	return channelId.startsWith("UC") ? `UULF${channelId.slice(2)}` : channelId;
+}
+export function livestreamsPlaylistId(channelId: string): string {
+	return channelId.startsWith("UC") ? `UULV${channelId.slice(2)}` : channelId;
+}
+
 type PlaylistJson = {
 	nextPageToken?: unknown;
 	items?: Array<{

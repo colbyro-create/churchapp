@@ -2491,3 +2491,13 @@ The pastor asked for the church-wide prayer group to stop feeling like a group (
 - **Members Groups tab** no longer shows it. **Home** card = two newest requests + "🙏 Open the prayer board". **Prayer page** second card opens the board.
 - **Leader app:** left out of the `/groups` table (`listGroupsForLeaders` `everyone: false`); a Heart City Prayer card on `/groups` → `/groups/prayer` (perm `group.manage`): name + line under it (`_updatePrayerBoard`, audited `prayer_board.updated`), people with alerts, requests in 30 days, open reports, Open the board. Moderation happens on the board.
 - Files: `src/modules/groups/prayer-board.ts`, `prayer-board-actions.ts`, `prayer-board-path.ts`, `components/prayer-board-view.tsx`; `ChatComposer` gained `placeholder` / `sendLabel`. No schema change, no new permissions. Tests: `prayer-board.integration.test.ts`.
+
+## § 161 — Members Events page: featured event + a real month calendar
+
+The pastor found the Week / Month calendar confusing (mostly empty days, a month of dots) and asked for the live church calendar as a full month with the event names written in, plus the featured event at the top instead of "Events — Find something to sign up for".
+
+- **Top:** the next featured event (`pickFeatured(…)[0]`, same rule as Home's Featured row) as a big picture card with Sign up / You're in / See details. No featured event → a plain "Events" title.
+- **You're going** tickets (if any) → **Sign up now** poster cards (unchanged).
+- **Church calendar** = `MonthCalendar` (`congregation/components/month-calendar.tsx`) from pure `congregation/month-cal.ts` `planMonth` (reuses `calendar/layout.ts` `layoutWeek`): Sunday-first month grid, every timed event as a coloured chip with name + time ("· sign up" when it takes sign-ups), all-day / multi-day events as bars across the week, today's date in coral. Nothing hidden behind "+N more" — busy days just get taller. Tap an event to open it. ‹ › and Today flip months via `?month=YYYY-MM` (months before this one aren't offered). Edge to edge on phones. "Add to my calendar" kept.
+- Only Public events show (same `listPublicEvents` as before) — Private events in the leader share graphic never appear here.
+- Removed the old `church-calendar.tsx` (Week strip / Month dots) and `event-days.ts`. No schema change, no new permissions. Tests: `month-cal.test.ts`.

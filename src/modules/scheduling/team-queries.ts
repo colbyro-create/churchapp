@@ -78,6 +78,8 @@ export type LeadCellPerson = {
 	assignmentId: string;
 	/** False until the mail button sends it (docs/07 § 146). */
 	notified: boolean;
+	/** Last Nudge / reminder (docs/07 § 156). */
+	nudgedAt: Date | null;
 };
 
 export type LeadMatrix = {
@@ -176,6 +178,7 @@ export async function getLeadMatrix(
 			select: {
 				id: true,
 				notifiedAt: true,
+				nudgedAt: true,
 				planId: true,
 				teamPositionId: true,
 				status: true,
@@ -280,6 +283,7 @@ export async function getLeadMatrix(
 					status: r.status,
 					assignmentId: r.id,
 					notified: r.notifiedAt !== null,
+					nudgedAt: r.nudgedAt,
 				})),
 				personIds: here.map((r) => r.personId),
 			};

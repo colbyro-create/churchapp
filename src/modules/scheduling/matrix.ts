@@ -86,6 +86,7 @@ async function loadFacts(planIds: string[]) {
 					personId: true,
 					status: true,
 					notifiedAt: true,
+					nudgedAt: true,
 					person: {
 						select: {
 							firstName: true,
@@ -409,6 +410,8 @@ export type MatrixPerson = {
 	visible: boolean;
 	/** The "you're scheduled" notice went out (docs/07 § 146). */
 	notified: boolean;
+	/** Last Nudge / reminder (docs/07 § 156). */
+	nudgedAt: Date | null;
 };
 
 export type MatrixCell = {
@@ -530,6 +533,7 @@ export async function getScheduleMatrix(
 						status: a.status,
 						visible,
 						notified: a.notifiedAt !== null,
+						nudgedAt: a.nudgedAt,
 						name: visible
 							? shortName(
 									a.person.firstName,

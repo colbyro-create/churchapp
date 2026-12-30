@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { toActionError } from "@/lib/actions/result";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import { _sendScheduleNotices } from "./notices";
+import { _nudgeAssignments, _sendScheduleNotices } from "./notices";
 
 const str = (f: FormData, k: string) => {
 	const v = f.get(k);
@@ -66,4 +66,34 @@ export async function sendScheduleNoticesFormAction(formData: FormData) {
 /** Small mail button beside one person. */
 export async function sendOneNoticeFormAction(formData: FormData) {
 	return send(formData, { assignmentId: str(formData, "assignmentId") });
+}
+
+/** Nudge one waiting person, or everyone waiting (docs/07 § 156). */
+export async function nudgeFormAction(formData: FormData) {
+	const user = await getCurrentUser();
+	const to = backTo(formData);
+	const assignmentIds = formData
+		.getAll("assignmentId")
+		.filter((x): x is string => typeof x === "string" && x.length > 0);
+	let dest: string;
+	try {
+		const r = await _nudgeAssignments(user, { assignmentIds });
+		dest = withParam(
+			to,
+			"done",
+			r.nudged === 0
+				? "Already nudged today. You can nudge again tomorrow."
+				: `Nudged ${r.nudged} ${r.nudged === 1 ? "person" : "people"}.${r.skipped ? ` ${r.skipped} already nudged today.` : ""}`,
+		);
+	} catch (err) {
+		const e = toActionError(err);
+		if (e.error.code === "FORBIDDEN" || e.error.code === "UNKNOWN") throw err;
+		dest = withParam(
+			to,
+			"msg",
+			e.error.issues?.[0]?.message ?? e.error.message,
+		);
+	}
+	revalidatePath("/services", "layout");
+	redirect(dest);
 }

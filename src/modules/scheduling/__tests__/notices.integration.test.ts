@@ -11,7 +11,9 @@ import { listMyAssignments } from "@/modules/service-planning/assignments/querie
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import { _fillOpenSpots } from "../actions";
 import {
+	_nudgeAssignments,
 	_sendScheduleNotices,
+	canNudge,
 	listNoticeTargets,
 	needsNotice,
 } from "../notices";
@@ -266,5 +268,69 @@ describe("scheduling waits for the mail button", () => {
 			where: { id: a.id },
 		});
 		expect(row.notifiedAt).not.toBeNull();
+	});
+});
+
+describe("Nudge waiting people (§ 156)", () => {
+	it("canNudge: sent, waiting, not nudged in the last day", () => {
+		const now = new Date("2027-01-10T12:00:00Z");
+		const base = { status: "unconfirmed" as const, notified: true };
+		expect(canNudge({ ...base, nudgedAt: null }, now)).toBe(true);
+		expect(canNudge({ ...base, notified: false, nudgedAt: null }, now)).toBe(
+			false,
+		);
+		expect(
+			canNudge({ ...base, status: "confirmed", nudgedAt: null }, now),
+		).toBe(false);
+		expect(
+			canNudge({ ...base, nudgedAt: new Date("2027-01-10T08:00:00Z") }, now),
+		).toBe(false);
+		expect(
+			canNudge({ ...base, nudgedAt: new Date("2027-01-09T08:00:00Z") }, now),
+		).toBe(true);
+	});
+
+	it("nudges once a day, only sent + waiting, only your own team", async () => {
+		const planId = await makePlan();
+		const { id } = await _assignPerson(admin, {
+			planId,
+			teamPositionId: VOCALS,
+			personId: "seed-person-mike",
+		});
+		// Not sent yet: nothing to nudge.
+		expect(await _nudgeAssignments(admin, { assignmentIds: [id] })).toEqual({
+			nudged: 0,
+			skipped: 1,
+		});
+		await _sendScheduleNotices(admin, { planIds: [planId] });
+		// Sending counts as today's ask: no nudge until tomorrow.
+		expect(await _nudgeAssignments(admin, { assignmentIds: [id] })).toEqual({
+			nudged: 0,
+			skipped: 1,
+		});
+		await db.servicePlanAssignment.update({
+			where: { id },
+			data: { nudgedAt: new Date(Date.now() - 25 * 3600_000) },
+		});
+		const leader: AppUser = {
+			...member,
+			ledTeamIds: ["seed-ministry-worship"],
+		};
+		expect(await _nudgeAssignments(leader, { assignmentIds: [id] })).toEqual({
+			nudged: 1,
+			skipped: 0,
+		});
+		expect(await _nudgeAssignments(admin, { assignmentIds: [id] })).toEqual({
+			nudged: 0,
+			skipped: 1,
+		});
+		const other: AppUser = { ...member, ledTeamIds: ["some-other-team"] };
+		await expect(
+			_nudgeAssignments(other, { assignmentIds: [id] }),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		const log = await db.auditLog.findFirst({
+			where: { action: "serviceplan.nudged" },
+		});
+		expect(log?.metadata).toMatchObject({ nudged: 1 });
 	});
 });

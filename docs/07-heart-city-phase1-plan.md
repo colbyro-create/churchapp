@@ -2463,3 +2463,8 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 - **Leader Scheduler Needed button** (`?needs=1`): − N + above every box, same `NeedStepper` (`scheduling/components/need-stepper.tsx`, moved out of the members page) and `stepPlanNeedFormAction`.
 - **Responses card** under both grids (`components/responses-card.tsx`): Waiting · Accepted · Can't serve with counts and names (date + position); spots not sent yet stay with Send. Waiting → **Nudge** per person and **Nudge all waiting (N)**; Can't serve → **Replace** (members app: the service's pick page; leader app: the plan's Team tab).
 - `_nudgeAssignments` / `nudgeFormAction` (`scheduling/notices.ts`, `notice-actions.ts`): only sent + waiting spots, at most once per 20 h per spot (`nudged_at`; sending counts as that day's ask → "Asked today"); schedulers any team, team leaders only their teams; audited `serviceplan.nudged`. `_remindWaiting` now skips spots never sent. No new perms, no migration.
+
+## 157. Open spots in sand + members Team tab like the leader app (Dec 30, 2026)
+
+- Open spots are no longer teal (teal = accepted): members-app "N open" bubbles are sand with a dashed edge, and the leader Scheduler's "+ Add" boxes are sand too (legend updated).
+- Members-app Leaders → **Team** now matches the leader team page: a menu on the left (All team members · Team leaders · Asking to join (coral count) · Positions with counts) and that list on the right (`?view=team&pos=all|leaders|requests|<positionId>`). Type a name to add (on a position page it adds straight to that position); ✕ takes someone off a position; All team members shows each person's positions. On phones the menu is a row of chips. No data or permission changes.

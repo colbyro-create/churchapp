@@ -119,7 +119,7 @@ function Cell({
 					<span
 						// biome-ignore lint/suspicious/noArrayIndexKey: open spots have no id
 						key={k}
-						className="flex h-11 min-w-0 flex-1 basis-20 items-center justify-center rounded-xl border-2 border-hc-coral/70 border-dashed font-semibold text-hc-coral text-sm group-hover:bg-hc-coral/10"
+						className="flex h-11 min-w-0 flex-1 basis-20 items-center justify-center rounded-xl border-2 border-hc-deep/25 border-dashed bg-hc-sand font-semibold text-hc-deep text-sm group-hover:brightness-95 dark:border-white/30 dark:bg-white/10 dark:text-white"
 					>
 						{k === 2 && cell.open > 3 ? `+ ${cell.open - 2} open` : "+ Add"}
 					</span>
@@ -671,7 +671,7 @@ export default async function SchedulePage({
 					<div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-muted-foreground text-sm">
 						<SpotLegend />
 						<span className="flex items-center gap-2">
-							<span className="h-3.5 w-6 rounded border-2 border-hc-coral border-dashed" />
+							<span className="h-3.5 w-6 rounded border-2 border-hc-deep/25 border-dashed bg-hc-sand" />
 							Open — tap to add
 						</span>
 					</div>

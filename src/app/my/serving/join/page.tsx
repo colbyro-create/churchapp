@@ -122,8 +122,14 @@ function TeamCard({
 	// need typing fold behind the button, like on every other card.
 	const nameToType =
 		!!newPerson && !(newPerson.firstName.trim() && newPerson.lastName.trim());
+	// With a family to pick from, every card looks the same: just "Ask to
+	// join", and the family list opens after the tap (pastor, Dec 30 2026).
 	const oneTap =
-		askHere && state === "can_ask" && askable.length === 1 && !nameToType;
+		askHere &&
+		state === "can_ask" &&
+		askable.length === 1 &&
+		!nameToType &&
+		family.length <= 1;
 	const header = (
 		<div className="flex items-start gap-4">
 			<TeamBadge team={t} imageUrl={logo} size={54} />
@@ -148,24 +154,11 @@ function TeamCard({
 				<form action={action} className="flex flex-col gap-3">
 					<input type="hidden" name="back" value={here} />
 					<input type="hidden" name="positionId" value={askable[0].id} />
-					{family.length > 1 ? (
-						// A family to pick from: who first, then the button.
-						<>
-							<span className="text-muted-foreground text-sm">{led}</span>
-							<AskExtras t={t} newPerson={newPerson} family={family} />
-							<Button type="submit" className="self-start">
-								Ask to join
-							</Button>
-						</>
-					) : (
-						<>
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<span className="text-muted-foreground text-sm">{led}</span>
-								<Button type="submit">Ask to join</Button>
-							</div>
-							<AskExtras t={t} newPerson={newPerson} family={family} />
-						</>
-					)}
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<span className="text-muted-foreground text-sm">{led}</span>
+						<Button type="submit">Ask to join</Button>
+					</div>
+					<AskExtras t={t} newPerson={newPerson} family={family} />
 				</form>
 			</section>
 		);

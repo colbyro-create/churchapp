@@ -2413,3 +2413,7 @@ Pastor (Dec 30, 2026): adding a leader or member to a serve team used a long pic
 - **All team members**: the same box, with a position drop-down + **Add** on each result.
 - Every word must match a first name, nickname or last name ("sarah j" works). Up to 25 results. Children appear only for admins and staff (`people.read_minors`), never as leaders.
 - `searchPeopleForTeam` in `scheduling/queries.ts` (team managers, schedulers, or leaders of that team). `getTeam` no longer loads up to 2,000 people for the old pick-lists, so the page opens faster. No new permissions.
+
+## 148. Join a team: every card starts as just "Ask to join"
+
+Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot showed the family list ("Who's asking to serve?") right away, while others showed only Ask to join. Now when you have family to pick from, every card shows only **Ask to join**. Tapping it opens who's asking (you, your spouse, children 18 and under greyed out), the spot to pick if there's more than one, and the optional note, then **Ask to join** sends it. People without family still get the one-tap button. Cards are much shorter. No server change.

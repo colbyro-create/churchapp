@@ -2473,3 +2473,8 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 
 - People and Groups no longer share a look in the leader app: **People** = one person in a circle (`CircleUserRound`), **Groups** = the group-of-people icon (`Users`, already used on the Groups pages). Side menu, phone bar, Home Jump to tiles, Browse tiles and page headers.
 - **Kids** shows the word "KIDS" in our heading font inside a thin rounded box (`KidsIcon` in `src/components/brand/tab-icons.tsx`) instead of a baby picture — same square box as other icons so menu names line up. Members app icons unchanged (its Groups tab keeps the three-people icon). No data or permission changes.
+
+## 159. The church prayer group always exists (Dec 30, 2026)
+
+- Production had no church-wide prayer group (`groups.everyone`), so Prayer only offered the private form and Home showed no prayer group. `ensureChurchPrayerGroup()` (`src/modules/groups/church-prayer.ts`) now runs inside `listChurchChats`: if no live `everyone` group exists it restores `church-prayer` or makes it again (first campus, owned by the first admin). Prayer page, Home and Groups pick it up with no other change; members tap Join, read and add requests, and get an alert on new posts (§ 50).
+- `_deleteGroup` refuses the church prayer group (rename or edit it instead). Children still never see it. No new tables or permissions.

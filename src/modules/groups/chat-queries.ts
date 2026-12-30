@@ -15,6 +15,7 @@ import {
 	pollResults,
 	reactionSummary,
 } from "./chat-rules";
+import { ensureChurchPrayerGroup } from "./church-prayer";
 
 export type ChatMessageRow = {
 	id: string;
@@ -198,6 +199,7 @@ export async function listChurchChats(
 		return [];
 	}
 	const me = user.personId;
+	await ensureChurchPrayerGroup();
 	const groups = await db.group.findMany({
 		where: { everyone: true, deletedAt: null },
 		orderBy: { createdAt: "asc" },

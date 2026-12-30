@@ -37,6 +37,8 @@ export async function _remindWaiting(
 		where: {
 			planId,
 			status: "unconfirmed",
+			// Not sent yet = not asked yet; Send handles those (§ 146).
+			notifiedAt: { not: null },
 			person: { deletedAt: null },
 		},
 		select: { id: true, nudgedAt: true },

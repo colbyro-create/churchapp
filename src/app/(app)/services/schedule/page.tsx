@@ -2,7 +2,7 @@
 // next 4 or 8 services (or a month, or the ones you choose) across, each
 // week a card with how full it is. Tap a box to schedule someone
 // or take them off. "Fill open spots" suggests people for every open box.
-import { ChevronLeft, ChevronRight, Mail, Wand2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Mail, Users, Wand2 } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -18,6 +18,12 @@ import {
 	matrixAssignFormAction,
 	matrixUnassignFormAction,
 } from "@/modules/scheduling/actions";
+import { NeedStepper } from "@/modules/scheduling/components/need-stepper";
+import {
+	type ResponseRow,
+	ResponsesCard,
+} from "@/modules/scheduling/components/responses-card";
+import { SpotLegend } from "@/modules/scheduling/components/spot-chip";
 import {
 	getScheduleMatrix,
 	type MatrixCell,
@@ -30,7 +36,13 @@ import {
 	shiftMonth,
 } from "@/modules/scheduling/matrix-params";
 import { sendOneNoticeFormAction } from "@/modules/scheduling/notice-actions";
-import { needsNotice } from "@/modules/scheduling/notices";
+import { canNudge, needsNotice } from "@/modules/scheduling/notices";
+import {
+	SPOT_CLASS,
+	SPOT_WORD,
+	type SpotStatus,
+	spotLook,
+} from "@/modules/scheduling/status-look";
 import { teamLook } from "@/modules/scheduling/team-look";
 import {
 	Done,
@@ -49,27 +61,10 @@ import { seriesWeeks } from "@/modules/service-planning/series-weeks";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Scheduler" };
 
-// Option A look (docs/07 § 94): accepted = solid teal, waiting = sunshine
-// outline, said no = crossed out on coral, open = dashed coral "+ Add".
-const CELL = {
-	unconfirmed:
-		"border-2 border-hc-sun bg-transparent text-foreground font-semibold",
-	confirmed: "bg-hc-teal text-white font-semibold",
-	declined:
-		"bg-hc-coral/15 text-hc-coral line-through decoration-2 dark:bg-hc-coral/20",
-} as const;
-// Scheduled but not told yet (docs/07 § 146): dashed grey + mail icon.
-const NOT_SENT =
-	"border-2 border-dashed border-muted-foreground/50 bg-transparent text-foreground font-semibold";
-const word = (x: { status: keyof typeof STATUS_WORD; notified: boolean }) =>
-	!x.notified && x.status !== "declined"
-		? "not sent yet"
-		: STATUS_WORD[x.status];
-const STATUS_WORD = {
-	unconfirmed: "waiting",
-	confirmed: "accepted",
-	declined: "said no",
-} as const;
+// One colour per answer, same as the members app (docs/07 § 156):
+// white = not sent yet, sunshine = waiting, teal = accepted, coral = can't.
+const word = (x: { status: SpotStatus; notified: boolean }) =>
+	SPOT_WORD[spotLook(x)];
 
 const seg = (on: boolean) =>
 	`inline-flex h-10 items-center rounded-full px-4 font-semibold text-sm ${on ? "bg-hc-teal text-white" : "text-muted-foreground hover:text-foreground"}`;
@@ -102,18 +97,19 @@ function Cell({
 				{cell.people.map((x) => (
 					<span
 						key={x.assignmentId}
-						className={`flex h-11 min-w-0 flex-1 basis-24 items-center justify-between gap-2 truncate rounded-xl px-3 text-sm ${!x.notified && x.status !== "declined" ? NOT_SENT : CELL[x.status]}`}
+						className={`flex h-11 min-w-0 flex-1 basis-24 items-center justify-between gap-2 truncate rounded-xl px-3 font-semibold text-sm ${SPOT_CLASS[spotLook(x)]}`}
 						title={`${x.name} (${word(x)})`}
 					>
-						<span className="truncate">{x.name}</span>
-						{!x.notified && x.status !== "declined" ? (
-							<Mail
-								className="size-4 shrink-0 text-muted-foreground"
-								aria-hidden="true"
-							/>
-						) : x.status === "unconfirmed" ? (
-							<span className="hidden shrink-0 font-semibold text-hc-sun text-xs xl:inline">
-								waiting
+						<span
+							className={`truncate ${x.status === "declined" ? "line-through" : ""}`}
+						>
+							{x.name}
+						</span>
+						{spotLook(x) === "notSent" ? (
+							<Mail className="size-4 shrink-0 opacity-70" aria-hidden="true" />
+						) : spotLook(x) === "waiting" ? (
+							<span className="shrink-0" aria-hidden="true">
+								?
 							</span>
 						) : null}
 						<span className="sr-only"> ({word(x)})</span>
@@ -336,7 +332,9 @@ function barColor(pct: number) {
 export default async function SchedulePage({
 	searchParams,
 }: {
-	searchParams: Promise<RawMatrixParams & { msg?: string; done?: string }>;
+	searchParams: Promise<
+		RawMatrixParams & { msg?: string; done?: string; needs?: string }
+	>;
 }) {
 	const user = await getCurrentUser();
 	const canAssign = can(user, "serviceplan.assign");
@@ -346,7 +344,10 @@ export default async function SchedulePage({
 	const params = parseMatrixParams(sp, await churchTodayKey());
 	const m = await getScheduleMatrix(user, params);
 	const query = matrixQuery({ ...params, typeId: m.typeId });
-	const back = `/services/schedule${query ? `?${query}` : ""}`;
+	// "Needed" mode: − N + on every box, like the members app (§ 156).
+	const needs = sp.needs === "1";
+	const backBase = `/services/schedule${query ? `?${query}` : ""}`;
+	const back = needs ? `${backBase}${query ? "&" : "?"}needs=1` : backBase;
 	const count = m.count;
 	const href = (p: Parameters<typeof matrixQuery>[0]) =>
 		`/services/schedule?${matrixQuery({ typeId: m.typeId, ...p })}`;
@@ -390,6 +391,30 @@ export default async function SchedulePage({
 						})
 					)
 						toSend += 1;
+			});
+	// Sent spots in these weeks, for the Responses card (§ 156).
+	const responses: ResponseRow[] = [];
+	for (const t of m.teams)
+		for (const pos of t.positions)
+			pos.cells.forEach((c, i) => {
+				const plan = m.plans[i];
+				if (!plan || !soon.has(plan.id)) return;
+				for (const x of c.people) {
+					const look = spotLook(x);
+					if (look === "notSent") continue;
+					responses.push({
+						assignmentId: x.assignmentId,
+						name: x.name,
+						position: pos.name,
+						when: formatInCampusTz(plan.startsAt, plan.timezone, "date"),
+						look,
+						canNudge: x.visible && canNudge(x, new Date(now)),
+						replaceHref:
+							look === "declined"
+								? `/services/${plan.id}?tab=teams`
+								: undefined,
+					});
+				}
 			});
 	const cols = `minmax(7rem,11rem) repeat(${Math.max(m.plans.length, 1)}, minmax(10.5rem, 1fr))`;
 
@@ -454,6 +479,14 @@ export default async function SchedulePage({
 								Show last week
 							</Link>
 						) : null}
+						<Link
+							href={needs ? backBase : `${backBase}${query ? "&" : "?"}needs=1`}
+							aria-current={needs ? "true" : undefined}
+							className={`inline-flex h-11 items-center gap-2 rounded-full px-5 font-semibold text-sm ${needs ? "bg-hc-deep text-white dark:bg-white dark:text-hc-deep" : "border hover:bg-muted"}`}
+						>
+							<Users className="size-4" aria-hidden="true" />
+							{needs ? "Done" : "Needed"}
+						</Link>
 						{toSend > 0 ? (
 							<Link
 								href={`/services/schedule/send${query ? `?${query}` : ""}`}
@@ -594,7 +627,30 @@ export default async function SchedulePage({
 												const plan = m.plans[i];
 												if (!plan) return null;
 												return (
-													<div key={plan.id} className="min-w-0">
+													<div
+														key={plan.id}
+														className="flex min-w-0 flex-col gap-1"
+													>
+														{needs ? (
+															<div className="flex items-center justify-between rounded-xl bg-muted px-2">
+																<span className="font-semibold text-muted-foreground text-xs">
+																	Needed
+																</span>
+																<NeedStepper
+																	planId={plan.id}
+																	positionId={pos.id}
+																	position={pos.name}
+																	day={formatInCampusTz(
+																		plan.startsAt,
+																		plan.timezone,
+																		"date",
+																	)}
+																	needed={c.needed}
+																	here={back}
+																	compact
+																/>
+															</div>
+														) : null}
 														<Cell
 															cell={c}
 															planId={plan.id}
@@ -612,30 +668,23 @@ export default async function SchedulePage({
 							);
 						})}
 					</div>
-					<div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-muted-foreground text-sm">
+					<div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-muted-foreground text-sm">
+						<SpotLegend />
 						<span className="flex items-center gap-2">
-							<span className="h-3 w-5 rounded bg-hc-teal" />
-							Accepted
-						</span>
-						<span className="flex items-center gap-2">
-							<span className="h-3 w-5 rounded border-2 border-muted-foreground/50 border-dashed" />
-							Not sent yet — tap Send
-						</span>
-						<span className="flex items-center gap-2">
-							<span className="h-3 w-5 rounded border-2 border-hc-sun" />
-							Waiting for reply
-						</span>
-						<span className="flex items-center gap-2">
-							<span className="h-3 w-5 rounded bg-hc-coral/25" />
-							Said no
-						</span>
-						<span className="flex items-center gap-2">
-							<span className="h-3 w-5 rounded border-2 border-hc-coral border-dashed" />
+							<span className="h-3.5 w-6 rounded border-2 border-hc-coral border-dashed" />
 							Open — tap to add
 						</span>
 					</div>
 				</div>
 			)}
+
+			{m.plans.length ? (
+				<ResponsesCard
+					rows={responses}
+					back={back}
+					cardClass="rounded-[28px] border bg-card"
+				/>
+			) : null}
 
 			<details className="rounded-[28px] border bg-card" open={m.picked}>
 				<summary className="cursor-pointer px-5 py-4 font-semibold">

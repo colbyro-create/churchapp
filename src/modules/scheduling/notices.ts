@@ -42,8 +42,9 @@ export function needsNotice(a: {
 	status: "unconfirmed" | "confirmed" | "declined";
 	notifiedAt: Date | null;
 }): boolean {
-	if (a.status === "declined") return false;
-	return a.notifiedAt === null || a.status === "unconfirmed";
+	// Only spots not sent yet. Once sent, waiting people are nudged with
+	// Remind, not Send (pastor, Dec 30 2026).
+	return a.status !== "declined" && a.notifiedAt === null;
 }
 
 /** Schedulers: every team. Team leaders: only the teams they lead. */
@@ -108,7 +109,7 @@ export async function listNoticeTargets(
 		where: {
 			planId: { in: ids },
 			status: { not: "declined" },
-			OR: [{ notifiedAt: null }, { status: "unconfirmed" }],
+			notifiedAt: null,
 			person: { deletedAt: null },
 			plan: {
 				deletedAt: null,
@@ -159,7 +160,7 @@ const sendSchema = z
 
 /**
  * Send notices: one person (the small mail button; sends even if they
- * already answered, as a fresh ask) or everyone not sent / not answered in
+ * already answered, as a fresh ask) or everyone not sent yet in
  * these plans (the big mail button). Claims each spot first so a double
  * tap never sends twice.
  */
@@ -234,4 +235,95 @@ export async function _sendScheduleNotices(
 		});
 	}
 	return { sent, skipped: ids.length - sent };
+}
+
+// ─── Nudge (docs/07 § 156) ──────────────────────────────────────────────────
+
+/** One nudge per person per spot per day, so nobody gets piled on. */
+export const NUDGE_GAP_MS = 20 * 3600 * 1000;
+const MAX_NUDGE = 200;
+
+/** Sent, still waiting, and not nudged in the last day. */
+export function canNudge(
+	a: {
+		status: "unconfirmed" | "confirmed" | "declined";
+		notified: boolean;
+		nudgedAt: Date | null;
+	},
+	now = new Date(),
+): boolean {
+	return (
+		a.status === "unconfirmed" &&
+		a.notified &&
+		(a.nudgedAt === null || a.nudgedAt.getTime() < now.getTime() - NUDGE_GAP_MS)
+	);
+}
+
+const nudgeSchema = z.object({
+	assignmentIds: z.array(z.string().min(1).max(64)).min(1).max(MAX_NUDGE),
+});
+
+/**
+ * Nudge people who were sent their spot but haven't answered: the same
+ * "you're scheduled — accept or decline?" message again. Schedulers any
+ * team; team leaders only spots on teams they lead. Claims each spot first
+ * so a double tap never sends twice.
+ */
+export async function _nudgeAssignments(
+	user: AppUser,
+	input: unknown,
+	now = new Date(),
+): Promise<{ nudged: number; skipped: number }> {
+	const v = nudgeSchema.parse(input);
+	const scope = scopeOf(user);
+	const ids = [...new Set(v.assignmentIds)];
+	const rows = await db.servicePlanAssignment.findMany({
+		where: {
+			id: { in: ids },
+			person: { deletedAt: null },
+			plan: { deletedAt: null, event: { deletedAt: null } },
+		},
+		select: {
+			id: true,
+			teamPosition: { select: { defaultMinistryId: true } },
+		},
+	});
+	if (rows.length !== ids.length)
+		throw new NotFoundError("ServicePlanAssignment", ids.join(","));
+	if (
+		scope &&
+		rows.some(
+			(r) =>
+				!(
+					r.teamPosition.defaultMinistryId &&
+					scope.has(r.teamPosition.defaultMinistryId)
+				),
+		)
+	)
+		requirePermission(user, "serviceplan.assign");
+	const cut = new Date(now.getTime() - NUDGE_GAP_MS);
+	let nudged = 0;
+	for (const id of ids) {
+		const claimed = await db.servicePlanAssignment.updateMany({
+			where: {
+				id,
+				status: "unconfirmed",
+				notifiedAt: { not: null },
+				OR: [{ nudgedAt: null }, { nudgedAt: { lt: cut } }],
+			},
+			data: { nudgedAt: now },
+		});
+		if (claimed.count === 0) continue;
+		scheduledLater(id);
+		nudged += 1;
+	}
+	if (nudged > 0)
+		await audit({
+			actorUserId: user.id,
+			action: "serviceplan.nudged",
+			entityType: "ServicePlanAssignment",
+			entityId: ids[0] as string,
+			metadata: { nudged, asked: ids.length },
+		});
+	return { nudged, skipped: ids.length - nudged };
 }

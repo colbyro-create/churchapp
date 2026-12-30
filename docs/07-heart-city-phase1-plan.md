@@ -2452,3 +2452,14 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 
 - The leader app no longer says "Matrix": the `/services/schedule` page, its buttons (Services, plan page menu, Serve teams, team page) and back links now say **Scheduler**. Code names (`matrix.ts` etc.) are unchanged.
 - The Services header's main button is now **Plans** (→ `/services?view=plans`, where plans are added); on the Plans page itself it is **New plan**.
+
+## 155. Send counts only spots not sent yet (Dec 30, 2026)
+
+- **Send (N)** (leader Scheduler and members-app Leaders grid) now counts and lists only spots **not sent yet**. Once sent, a person shows "?" (waiting) and drops off Send; waiting people are nudged with Remind instead. `needsNotice` / `listNoticeTargets` = not declined + `notified_at` null. The small per-person mail button still re-sends on purpose.
+
+## 156. Coloured answers, Needed in the Scheduler, Responses + Nudge (Dec 30, 2026)
+
+- **One colour per answer, both apps** (`scheduling/status-look.ts` `spotLook` / `SPOT_CLASS`, `components/spot-chip.tsx`): white box + ✉ = not sent yet, **sunshine** = sent and waiting, **teal** = accepted, **coral** (name crossed out) = can't serve. Members-app Leaders grid and leader-app Scheduler boxes are filled with these; one `SpotLegend` under each grid.
+- **Leader Scheduler Needed button** (`?needs=1`): − N + above every box, same `NeedStepper` (`scheduling/components/need-stepper.tsx`, moved out of the members page) and `stepPlanNeedFormAction`.
+- **Responses card** under both grids (`components/responses-card.tsx`): Waiting · Accepted · Can't serve with counts and names (date + position); spots not sent yet stay with Send. Waiting → **Nudge** per person and **Nudge all waiting (N)**; Can't serve → **Replace** (members app: the service's pick page; leader app: the plan's Team tab).
+- `_nudgeAssignments` / `nudgeFormAction` (`scheduling/notices.ts`, `notice-actions.ts`): only sent + waiting spots, at most once per 20 h per spot (`nudged_at`; sending counts as that day's ask → "Asked today"); schedulers any team, team leaders only their teams; audited `serviceplan.nudged`. `_remindWaiting` now skips spots never sent. No new perms, no migration.

@@ -11,8 +11,6 @@ import {
 	ChevronRight,
 	Lock,
 	Mail,
-	Minus,
-	Plus,
 	Search,
 	Settings,
 	Users,
@@ -31,8 +29,19 @@ import {
 	ServingTabs,
 } from "@/modules/congregation/components/serving-tabs";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
+import { NeedStepper } from "@/modules/scheduling/components/need-stepper";
+import {
+	type ResponseRow,
+	ResponsesCard,
+} from "@/modules/scheduling/components/responses-card";
+import {
+	SpotChip,
+	SpotLegend,
+} from "@/modules/scheduling/components/spot-chip";
 import { TeamBadge } from "@/modules/scheduling/components/team-badge";
+import { canNudge } from "@/modules/scheduling/notices";
 import { decideServeRequestFormAction } from "@/modules/scheduling/requests-actions";
+import { spotLook } from "@/modules/scheduling/status-look";
 import {
 	leadAddVolunteerFormAction,
 	leadAssignFormAction,
@@ -43,13 +52,11 @@ import {
 	getLeadTeam,
 	LEAD_SEARCH_MIN,
 	LEAD_WEEK_CHOICES,
-	type LeadCellPerson,
 	type LeadMatrix,
 	type LeadTeamManage,
 	leaderTeams,
 	myLedTeams,
 } from "@/modules/scheduling/team-queries";
-import { stepPlanNeedFormAction } from "@/modules/service-planning/plans-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Leaders" };
@@ -57,43 +64,9 @@ export const metadata: Metadata = { title: "Leaders" };
 type View = "schedule" | "team";
 
 const chip = (on: boolean) =>
-	`inline-flex h-11 items-center rounded-full px-4 font-semibold text-sm ${
+	`inline-flex h-11 items-center gap-1.5 rounded-full px-4 font-semibold text-sm ${
 		on ? "bg-hc-deep text-white dark:bg-hc-teal-dark" : "border border-border"
 	}`;
-
-function StatusMark({
-	status,
-	notified = true,
-}: {
-	status: LeadCellPerson["status"];
-	notified?: boolean;
-}) {
-	// Added but not sent yet: waits for the Send button (docs/07 § 153).
-	if (!notified && status !== "declined")
-		return (
-			<span className="text-muted-foreground" title="Not sent yet">
-				<Mail className="size-3.5" aria-hidden="true" />
-				<span className="sr-only">Not sent yet</span>
-			</span>
-		);
-	if (status === "confirmed")
-		return (
-			<span className="text-emerald-600 dark:text-emerald-400" title="Accepted">
-				✓
-			</span>
-		);
-	if (status === "declined")
-		return (
-			<span className="text-destructive" title="Can't serve">
-				✕
-			</span>
-		);
-	return (
-		<span className="text-amber-600 dark:text-amber-400" title="Waiting">
-			?
-		</span>
-	);
-}
 
 export default async function LeadersPage({
 	searchParams,
@@ -278,11 +251,7 @@ function ScheduleView({
 	const waiting = m
 		? Object.values(m.cells)
 				.flatMap((c) => c.people)
-				.filter(
-					(x) =>
-						x.status !== "declined" &&
-						(!x.notified || x.status === "unconfirmed"),
-				).length
+				.filter((x) => x.status !== "declined" && !x.notified).length
 		: 0;
 	const sendHref = `/my/serving/team/send?${new URLSearchParams({
 		team: m?.team.id ?? "",
@@ -350,8 +319,38 @@ function ScheduleView({
 		<>
 			{controls}
 			<FullGrid m={m} fill={fill} needs={needs} here={here} />
+			<ResponsesCard
+				rows={responseRows(m, fill)}
+				back={here}
+				cardClass="hc-card"
+			/>
 		</>
 	);
+}
+
+/** Sent spots in these weeks, for the Responses card (docs/07 § 156). */
+function responseRows(
+	m: LeadMatrix,
+	fill: (planId: string) => string,
+): ResponseRow[] {
+	const now = new Date();
+	const out: ResponseRow[] = [];
+	for (const p of m.plans)
+		for (const pos of m.positions)
+			for (const x of m.cells[`${p.id}:${pos.id}`]?.people ?? []) {
+				const look = spotLook(x);
+				if (look === "notSent") continue;
+				out.push({
+					assignmentId: x.assignmentId,
+					name: x.name,
+					position: pos.name,
+					when: p.short,
+					look,
+					canNudge: canNudge(x, now),
+					replaceHref: look === "declined" ? fill(p.id) : undefined,
+				});
+			}
+	return out;
 }
 
 function FullGrid({
@@ -417,22 +416,13 @@ function FullGrid({
 														here={here}
 														compact
 													/>
-													{c?.people.map((person, i) => (
-														<span
-															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-															key={i}
-															className={`flex items-center gap-1 ${
-																person.status === "declined"
-																	? "text-muted-foreground line-through"
-																	: ""
-															}`}
-														>
-															<StatusMark
-																status={person.status}
-																notified={person.notified}
-															/>
-															<span className="truncate">{person.name}</span>
-														</span>
+													{c?.people.map((person) => (
+														<SpotChip
+															key={person.assignmentId}
+															name={person.name}
+															status={person.status}
+															notified={person.notified}
+														/>
 													))}
 													{c && c.open > 0 ? (
 														<span className="font-semibold text-hc-accent text-xs">
@@ -442,23 +432,14 @@ function FullGrid({
 												</div>
 											) : c && c.open > 0 ? (
 												// Tap "N open" → pick a name right here (docs/07 § 152).
-												<div className="flex min-h-12 flex-col gap-0.5 rounded-xl border border-hc-teal/60 border-dashed p-2">
-													{c.people.map((person, i) => (
-														<span
-															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-															key={i}
-															className={`flex items-center gap-1 ${
-																person.status === "declined"
-																	? "text-muted-foreground line-through"
-																	: ""
-															}`}
-														>
-															<StatusMark
-																status={person.status}
-																notified={person.notified}
-															/>
-															<span className="truncate">{person.name}</span>
-														</span>
+												<div className="flex min-h-12 flex-col gap-1 rounded-xl border border-hc-teal/60 border-dashed p-1.5">
+													{c.people.map((person) => (
+														<SpotChip
+															key={person.assignmentId}
+															name={person.name}
+															status={person.status}
+															notified={person.notified}
+														/>
 													))}
 													<OpenPicker
 														planId={p.id}
@@ -478,29 +459,20 @@ function FullGrid({
 											) : (
 												<Link
 													href={fill(p.id)}
-													className={`flex min-h-12 flex-col gap-0.5 rounded-xl p-2 ${
-														c && c.open > 0
-															? "border border-hc-teal/60 border-dashed"
-															: "bg-black/5 dark:bg-white/10"
+													className={`flex min-h-12 flex-col gap-1 rounded-xl ${
+														c?.people.length
+															? "p-0.5 hover:opacity-90"
+															: "bg-black/5 p-2 dark:bg-white/10"
 													}`}
 													aria-label={`${pos.name}, ${p.when}`}
 												>
-													{c?.people.map((person, i) => (
-														<span
-															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-															key={i}
-															className={`flex items-center gap-1 ${
-																person.status === "declined"
-																	? "text-muted-foreground line-through"
-																	: ""
-															}`}
-														>
-															<StatusMark
-																status={person.status}
-																notified={person.notified}
-															/>
-															<span className="truncate">{person.name}</span>
-														</span>
+													{c?.people.map((person) => (
+														<SpotChip
+															key={person.assignmentId}
+															name={person.name}
+															status={person.status}
+															notified={person.notified}
+														/>
 													))}
 													{c && c.open > 0 ? (
 														<span className="font-semibold text-hc-accent text-xs">
@@ -517,9 +489,9 @@ function FullGrid({
 					</tbody>
 				</table>
 			</div>
+			<SpotLegend />
 			<p className="text-muted-foreground text-xs">
-				✓ accepted · ? waiting · ✕ can't serve · ✉ not sent yet (tap Send). Tap
-				“open” to pick someone; tap a full box to change who's serving.
+				Tap “open” to pick someone; tap a full box to change who's serving.
 			</p>
 		</>
 	);
@@ -792,69 +764,6 @@ function RosterGroup({
 }
 
 /** − 2 + : how many people a position needs that week (docs/07 § 151). */
-function NeedStepper({
-	planId,
-	positionId,
-	position,
-	day,
-	needed,
-	here,
-	compact,
-}: {
-	planId: string;
-	positionId: string;
-	position: string;
-	day: string;
-	needed: number;
-	here: string;
-	/** Grid boxes: just the number. */
-	compact?: boolean;
-}) {
-	return (
-		<form
-			action={stepPlanNeedFormAction}
-			className="inline-flex items-center gap-1"
-		>
-			<input type="hidden" name="planId" value={planId} />
-			<input type="hidden" name="positionId" value={positionId} />
-			<input type="hidden" name="back" value={here} />
-			<button
-				type="submit"
-				name="delta"
-				value="-1"
-				disabled={needed <= 0}
-				aria-label={`Need one fewer ${position} on ${day}`}
-				className="grid size-11 place-items-center rounded-full border border-border bg-white disabled:opacity-40 dark:bg-black"
-			>
-				<Minus className="size-4" aria-hidden="true" />
-			</button>
-			<span
-				className={`text-center font-semibold tabular-nums ${compact ? "min-w-6 text-base" : "min-w-14 text-sm"}`}
-				aria-live="polite"
-			>
-				{compact ? (
-					<>
-						{needed}
-						<span className="sr-only"> needed</span>
-					</>
-				) : (
-					`${needed} needed`
-				)}
-			</span>
-			<button
-				type="submit"
-				name="delta"
-				value="1"
-				disabled={needed >= 50}
-				aria-label={`Need one more ${position} on ${day}`}
-				className="grid size-11 place-items-center rounded-full border border-border bg-white disabled:opacity-40 dark:bg-black"
-			>
-				<Plus className="size-4" aria-hidden="true" />
-			</button>
-		</form>
-	);
-}
-
 /**
  * The grid's "1 open" bubble: tap it, then tap a name from that position's
  * roster to schedule them (they get a message). Days away and other spots

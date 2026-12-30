@@ -1,27 +1,32 @@
-// Congregation app — Events (docs/07 § 87), three parts:
-// 1. "You're going": your family's sign-ups as tickets on a Deep Water →
-//    Teal band.
-// 2. "Sign up now": open registrations as big swipeable poster cards with a
-//    spots-left bar.
-// 3. "Church calendar": Week strip or Month grid; tap a day for its events;
-//    "Add to my calendar" subscribes the phone.
+// Congregation app — Events (docs/07 §§ 87, 161):
+// 1. The featured event as a big picture card (when one is ticked).
+// 2. "You're going": your family's sign-ups as tickets.
+// 3. "Sign up now": open registrations as big swipeable poster cards.
+// 4. The church calendar as a full month with every event's name in its
+//    day (‹ › flip months); "Add to my calendar" subscribes the phone.
 
-import { ArrowRight, Ticket } from "lucide-react";
+import { Ticket } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { siteOrigin } from "@/lib/site-origin";
 import { signedImageUrls } from "@/lib/storage/image-url";
-import { addDays, dayOf } from "@/modules/calendar/grid";
+import {
+	dayOf,
+	monthKey,
+	monthTitle,
+	parseMonth,
+	shiftMonth,
+	startOfDay,
+	ymd,
+} from "@/modules/calendar/grid";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { describeTiming } from "@/modules/calendar/timing";
-import {
-	type CalItem,
-	ChurchCalendar,
-} from "@/modules/congregation/components/church-calendar";
+import { MonthCalendar } from "@/modules/congregation/components/month-calendar";
 import { Section } from "@/modules/congregation/components/ui";
-import { groupByDay, monthsBetween } from "@/modules/congregation/event-days";
+import { pickFeatured } from "@/modules/congregation/featured";
+import { type CalEvent, planMonth } from "@/modules/congregation/month-cal";
 import {
 	listRegistrations,
 	type RegistrationRow,
@@ -51,128 +56,181 @@ function monthDay(date: Date | null, tz: string) {
 	};
 }
 
-export default async function MyEventsPage() {
-	const user = await getCurrentUser();
+export default async function MyEventsPage({
+	searchParams,
+}: {
+	searchParams: Promise<{ month?: string }>;
+}) {
+	const [user, sp] = await Promise.all([getCurrentUser(), searchParams]);
 	const now = new Date();
-	const [events, registrations, { timezone }, origin] = await Promise.all([
+	const { timezone } = await getChurchPlace();
+	const today = dayOf(now, timezone);
+	const thisYear = Number(today.slice(0, 4));
+	const thisMonth = Number(today.slice(5, 7));
+	const picked = parseMonth(sp.month ?? "");
+	// Months before this one aren't shown (the calendar looks ahead).
+	const shown =
+		picked &&
+		(picked.year > thisYear ||
+			(picked.year === thisYear && picked.month >= thisMonth))
+			? picked
+			: { year: thisYear, month: thisMonth };
+	const monthFrom = startOfDay(ymd(shown.year, shown.month, 1), timezone);
+	const monthTo = startOfDay(ymd(shown.year, shown.month + 1, 1), timezone);
+	const [events, monthEvents, registrations, origin] = await Promise.all([
 		listPublicEvents(now, new Date(now.getTime() + RANGE_DAYS * DAY), {
-			take: 500,
+			featured: true,
+			take: 100,
 		}),
+		listPublicEvents(monthFrom, monthTo, { take: 500 }),
 		listRegistrations(user, now),
-		getChurchPlace(),
 		siteOrigin(),
 	]);
 	const going = registrations.filter((r) => r.mineCount > 0);
 	const open = registrations.filter(
 		(r) => r.mineCount === 0 && r.window.open && !r.archivedAt,
 	);
+	const featured = pickFeatured(events, registrations, now, 1)[0] ?? null;
 	const pictures = await signedImageUrls([
-		...events.map((e) => e.imageKey),
+		featured?.imageKey ?? null,
 		...open.map((r) => r.imageKey),
 	]);
 	const pic = (key: string | null) =>
 		key ? (pictures.get(key) ?? null) : null;
 	const feed = `${origin.replace(/^https?:/, "webcal:")}/feeds/church.ics`;
 
-	const today = dayOf(now, timezone);
-	const last = addDays(today, RANGE_DAYS - 1);
-	const grouped = groupByDay(events, timezone, today, last);
-	const days: Record<string, CalItem[]> = {};
-	for (const [d, list] of Object.entries(grouped)) {
-		days[d] = list.map((e) => ({
-			key: e.id,
-			href: e.registrationId
-				? `/my/signups/${e.registrationId}`
-				: `/my/events/${e.id}`,
-			name: e.name,
-			meta: `${describeTiming(e, timezone)}${e.location ? ` · ${e.location}` : ""}`,
-			color: e.color,
-			imageUrl: pic(e.imageKey),
-			startsAt: e.startsAt,
-			signup: Boolean(e.registrationId),
-		}));
-	}
+	const calEvents: CalEvent[] = monthEvents.map((e) => ({
+		key: e.id,
+		name: e.name,
+		color: e.color,
+		startsAt: e.startsAt,
+		endsAt: e.endsAt,
+		allDay: e.allDay,
+		signup: Boolean(e.registrationId),
+		href: e.registrationId
+			? `/my/signups/${e.registrationId}`
+			: `/my/events/${e.id}`,
+	}));
+	const weeks = planMonth(shown.year, shown.month, calEvents, timezone);
+	const isThisMonth = shown.year === thisYear && shown.month === thisMonth;
+	const prev = shiftMonth(shown.year, shown.month, -1);
+	const next = shiftMonth(shown.year, shown.month, 1);
+	const monthHref = (y: number, m: number) =>
+		`/my/events?month=${monthKey(y, m)}#calendar`;
+	const featuredImg = featured ? pic(featured.imageKey) : null;
 
 	return (
 		<main className="flex flex-col gap-8">
-			{/* 1 — You're going */}
-			<section className="relative -mx-4 overflow-hidden bg-gradient-to-br from-hc-deep via-[#0b5566] to-hc-teal px-4 pt-6 pb-7 text-white sm:-mx-6 sm:px-6 md:mx-0 md:rounded-[2rem] md:px-8 md:pt-8 md:pb-9">
-				<span
-					aria-hidden="true"
-					className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full bg-[radial-gradient(circle,rgba(242,107,79,.55),transparent_65%)]"
-				/>
-				<span
-					aria-hidden="true"
-					className="pointer-events-none absolute -bottom-28 -left-16 size-64 rounded-full bg-[radial-gradient(circle,rgba(245,184,65,.3),transparent_65%)]"
-				/>
-				<div className="relative">
-					<h1 className="font-extrabold font-heading text-[clamp(2rem,7vw,3rem)] leading-none tracking-tight">
-						{going.length > 0 ? "You're going" : "Events"}
-					</h1>
-					<p className="mt-1.5 text-white/80">
-						{going.length > 0
-							? `${going.length} ${going.length === 1 ? "event" : "events"} · tap a ticket for details`
-							: "You haven't signed up for anything yet."}
-					</p>
-					{going.length > 0 ? (
-						<ul className="mt-5 grid gap-3 md:grid-cols-2">
-							{going.map((r, i) => {
-								const md = monthDay(r.startsAt, timezone);
-								return (
-									<li key={r.id}>
-										<Link
-											href={`/my/signups/${r.id}`}
-											className="flex min-h-24 overflow-hidden rounded-2xl bg-white text-hc-deep shadow-lg transition hover:-translate-y-0.5"
-										>
-											<span
-												className={`flex w-20 shrink-0 flex-col items-center justify-center border-hc-deep/30 border-r-2 border-dashed ${i % 2 === 0 ? "bg-hc-coral" : "bg-hc-sun"}`}
-											>
-												{md ? (
-													<>
-														<span className="font-bold font-heading text-[11px] tracking-[0.14em]">
-															{md.month}
-														</span>
-														<span className="font-extrabold font-heading text-3xl leading-none">
-															{md.day}
-														</span>
-													</>
-												) : (
-													<Ticket className="size-7" aria-hidden="true" />
-												)}
-											</span>
-											<span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-4 py-3">
-												<span className="line-clamp-2 font-extrabold font-heading text-lg leading-tight">
-													{r.eventName}
-												</span>
-												<span className="text-[#4b5d62] text-sm">
-													{[
-														when(r, timezone),
-														r.mineCount === 1
-															? "You're in"
-															: `${r.mineCount} of you are in`,
-													]
-														.filter(Boolean)
-														.join(" · ")}
-												</span>
-											</span>
-										</Link>
-									</li>
-								);
-							})}
-						</ul>
-					) : open.length > 0 ? (
-						<a
-							href="#sign-up"
-							className="mt-5 inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-bold font-heading text-hc-deep shadow-lg"
-						>
-							Find something to sign up for
-							<ArrowRight className="size-4" aria-hidden="true" />
-						</a>
-					) : null}
-				</div>
-			</section>
+			{/* 1 — Featured */}
+			{featured ? (
+				<Link
+					href={featured.href}
+					className="group relative -mx-4 block overflow-hidden bg-hc-deep text-white sm:-mx-6 md:mx-0 md:rounded-[2rem]"
+				>
+					<span
+						className="relative block aspect-[16/10] overflow-hidden md:aspect-[21/9]"
+						style={{
+							background: `linear-gradient(135deg, ${featured.color}, #0b2e36)`,
+						}}
+					>
+						{featuredImg ? (
+							// biome-ignore lint/performance/noImgElement: signed storage link
+							<img
+								src={featuredImg}
+								alt=""
+								className="absolute inset-0 size-full object-cover transition group-hover:scale-[1.02]"
+							/>
+						) : null}
+						<span
+							aria-hidden="true"
+							className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"
+						/>
+						<span className="absolute inset-x-0 bottom-0 flex flex-col gap-1 p-5 md:p-8">
+							<span className="font-bold font-heading text-[11px] text-hc-sun uppercase tracking-[0.18em]">
+								Featured
+							</span>
+							<span className="font-extrabold font-heading text-[clamp(1.75rem,7vw,3rem)] leading-[1.05] tracking-tight">
+								{featured.name}
+							</span>
+							{featured.date ? (
+								<span className="text-white/85">
+									{featured.event
+										? describeTiming(featured.event, timezone)
+										: formatInCampusTz(
+												featured.date,
+												timezone,
+												featured.allDay ? "date" : "datetime",
+											).replace(/, \d{4}/, "")}
+								</span>
+							) : null}
+							<span className="mt-3 inline-flex h-12 w-fit items-center rounded-full bg-white px-6 font-bold font-heading text-hc-deep shadow-lg">
+								{featured.registrationId
+									? featured.mineCount > 0
+										? "You're in · See details"
+										: "Sign up"
+									: "See details"}
+							</span>
+						</span>
+					</span>
+				</Link>
+			) : (
+				<h1 className="font-extrabold font-heading text-4xl tracking-tight">
+					Events
+				</h1>
+			)}
 
-			{/* 2 — Sign up now */}
+			{/* 2 — You're going */}
+			{going.length > 0 ? (
+				<Section title="You're going">
+					<ul className="mt-5 grid gap-3 md:grid-cols-2">
+						{going.map((r, i) => {
+							const md = monthDay(r.startsAt, timezone);
+							return (
+								<li key={r.id}>
+									<Link
+										href={`/my/signups/${r.id}`}
+										className="flex min-h-24 overflow-hidden rounded-2xl bg-white text-hc-deep shadow-lg transition hover:-translate-y-0.5"
+									>
+										<span
+											className={`flex w-20 shrink-0 flex-col items-center justify-center border-hc-deep/30 border-r-2 border-dashed ${i % 2 === 0 ? "bg-hc-coral" : "bg-hc-sun"}`}
+										>
+											{md ? (
+												<>
+													<span className="font-bold font-heading text-[11px] tracking-[0.14em]">
+														{md.month}
+													</span>
+													<span className="font-extrabold font-heading text-3xl leading-none">
+														{md.day}
+													</span>
+												</>
+											) : (
+												<Ticket className="size-7" aria-hidden="true" />
+											)}
+										</span>
+										<span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 px-4 py-3">
+											<span className="line-clamp-2 font-extrabold font-heading text-lg leading-tight">
+												{r.eventName}
+											</span>
+											<span className="text-[#4b5d62] text-sm">
+												{[
+													when(r, timezone),
+													r.mineCount === 1
+														? "You're in"
+														: `${r.mineCount} of you are in`,
+												]
+													.filter(Boolean)
+													.join(" · ")}
+											</span>
+										</span>
+									</Link>
+								</li>
+							);
+						})}
+					</ul>
+				</Section>
+			) : null}
+
+			{/* 3 — Sign up now */}
 			{open.length > 0 ? (
 				<section id="sign-up" className="scroll-mt-24">
 					<Section title="Sign up now">
@@ -257,17 +315,20 @@ export default async function MyEventsPage() {
 				</section>
 			) : null}
 
-			{/* 3 — Church calendar */}
-			<Section title="Church calendar">
-				<ChurchCalendar
+			{/* 4 — Church calendar */}
+			<section id="calendar" className="scroll-mt-24">
+				<MonthCalendar
+					title={monthTitle(shown.year, shown.month)}
+					weeks={weeks}
 					today={today}
-					last={last}
-					days={days}
-					months={monthsBetween(today, last)}
-					timezone={timezone}
+					prevHref={isThisMonth ? null : monthHref(prev.year, prev.month)}
+					nextHref={monthHref(next.year, next.month)}
+					todayHref="/my/events#calendar"
+					showToday={!isThisMonth}
 					feed={feed}
+					empty={calEvents.length === 0}
 				/>
-			</Section>
+			</section>
 		</main>
 	);
 }

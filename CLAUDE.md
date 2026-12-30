@@ -271,6 +271,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Prayer group always there (§ 159):** `ensureChurchPrayerGroup()` (in `listChurchChats`) restores/makes `church-prayer`; it can't be deleted.
 
+**Events page (§ 161):** members `/my/events` = featured event card on top → You're going → Sign up now → full-month church calendar with event names in each day (`month-cal.ts` `planMonth`, `MonthCalendar`, `?month=`); Week strip / dots calendar removed; no new perms.
+
 **Prayer board (§ 160):** Heart City Prayer is a message board, not a group: members `/my/prayer/board` (share box, newest first, big 🙏 I'm praying → `notifyPraying` alert to the author, no text), adults take part without joining, joining = alerts (`_setPrayerAlerts`); hidden from the Groups tab and the leader `/groups` table; leader settings `/groups/prayer` (`group.manage`); old group addresses redirect; `src/modules/groups/prayer-board*.ts`; no new perms.
 
 **Icons (§ 158):** leader People = `CircleUserRound`, Groups = `Users`, Kids = `KidsIcon` ("KIDS" word, `brand/tab-icons.tsx`).
@@ -353,7 +355,7 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Claude connector (§ 105):** admins + staff add the leader app to Claude as a custom connector: remote MCP server `POST /api/mcp` (a deliberate new route-handler kind; tools call the normal `_verbNoun` functions), sign-in through the Supabase OAuth 2.1 server + our consent page `/oauth/consent`, setup page `/claude`; `src/modules/assistant/` (28 tools incl. groups, `ASSISTANT_BLOCKED` in `permissions.ts` refuses children/medical/exports/admin powers when `user.via === "assistant"`); email is preview → send via `assistant_email_drafts`; every call audited `assistant.tool_used`, 60/min; new perm `assistant.connect`.
 
-**Events page (§ 87):** `/my/events` = "You're going" ticket band, "Sign up now" poster cards, church calendar with Week strip / Month grid (`ChurchCalendar`, pure `congregation/event-days.ts`) + Add to my calendar.
+**Events page (§ 87):** superseded by § 161 (featured card, tickets, sign-up posters, full-month calendar).
 
 **Bigger pages (§ 86):** members pages other than Home get CSS `zoom` 1.15 / 1.2 on iPad / computer (`.hc-content > :not(.hc-home)` in `globals.css`).
 

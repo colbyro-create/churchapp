@@ -2374,3 +2374,7 @@ Pastor (Dec 30, 2026): Home still showed "Unto us a child is born" (a livestream
 ## 143. Gender: Male or Female only
 
 Pastor (Dec 30, 2026): gender questions offer only Male and Female. "Prefer not to say" is gone from every picker: profile edit (both apps), Add a child (members Family page and leader household page). `GENDER_CHOICES` in `people/schema.ts` drives the pickers. The `unspecified` value stays in the database (no destructive migration) for older or imported records, shows as "Not given", and the edit form opens blank for them. Forms already offered Male/Female only.
+
+## 144. Tags column on the Groups list
+
+Pastor (Dec 30, 2026): the leader `/groups` table gets a **Tags** column after "Who can find it", showing every tag put on the group (group Settings → Tags) as small chips, or "—" when there are none. On phones the chips sit under each group. The data comes from `GroupCard.tags`, already loaded. No new permissions.

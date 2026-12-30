@@ -1,16 +1,29 @@
 // Congregation app — Serving › Leaders (docs/07 § 63, look § 88). Locked
 // unless you lead a serve team (or are staff). Pick a team, then:
-//   • Schedule — one card per week ("5 of 7 filled", a bar, who's on each
-//     position, Fill), or the Full grid.
+//   • Schedule — the grid only (docs/07 § 153): tap "N open" to pick a name,
+//     Needed + / −, and a Send button for "you're scheduled" notices.
 //   • Team — people asking to join (Accept / Decline), add someone by
-//     name, and the roster with Remove.
+//     name (side by side), then the roster grouped Leaders + each position.
+//   • Team settings at the bottom opens the leader app (docs/07 § 149).
 // Nobody 18 or under is named to leaders; children are changed by staff.
-import { ChevronDown, ChevronRight, Lock, Search } from "lucide-react";
+import {
+	ChevronDown,
+	ChevronRight,
+	Lock,
+	Mail,
+	Minus,
+	Plus,
+	Search,
+	Settings,
+	Users,
+	X,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { signedImageUrls } from "@/lib/storage/image-url";
 import { Notices } from "@/modules/congregation/components/notices";
 import {
@@ -19,10 +32,10 @@ import {
 } from "@/modules/congregation/components/serving-tabs";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { TeamBadge } from "@/modules/scheduling/components/team-badge";
-import { weekCards } from "@/modules/scheduling/lead-weeks";
 import { decideServeRequestFormAction } from "@/modules/scheduling/requests-actions";
 import {
 	leadAddVolunteerFormAction,
+	leadAssignFormAction,
 	leadRemoveVolunteerFormAction,
 } from "@/modules/scheduling/team-actions";
 import {
@@ -36,18 +49,33 @@ import {
 	leaderTeams,
 	myLedTeams,
 } from "@/modules/scheduling/team-queries";
+import { stepPlanNeedFormAction } from "@/modules/service-planning/plans-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Leaders" };
 
-type View = "schedule" | "grid" | "team";
+type View = "schedule" | "team";
 
 const chip = (on: boolean) =>
 	`inline-flex h-11 items-center rounded-full px-4 font-semibold text-sm ${
 		on ? "bg-hc-deep text-white dark:bg-hc-teal-dark" : "border border-border"
 	}`;
 
-function StatusMark({ status }: { status: LeadCellPerson["status"] }) {
+function StatusMark({
+	status,
+	notified = true,
+}: {
+	status: LeadCellPerson["status"];
+	notified?: boolean;
+}) {
+	// Added but not sent yet: waits for the Send button (docs/07 § 153).
+	if (!notified && status !== "declined")
+		return (
+			<span className="text-muted-foreground" title="Not sent yet">
+				<Mail className="size-3.5" aria-hidden="true" />
+				<span className="sr-only">Not sent yet</span>
+			</span>
+		);
 	if (status === "confirmed")
 		return (
 			<span className="text-emerald-600 dark:text-emerald-400" title="Accepted">
@@ -77,6 +105,7 @@ export default async function LeadersPage({
 		q?: string;
 		msg?: string;
 		done?: string;
+		needs?: string;
 	}>;
 }) {
 	const user = await getCurrentUser();
@@ -106,15 +135,23 @@ export default async function LeadersPage({
 	// Open the team you lead first (staff see every team).
 	const mine = user.personId ? await myLedTeams(user) : [];
 	const team = led.find((t) => t.id === sp.team) ?? mine[0] ?? led[0];
-	const view: View =
-		sp.view === "team" ? "team" : sp.view === "grid" ? "grid" : "schedule";
+	const view: View = sp.view === "team" ? "team" : "schedule";
 	const weeks = LEAD_WEEK_CHOICES.find((w) => String(w) === sp.weeks) ?? 4;
-	const link = (o: { team?: string; view?: View; weeks?: number }) => {
+	// "Needed" mode shows + / − on every week (docs/07 § 151).
+	const needs = sp.needs === "1";
+	const link = (o: {
+		team?: string;
+		view?: View;
+		weeks?: number;
+		needs?: boolean;
+	}) => {
 		const q = new URLSearchParams({ team: o.team ?? team.id });
 		const v = o.view ?? view;
 		if (v !== "schedule") q.set("view", v);
 		const w = o.weeks ?? weeks;
 		if (w !== 4 && v !== "team") q.set("weeks", String(w));
+		if ((o.needs ?? (o.team ? false : needs)) && v !== "team")
+			q.set("needs", "1");
 		return `/my/serving/team?${q}`;
 	};
 	const logos = await signedImageUrls(led.map((t) => t.iconImageKey));
@@ -156,21 +193,6 @@ export default async function LeadersPage({
 					<h2 className="font-bold font-heading text-xl">{team.name}</h2>
 				</div>
 			)}
-			{mine.some((t) => t.id === team.id) ? (
-				// Team leaders can also run their team in the leader app (§ 95).
-				<Link
-					href={`/services/teams/${team.id}`}
-					className="hc-card flex items-center gap-3 p-4 font-semibold"
-				>
-					<span className="flex-1">
-						Positions, settings and the full schedule
-						<span className="block font-normal text-muted-foreground text-sm">
-							Open {team.name} on a bigger screen
-						</span>
-					</span>
-					<ChevronRight className="size-5 text-hc-accent" aria-hidden="true" />
-				</Link>
-			) : null}
 			<nav
 				aria-label="Leader view"
 				className="grid grid-cols-2 gap-1 rounded-full bg-black/5 p-1 dark:bg-white/10"
@@ -207,11 +229,33 @@ export default async function LeadersPage({
 			) : (
 				<ScheduleView
 					m={await getLeadMatrix(user, team.id, weeks)}
-					grid={view === "grid"}
 					weeks={weeks}
 					link={link}
+					needs={needs}
 				/>
 			)}
+			{mine.some((t) => t.id === team.id) || can(user, "team.manage") ? (
+				// Settings live in the leader app (docs/07 § 149).
+				<Link
+					href={`/services/teams/${team.id}?tab=settings`}
+					className="hc-card mt-2 flex items-center gap-3 p-4"
+				>
+					<Settings
+						className="size-5 text-muted-foreground"
+						aria-hidden="true"
+					/>
+					<span className="min-w-0 flex-1">
+						<span className="block font-semibold">Team settings</span>
+						<span className="block text-muted-foreground text-sm">
+							Opens {team.name} in the leader app
+						</span>
+					</span>
+					<ChevronRight
+						className="size-5 text-muted-foreground"
+						aria-hidden="true"
+					/>
+				</Link>
+			) : null}
 		</main>
 	);
 }
@@ -220,15 +264,30 @@ export default async function LeadersPage({
 
 function ScheduleView({
 	m,
-	grid,
 	weeks,
 	link,
+	needs,
 }: {
 	m: LeadMatrix | null;
-	grid: boolean;
 	weeks: number;
-	link: (o: { view?: View; weeks?: number }) => string;
+	link: (o: { view?: View; weeks?: number; needs?: boolean }) => string;
+	needs: boolean;
 }) {
+	const here = link({});
+	// Not sent yet, or sent and not answered (same rule as the leader app).
+	const waiting = m
+		? Object.values(m.cells)
+				.flatMap((c) => c.people)
+				.filter(
+					(x) =>
+						x.status !== "declined" &&
+						(!x.notified || x.status === "unconfirmed"),
+				).length
+		: 0;
+	const sendHref = `/my/serving/team/send?${new URLSearchParams({
+		team: m?.team.id ?? "",
+		...(weeks !== 4 ? { weeks: String(weeks) } : {}),
+	})}`;
 	const controls = (
 		<div className="flex flex-wrap items-center gap-2">
 			{LEAD_WEEK_CHOICES.map((w) => (
@@ -242,11 +301,30 @@ function ScheduleView({
 				</Link>
 			))}
 			<Link
-				href={link({ view: grid ? "schedule" : "grid" })}
-				className={`${chip(false)} ml-auto`}
+				href={link({ needs: !needs })}
+				aria-current={needs ? "true" : undefined}
+				className={`${chip(needs)} ml-auto`}
 			>
-				{grid ? "Week cards" : "Full grid"}
+				<Users className="mr-1.5 size-4" aria-hidden="true" />
+				{needs ? "Done" : "Needed"}
 			</Link>
+			<Link
+				href={sendHref}
+				className={
+					waiting
+						? "inline-flex h-11 items-center gap-1.5 rounded-full bg-hc-teal-dark px-5 font-semibold text-sm text-white"
+						: chip(false)
+				}
+			>
+				<Mail className="size-4" aria-hidden="true" />
+				Send{waiting ? ` (${waiting})` : ""}
+			</Link>
+			{needs ? (
+				<p className="w-full text-muted-foreground text-sm">
+					Tap + or − to change how many people you need for each position that
+					week.
+				</p>
+			) : null}
 		</div>
 	);
 	if (!m?.positions.length) {
@@ -268,80 +346,10 @@ function ScheduleView({
 	}
 	const fill = (planId: string) =>
 		`/my/serving/team/${planId}?team=${m.team.id}`;
-	if (grid) {
-		return (
-			<>
-				{controls}
-				<FullGrid m={m} fill={fill} />
-			</>
-		);
-	}
 	return (
 		<>
 			{controls}
-			<div className="grid gap-4 md:grid-cols-2">
-				{weekCards(m).map((w) => (
-					<section key={w.planId} className="hc-card flex flex-col gap-3 p-4">
-						<div className="flex items-start gap-3">
-							<div className="min-w-0 flex-1">
-								<h3 className="font-bold font-heading text-lg leading-tight">
-									{w.day}
-								</h3>
-								<p className="text-muted-foreground text-sm">
-									{w.title} · {w.filled} of {w.total} filled
-									{w.open ? ` · ${w.open} open` : ""}
-								</p>
-							</div>
-							{w.open ? (
-								<Link
-									href={fill(w.planId)}
-									className="inline-flex h-11 shrink-0 items-center rounded-full bg-hc-teal-dark px-5 font-semibold text-white"
-								>
-									Fill
-								</Link>
-							) : (
-								<span className="inline-flex h-8 shrink-0 items-center rounded-full bg-hc-sage/15 px-3 font-semibold text-hc-sage text-sm">
-									Ready
-								</span>
-							)}
-						</div>
-						<div
-							className="h-2.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
-							role="img"
-							aria-label={`${w.filled} of ${w.total} filled`}
-						>
-							<div
-								className={`h-full rounded-full ${w.open ? "bg-hc-teal" : "bg-hc-sage"}`}
-								style={{ width: `${w.percent}%` }}
-							/>
-						</div>
-						<ul className="flex flex-col gap-1 text-sm">
-							{w.rows.map((r) => (
-								<li key={r.position} className="flex gap-2">
-									<span className="font-semibold">{r.position}:</span>
-									<span className="min-w-0 flex-1">
-										{r.names.join(", ")}
-										{r.open ? (
-											<b className="text-red-700 dark:text-hc-coral">
-												{r.names.length ? " · " : ""}
-												{r.open} open
-											</b>
-										) : null}
-									</span>
-								</li>
-							))}
-						</ul>
-						{!w.open ? (
-							<Link
-								href={fill(w.planId)}
-								className="self-start text-muted-foreground text-sm underline-offset-2 hover:underline"
-							>
-								Change who's serving
-							</Link>
-						) : null}
-					</section>
-				))}
-			</div>
+			<FullGrid m={m} fill={fill} needs={needs} here={here} />
 		</>
 	);
 }
@@ -349,9 +357,13 @@ function ScheduleView({
 function FullGrid({
 	m,
 	fill,
+	needs,
+	here,
 }: {
 	m: LeadMatrix;
 	fill: (planId: string) => string;
+	needs: boolean;
+	here: string;
 }) {
 	return (
 		<>
@@ -394,35 +406,109 @@ function FullGrid({
 									const c = m.cells[`${p.id}:${pos.id}`];
 									return (
 										<td key={p.id} className="p-1 align-top">
-											<Link
-												href={fill(p.id)}
-												className={`flex min-h-12 flex-col gap-0.5 rounded-xl p-2 ${
-													c && c.open > 0
-														? "border border-hc-teal/60 border-dashed"
-														: "bg-black/5 dark:bg-white/10"
-												}`}
-												aria-label={`${pos.name}, ${p.when}`}
-											>
-												{c?.people.map((person, i) => (
-													<span
-														// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-														key={i}
-														className={`flex items-center gap-1 ${
-															person.status === "declined"
-																? "text-muted-foreground line-through"
-																: ""
-														}`}
-													>
-														<StatusMark status={person.status} />
-														<span className="truncate">{person.name}</span>
-													</span>
-												))}
-												{c && c.open > 0 ? (
-													<span className="font-semibold text-hc-accent text-xs">
-														{c.open} open
-													</span>
-												) : null}
-											</Link>
+											{needs ? (
+												<div className="flex min-h-12 flex-col gap-1 rounded-xl bg-black/5 p-2 dark:bg-white/10">
+													<NeedStepper
+														planId={p.id}
+														positionId={pos.id}
+														position={pos.name}
+														day={p.when}
+														needed={c?.needed ?? 1}
+														here={here}
+														compact
+													/>
+													{c?.people.map((person, i) => (
+														<span
+															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+															key={i}
+															className={`flex items-center gap-1 ${
+																person.status === "declined"
+																	? "text-muted-foreground line-through"
+																	: ""
+															}`}
+														>
+															<StatusMark
+																status={person.status}
+																notified={person.notified}
+															/>
+															<span className="truncate">{person.name}</span>
+														</span>
+													))}
+													{c && c.open > 0 ? (
+														<span className="font-semibold text-hc-accent text-xs">
+															{c.open} open
+														</span>
+													) : null}
+												</div>
+											) : c && c.open > 0 ? (
+												// Tap "N open" → pick a name right here (docs/07 § 152).
+												<div className="flex min-h-12 flex-col gap-0.5 rounded-xl border border-hc-teal/60 border-dashed p-2">
+													{c.people.map((person, i) => (
+														<span
+															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+															key={i}
+															className={`flex items-center gap-1 ${
+																person.status === "declined"
+																	? "text-muted-foreground line-through"
+																	: ""
+															}`}
+														>
+															<StatusMark
+																status={person.status}
+																notified={person.notified}
+															/>
+															<span className="truncate">{person.name}</span>
+														</span>
+													))}
+													<OpenPicker
+														planId={p.id}
+														positionId={pos.id}
+														position={pos.name}
+														day={p.when}
+														open={c.open}
+														choices={(m.roster[pos.id] ?? []).filter(
+															(o) => !c.personIds.includes(o.id),
+														)}
+														away={m.away[p.id] ?? []}
+														busy={m.busy[p.id] ?? []}
+														here={here}
+														more={fill(p.id)}
+													/>
+												</div>
+											) : (
+												<Link
+													href={fill(p.id)}
+													className={`flex min-h-12 flex-col gap-0.5 rounded-xl p-2 ${
+														c && c.open > 0
+															? "border border-hc-teal/60 border-dashed"
+															: "bg-black/5 dark:bg-white/10"
+													}`}
+													aria-label={`${pos.name}, ${p.when}`}
+												>
+													{c?.people.map((person, i) => (
+														<span
+															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+															key={i}
+															className={`flex items-center gap-1 ${
+																person.status === "declined"
+																	? "text-muted-foreground line-through"
+																	: ""
+															}`}
+														>
+															<StatusMark
+																status={person.status}
+																notified={person.notified}
+															/>
+															<span className="truncate">{person.name}</span>
+														</span>
+													))}
+													{c && c.open > 0 ? (
+														<span className="font-semibold text-hc-accent text-xs">
+															{c.open} open
+														</span>
+													) : null}
+												</Link>
+											)}
 										</td>
 									);
 								})}
@@ -432,7 +518,8 @@ function FullGrid({
 				</table>
 			</div>
 			<p className="text-muted-foreground text-xs">
-				✓ accepted · ? waiting · ✕ can't serve. Tap a box to pick who serves.
+				✓ accepted · ? waiting · ✕ can't serve · ✉ not sent yet (tap Send). Tap
+				“open” to pick someone; tap a full box to change who's serving.
 			</p>
 		</>
 	);
@@ -474,133 +561,143 @@ function TeamView({
 	const onTeam = new Set(m.roster.map((r) => r.personId));
 	return (
 		<>
-			<section className="flex flex-col gap-3">
-				<h3 className="font-bold font-heading text-lg">
-					Asking to join{" "}
-					<span className="font-normal text-muted-foreground">
-						{m.requests.length}
-					</span>
-				</h3>
-				{m.requests.length ? (
-					m.requests.map((r) => (
-						<div key={r.id} className="hc-card flex flex-col gap-2 p-4">
-							<div className="flex items-center gap-3">
-								<Avatar name={r.personName} />
-								<div className="min-w-0 flex-1">
-									<p className="font-semibold">{r.personName}</p>
-									<p className="text-muted-foreground text-sm">
-										{r.positionName} · asked{" "}
-										{r.createdAt.toLocaleDateString("en-US", {
-											month: "short",
-											day: "numeric",
-										})}
-									</p>
+			<div className="grid items-start gap-4 md:grid-cols-2">
+				<section className="hc-card flex flex-col gap-3 p-4">
+					<h3 className="font-bold font-heading text-lg">
+						Asking to join{" "}
+						<span className="font-normal text-muted-foreground">
+							{m.requests.length}
+						</span>
+					</h3>
+					{m.requests.length ? (
+						m.requests.map((r) => (
+							<div
+								key={r.id}
+								className="flex flex-col gap-2 border-border border-t pt-3"
+							>
+								<div className="flex items-center gap-3">
+									<Avatar name={r.personName} />
+									<div className="min-w-0 flex-1">
+										<p className="font-semibold">{r.personName}</p>
+										<p className="text-muted-foreground text-sm">
+											{r.positionName} · asked{" "}
+											{r.createdAt.toLocaleDateString("en-US", {
+												month: "short",
+												day: "numeric",
+											})}
+										</p>
+									</div>
+								</div>
+								{r.note ? <p className="text-sm">“{r.note}”</p> : null}
+								<div className="flex gap-2">
+									{(["1", "0"] as const).map((a) => (
+										<form key={a} action={decideServeRequestFormAction}>
+											<input type="hidden" name="id" value={r.id} />
+											<input type="hidden" name="approve" value={a} />
+											<input type="hidden" name="back" value={here} />
+											<Button
+												type="submit"
+												variant={a === "1" ? "default" : "outline"}
+											>
+												{a === "1" ? "Accept" : "Decline"}
+											</Button>
+										</form>
+									))}
 								</div>
 							</div>
-							{r.note ? <p className="text-sm">“{r.note}”</p> : null}
-							<div className="flex gap-2">
-								{(["1", "0"] as const).map((a) => (
-									<form key={a} action={decideServeRequestFormAction}>
-										<input type="hidden" name="id" value={r.id} />
-										<input type="hidden" name="approve" value={a} />
-										<input type="hidden" name="back" value={here} />
-										<Button
-											type="submit"
-											variant={a === "1" ? "default" : "outline"}
-										>
-											{a === "1" ? "Accept" : "Decline"}
-										</Button>
-									</form>
-								))}
-							</div>
-						</div>
-					))
-				) : (
-					<p className="text-muted-foreground text-sm">
-						Nobody is waiting right now.
-					</p>
-				)}
-				{m.youthRequests ? (
-					<p className="text-muted-foreground text-sm">
-						{m.youthRequests} more from{" "}
-						{m.youthRequests === 1 ? "a young person" : "young people"} — the
-						church office will look at {m.youthRequests === 1 ? "it" : "them"}.
-					</p>
-				) : null}
-			</section>
-
-			<section className="flex flex-col gap-3">
-				<h3 className="font-bold font-heading text-lg">Add someone</h3>
-				<form method="get" action="/my/serving/team" className="flex gap-2">
-					<input type="hidden" name="team" value={m.team.id} />
-					<input type="hidden" name="view" value="team" />
-					<label htmlFor="lead-q" className="sr-only">
-						Search people by name
-					</label>
-					<Input
-						id="lead-q"
-						name="q"
-						defaultValue={q}
-						placeholder="Search people by name…"
-						minLength={LEAD_SEARCH_MIN}
-						maxLength={60}
-						autoComplete="off"
-					/>
-					<Button type="submit" variant="outline" aria-label="Search">
-						<Search className="size-4" aria-hidden="true" />
-					</Button>
-				</form>
-				{!m.positions.length ? (
-					<p className="text-muted-foreground text-sm">
-						This team has no positions yet. Ask the church office to add some,
-						then you can add people.
-					</p>
-				) : q.trim().length >= LEAD_SEARCH_MIN ? (
-					m.found.length ? (
-						<ul className="flex flex-col gap-2">
-							{m.found.map((p) => (
-								<li key={p.id} className="hc-card p-3">
-									<form
-										action={leadAddVolunteerFormAction}
-										className="flex flex-wrap items-center gap-2"
-									>
-										<input type="hidden" name="personId" value={p.id} />
-										<input type="hidden" name="back" value={here} />
-										<Avatar name={p.name} />
-										<span className="min-w-0 flex-1 font-semibold">
-											{p.name}
-											{onTeam.has(p.id) ? (
-												<span className="block font-normal text-muted-foreground text-xs">
-													Already on this team
-												</span>
-											) : null}
-										</span>
-										<label htmlFor={`pos-${p.id}`} className="sr-only">
-											Position
-										</label>
-										<select
-											id={`pos-${p.id}`}
-											name="positionId"
-											className="h-11 rounded-full border border-input bg-transparent px-3 text-base"
-										>
-											{m.positions.map((pos) => (
-												<option key={pos.id} value={pos.id}>
-													{pos.name}
-												</option>
-											))}
-										</select>
-										<Button type="submit">Add</Button>
-									</form>
-								</li>
-							))}
-						</ul>
+						))
 					) : (
 						<p className="text-muted-foreground text-sm">
-							No adults found named “{q.trim()}”.
+							Nobody is waiting right now.
 						</p>
-					)
-				) : null}
-			</section>
+					)}
+					{m.youthRequests ? (
+						<p className="text-muted-foreground text-sm">
+							{m.youthRequests} more from{" "}
+							{m.youthRequests === 1 ? "a young person" : "young people"} — the
+							church office will look at {m.youthRequests === 1 ? "it" : "them"}
+							.
+						</p>
+					) : null}
+				</section>
+
+				<section className="hc-card flex flex-col gap-3 p-4">
+					<h3 className="font-bold font-heading text-lg">Add someone</h3>
+					<form method="get" action="/my/serving/team" className="flex gap-2">
+						<input type="hidden" name="team" value={m.team.id} />
+						<input type="hidden" name="view" value="team" />
+						<label htmlFor="lead-q" className="sr-only">
+							Search people by name
+						</label>
+						<Input
+							id="lead-q"
+							name="q"
+							defaultValue={q}
+							placeholder="Search people by name…"
+							minLength={LEAD_SEARCH_MIN}
+							maxLength={60}
+							autoComplete="off"
+						/>
+						<Button type="submit" variant="outline" aria-label="Search">
+							<Search className="size-4" aria-hidden="true" />
+						</Button>
+					</form>
+					{!m.positions.length ? (
+						<p className="text-muted-foreground text-sm">
+							This team has no positions yet. Ask the church office to add some,
+							then you can add people.
+						</p>
+					) : q.trim().length >= LEAD_SEARCH_MIN ? (
+						m.found.length ? (
+							<ul className="flex flex-col gap-2">
+								{m.found.map((p) => (
+									<li key={p.id} className="border-border border-t pt-2">
+										<form
+											action={leadAddVolunteerFormAction}
+											className="flex flex-col gap-2"
+										>
+											<input type="hidden" name="personId" value={p.id} />
+											<input type="hidden" name="back" value={here} />
+											<div className="flex items-center gap-3">
+												<Avatar name={p.name} />
+												<span className="min-w-0 flex-1 font-semibold">
+													{p.name}
+													{onTeam.has(p.id) ? (
+														<span className="block font-normal text-muted-foreground text-xs">
+															Already on this team
+														</span>
+													) : null}
+												</span>
+											</div>
+											<div className="flex gap-2">
+												<label htmlFor={`pos-${p.id}`} className="sr-only">
+													Position
+												</label>
+												<select
+													id={`pos-${p.id}`}
+													name="positionId"
+													className="h-11 min-w-0 flex-1 rounded-full border border-input bg-transparent px-3 text-base"
+												>
+													{m.positions.map((pos) => (
+														<option key={pos.id} value={pos.id}>
+															{pos.name}
+														</option>
+													))}
+												</select>
+												<Button type="submit">Add</Button>
+											</div>
+										</form>
+									</li>
+								))}
+							</ul>
+						) : (
+							<p className="text-muted-foreground text-sm">
+								No adults found named “{q.trim()}”.
+							</p>
+						)
+					) : null}
+				</section>
+			</div>
 
 			<section className="flex flex-col gap-3">
 				<h3 className="font-bold font-heading text-lg">
@@ -609,56 +706,235 @@ function TeamView({
 						{m.roster.length} {m.roster.length === 1 ? "person" : "people"}
 					</span>
 				</h3>
-				{m.roster.length ? (
-					<ul className="flex flex-col gap-2">
-						{m.roster.map((r) => (
-							<li
-								key={r.personId}
-								className="hc-card flex flex-wrap items-center gap-3 p-3"
-							>
-								<Avatar name={r.name} youth={r.youth} />
-								<span className="min-w-0 flex-1">
-									<span className="block font-semibold">{r.name}</span>
-									<span className="block text-muted-foreground text-sm">
-										{r.positions.map((p) => p.name).join(", ")}
-									</span>
-								</span>
-								{r.youth ? null : (
-									<details className="group relative">
-										<summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-full border border-border px-4 font-semibold text-sm [&::-webkit-details-marker]:hidden">
-											Remove
-										</summary>
-										<div className="hc-card absolute top-full right-0 z-20 mt-2 flex min-w-56 flex-col gap-1 p-2 shadow-lg">
-											{r.positions.map((p) => (
-												<form key={p.id} action={leadRemoveVolunteerFormAction}>
-													<input type="hidden" name="positionId" value={p.id} />
-													<input
-														type="hidden"
-														name="personId"
-														value={r.personId}
-													/>
-													<input type="hidden" name="back" value={here} />
-													<ConfirmSubmit
-														message={`Take ${r.name} off ${p.name}? Weeks they're already scheduled stay as they are.`}
-														variant="ghost"
-														className="w-full justify-start"
-													>
-														Off {p.name}
-													</ConfirmSubmit>
-												</form>
-											))}
-										</div>
-									</details>
-								)}
+				<div className="grid items-start gap-4 md:grid-cols-2">
+					<RosterGroup title="Leaders" count={m.leaders.length}>
+						{m.leaders.length ? (
+							m.leaders.map((l) => (
+								<li key={l.personId} className="flex items-center gap-3 py-2">
+									<Avatar name={l.name} />
+									<span className="min-w-0 flex-1 font-semibold">{l.name}</span>
+								</li>
+							))
+						) : (
+							<li className="py-2 text-muted-foreground text-sm">
+								No leaders yet.
 							</li>
-						))}
-					</ul>
-				) : (
-					<p className="text-muted-foreground text-sm">
-						Nobody on this team yet. Search above to add someone.
-					</p>
-				)}
+						)}
+					</RosterGroup>
+					{m.byPosition.map((pos) => (
+						<RosterGroup
+							key={pos.id}
+							title={pos.name}
+							count={pos.people.length}
+						>
+							{pos.people.length ? (
+								pos.people.map((r) => (
+									<li key={r.personId} className="flex items-center gap-3 py-2">
+										<Avatar name={r.name} youth={r.youth} />
+										<span className="min-w-0 flex-1 font-semibold">
+											{r.name}
+										</span>
+										{r.youth ? null : (
+											<form action={leadRemoveVolunteerFormAction}>
+												<input type="hidden" name="positionId" value={pos.id} />
+												<input
+													type="hidden"
+													name="personId"
+													value={r.personId}
+												/>
+												<input type="hidden" name="back" value={here} />
+												<ConfirmSubmit
+													message={`Take ${r.name} off ${pos.name}? Weeks they're already scheduled stay as they are.`}
+													variant="ghost"
+													className="size-11 p-0"
+												>
+													<X className="size-4" aria-hidden="true" />
+													<span className="sr-only">
+														Take {r.name} off {pos.name}
+													</span>
+												</ConfirmSubmit>
+											</form>
+										)}
+									</li>
+								))
+							) : (
+								<li className="py-2 text-muted-foreground text-sm">
+									No one yet. Use Add someone above.
+								</li>
+							)}
+						</RosterGroup>
+					))}
+				</div>
 			</section>
 		</>
+	);
+}
+
+/** One box of the roster: Leaders, or a position (docs/07 § 149). */
+function RosterGroup({
+	title,
+	count,
+	children,
+}: {
+	title: string;
+	count: number;
+	children: React.ReactNode;
+}) {
+	return (
+		<section className="hc-card flex flex-col p-4">
+			<h4 className="font-bold font-heading">
+				{title}{" "}
+				<span className="font-normal text-muted-foreground">{count}</span>
+			</h4>
+			<ul className="flex flex-col divide-y divide-border">{children}</ul>
+		</section>
+	);
+}
+
+/** − 2 + : how many people a position needs that week (docs/07 § 151). */
+function NeedStepper({
+	planId,
+	positionId,
+	position,
+	day,
+	needed,
+	here,
+	compact,
+}: {
+	planId: string;
+	positionId: string;
+	position: string;
+	day: string;
+	needed: number;
+	here: string;
+	/** Grid boxes: just the number. */
+	compact?: boolean;
+}) {
+	return (
+		<form
+			action={stepPlanNeedFormAction}
+			className="inline-flex items-center gap-1"
+		>
+			<input type="hidden" name="planId" value={planId} />
+			<input type="hidden" name="positionId" value={positionId} />
+			<input type="hidden" name="back" value={here} />
+			<button
+				type="submit"
+				name="delta"
+				value="-1"
+				disabled={needed <= 0}
+				aria-label={`Need one fewer ${position} on ${day}`}
+				className="grid size-11 place-items-center rounded-full border border-border bg-white disabled:opacity-40 dark:bg-black"
+			>
+				<Minus className="size-4" aria-hidden="true" />
+			</button>
+			<span
+				className={`text-center font-semibold tabular-nums ${compact ? "min-w-6 text-base" : "min-w-14 text-sm"}`}
+				aria-live="polite"
+			>
+				{compact ? (
+					<>
+						{needed}
+						<span className="sr-only"> needed</span>
+					</>
+				) : (
+					`${needed} needed`
+				)}
+			</span>
+			<button
+				type="submit"
+				name="delta"
+				value="1"
+				disabled={needed >= 50}
+				aria-label={`Need one more ${position} on ${day}`}
+				className="grid size-11 place-items-center rounded-full border border-border bg-white disabled:opacity-40 dark:bg-black"
+			>
+				<Plus className="size-4" aria-hidden="true" />
+			</button>
+		</form>
+	);
+}
+
+/**
+ * The grid's "1 open" bubble: tap it, then tap a name from that position's
+ * roster to schedule them (they get a message). Days away and other spots
+ * that day are shown beside the name (docs/07 § 152).
+ */
+function OpenPicker({
+	planId,
+	positionId,
+	position,
+	day,
+	open,
+	choices,
+	away,
+	busy,
+	here,
+	more,
+}: {
+	planId: string;
+	positionId: string;
+	position: string;
+	day: string;
+	open: number;
+	choices: { id: string; name: string }[];
+	away: string[];
+	busy: string[];
+	here: string;
+	more: string;
+}) {
+	return (
+		<details className="group">
+			<summary
+				className="inline-flex h-9 cursor-pointer list-none items-center gap-1 rounded-full bg-hc-teal-dark px-3 font-semibold text-white text-xs [&::-webkit-details-marker]:hidden"
+				aria-label={`${open} open for ${position} on ${day}. Pick someone.`}
+			>
+				{open} open
+				<ChevronDown
+					className="size-3.5 group-open:rotate-180"
+					aria-hidden="true"
+				/>
+			</summary>
+			<div className="mt-2 flex min-w-44 flex-col gap-1">
+				{choices.length ? (
+					choices.map((o) => {
+						const note = away.includes(o.id)
+							? "Away that day"
+							: busy.includes(o.id)
+								? "Already serving"
+								: null;
+						return (
+							<form key={o.id} action={leadAssignFormAction}>
+								<input type="hidden" name="planId" value={planId} />
+								<input type="hidden" name="teamPositionId" value={positionId} />
+								<input type="hidden" name="personId" value={o.id} />
+								<input type="hidden" name="back" value={here} />
+								<button
+									type="submit"
+									className="flex min-h-11 w-full flex-col items-start justify-center rounded-xl bg-white px-3 py-1.5 text-left font-medium hover:bg-hc-teal/10 dark:bg-black dark:hover:bg-white/10"
+								>
+									<span className="truncate">{o.name}</span>
+									{note ? (
+										<span className="text-amber-700 text-xs dark:text-amber-300">
+											{note}
+										</span>
+									) : null}
+								</button>
+							</form>
+						);
+					})
+				) : (
+					<p className="px-1 text-muted-foreground text-xs">
+						No one else on this position. Add people in the Team tab.
+					</p>
+				)}
+				<Link
+					href={more}
+					className="px-1 py-1 text-muted-foreground text-xs underline-offset-2 hover:underline"
+				>
+					More options
+				</Link>
+			</div>
+		</details>
 	);
 }

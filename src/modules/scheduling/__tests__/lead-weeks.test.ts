@@ -34,8 +34,20 @@ describe("weekCards", () => {
 		});
 		expect(w).toMatchObject({ total: 3, filled: 2, open: 1, percent: 67 });
 		expect(w.rows).toEqual([
-			{ position: "Vocals", names: ["Sarah"], open: 1 },
-			{ position: "Keys", names: ["Lena"], open: 0 },
+			{
+				position: "Vocals",
+				positionId: "a",
+				needed: 2,
+				names: ["Sarah"],
+				open: 1,
+			},
+			{
+				position: "Keys",
+				positionId: "b",
+				needed: 1,
+				names: ["Lena"],
+				open: 0,
+			},
 		]);
 	});
 

@@ -37,7 +37,13 @@ export type WeekCard = {
 	open: number;
 	/** 0–100 for the bar. */
 	percent: number;
-	rows: { position: string; names: string[]; open: number }[];
+	rows: {
+		position: string;
+		positionId: string;
+		names: string[];
+		open: number;
+		needed: number;
+	}[];
 };
 
 export function weekCards(m: WeekMatrix): WeekCard[] {
@@ -52,6 +58,8 @@ export function weekCards(m: WeekMatrix): WeekCard[] {
 			open += c.open;
 			rows.push({
 				position: pos.name,
+				positionId: pos.id,
+				needed: c.needed,
 				names: c.people
 					.filter((x) => x.status !== "declined")
 					.map((x) => x.name),

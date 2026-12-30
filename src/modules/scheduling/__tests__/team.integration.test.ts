@@ -436,6 +436,12 @@ describe("team leaders schedule from the members app", () => {
 			"Mike Thompson",
 			"Youth volunteer",
 		]);
+		// Tap-a-name list in the grid (docs/07 § 152): adults only.
+		const names = (m?.roster[VOCALS] ?? []).map((o) => o.id);
+		expect(names).toContain("seed-person-sarah");
+		expect(names).not.toContain("seed-person-ellie");
+		expect(cell?.personIds).toContain("seed-person-mike");
+		expect(m?.busy[planId]).toContain("seed-person-mike");
 		await expect(getLeadMatrix(sarah, TEAM, 4)).rejects.toBeInstanceOf(
 			ForbiddenError,
 		);

@@ -85,6 +85,13 @@ export const needSchema = z.object({
 export const templateNeedSchema = needSchema.extend({ templateId: id });
 export const planNeedSchema = needSchema.extend({ planId: id });
 
+/** The + / − "Needed" buttons (docs/07 § 151). */
+export const stepPlanNeedSchema = z.object({
+	planId: id,
+	positionId: id,
+	delta: z.coerce.number().int().min(-1).max(1),
+});
+
 export const quickItemSchema = z.object({
 	planId: id,
 	itemType: kind,

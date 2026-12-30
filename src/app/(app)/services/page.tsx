@@ -168,7 +168,7 @@ export default async function PlansHomePage({
 							<Button asChild variant="outline">
 								<Link href="/services/schedule">
 									<LayoutGrid aria-hidden="true" />
-									Matrix
+									Scheduler
 								</Link>
 							</Button>
 						) : null}
@@ -204,14 +204,25 @@ export default async function PlansHomePage({
 								</Link>
 							</Button>
 						) : null}
-						{canCreate ? (
+						{/* Top button goes to Plans (add plans from there); on the
+						    Plans page itself it's New plan (pastor, Dec 30 2026). */}
+						{plansView ? (
+							canCreate ? (
+								<Button asChild>
+									<Link href="/services/new">
+										<Plus aria-hidden="true" />
+										New plan
+									</Link>
+								</Button>
+							) : null
+						) : (
 							<Button asChild>
-								<Link href="/services/new">
-									<Plus aria-hidden="true" />
-									New plan
+								<Link href="/services?view=plans">
+									<CalendarDays aria-hidden="true" />
+									Plans
 								</Link>
 							</Button>
-						) : null}
+						)}
 						{canTeams || canTypes ? (
 							<Menu
 								label={

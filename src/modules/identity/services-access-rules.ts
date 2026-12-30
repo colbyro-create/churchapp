@@ -21,7 +21,7 @@ export const LEVEL_HELP: Record<ServicesAccessLevel, string> = {
 	none: "Can't see any schedules. They can still ask to join a serve team.",
 	member:
 		"Their own schedule, days off and open shifts only — even if they're listed as a team leader.",
-	full: "Everything in Services, like staff: every team, the matrix, plans and the order of service.",
+	full: "Everything in Services, like staff: every team, the scheduler, plans and the order of service.",
 };
 
 export function isServicesLevel(v: unknown): v is ServicesAccessLevel {

@@ -39,6 +39,7 @@ import {
 	renameTemplateSchema,
 	serviceTypeSchema,
 	setActiveSchema,
+	stepPlanNeedSchema,
 	templateFromPlanSchema,
 	templateItemSchema,
 	templateNeedSchema,
@@ -392,6 +393,31 @@ export async function _setPlanNeed(user: AppUser, input: unknown) {
 	return key;
 }
 
+/**
+ * One more / one fewer person needed for a position on a plan (docs/07
+ * § 151). No row means 1. Kept between 0 and 50.
+ */
+export async function _stepPlanNeed(user: AppUser, input: unknown) {
+	const v = stepPlanNeedSchema.parse(input);
+	await requirePositionAccess(user, "serviceplan.assign", v.positionId);
+	const row = await db.servicePlanNeed.findUnique({
+		where: {
+			planId_teamPositionId: {
+				planId: v.planId,
+				teamPositionId: v.positionId,
+			},
+		},
+		select: { needed: true },
+	});
+	const needed = Math.min(50, Math.max(0, (row?.needed ?? 1) + v.delta));
+	await _setPlanNeed(user, {
+		planId: v.planId,
+		positionId: v.positionId,
+		needed,
+	});
+	return { needed };
+}
+
 /** The order's "Add item" row: a kind, a title and a length like 5:00. */
 export async function _quickAddItem(user: AppUser, input: unknown) {
 	const v = quickItemSchema.parse(input);
@@ -571,7 +597,8 @@ function opt(formData: FormData, name: string): string | null {
 /** Back to a Services page only. */
 function back(formData: FormData, fallback: string): string {
 	const b = str(formData, "back");
-	return /^\/services(\/[\w-]+)*(\?[\w=&%-]*)?(#[\w-]+)?$/.test(b)
+	// Leader app pages, or the members-app Leaders page (docs/07 § 151).
+	return /^\/(services|my\/serving)(\/[\w-]+)*(\?[\w=&%-]*)?(#[\w-]+)?$/.test(b)
 		? b
 		: fallback;
 }
@@ -768,6 +795,17 @@ export async function setPlanNeedFormAction(formData: FormData) {
 			needed: str(formData, "needed"),
 		}),
 	);
+}
+
+export async function stepPlanNeedFormAction(formData: FormData) {
+	const planId = str(formData, "planId");
+	await run(formData, `/services/${planId}?tab=teams`, async (user) => {
+		await _stepPlanNeed(user, {
+			planId,
+			positionId: str(formData, "positionId"),
+			delta: str(formData, "delta"),
+		});
+	});
 }
 
 export async function newPlanFormAction(formData: FormData) {

@@ -402,3 +402,26 @@ export function claimedLine(d: {
 }) {
 	return `${d.personName} signed up for ${d.positionName} at ${d.planTitle} (${d.when}).`;
 }
+
+/**
+ * The Sundays from today on, for the "tap the Sundays you can't serve" list
+ * (pastor, Dec 30 2026), plus any other service days. Pure; sorted.
+ */
+export function blockoutDayChoices(
+	todayKey: string,
+	weeks: number,
+	extraDays: string[] = [],
+): string[] {
+	const dow = new Date(`${todayKey}T12:00:00Z`).getUTCDay();
+	const first = addDays(todayKey, (7 - dow) % 7);
+	const last = addDays(first, (weeks - 1) * 7);
+	const days = new Set<string>();
+	for (let i = 0; i < weeks; i++) days.add(addDays(first, i * 7));
+	for (const d of extraDays) if (d >= todayKey && d <= last) days.add(d);
+	return [...days].sort();
+}
+
+/** True when a day falls inside any of these ranges. */
+export function dayBlocked(day: string, ranges: DayRange[]): boolean {
+	return ranges.some((r) => r.startsOn <= day && day <= r.endsOn);
+}

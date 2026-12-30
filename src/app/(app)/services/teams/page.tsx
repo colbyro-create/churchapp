@@ -116,7 +116,7 @@ export default async function TeamsPage({
 							) : null}
 							{canAssign || canLead ? (
 								<Link href="/services/schedule" className={menuItem}>
-									<CalendarRange className="size-4" aria-hidden /> Matrix
+									<CalendarRange className="size-4" aria-hidden /> Scheduler
 								</Link>
 							) : null}
 							<Link href="/services" className={menuItem}>

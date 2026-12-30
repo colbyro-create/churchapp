@@ -2413,3 +2413,42 @@ Pastor (Dec 30, 2026): adding a leader or member to a serve team used a long pic
 - **All team members**: the same box, with a position drop-down + **Add** on each result.
 - Every word must match a first name, nickname or last name ("sarah j" works). Up to 25 results. Children appear only for admins and staff (`people.read_minors`), never as leaders.
 - `searchPeopleForTeam` in `scheduling/queries.ts` (team managers, schedulers, or leaders of that team). `getTeam` no longer loads up to 2,000 people for the old pick-lists, so the page opens faster. No new permissions.
+
+## 148. Join a team: every card starts as just "Ask to join"
+
+Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot showed the family list ("Who's asking to serve?") right away, while others showed only Ask to join. Now when you have family to pick from, every card shows only **Ask to join**. Tapping it opens who's asking (you, your spouse, children 18 and under greyed out), the spot to pick if there's more than one, and the optional note, then **Ask to join** sends it. People without family still get the one-tap button. Cards are much shorter. No server change.
+
+## 149. Members-app Leaders page tidy-up (Dec 30, 2026)
+
+- The "Positions, settings and the full schedule" card at the top of Serving → Leaders is gone. A plain **Team settings** row sits at the very bottom instead and opens that team's Settings tab in the leader app (`/services/teams/<id>?tab=settings`); shown to the team's leaders and to `team.manage`.
+- Schedule tab unchanged (4 / 8 / 12 weeks / full grid already covers the full schedule).
+- Team tab: **Asking to join** and **Add someone** sit side by side on iPad/computer (stacked on phones); the roster is grouped like the leader app — **Leaders** first, then one box per position with a count. Each person in a position has an ✕ to take them off that position (adults only; children stay "Youth volunteer" and are changed by staff).
+- `getLeadTeam` adds `leaders` and `byPosition`. No new perms.
+- Headcounts (checked, no change): `attendance.count` is admin, staff, people on the event's counting team (e.g. Ushers), and leaders given Check-ins: Edit.
+
+## 150. Dates I can't serve = pick Sundays (Dec 30, 2026)
+
+- `/my/serving/blockouts`: choose a **month** from a drop-down (the next 12 months), then tap that month's Sundays (plus any other day with a service plan). Taps in several months are kept, the drop-down shows "(N picked)", one **Save** adds them all. Days already marked are crossed out.
+- Each picked day is its own one-day blockout (`_addBlockoutDays`, perm `blockout.edit`; days already covered are skipped). The old first-day / last-day form stays folded under "Other dates or a longer trip".
+- Pure `blockoutDayChoices` / `dayBlocked` in `scheduling/rules.ts`; `blockoutDayList` in `queries.ts`; client `scheduling/components/sunday-picker.tsx`. No new tables or perms.
+
+## 151. Needed + / − on the members-app Leaders schedule (Dec 30, 2026)
+
+- Serving → Leaders → Schedule has a **Needed** button beside Full grid / Week cards. Tap it and every position on every week gets **− N +** (week cards: "2 needed"; full grid: the number in each box). Tap **Done** to go back to normal (boxes open the fill page again).
+- `_stepPlanNeed` (`service-planning/plans-actions.ts`): ±1 on `service_plan_needs` (no row = 1), kept 0–50, same check as `_setPlanNeed` (`serviceplan.assign`, or a leader of that position's team). `stepPlanNeedFormAction` may return to `/my/serving/...` pages. No new tables or perms.
+
+## 152. Tap "open" to pick a name (Dec 30, 2026)
+
+- In the members-app Leaders grid, a box with open spots shows an **"N open ▾"** bubble. Tap it to see everyone on that position's roster (adults only; people already in the box left out). Tap a name to schedule them without leaving the grid. "Away that day" (blockout) and "Already serving" (another spot that service) show under the name. **More options** opens the old per-service page.
+- `getLeadMatrix` adds `roster`, `away`, `busy` and `cells[].personIds`; the pick uses `leadAssignFormAction` (scoped `team.lead`). No new perms.
+
+## 153. Leaders schedule = grid only + Send (Dec 30, 2026)
+
+- Week cards are gone: Serving → Leaders → Schedule is always the grid (old `?view=grid` links still work). The Full grid button is replaced by **Send (N)**, where N = spots not sent yet or sent and not answered.
+- Picks from the members-app grid (and its More options page) now wait for Send, like the leader app (§ 146). Unsent people show ✉ in the grid.
+- `/my/serving/team/send?team=&weeks=`: the same list as the leader app's Send page for this team and these weeks, with an optional note. `listNoticeTargets` / `_sendScheduleNotices` take an optional `teamId` (a leader may only name a team they lead; staff any). Replacements, auto-asks and Remind waiting still send at once. No new perms.
+
+## 154. "Scheduler" + Plans button (Dec 30, 2026)
+
+- The leader app no longer says "Matrix": the `/services/schedule` page, its buttons (Services, plan page menu, Serve teams, team page) and back links now say **Scheduler**. Code names (`matrix.ts` etc.) are unchanged.
+- The Services header's main button is now **Plans** (→ `/services?view=plans`, where plans are added); on the Plans page itself it is **New plan**.

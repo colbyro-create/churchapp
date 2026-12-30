@@ -364,12 +364,17 @@ export async function leadAssignFormAction(formData: FormData) {
 		formData,
 		"/my/serving/team",
 		(user) =>
-			_leadAssign(user, {
-				planId: str(formData, "planId"),
-				teamPositionId: str(formData, "teamPositionId"),
-				personId: str(formData, "personId"),
-			}),
-		"Scheduled. They'll get a message.",
+			// Waits for the mail button, like the leader app (docs/07 § 153).
+			_leadAssign(
+				user,
+				{
+					planId: str(formData, "planId"),
+					teamPositionId: str(formData, "teamPositionId"),
+					personId: str(formData, "personId"),
+				},
+				{ sendNow: false },
+			),
+		"Added. Tap Send when you're ready to let them know.",
 	);
 }
 

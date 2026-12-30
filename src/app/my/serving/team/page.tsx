@@ -1,7 +1,7 @@
 // Congregation app — Serving › Leaders (docs/07 § 63, look § 88). Locked
 // unless you lead a serve team (or are staff). Pick a team, then:
-//   • Schedule — one card per week ("5 of 7 filled", a bar, who's on each
-//     position, Fill), or the Full grid.
+//   • Schedule — the grid only (docs/07 § 153): tap "N open" to pick a name,
+//     Needed + / −, and a Send button for "you're scheduled" notices.
 //   • Team — people asking to join (Accept / Decline), add someone by
 //     name (side by side), then the roster grouped Leaders + each position.
 //   • Team settings at the bottom opens the leader app (docs/07 § 149).
@@ -10,6 +10,7 @@ import {
 	ChevronDown,
 	ChevronRight,
 	Lock,
+	Mail,
 	Minus,
 	Plus,
 	Search,
@@ -31,10 +32,10 @@ import {
 } from "@/modules/congregation/components/serving-tabs";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { TeamBadge } from "@/modules/scheduling/components/team-badge";
-import { weekCards } from "@/modules/scheduling/lead-weeks";
 import { decideServeRequestFormAction } from "@/modules/scheduling/requests-actions";
 import {
 	leadAddVolunteerFormAction,
+	leadAssignFormAction,
 	leadRemoveVolunteerFormAction,
 } from "@/modules/scheduling/team-actions";
 import {
@@ -53,14 +54,28 @@ import { stepPlanNeedFormAction } from "@/modules/service-planning/plans-actions
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Leaders" };
 
-type View = "schedule" | "grid" | "team";
+type View = "schedule" | "team";
 
 const chip = (on: boolean) =>
 	`inline-flex h-11 items-center rounded-full px-4 font-semibold text-sm ${
 		on ? "bg-hc-deep text-white dark:bg-hc-teal-dark" : "border border-border"
 	}`;
 
-function StatusMark({ status }: { status: LeadCellPerson["status"] }) {
+function StatusMark({
+	status,
+	notified = true,
+}: {
+	status: LeadCellPerson["status"];
+	notified?: boolean;
+}) {
+	// Added but not sent yet: waits for the Send button (docs/07 § 153).
+	if (!notified && status !== "declined")
+		return (
+			<span className="text-muted-foreground" title="Not sent yet">
+				<Mail className="size-3.5" aria-hidden="true" />
+				<span className="sr-only">Not sent yet</span>
+			</span>
+		);
 	if (status === "confirmed")
 		return (
 			<span className="text-emerald-600 dark:text-emerald-400" title="Accepted">
@@ -120,8 +135,7 @@ export default async function LeadersPage({
 	// Open the team you lead first (staff see every team).
 	const mine = user.personId ? await myLedTeams(user) : [];
 	const team = led.find((t) => t.id === sp.team) ?? mine[0] ?? led[0];
-	const view: View =
-		sp.view === "team" ? "team" : sp.view === "grid" ? "grid" : "schedule";
+	const view: View = sp.view === "team" ? "team" : "schedule";
 	const weeks = LEAD_WEEK_CHOICES.find((w) => String(w) === sp.weeks) ?? 4;
 	// "Needed" mode shows + / − on every week (docs/07 § 151).
 	const needs = sp.needs === "1";
@@ -215,7 +229,6 @@ export default async function LeadersPage({
 			) : (
 				<ScheduleView
 					m={await getLeadMatrix(user, team.id, weeks)}
-					grid={view === "grid"}
 					weeks={weeks}
 					link={link}
 					needs={needs}
@@ -251,18 +264,30 @@ export default async function LeadersPage({
 
 function ScheduleView({
 	m,
-	grid,
 	weeks,
 	link,
 	needs,
 }: {
 	m: LeadMatrix | null;
-	grid: boolean;
 	weeks: number;
 	link: (o: { view?: View; weeks?: number; needs?: boolean }) => string;
 	needs: boolean;
 }) {
 	const here = link({});
+	// Not sent yet, or sent and not answered (same rule as the leader app).
+	const waiting = m
+		? Object.values(m.cells)
+				.flatMap((c) => c.people)
+				.filter(
+					(x) =>
+						x.status !== "declined" &&
+						(!x.notified || x.status === "unconfirmed"),
+				).length
+		: 0;
+	const sendHref = `/my/serving/team/send?${new URLSearchParams({
+		team: m?.team.id ?? "",
+		...(weeks !== 4 ? { weeks: String(weeks) } : {}),
+	})}`;
 	const controls = (
 		<div className="flex flex-wrap items-center gap-2">
 			{LEAD_WEEK_CHOICES.map((w) => (
@@ -284,10 +309,15 @@ function ScheduleView({
 				{needs ? "Done" : "Needed"}
 			</Link>
 			<Link
-				href={link({ view: grid ? "schedule" : "grid" })}
-				className={chip(false)}
+				href={sendHref}
+				className={
+					waiting
+						? "inline-flex h-11 items-center gap-1.5 rounded-full bg-hc-teal-dark px-5 font-semibold text-sm text-white"
+						: chip(false)
+				}
 			>
-				{grid ? "Week cards" : "Full grid"}
+				<Mail className="size-4" aria-hidden="true" />
+				Send{waiting ? ` (${waiting})` : ""}
 			</Link>
 			{needs ? (
 				<p className="w-full text-muted-foreground text-sm">
@@ -316,93 +346,10 @@ function ScheduleView({
 	}
 	const fill = (planId: string) =>
 		`/my/serving/team/${planId}?team=${m.team.id}`;
-	if (grid) {
-		return (
-			<>
-				{controls}
-				<FullGrid m={m} fill={fill} needs={needs} here={here} />
-			</>
-		);
-	}
 	return (
 		<>
 			{controls}
-			<div className="grid gap-4 md:grid-cols-2">
-				{weekCards(m).map((w) => (
-					<section key={w.planId} className="hc-card flex flex-col gap-3 p-4">
-						<div className="flex items-start gap-3">
-							<div className="min-w-0 flex-1">
-								<h3 className="font-bold font-heading text-lg leading-tight">
-									{w.day}
-								</h3>
-								<p className="text-muted-foreground text-sm">
-									{w.title} · {w.filled} of {w.total} filled
-									{w.open ? ` · ${w.open} open` : ""}
-								</p>
-							</div>
-							{w.open ? (
-								<Link
-									href={fill(w.planId)}
-									className="inline-flex h-11 shrink-0 items-center rounded-full bg-hc-teal-dark px-5 font-semibold text-white"
-								>
-									Fill
-								</Link>
-							) : (
-								<span className="inline-flex h-8 shrink-0 items-center rounded-full bg-hc-sage/15 px-3 font-semibold text-hc-sage text-sm">
-									Ready
-								</span>
-							)}
-						</div>
-						<div
-							className="h-2.5 overflow-hidden rounded-full bg-black/10 dark:bg-white/15"
-							role="img"
-							aria-label={`${w.filled} of ${w.total} filled`}
-						>
-							<div
-								className={`h-full rounded-full ${w.open ? "bg-hc-teal" : "bg-hc-sage"}`}
-								style={{ width: `${w.percent}%` }}
-							/>
-						</div>
-						<ul className="flex flex-col gap-1 text-sm">
-							{w.rows.map((r) => (
-								<li
-									key={r.position}
-									className="flex flex-wrap items-center gap-2"
-								>
-									<span className="font-semibold">{r.position}:</span>
-									{needs ? (
-										<NeedStepper
-											planId={w.planId}
-											positionId={r.positionId}
-											position={r.position}
-											day={w.day}
-											needed={r.needed}
-											here={here}
-										/>
-									) : null}
-									<span className="min-w-0 flex-1">
-										{r.names.join(", ")}
-										{r.open ? (
-											<b className="text-red-700 dark:text-hc-coral">
-												{r.names.length ? " · " : ""}
-												{r.open} open
-											</b>
-										) : null}
-									</span>
-								</li>
-							))}
-						</ul>
-						{!w.open ? (
-							<Link
-								href={fill(w.planId)}
-								className="self-start text-muted-foreground text-sm underline-offset-2 hover:underline"
-							>
-								Change who's serving
-							</Link>
-						) : null}
-					</section>
-				))}
-			</div>
+			<FullGrid m={m} fill={fill} needs={needs} here={here} />
 		</>
 	);
 }
@@ -480,7 +427,10 @@ function FullGrid({
 																	: ""
 															}`}
 														>
-															<StatusMark status={person.status} />
+															<StatusMark
+																status={person.status}
+																notified={person.notified}
+															/>
 															<span className="truncate">{person.name}</span>
 														</span>
 													))}
@@ -489,6 +439,41 @@ function FullGrid({
 															{c.open} open
 														</span>
 													) : null}
+												</div>
+											) : c && c.open > 0 ? (
+												// Tap "N open" → pick a name right here (docs/07 § 152).
+												<div className="flex min-h-12 flex-col gap-0.5 rounded-xl border border-hc-teal/60 border-dashed p-2">
+													{c.people.map((person, i) => (
+														<span
+															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+															key={i}
+															className={`flex items-center gap-1 ${
+																person.status === "declined"
+																	? "text-muted-foreground line-through"
+																	: ""
+															}`}
+														>
+															<StatusMark
+																status={person.status}
+																notified={person.notified}
+															/>
+															<span className="truncate">{person.name}</span>
+														</span>
+													))}
+													<OpenPicker
+														planId={p.id}
+														positionId={pos.id}
+														position={pos.name}
+														day={p.when}
+														open={c.open}
+														choices={(m.roster[pos.id] ?? []).filter(
+															(o) => !c.personIds.includes(o.id),
+														)}
+														away={m.away[p.id] ?? []}
+														busy={m.busy[p.id] ?? []}
+														here={here}
+														more={fill(p.id)}
+													/>
 												</div>
 											) : (
 												<Link
@@ -510,7 +495,10 @@ function FullGrid({
 																	: ""
 															}`}
 														>
-															<StatusMark status={person.status} />
+															<StatusMark
+																status={person.status}
+																notified={person.notified}
+															/>
 															<span className="truncate">{person.name}</span>
 														</span>
 													))}
@@ -530,7 +518,8 @@ function FullGrid({
 				</table>
 			</div>
 			<p className="text-muted-foreground text-xs">
-				✓ accepted · ? waiting · ✕ can't serve. Tap a box to pick who serves.
+				✓ accepted · ? waiting · ✕ can't serve · ✉ not sent yet (tap Send). Tap
+				“open” to pick someone; tap a full box to change who's serving.
 			</p>
 		</>
 	);
@@ -863,5 +852,89 @@ function NeedStepper({
 				<Plus className="size-4" aria-hidden="true" />
 			</button>
 		</form>
+	);
+}
+
+/**
+ * The grid's "1 open" bubble: tap it, then tap a name from that position's
+ * roster to schedule them (they get a message). Days away and other spots
+ * that day are shown beside the name (docs/07 § 152).
+ */
+function OpenPicker({
+	planId,
+	positionId,
+	position,
+	day,
+	open,
+	choices,
+	away,
+	busy,
+	here,
+	more,
+}: {
+	planId: string;
+	positionId: string;
+	position: string;
+	day: string;
+	open: number;
+	choices: { id: string; name: string }[];
+	away: string[];
+	busy: string[];
+	here: string;
+	more: string;
+}) {
+	return (
+		<details className="group">
+			<summary
+				className="inline-flex h-9 cursor-pointer list-none items-center gap-1 rounded-full bg-hc-teal-dark px-3 font-semibold text-white text-xs [&::-webkit-details-marker]:hidden"
+				aria-label={`${open} open for ${position} on ${day}. Pick someone.`}
+			>
+				{open} open
+				<ChevronDown
+					className="size-3.5 group-open:rotate-180"
+					aria-hidden="true"
+				/>
+			</summary>
+			<div className="mt-2 flex min-w-44 flex-col gap-1">
+				{choices.length ? (
+					choices.map((o) => {
+						const note = away.includes(o.id)
+							? "Away that day"
+							: busy.includes(o.id)
+								? "Already serving"
+								: null;
+						return (
+							<form key={o.id} action={leadAssignFormAction}>
+								<input type="hidden" name="planId" value={planId} />
+								<input type="hidden" name="teamPositionId" value={positionId} />
+								<input type="hidden" name="personId" value={o.id} />
+								<input type="hidden" name="back" value={here} />
+								<button
+									type="submit"
+									className="flex min-h-11 w-full flex-col items-start justify-center rounded-xl bg-white px-3 py-1.5 text-left font-medium hover:bg-hc-teal/10 dark:bg-black dark:hover:bg-white/10"
+								>
+									<span className="truncate">{o.name}</span>
+									{note ? (
+										<span className="text-amber-700 text-xs dark:text-amber-300">
+											{note}
+										</span>
+									) : null}
+								</button>
+							</form>
+						);
+					})
+				) : (
+					<p className="px-1 text-muted-foreground text-xs">
+						No one else on this position. Add people in the Team tab.
+					</p>
+				)}
+				<Link
+					href={more}
+					className="px-1 py-1 text-muted-foreground text-xs underline-offset-2 hover:underline"
+				>
+					More options
+				</Link>
+			</div>
+		</details>
 	);
 }

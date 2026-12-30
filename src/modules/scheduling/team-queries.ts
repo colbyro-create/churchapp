@@ -75,6 +75,9 @@ async function requireLead(user: AppUser, teamId: string) {
 export type LeadCellPerson = {
 	name: string;
 	status: "unconfirmed" | "confirmed" | "declined";
+	assignmentId: string;
+	/** False until the mail button sends it (docs/07 § 146). */
+	notified: boolean;
 };
 
 export type LeadMatrix = {
@@ -91,8 +94,22 @@ export type LeadMatrix = {
 	/** Key `${planId}:${positionId}`. */
 	cells: Record<
 		string,
-		{ needed: number; open: number; people: LeadCellPerson[] }
+		{
+			needed: number;
+			open: number;
+			people: LeadCellPerson[];
+			/** Who's already in this box (to leave them out of the pick list). */
+			personIds: string[];
+		}
 	>;
+	/**
+	 * Adults on each position's roster, for the grid's tap-a-name list
+	 * (docs/07 § 152). Children are never offered to leaders.
+	 */
+	roster: Record<string, { id: string; name: string }[]>;
+	/** Key planId → person ids who blocked out that day or serve elsewhere. */
+	away: Record<string, string[]>;
+	busy: Record<string, string[]>;
 };
 
 const nameOf = (p: {
@@ -157,9 +174,12 @@ export async function getLeadMatrix(
 			},
 			orderBy: { createdAt: "asc" },
 			select: {
+				id: true,
+				notifiedAt: true,
 				planId: true,
 				teamPositionId: true,
 				status: true,
+				personId: true,
 				person: {
 					select: {
 						firstName: true,
@@ -175,6 +195,66 @@ export async function getLeadMatrix(
 			select: { planId: true, teamPositionId: true, needed: true },
 		}),
 	]);
+	// Roster + days away, for tapping a name in the grid (docs/07 § 152).
+	const [vols, sameDay] = await Promise.all([
+		db.positionVolunteer.findMany({
+			where: {
+				teamPositionId: { in: positionIds },
+				person: { deletedAt: null },
+			},
+			select: {
+				teamPositionId: true,
+				person: {
+					select: {
+						id: true,
+						firstName: true,
+						nickname: true,
+						lastName: true,
+						birthdate: true,
+					},
+				},
+			},
+		}),
+		db.servicePlanAssignment.findMany({
+			where: { planId: { in: planIds }, status: { not: "declined" } },
+			select: { planId: true, personId: true },
+		}),
+	]);
+	const roster: LeadMatrix["roster"] = {};
+	for (const pos of positions) roster[pos.id] = [];
+	for (const v of vols) {
+		if (isProtectedMinor(v.person.birthdate, now)) continue;
+		roster[v.teamPositionId]?.push({ id: v.person.id, name: nameOf(v.person) });
+	}
+	for (const list of Object.values(roster))
+		list.sort((a, b) => a.name.localeCompare(b.name));
+	const rosterIds = [...new Set(vols.map((v) => v.person.id))];
+	const dayOf = (p: (typeof plans)[number]) =>
+		p.event.startsAt.toLocaleDateString("en-CA", {
+			timeZone: p.event.campus.timezone,
+		});
+	const days = plans.map(dayOf).sort();
+	const blocks = days.length
+		? await db.blockout.findMany({
+				where: {
+					personId: { in: rosterIds },
+					startsOn: { lte: new Date(`${days[days.length - 1]}T00:00:00Z`) },
+					endsOn: { gte: new Date(`${days[0]}T00:00:00Z`) },
+				},
+				select: { personId: true, startsOn: true, endsOn: true },
+			})
+		: [];
+	const away: LeadMatrix["away"] = {};
+	const busy: LeadMatrix["busy"] = {};
+	for (const plan of plans) {
+		const d = new Date(`${dayOf(plan)}T00:00:00Z`);
+		away[plan.id] = blocks
+			.filter((b) => b.startsOn <= d && d <= b.endsOn)
+			.map((b) => b.personId);
+		busy[plan.id] = sameDay
+			.filter((a) => a.planId === plan.id)
+			.map((a) => a.personId);
+	}
 	const cells: LeadMatrix["cells"] = {};
 	for (const plan of plans) {
 		const needs = new Map(
@@ -198,7 +278,10 @@ export async function getLeadMatrix(
 						? "Youth volunteer"
 						: nameOf(r.person),
 					status: r.status,
+					assignmentId: r.id,
+					notified: r.notifiedAt !== null,
 				})),
+				personIds: here.map((r) => r.personId),
 			};
 		}
 	}
@@ -228,6 +311,9 @@ export async function getLeadMatrix(
 		})),
 		positions,
 		cells,
+		roster,
+		away,
+		busy,
 	};
 }
 

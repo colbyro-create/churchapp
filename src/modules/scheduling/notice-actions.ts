@@ -14,7 +14,8 @@ const str = (f: FormData, k: string) => {
 
 function backTo(f: FormData): string {
 	const b = str(f, "back");
-	return /^\/services(\/[\w-]+)*(\?[\w=&,%-]*)?$/.test(b)
+	// Leader app matrix, or the members-app Leaders grid (docs/07 § 153).
+	return /^\/(services|my\/serving)(\/[\w-]+)*(\?[\w=&,%-]*)?$/.test(b)
 		? b
 		: "/services/schedule";
 }
@@ -54,7 +55,12 @@ export async function sendScheduleNoticesFormAction(formData: FormData) {
 		.getAll("planId")
 		.filter((x): x is string => typeof x === "string" && x.length > 0);
 	const note = str(formData, "note");
-	return send(formData, { planIds, ...(note.trim() ? { note } : {}) });
+	const teamId = str(formData, "teamId");
+	return send(formData, {
+		planIds,
+		...(note.trim() ? { note } : {}),
+		...(teamId ? { teamId } : {}),
+	});
 }
 
 /** Small mail button beside one person. */

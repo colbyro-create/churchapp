@@ -2436,3 +2436,14 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 
 - Serving → Leaders → Schedule has a **Needed** button beside Full grid / Week cards. Tap it and every position on every week gets **− N +** (week cards: "2 needed"; full grid: the number in each box). Tap **Done** to go back to normal (boxes open the fill page again).
 - `_stepPlanNeed` (`service-planning/plans-actions.ts`): ±1 on `service_plan_needs` (no row = 1), kept 0–50, same check as `_setPlanNeed` (`serviceplan.assign`, or a leader of that position's team). `stepPlanNeedFormAction` may return to `/my/serving/...` pages. No new tables or perms.
+
+## 152. Tap "open" to pick a name (Dec 30, 2026)
+
+- In the members-app Leaders grid, a box with open spots shows an **"N open ▾"** bubble. Tap it to see everyone on that position's roster (adults only; people already in the box left out). Tap a name to schedule them without leaving the grid. "Away that day" (blockout) and "Already serving" (another spot that service) show under the name. **More options** opens the old per-service page.
+- `getLeadMatrix` adds `roster`, `away`, `busy` and `cells[].personIds`; the pick uses `leadAssignFormAction` (scoped `team.lead`). No new perms.
+
+## 153. Leaders schedule = grid only + Send (Dec 30, 2026)
+
+- Week cards are gone: Serving → Leaders → Schedule is always the grid (old `?view=grid` links still work). The Full grid button is replaced by **Send (N)**, where N = spots not sent yet or sent and not answered.
+- Picks from the members-app grid (and its More options page) now wait for Send, like the leader app (§ 146). Unsent people show ✉ in the grid.
+- `/my/serving/team/send?team=&weeks=`: the same list as the leader app's Send page for this team and these weeks, with an optional note. `listNoticeTargets` / `_sendScheduleNotices` take an optional `teamId` (a leader may only name a team they lead; staff any). Replacements, auto-asks and Remind waiting still send at once. No new perms.

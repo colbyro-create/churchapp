@@ -129,6 +129,39 @@ describe("scheduling waits for the mail button", () => {
 		expect(log?.metadata).toMatchObject({ sent: 1 });
 	});
 
+	it("members-app Send: one team only, and only a team you lead (§ 153)", async () => {
+		const planId = await makePlan();
+		await _assignPerson(admin, {
+			planId,
+			teamPositionId: VOCALS,
+			personId: "seed-person-mike",
+		});
+		const leader: AppUser = {
+			...member,
+			ledTeamIds: ["seed-ministry-worship"],
+		};
+		expect(
+			await listNoticeTargets(
+				leader,
+				[planId],
+				new Date(),
+				"seed-ministry-worship",
+			),
+		).toHaveLength(1);
+		expect(
+			await listNoticeTargets(admin, [planId], new Date(), "some-other-team"),
+		).toHaveLength(0);
+		await expect(
+			listNoticeTargets(leader, [planId], new Date(), "some-other-team"),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		expect(
+			await _sendScheduleNotices(leader, {
+				planIds: [planId],
+				teamId: "seed-ministry-worship",
+			}),
+		).toEqual({ sent: 1, skipped: 0 });
+	});
+
 	it("a double tap doesn't send twice; waiting people stay on the list as reminders", async () => {
 		const planId = await makePlan();
 		await _assignPerson(admin, {

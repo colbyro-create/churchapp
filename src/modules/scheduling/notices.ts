@@ -92,8 +92,15 @@ export async function listNoticeTargets(
 	user: AppUser,
 	planIds: string[],
 	now = new Date(),
+	/** Just one team (members-app Leaders page, docs/07 § 153). */
+	teamId?: string,
 ): Promise<NoticeRow[]> {
-	const scope = scopeOf(user);
+	let scope = scopeOf(user);
+	if (teamId) {
+		if (scope && !scope.has(teamId))
+			requirePermission(user, "serviceplan.assign");
+		scope = new Set([teamId]);
+	}
 	const ids = [...new Set(planIds)].slice(0, MAX_PLANS);
 	if (!ids.length) return [];
 	const seeMinors = can(user, "people.read_minors");
@@ -143,6 +150,7 @@ const sendSchema = z
 	.object({
 		planIds: z.array(z.string().min(1).max(64)).max(MAX_PLANS).optional(),
 		assignmentId: z.string().min(1).max(64).optional(),
+		teamId: z.string().min(1).max(64).optional(),
 		note: z.string().trim().max(NOTE_MAX).optional(),
 	})
 	.refine((v) => v.planIds?.length || v.assignmentId, {
@@ -193,7 +201,7 @@ export async function _sendScheduleNotices(
 		}
 		ids = [a.id];
 	} else {
-		ids = (await listNoticeTargets(user, v.planIds ?? [], now)).map(
+		ids = (await listNoticeTargets(user, v.planIds ?? [], now, v.teamId)).map(
 			(r) => r.assignmentId,
 		);
 	}

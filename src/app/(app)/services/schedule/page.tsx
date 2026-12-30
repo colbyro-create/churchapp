@@ -47,7 +47,7 @@ import { TOPIC_MAX } from "@/modules/service-planning/series-schema";
 import { seriesWeeks } from "@/modules/service-planning/series-weeks";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Matrix" };
+export const metadata: Metadata = { title: "Scheduler" };
 
 // Option A look (docs/07 § 94): accepted = solid teal, waiting = sunshine
 // outline, said no = crossed out on coral, open = dashed coral "+ Add".
@@ -397,7 +397,7 @@ export default async function SchedulePage({
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
 				back={{ href: "/services", label: "Services" }}
-				title="Matrix"
+				title="Scheduler"
 				actions={
 					<>
 						<nav

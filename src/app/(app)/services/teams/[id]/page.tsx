@@ -279,7 +279,7 @@ export default async function TeamPage({
 						summaryClassName={menuButton}
 					>
 						<Link href="/services/schedule" className={menuItem}>
-							<CalendarRange className="size-4" aria-hidden /> Schedule matrix
+							<CalendarRange className="size-4" aria-hidden /> Scheduler
 						</Link>
 						<Link
 							href={

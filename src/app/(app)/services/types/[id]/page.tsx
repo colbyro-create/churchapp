@@ -195,7 +195,7 @@ export default async function ServiceTypePage({
 						<h2 className="font-semibold">Teams at {t.name}</h2>
 						<p className="text-muted-foreground text-sm">
 							Tick the teams that serve at this service. Plans, templates and
-							the matrix only show these teams.
+							the scheduler only show these teams.
 							{typeTeams.allTeams
 								? " Nothing ticked yet, so every team shows."
 								: ""}

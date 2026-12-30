@@ -305,7 +305,7 @@ export default async function ServicePlanDetailPage({
 							{canAssign || canLead ? (
 								<Link href={matrixHref} className={menuItem}>
 									<LayoutGrid className="size-4" aria-hidden="true" />
-									Matrix
+									Scheduler
 								</Link>
 							) : null}
 							{canTeams ? (

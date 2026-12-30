@@ -2447,3 +2447,8 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 - Week cards are gone: Serving → Leaders → Schedule is always the grid (old `?view=grid` links still work). The Full grid button is replaced by **Send (N)**, where N = spots not sent yet or sent and not answered.
 - Picks from the members-app grid (and its More options page) now wait for Send, like the leader app (§ 146). Unsent people show ✉ in the grid.
 - `/my/serving/team/send?team=&weeks=`: the same list as the leader app's Send page for this team and these weeks, with an optional note. `listNoticeTargets` / `_sendScheduleNotices` take an optional `teamId` (a leader may only name a team they lead; staff any). Replacements, auto-asks and Remind waiting still send at once. No new perms.
+
+## 154. "Scheduler" + Plans button (Dec 30, 2026)
+
+- The leader app no longer says "Matrix": the `/services/schedule` page, its buttons (Services, plan page menu, Serve teams, team page) and back links now say **Scheduler**. Code names (`matrix.ts` etc.) are unchanged.
+- The Services header's main button is now **Plans** (→ `/services?view=plans`, where plans are added); on the Plans page itself it is **New plan**.

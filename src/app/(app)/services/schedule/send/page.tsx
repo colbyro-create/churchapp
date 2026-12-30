@@ -52,7 +52,7 @@ export default async function SendNoticesPage({
 	return (
 		<main className="flex w-full max-w-3xl flex-col gap-5">
 			<PageHeader
-				back={{ href: back, label: "Matrix" }}
+				back={{ href: back, label: "Scheduler" }}
 				title="Send to the team"
 				description="Everyone below gets an email and an app notification asking them to accept or decline. People who already said yes or no aren't included."
 			/>
@@ -71,7 +71,7 @@ export default async function SendNoticesPage({
 						href={back}
 						className="inline-flex h-11 items-center rounded-full border px-5 font-semibold text-sm hover:bg-muted"
 					>
-						Back to the matrix
+						Back to the scheduler
 					</Link>
 				</div>
 			) : (

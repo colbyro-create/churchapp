@@ -42,8 +42,9 @@ export function needsNotice(a: {
 	status: "unconfirmed" | "confirmed" | "declined";
 	notifiedAt: Date | null;
 }): boolean {
-	if (a.status === "declined") return false;
-	return a.notifiedAt === null || a.status === "unconfirmed";
+	// Only spots not sent yet. Once sent, waiting people are nudged with
+	// Remind, not Send (pastor, Dec 30 2026).
+	return a.status !== "declined" && a.notifiedAt === null;
 }
 
 /** Schedulers: every team. Team leaders: only the teams they lead. */
@@ -108,7 +109,7 @@ export async function listNoticeTargets(
 		where: {
 			planId: { in: ids },
 			status: { not: "declined" },
-			OR: [{ notifiedAt: null }, { status: "unconfirmed" }],
+			notifiedAt: null,
 			person: { deletedAt: null },
 			plan: {
 				deletedAt: null,
@@ -159,7 +160,7 @@ const sendSchema = z
 
 /**
  * Send notices: one person (the small mail button; sends even if they
- * already answered, as a fresh ask) or everyone not sent / not answered in
+ * already answered, as a fresh ask) or everyone not sent yet in
  * these plans (the big mail button). Claims each spot first so a double
  * tap never sends twice.
  */

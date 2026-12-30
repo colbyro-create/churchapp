@@ -278,11 +278,7 @@ function ScheduleView({
 	const waiting = m
 		? Object.values(m.cells)
 				.flatMap((c) => c.people)
-				.filter(
-					(x) =>
-						x.status !== "declined" &&
-						(!x.notified || x.status === "unconfirmed"),
-				).length
+				.filter((x) => x.status !== "declined" && !x.notified).length
 		: 0;
 	const sendHref = `/my/serving/team/send?${new URLSearchParams({
 		team: m?.team.id ?? "",

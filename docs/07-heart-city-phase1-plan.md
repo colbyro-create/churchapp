@@ -2452,3 +2452,7 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 
 - The leader app no longer says "Matrix": the `/services/schedule` page, its buttons (Services, plan page menu, Serve teams, team page) and back links now say **Scheduler**. Code names (`matrix.ts` etc.) are unchanged.
 - The Services header's main button is now **Plans** (→ `/services?view=plans`, where plans are added); on the Plans page itself it is **New plan**.
+
+## 155. Send counts only spots not sent yet (Dec 30, 2026)
+
+- **Send (N)** (leader Scheduler and members-app Leaders grid) now counts and lists only spots **not sent yet**. Once sent, a person shows "?" (waiting) and drops off Send; waiting people are nudged with Remind instead. `needsNotice` / `listNoticeTargets` = not declined + `notified_at` null. The small per-person mail button still re-sends on purpose.

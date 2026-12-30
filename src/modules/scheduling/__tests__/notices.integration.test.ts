@@ -84,10 +84,10 @@ beforeEach(async () => {
 afterAll(disconnectTestDb);
 
 describe("needsNotice", () => {
-	it("not sent, or sent and still waiting; never declined", () => {
+	it("only spots not sent yet; never declined", () => {
 		expect(needsNotice({ status: "unconfirmed", notifiedAt: null })).toBe(true);
 		expect(needsNotice({ status: "unconfirmed", notifiedAt: new Date() })).toBe(
-			true,
+			false,
 		);
 		expect(needsNotice({ status: "confirmed", notifiedAt: null })).toBe(true);
 		expect(needsNotice({ status: "confirmed", notifiedAt: new Date() })).toBe(
@@ -162,7 +162,7 @@ describe("scheduling waits for the mail button", () => {
 		).toEqual({ sent: 1, skipped: 0 });
 	});
 
-	it("a double tap doesn't send twice; waiting people stay on the list as reminders", async () => {
+	it("a double tap doesn't send twice; once sent, they leave the Send list", async () => {
 		const planId = await makePlan();
 		await _assignPerson(admin, {
 			planId,
@@ -175,10 +175,9 @@ describe("scheduling waits for the mail button", () => {
 		});
 		expect(await _sendScheduleNotices(admin, { planIds: [planId] })).toEqual({
 			sent: 0,
-			skipped: 1,
+			skipped: 0,
 		});
-		const t = await listNoticeTargets(admin, [planId]);
-		expect(t.map((x) => x.notSent)).toEqual([false]);
+		expect(await listNoticeTargets(admin, [planId])).toEqual([]);
 	});
 
 	it("people who said yes or no are left alone", async () => {

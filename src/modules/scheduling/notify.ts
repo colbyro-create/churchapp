@@ -115,6 +115,7 @@ async function sendAboutSpot(
 	},
 	sender: PushSender | null | undefined,
 	now: Date,
+	note?: string,
 ): Promise<Sent> {
 	const out: Sent = { emails: [], pushedUserIds: [] };
 	const when = formatInCampusTz(
@@ -127,6 +128,7 @@ async function sendAboutSpot(
 		positionName: a.teamPosition.name,
 		when,
 		origin,
+		...(note?.trim() ? { note: note.trim() } : {}),
 	};
 	const child = isProtectedMinor(a.person.birthdate, now);
 	const groups: { to: PersonRow[]; text: SpotText }[] = [
@@ -157,18 +159,31 @@ async function sendAboutSpot(
 
 // ─── Scheduled ─────────────────────────────────────────────────────────────
 
-export function scheduledLater(assignmentId: string): void {
-	later((origin) => sendScheduled(assignmentId, origin));
+export function scheduledLater(assignmentId: string, note?: string): void {
+	later((origin) =>
+		sendScheduled(assignmentId, origin, undefined, new Date(), note),
+	);
 }
 
+/**
+ * The "you're scheduled" notice (accept or decline; a heads-up for teams
+ * that start spots as Confirmed). Marks the spot as sent (docs/07 § 146).
+ */
 export async function sendScheduled(
 	assignmentId: string,
 	origin: string,
 	sender?: PushSender | null,
 	now = new Date(),
+	note?: string,
 ): Promise<Sent> {
 	const a = await loadSpot(assignmentId);
 	if (!a) return { emails: [], pushedUserIds: [] };
+	if (a.status !== "declined") {
+		await db.servicePlanAssignment.update({
+			where: { id: a.id },
+			data: { notifiedAt: now },
+		});
+	}
 	// Team starts spots as Confirmed (docs/07 § 63): a heads-up, no question.
 	if (a.status === "confirmed" && a.respondedAt === null) {
 		return sendAboutSpot(
@@ -177,6 +192,7 @@ export async function sendScheduled(
 			{ email: confirmedEmail, push: confirmedPayload },
 			sender,
 			now,
+			note,
 		);
 	}
 	if (a.status !== "unconfirmed") return { emails: [], pushedUserIds: [] };
@@ -186,6 +202,7 @@ export async function sendScheduled(
 		{ email: scheduledEmail, push: scheduledPayload },
 		sender,
 		now,
+		note,
 	);
 }
 

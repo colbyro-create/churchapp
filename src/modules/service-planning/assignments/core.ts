@@ -14,6 +14,12 @@ export async function assignSpot(
 	actorUserId: string,
 	parsed: AssignPersonInput,
 	canMinors: boolean,
+	/**
+	 * Send the "you're scheduled" notice now. Off in the leader app: the
+	 * spot shows "Not sent" until a mail button sends it (docs/07 § 146).
+	 * On for team leaders scheduling from the members app.
+	 */
+	opts: { sendNow: boolean } = { sendNow: false },
 ): Promise<{ id: string; replaced: boolean }> {
 	const spot = { planId: parsed.planId, teamPositionId: parsed.teamPositionId };
 
@@ -86,6 +92,7 @@ export async function assignSpot(
 			respondedAt: null,
 			notes: null,
 			reminderSentAt: null,
+			notifiedAt: null,
 		};
 		let id: string;
 		let replacedPersonId: string | null = null;
@@ -135,6 +142,6 @@ export async function assignSpot(
 
 		return { id, replaced: replacedPersonId !== null, notify: true };
 	});
-	if (result.notify) scheduledLater(result.id);
+	if (result.notify && opts.sendNow) scheduledLater(result.id);
 	return { id: result.id, replaced: result.replaced };
 }

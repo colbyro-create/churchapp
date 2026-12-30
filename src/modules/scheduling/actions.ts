@@ -343,7 +343,7 @@ export async function _fillOpenSpots(user: AppUser, input: unknown) {
 		},
 		{ timeout: 30000 },
 	);
-	for (const id of ids) scheduledLater(id);
+	// Nothing is sent yet: schedulers send with the mail button (§ 146).
 	return { created: ids.length, skipped: picks.length - ids.length };
 }
 
@@ -519,6 +519,8 @@ export async function _claimOpenSpot(user: AppUser, input: unknown) {
 		respondedAt: now,
 		notes: null,
 		reminderSentAt: null,
+		// They took it themselves: nothing to send (docs/07 § 146).
+		notifiedAt: now,
 	};
 	// Lock the plan so two people can't both take the last spot.
 	const id = await db.$transaction(async (tx) => {

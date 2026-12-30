@@ -8,6 +8,7 @@ import {
 	Inbox,
 	MoreHorizontal,
 	Plus,
+	Search,
 	Settings,
 	X,
 } from "lucide-react";
@@ -47,6 +48,7 @@ import { FREQUENCY_CHOICES, frequencyLabel } from "@/modules/scheduling/fill";
 import { saveTeamLookFormAction } from "@/modules/scheduling/look-actions";
 import {
 	getTeam,
+	searchPeopleForTeam,
 	type TeamDetail,
 	type TeamPerson,
 } from "@/modules/scheduling/queries";
@@ -91,7 +93,76 @@ type Ctx = {
 	/** Each person's active positions on this team. */
 	positionsOf: Map<string, { id: string; name: string }[]>;
 	maxOf: Map<string, number | null>;
+	/** What was typed in the "Add someone" box, and who it found. */
+	q: string;
+	found: { id: string; name: string }[];
 };
+
+/** Type-a-name box (pastor, Dec 30 2026: like adding people to a group). */
+function FindBox({
+	here,
+	q,
+	label,
+}: {
+	here: string;
+	q: string;
+	label: string;
+}) {
+	const [path, qs = ""] = here.split("?");
+	const keep = new URLSearchParams(qs);
+	keep.delete("q");
+	return (
+		<form action={path} className="flex gap-2 border-border border-b px-4 py-3">
+			{[...keep.entries()].map(([k, v]) => (
+				<input key={k} type="hidden" name={k} value={v} />
+			))}
+			<Input
+				name="q"
+				defaultValue={q}
+				placeholder="Type a name"
+				aria-label={label}
+				autoComplete="off"
+				autoFocus={q.length > 0}
+			/>
+			<Button type="submit" variant="outline">
+				<Search className="size-4" aria-hidden /> Search
+			</Button>
+		</form>
+	);
+}
+
+/** Search results, each with its own Add button(s). */
+function FoundList({
+	q,
+	found,
+	children,
+}: {
+	q: string;
+	found: { id: string; name: string }[];
+	children: (p: { id: string; name: string }) => React.ReactNode;
+}) {
+	if (q.trim().length < 2) return null;
+	if (!found.length)
+		return (
+			<p className="border-border border-b px-4 py-3 text-muted-foreground text-sm">
+				No one found for "{q}". Check the spelling, or add them on the People
+				page first.
+			</p>
+		);
+	return (
+		<ul className="flex flex-col divide-y divide-border border-border border-b bg-hc-teal/5">
+			{found.map((p) => (
+				<li
+					key={p.id}
+					className="flex flex-wrap items-center justify-between gap-2 px-4 py-2"
+				>
+					<span className="font-medium">{p.name}</span>
+					{children(p)}
+				</li>
+			))}
+		</ul>
+	);
+}
 
 export default async function TeamPage({
 	params,
@@ -104,6 +175,7 @@ export default async function TeamPage({
 		tab?: string;
 		view?: string;
 		sort?: string;
+		q?: string;
 	}>;
 }) {
 	const [{ id }, sp] = await Promise.all([params, searchParams]);
@@ -146,7 +218,17 @@ export default async function TeamPage({
 	const photos = can(user, "people.read")
 		? await signedImageUrls(shown.map((p) => p.photoKey))
 		: new Map<string, string>();
+	// "Add someone" search (docs/07 § 147). Leaders must be adults.
+	const q = (sp.q ?? "").slice(0, 80);
+	const found =
+		!settings && !inviteTab && q.trim().length >= 2 && (canRoster || canManage)
+			? await searchPeopleForTeam(user, q, {
+					adultsOnly: view.kind === "leaders",
+				})
+			: [];
 	const ctx: Ctx = {
+		q,
+		found,
 		team,
 		base,
 		here,
@@ -431,8 +513,46 @@ function AllPane({ ctx }: { ctx: Ctx }) {
 		<>
 			<PaneHead
 				title="All team members"
-				text="People added to any position within this team. To add or remove people, first select a position."
+				text="People added to any position within this team. Type a name to add someone, or pick a position on the left."
 			/>
+			{ctx.canRoster && ctx.team.positions.some((p) => p.isActive) ? (
+				<>
+					<FindBox
+						here={ctx.here}
+						q={ctx.q}
+						label="Find someone to add to this team"
+					/>
+					<FoundList q={ctx.q} found={ctx.found}>
+						{(x) => (
+							<form action={addVolunteerFormAction} className="flex gap-2">
+								<input type="hidden" name="personId" value={x.id} />
+								<input type="hidden" name="back" value={ctx.here} />
+								<select
+									name="positionId"
+									required
+									defaultValue=""
+									aria-label={`Position for ${x.name}`}
+									className={`${selectCls} max-w-48`}
+								>
+									<option value="" disabled>
+										Position…
+									</option>
+									{ctx.team.positions
+										.filter((p) => p.isActive)
+										.map((p) => (
+											<option key={p.id} value={p.id}>
+												{p.name}
+											</option>
+										))}
+								</select>
+								<Button type="submit" size="sm">
+									Add
+								</Button>
+							</form>
+						)}
+					</FoundList>
+				</>
+			) : null}
 			<PeopleTable
 				ctx={ctx}
 				rows={ctx.team.members}
@@ -451,33 +571,31 @@ function LeadersPane({ ctx }: { ctx: Ctx }) {
 				title="Team leaders"
 				text="Leaders schedule this team from the members app (Serving → My team), using people on its positions. Leaders must be adults and never see anyone 18 or under."
 			/>
-			{canManage && team.leaderChoices.length ? (
-				<form
-					action={addTeamLeaderFormAction}
-					className="flex gap-2 border-border border-b px-4 py-3"
-				>
-					<input type="hidden" name="teamId" value={team.id} />
-					<input type="hidden" name="back" value={here} />
-					<select
-						name="personId"
-						required
-						defaultValue=""
-						aria-label="Add a team leader"
-						className={selectCls}
+			{canManage ? (
+				<>
+					<FindBox
+						here={here}
+						q={ctx.q}
+						label="Find someone to make a leader"
+					/>
+					<FoundList
+						q={ctx.q}
+						found={ctx.found.filter(
+							(p) => !team.leaders.some((l) => l.id === p.id),
+						)}
 					>
-						<option value="" disabled>
-							Add a leader…
-						</option>
-						{team.leaderChoices.map((x) => (
-							<option key={x.id} value={x.id}>
-								{x.name}
-							</option>
-						))}
-					</select>
-					<Button type="submit" size="sm">
-						Add
-					</Button>
-				</form>
+						{(p) => (
+							<form action={addTeamLeaderFormAction}>
+								<input type="hidden" name="teamId" value={team.id} />
+								<input type="hidden" name="personId" value={p.id} />
+								<input type="hidden" name="back" value={here} />
+								<Button type="submit" size="sm">
+									Make leader
+								</Button>
+							</form>
+						)}
+					</FoundList>
+				</>
 			) : null}
 			<PeopleTable
 				ctx={ctx}
@@ -512,7 +630,6 @@ function PositionPane({ ctx, positionId }: { ctx: Ctx; positionId: string }) {
 	const p = team.positions.find((x) => x.id === positionId);
 	if (!p) return null;
 	const onIt = new Set(p.volunteers.map((v) => v.id));
-	const addable = team.people.filter((x) => !onIt.has(x.id));
 	return (
 		<>
 			<PaneHead
@@ -570,33 +687,26 @@ function PositionPane({ ctx, positionId }: { ctx: Ctx; positionId: string }) {
 					) : null
 				}
 			/>
-			{canRoster && addable.length ? (
-				<form
-					action={addVolunteerFormAction}
-					className="flex gap-2 border-border border-b px-4 py-3"
-				>
-					<input type="hidden" name="positionId" value={p.id} />
-					<input type="hidden" name="back" value={here} />
-					<select
-						name="personId"
-						required
-						defaultValue=""
-						aria-label={`Add someone to ${p.name}`}
-						className={selectCls}
-					>
-						<option value="" disabled>
-							Add someone to {p.name}…
-						</option>
-						{addable.map((x) => (
-							<option key={x.id} value={x.id}>
-								{x.name}
-							</option>
-						))}
-					</select>
-					<Button type="submit" size="sm">
-						Add
-					</Button>
-				</form>
+			{canRoster ? (
+				<>
+					<FindBox
+						here={here}
+						q={ctx.q}
+						label={`Find someone to add to ${p.name}`}
+					/>
+					<FoundList q={ctx.q} found={ctx.found.filter((x) => !onIt.has(x.id))}>
+						{(x) => (
+							<form action={addVolunteerFormAction}>
+								<input type="hidden" name="positionId" value={p.id} />
+								<input type="hidden" name="personId" value={x.id} />
+								<input type="hidden" name="back" value={here} />
+								<Button type="submit" size="sm">
+									Add to {p.name}
+								</Button>
+							</form>
+						)}
+					</FoundList>
+				</>
 			) : null}
 			<PeopleTable
 				ctx={ctx}

@@ -3,6 +3,7 @@
 // checks, limits and audit log apply. The user here is always marked
 // `via: "assistant"` (see auth.ts): no children, no medical notes.
 
+import { _sendScheduleNotices } from "@/modules/scheduling/notices";
 import "server-only";
 import { z } from "zod";
 import type { AppUser } from "@/lib/auth/get-current-user";
@@ -550,6 +551,9 @@ const scheduleTool = tool({
 			teamPositionId: a.position_id,
 			personId: a.person_id,
 		});
+		// Asked for through Claude, so send now (the matrix waits for the
+		// mail button; docs/07 § 146).
+		await _sendScheduleNotices(user, { assignmentId: r.id });
 		return { scheduled: true, assignmentId: r.id };
 	},
 });

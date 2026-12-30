@@ -174,6 +174,7 @@ export async function countMyAlerts(user: AppUser): Promise<number> {
 		where: {
 			personId: user.personId,
 			status: "unconfirmed",
+			notifiedAt: { not: null },
 			plan: {
 				deletedAt: null,
 				event: { deletedAt: null, startsAt: { gte: new Date() } },

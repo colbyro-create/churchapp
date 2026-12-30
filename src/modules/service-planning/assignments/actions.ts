@@ -43,7 +43,7 @@ export async function _assignPerson(
 	if (!can(user, "serviceplan.assign")) {
 		if (!user.ledTeamIds?.length) requirePermission(user, "serviceplan.assign");
 		// Team leaders: own team, roster adults only (docs/07 § 95).
-		const r = await _leadAssign(user, parsed);
+		const r = await _leadAssign(user, parsed, { sendNow: false });
 		if (parsed.replaceId) await _leadUnassign(user, { id: parsed.replaceId });
 		return r;
 	}

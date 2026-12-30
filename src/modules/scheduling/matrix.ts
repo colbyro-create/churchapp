@@ -85,6 +85,7 @@ async function loadFacts(planIds: string[]) {
 					teamPositionId: true,
 					personId: true,
 					status: true,
+					notifiedAt: true,
 					person: {
 						select: {
 							firstName: true,
@@ -406,6 +407,8 @@ export type MatrixPerson = {
 	name: string;
 	/** False for children the viewer may not see. */
 	visible: boolean;
+	/** The "you're scheduled" notice went out (docs/07 § 146). */
+	notified: boolean;
 };
 
 export type MatrixCell = {
@@ -526,6 +529,7 @@ export async function getScheduleMatrix(
 						assignmentId: a.id,
 						status: a.status,
 						visible,
+						notified: a.notifiedAt !== null,
 						name: visible
 							? shortName(
 									a.person.firstName,

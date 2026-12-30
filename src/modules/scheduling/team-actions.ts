@@ -131,7 +131,12 @@ async function positionTeam(positionId: string) {
 	return { position, team };
 }
 
-export async function _leadAssign(user: AppUser, input: unknown) {
+export async function _leadAssign(
+	user: AppUser,
+	input: unknown,
+	/** Members app: send now. Leader app matrix: wait for the mail button. */
+	opts: { sendNow: boolean } = { sendNow: true },
+) {
 	const v = leadAssignSchema.parse(input);
 	const { team } = await positionTeam(v.teamPositionId);
 	requirePermission(user, "team.lead", {
@@ -160,7 +165,7 @@ export async function _leadAssign(user: AppUser, input: unknown) {
 	if (!onRoster || isProtectedMinor(onRoster.person.birthdate, new Date())) {
 		throw new ValidationError("Pick someone on this position's roster.");
 	}
-	return assignSpot(user.id, v, false);
+	return assignSpot(user.id, v, false, opts);
 }
 
 export async function _leadUnassign(user: AppUser, input: unknown) {

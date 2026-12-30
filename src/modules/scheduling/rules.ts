@@ -150,14 +150,22 @@ export type SpotText = {
 	origin: string;
 	/** Set when writing to a parent about their child's spot. */
 	childName?: string;
+	/** Optional words from the scheduler (docs/07 § 146). */
+	note?: string;
 };
+
+/** The scheduler's note, as a paragraph for the email (or nothing). */
+export function noteBlock(s: { note?: string }): string {
+	const n = s.note?.trim();
+	return n ? `\n\nA note from the church:\n${n}` : "";
+}
 
 const who = (s: SpotText) => (s.childName ? `${s.childName} is` : "You're");
 
 export function scheduledEmail(s: SpotText) {
 	return {
 		subject: `${s.childName ? `${s.childName} is` : "You're"} scheduled: ${s.positionName} — ${s.planTitle}`,
-		text: `${who(s)} scheduled to serve.\n\n${s.planTitle}\n${s.when}\nPosition: ${s.positionName}\n\nPlease accept or decline: ${s.origin}${SERVING_PATH}${SIGN_OFF}`,
+		text: `${who(s)} scheduled to serve.\n\n${s.planTitle}\n${s.when}\nPosition: ${s.positionName}${noteBlock(s)}\n\nPlease accept or decline: ${s.origin}${SERVING_PATH}${SIGN_OFF}`,
 	};
 }
 

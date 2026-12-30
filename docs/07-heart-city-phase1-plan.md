@@ -2388,3 +2388,28 @@ Pastor (Dec 30, 2026): in the members app a group leader's page is mainly for me
 - **Leaders keep:** Post an update, chat, prayer, resources (add/change), events + attendance, approve/decline requests, Who's in this group (+ Remove), Invite link & QR (now beside the member list), session sign-up reminders and "add meetings".
 - **Already in the group:** the "Ask to join / Who's joining?" box is gone once you're a member or leader. You see "You're in this group" + Leave instead. Family members can still be added by a leader or the office.
 - No new permissions. The group tests (158) and the unit suite pass.
+
+## 146. Schedule notices wait for the mail button
+
+Pastor (Dec 30, 2026): "when I put somebody in the matrix… I need a mail button at the top where I can email all the people and send them a notification to accept or decline… and a little mail button next to each person."
+
+- **Scheduling sends nothing now.** Putting someone in a spot from the leader app (matrix, plan page, Fill open spots) saves it as **Not sent**: `service_plan_assignments.notified_at` stays null. In the matrix the person shows with a dashed grey outline and a small mail icon. The legend explains it.
+- **Big Send button** at the top of the matrix (`Send (N)`, N = spots not sent or not answered yet in the weeks shown, past services left out) → `/services/schedule/send?<same matrix params>`. It lists everyone by service with **Not sent** or **Reminder**, has an optional note (≤ 500 characters, printed in the email under the date and position), then **Send to N people**. People who already said yes or no are left out.
+- **Small mail button** beside each person in a matrix box's pop-up sends just that person (again, if already sent). Not offered for someone who said no.
+- **What they get:** the usual email + app notification to accept or decline (`scheduledEmail` / `confirmedEmail` for auto-confirm teams, now with `noteBlock`); grown-ups hear about a child's spot. `sendScheduled` stamps `notified_at`.
+- **Hidden until sent:** volunteers don't see a Not sent spot. `listMyAssignments` (Serving, Home "Your week", decline page, alerts) and the alert count filter `notified_at IS NOT NULL`. Schedulers and team leaders still see it everywhere in the leader app.
+- **Still sent straight away:** team leaders scheduling from the members app (`_leadAssign` keeps `sendNow`), the replacement a volunteer picks when declining, automatic asks after a decline, and Remind waiting. Someone claiming an open spot themselves is marked sent.
+- **No double sends:** each spot is claimed with an `updateMany` before sending, and a second tap within 2 minutes is skipped. Audit `serviceplan.notices_sent` (count, plan ids, whether a note was added).
+- **Permissions:** `serviceplan.assign` (schedulers); team leaders only for the teams they lead. No new permission.
+- **Data:** migration `20270503000000_assignment_notified_at` adds the column and marks every existing spot as sent at its creation time, so nobody is sent anything again. The seed sets it too.
+- Code: `scheduling/notices.ts` (`needsNotice`, `listNoticeTargets`, `_sendScheduleNotices`), `notice-actions.ts`, `assignSpot(…, { sendNow })` in `assignments/core.ts`. Tests: `notices.integration.test.ts`.
+
+## 147. Serve teams: type a name to add people
+
+Pastor (Dec 30, 2026): adding a leader or member to a serve team used a long pick-list that couldn't be typed into on an iPad. It now works like adding someone to a group.
+
+- Team page → **Team leaders**: a **Type a name** box searches the whole church (adults only) with a **Make leader** button on each result.
+- A **position** (e.g. Vocals): the same box, with **Add to Vocals** on each result.
+- **All team members**: the same box, with a position drop-down + **Add** on each result.
+- Every word must match a first name, nickname or last name ("sarah j" works). Up to 25 results. Children appear only for admins and staff (`people.read_minors`), never as leaders.
+- `searchPeopleForTeam` in `scheduling/queries.ts` (team managers, schedulers, or leaders of that team). `getTeam` no longer loads up to 2,000 people for the old pick-lists, so the page opens faster. No new permissions.

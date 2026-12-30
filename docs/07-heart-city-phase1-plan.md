@@ -2468,3 +2468,8 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 
 - Open spots are no longer teal (teal = accepted): members-app "N open" bubbles are sand with a dashed edge, and the leader Scheduler's "+ Add" boxes are sand too (legend updated).
 - Members-app Leaders → **Team** now matches the leader team page: a menu on the left (All team members · Team leaders · Asking to join (coral count) · Positions with counts) and that list on the right (`?view=team&pos=all|leaders|requests|<positionId>`). Type a name to add (on a position page it adds straight to that position); ✕ takes someone off a position; All team members shows each person's positions. On phones the menu is a row of chips. No data or permission changes.
+
+## 158. People / Groups icons + "KIDS" word (Dec 30, 2026)
+
+- People and Groups no longer share a look in the leader app: **People** = one person in a circle (`CircleUserRound`), **Groups** = the group-of-people icon (`Users`, already used on the Groups pages). Side menu, phone bar, Home Jump to tiles, Browse tiles and page headers.
+- **Kids** shows the word "KIDS" in our heading font inside a thin rounded box (`KidsIcon` in `src/components/brand/tab-icons.tsx`) instead of a baby picture — same square box as other icons so menu names line up. Members app icons unchanged (its Groups tab keeps the three-people icon). No data or permission changes.

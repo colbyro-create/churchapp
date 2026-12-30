@@ -1,11 +1,12 @@
 // Leader app — Kids take-home lessons (docs/07 § 139): one lesson per week
 // (Sunday – Saturday). Parents see Ready weeks in the members app once the
 // week's Sunday comes.
-import { Baby, ChevronRight, Paperclip, Plus } from "lucide-react";
+import { ChevronRight, Paperclip, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pillLink } from "@/components/big-tabs";
+import { KidsIcon } from "@/components/brand/tab-icons";
 import { PageHeader } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
@@ -49,7 +50,7 @@ export default async function KidsLessonsPage({
 			) : null}
 			{weeks.length === 0 ? (
 				<div className="flex flex-col items-start gap-3 rounded-3xl border border-border bg-card p-6">
-					<Baby className="size-8 text-hc-accent" aria-hidden="true" />
+					<KidsIcon className="size-8 text-hc-accent" />
 					<p className="font-semibold">No lessons yet.</p>
 					<p className="text-muted-foreground text-sm">
 						Add this Sunday&rsquo;s lesson: the big idea, memory verse, notes

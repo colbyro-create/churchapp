@@ -2478,3 +2478,16 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 
 - Production had no church-wide prayer group (`groups.everyone`), so Prayer only offered the private form and Home showed no prayer group. `ensureChurchPrayerGroup()` (`src/modules/groups/church-prayer.ts`) now runs inside `listChurchChats`: if no live `everyone` group exists it restores `church-prayer` or makes it again (first campus, owned by the first admin). Prayer page, Home and Groups pick it up with no other change; members tap Join, read and add requests, and get an alert on new posts (§ 50).
 - `_deleteGroup` refuses the church prayer group (rename or edit it instead). Children still never see it. No new tables or permissions.
+
+## § 160 — Heart City Prayer is a message board, not a group
+
+The pastor asked for the church-wide prayer group to stop feeling like a group ("no regular group settings… when everybody goes to it, it just opens up as a message board", with a praying-hands button).
+
+- **Members app `/my/prayer/board`:** opens straight to the board. "Share a prayer request" box at the top (no photos or polls), a privacy line pointing to private requests, an alerts on/off card, then requests newest first. Each request shows initials, name, time and text, with a big **🙏 I'm praying** button (turns teal "Praying"; the counts read "You and 2 others are praying" / "3 people are praying for you"). A ⋯ menu offers Report, and for staff/authors Remove and Mark report handled. Refreshes every 15 s.
+- **Who takes part:** every adult with a church record reads, posts and taps 🙏 **without joining** (`chat-rules.ts` everyone branch = adult with a record). Accounts with no record type their name first (Visitor record, `ChurchJoinPanel`). Children see "for adults 18 and over".
+- **Joining now means alerts only:** `_setPrayerAlerts` (`prayer-board.ts`): on = join if needed + unmute; off = mute. Sharing a request turns alerts on (auto-join in `postMessageFormAction`). New-request alerts open the board (`chatPayload` `url`).
+- **Praying alert:** `prayFormAction` → `notifyPraying` after the response: "🙏 Someone is praying for you — Mike is praying for your request." Only to the author, never to yourself, never to a child, never with the request text.
+- **Old addresses:** `/my/groups/<prayer id>` (and its subpages) redirect to the board (`src/app/my/groups/[id]/layout.tsx`); the leader `/groups/<prayer id>` redirects to `/groups/prayer`.
+- **Members Groups tab** no longer shows it. **Home** card = two newest requests + "🙏 Open the prayer board". **Prayer page** second card opens the board.
+- **Leader app:** left out of the `/groups` table (`listGroupsForLeaders` `everyone: false`); a Heart City Prayer card on `/groups` → `/groups/prayer` (perm `group.manage`): name + line under it (`_updatePrayerBoard`, audited `prayer_board.updated`), people with alerts, requests in 30 days, open reports, Open the board. Moderation happens on the board.
+- Files: `src/modules/groups/prayer-board.ts`, `prayer-board-actions.ts`, `prayer-board-path.ts`, `components/prayer-board-view.tsx`; `ChatComposer` gained `placeholder` / `sendLabel`. No schema change, no new permissions. Tests: `prayer-board.integration.test.ts`.

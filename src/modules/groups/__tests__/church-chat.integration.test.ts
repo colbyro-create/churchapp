@@ -2,7 +2,7 @@
 // adults tap Join, then read and post; accounts with no record join by
 // typing their name; children are left out; alerts go to people who joined.
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { ConflictError, ForbiddenError } from "@/lib/auth/errors";
+import { ConflictError } from "@/lib/auth/errors";
 import type { AppUser } from "@/lib/auth/get-current-user";
 import { db } from "@/lib/db";
 import { chatRecipientUserIds } from "@/modules/notifications/chat-notify";
@@ -96,14 +96,13 @@ const chatFor = async (u: AppUser) =>
 	(await getGroupChat(u, groupId, today)) as GroupChat;
 
 describe("the church prayer group", () => {
-	it("adults join, then read and post", async () => {
+	it("adults read and post (joining = alerts)", async () => {
 		const [before] = await listChurchChats(mike, today);
 		expect(before).toMatchObject({ joined: false, needsRecord: false });
+		// Heart City Prayer is a message board (§ 160): adults read and post
+		// without joining; joining only turns alerts on.
 		const c0 = await getGroupChat(mike, groupId, today);
-		expect(c0 && "messages" in c0).toBe(false);
-		await expect(
-			_postMessage(mike, { groupId, body: "Hi" }, today),
-		).rejects.toBeInstanceOf(ForbiddenError);
+		expect(c0 && "messages" in c0).toBe(true);
 
 		await joinAll();
 		await join(mike); // joining twice is fine

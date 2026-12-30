@@ -15,7 +15,7 @@ import {
 	Zap,
 } from "lucide-react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { BackLink } from "@/components/back-link";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
@@ -23,6 +23,7 @@ import { PAGE_TITLE } from "@/components/page-header";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { can } from "@/lib/auth/permissions";
 import { signedImageUrl } from "@/lib/storage/image-url";
+import { isChurchWideGroup } from "@/modules/groups/chat-queries";
 import {
 	type GroupTab,
 	GroupTabs,
@@ -37,6 +38,8 @@ export default async function GroupLayout({
 	children: React.ReactNode;
 }) {
 	const { id } = await params;
+	// Heart City Prayer isn't a group: it has its own page (docs/07 § 160).
+	if (await isChurchWideGroup(id)) redirect("/groups/prayer");
 	const user = await getCurrentUser();
 	const g = await loadLeaderGroup(user, id);
 	if (!g) notFound();

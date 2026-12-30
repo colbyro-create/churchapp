@@ -271,6 +271,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Prayer group always there (§ 159):** `ensureChurchPrayerGroup()` (in `listChurchChats`) restores/makes `church-prayer`; it can't be deleted.
 
+**Prayer board (§ 160):** Heart City Prayer is a message board, not a group: members `/my/prayer/board` (share box, newest first, big 🙏 I'm praying → `notifyPraying` alert to the author, no text), adults take part without joining, joining = alerts (`_setPrayerAlerts`); hidden from the Groups tab and the leader `/groups` table; leader settings `/groups/prayer` (`group.manage`); old group addresses redirect; `src/modules/groups/prayer-board*.ts`; no new perms.
+
 **Icons (§ 158):** leader People = `CircleUserRound`, Groups = `Users`, Kids = `KidsIcon` ("KIDS" word, `brand/tab-icons.tsx`).
 
 **Side menu + launchpad (§ 117):** leader app navigation = side menu on iPad/computer (`side-nav.tsx`, folds to icons; cookie `hc-nav`), phone bar Home · 3 sections · More with Choose your bar (`phone-bar.tsx`, cookie `hc-bar`, pure `nav-rules.ts`), coral waiting counts (`section-badges.ts`), Home Jump to tiles (`launchpad.tsx`); top-bar section buttons and the floating bar are gone; no new perms.

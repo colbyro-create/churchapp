@@ -248,7 +248,8 @@ export async function listGroupsForLeaders(
 ): Promise<GroupCard[]> {
 	requirePermission(user, "group.view");
 	const rows = await db.group.findMany({
-		where: { deletedAt: null },
+		// Heart City Prayer has its own page, not a row here (docs/07 § 160).
+		where: { deletedAt: null, everyone: false },
 		orderBy: { name: "asc" },
 		select: cardSelect,
 	});

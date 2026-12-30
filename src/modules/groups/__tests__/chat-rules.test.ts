@@ -81,7 +81,7 @@ describe("church-wide chat (the prayer group)", () => {
 		youth: false,
 		everyone: true,
 	};
-	it("adults who joined read and post", () => {
+	it("adults read and post", () => {
 		const a = chatAccess({ ...base, personId: "p1", adult: true });
 		expect(a).toMatchObject({
 			read: true,
@@ -90,9 +90,9 @@ describe("church-wide chat (the prayer group)", () => {
 			youth: false,
 		});
 	});
-	it("adults who haven't joined yet can't read", () => {
+	it("adults take part without joining (joining = alerts, § 160)", () => {
 		const a = chatAccess({ ...base, personId: "p2", adult: true });
-		expect(a).toMatchObject({ read: false, post: false });
+		expect(a).toMatchObject({ read: true, post: true, react: true });
 	});
 	it("children and people without a record are left out", () => {
 		expect(chatAccess({ ...base, personId: "kid", adult: false }).read).toBe(

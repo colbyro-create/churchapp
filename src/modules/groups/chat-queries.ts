@@ -175,21 +175,21 @@ export type ChurchChatCard = {
 	groupId: string;
 	name: string;
 	description: string | null;
-	/** This person joined (only then do they see messages). */
+	/** On the alerts list (Heart City Prayer board, docs/07 § 160). */
 	joined: boolean;
 	/** No church record yet: joining asks for their name first. */
 	needsRecord: boolean;
 	/** How many people have joined. */
 	memberCount: number;
-	/** Newest first, at most two, removed messages left out; empty until joined. */
+	/** Newest first, at most two, removed left out; empty with no record. */
 	recent: { id: string; authorName: string; body: string; createdAt: Date }[];
 };
 
 /**
- * Church-wide chats (the prayer group, docs/07 § 49–50) for the members
- * Home: shown to every adult (and to accounts with no record yet, who can
- * join by typing their name). Children never see them. Messages only show
- * once you've joined.
+ * The Heart City Prayer board (docs/07 §§ 49–50, 160) for the members
+ * Home and Prayer pages: shown to every adult (and to accounts with no
+ * record yet, who type their name first). Children never see it. Adults
+ * with a record see the newest requests without joining.
  */
 export async function listChurchChats(
 	user: AppUser,
@@ -240,7 +240,7 @@ export async function listChurchChats(
 			joined,
 			needsRecord: !me,
 			memberCount: g._count.members,
-			recent: joined
+			recent: me
 				? g.messages.map((m) => ({
 						id: m.id,
 						authorName:

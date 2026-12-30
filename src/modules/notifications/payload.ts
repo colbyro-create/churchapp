@@ -19,11 +19,13 @@ export function chatPayload(input: {
 	groupName: string;
 	authorName: string;
 	body: string;
+	/** Where tapping goes (default: the group's chat). */
+	url?: string;
 }): PushPayload {
 	return {
 		title: clip(input.groupName, 60),
 		body: clip(`${input.authorName}: ${input.body}`, 160),
-		url: `/my/groups/${input.groupId}/chat`,
+		url: input.url ?? `/my/groups/${input.groupId}/chat`,
 		tag: `group-chat-${input.groupId}`,
 	};
 }

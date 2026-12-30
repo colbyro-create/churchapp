@@ -1,14 +1,12 @@
 // Congregation app — Groups (docs/07 § 37, § 89 "Option B"): "My groups"
 // as big swipe cards (the leader's update or the next meeting on top, the
-// last chat message underneath), the church-wide prayer group, then "Join a
-// group" — every other group as picture cards, two across. No filters.
+// last chat message underneath), then "Join a group" — every other group as
+// picture cards, two across. Heart City Prayer is not here (§ 160).
 
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { signedImageUrls } from "@/lib/storage/image-url";
 import { getChurchPlace } from "@/modules/calendar/queries";
-import { ChurchChatCard } from "@/modules/congregation/components/church-chat-card";
-import { listChurchChats } from "@/modules/groups/chat-queries";
 import {
 	JoinGroupCard,
 	MyGroupCard,
@@ -37,11 +35,10 @@ export default async function MyGroupsPage({
 	const user = await getCurrentUser();
 	const { done, error } = await searchParams;
 	const now = new Date();
-	const [mine, finder, chats, highlights, { timezone }, banner, prompts] =
+	const [mine, finder, highlights, { timezone }, banner, prompts] =
 		await Promise.all([
 			listMyGroups(user),
 			listFinderGroups(user),
-			listChurchChats(user),
 			getMyGroupHighlights(user, now),
 			getChurchPlace(),
 			getSessionBanner(now),
@@ -124,9 +121,6 @@ export default async function MyGroupsPage({
 						You&rsquo;re not in a group yet &mdash; find one below.
 					</a>
 				)}
-				{chats.map((c) => (
-					<ChurchChatCard key={c.groupId} chat={c} />
-				))}
 			</section>
 
 			<section

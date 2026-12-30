@@ -1,7 +1,5 @@
-// Join panel for the church-wide prayer group (docs/07 § 49–50, § 84),
-// used on its group page and its chat. Adults with a church record join with
-// one tap; accounts with no record yet join as the name on their account
-// (changeable).
+// Name panel for Heart City Prayer (docs/07 §§ 49–50, 160): accounts with
+// no church record yet type their name (Visitor record) and then take part.
 
 import { joinChurchChatFormAction } from "@/modules/groups/chat-actions";
 import { MyNameFields } from "@/modules/people/components/my-name-fields";
@@ -22,11 +20,11 @@ export function ChurchJoinPanel({
 	return (
 		<section className="hc-card flex flex-col gap-4 p-5">
 			<p className="font-extrabold font-heading text-xl">
-				Join to read and share prayer requests
+				Tell us who you are to take part
 			</p>
 			<p className="text-muted-foreground text-sm">
-				Once you join, you&rsquo;ll see everyone&rsquo;s messages, can post your
-				own, and can turn on alerts. You can leave any time.
+				Then you&rsquo;ll see everyone&rsquo;s prayer requests, can share your
+				own and let people know you&rsquo;re praying.
 			</p>
 			{msg ? (
 				<p role="alert" className="font-semibold text-destructive text-sm">
@@ -42,7 +40,7 @@ export function ChurchJoinPanel({
 					type="submit"
 					className="inline-flex h-12 w-fit items-center rounded-full bg-primary px-6 font-bold font-heading text-primary-foreground transition hover:opacity-90"
 				>
-					Join the prayer group
+					Continue
 				</button>
 			</form>
 		</section>

@@ -1,7 +1,7 @@
 import {
-	Baby,
 	Bell,
 	CalendarDays,
+	CircleUserRound,
 	HandHeart,
 	Heart,
 	House,
@@ -24,6 +24,7 @@ import type { ComponentType } from "react";
 import {
 	GivingIcon,
 	GroupsIcon,
+	KidsIcon,
 	ServingIcon,
 } from "@/components/brand/tab-icons";
 
@@ -67,7 +68,7 @@ export const SECTIONS: {
 		key: "people",
 		label: "People",
 		href: "/people/overview",
-		icon: Users,
+		icon: CircleUserRound,
 		match: ["/people", "/households"],
 		chip: SECTION_CHIP,
 		blurb: "Profiles, lists and forms",
@@ -94,7 +95,7 @@ export const SECTIONS: {
 		key: "groups",
 		label: "Groups",
 		href: "/groups",
-		icon: UsersRound,
+		icon: Users,
 		match: ["/groups"],
 		chip: SECTION_CHIP,
 		blurb: "Small groups and classes",
@@ -112,7 +113,7 @@ export const SECTIONS: {
 		key: "kids",
 		label: "Kids",
 		href: "/kids",
-		icon: Baby,
+		icon: KidsIcon,
 		match: ["/kids"],
 		chip: SECTION_CHIP,
 		blurb: "Weekly take-home lessons",
@@ -185,7 +186,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		key: "groups",
 		label: "Groups",
 		description: "Small groups and classes",
-		icon: UsersRound,
+		icon: Users,
 		chip: SECTION_CHIP,
 		href: "/groups",
 	},
@@ -193,7 +194,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		key: "people",
 		label: "People",
 		description: "Profiles, households and lists",
-		icon: Users,
+		icon: CircleUserRound,
 		chip: SECTION_CHIP,
 		href: "/people/overview",
 	},
@@ -201,7 +202,7 @@ export const MODULE_TILES: ModuleTile[] = [
 		key: "kids",
 		label: "Kids",
 		description: "Weekly take-home lessons for parents",
-		icon: Baby,
+		icon: KidsIcon,
 		chip: SECTION_CHIP,
 		href: "/kids",
 	},
@@ -289,7 +290,7 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/my/kids",
 		title: "Kids",
-		icon: Baby,
+		icon: KidsIcon,
 		chip: SECTION_CHIP,
 	},
 	{
@@ -361,7 +362,7 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/kids",
 		title: "Kids",
-		icon: Baby,
+		icon: KidsIcon,
 		chip: SECTION_CHIP,
 	},
 	{
@@ -373,13 +374,13 @@ export const PAGE_TITLES: {
 	{
 		prefix: "/people",
 		title: "People",
-		icon: Users,
+		icon: CircleUserRound,
 		chip: SECTION_CHIP,
 	},
 	{
 		prefix: "/households",
 		title: "People",
-		icon: Users,
+		icon: CircleUserRound,
 		chip: SECTION_CHIP,
 	},
 	{

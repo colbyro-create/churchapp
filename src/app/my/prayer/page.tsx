@@ -1,6 +1,6 @@
 // Members app — Prayer (docs/07 §§ 49, 139). Two ways: a private request
 // (pastors, staff and prayer partners only; you see your own and when
-// someone has prayed) or the church-wide prayer group everyone shares in.
+// someone has prayed) or the Heart City Prayer board everyone shares in.
 import { Check, ChevronRight, HandHeart, Lock, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { formatInCampusTz } from "@/lib/date/campus-tz";
 import { getChurchPlace } from "@/modules/calendar/queries";
 import { listChurchChats } from "@/modules/groups/chat-queries";
+import { PRAYER_BOARD_PATH } from "@/modules/groups/prayer-board-path";
 import { submitPrayerFormAction } from "@/modules/prayer/actions";
 import { listMyPrayerRequests } from "@/modules/prayer/queries";
 import { PRAYER_MAX_LENGTH } from "@/modules/prayer/rules";
@@ -67,7 +68,7 @@ export default async function AskForPrayerPage({
 				</a>
 				{group ? (
 					<Link
-						href={`/my/groups/${group.groupId}`}
+						href={PRAYER_BOARD_PATH}
 						className="hc-card flex items-center gap-4 p-4 hover:bg-muted/40"
 					>
 						<span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-teal text-white">
@@ -78,8 +79,7 @@ export default async function AskForPrayerPage({
 								{group.name}
 							</span>
 							<span className="block text-muted-foreground text-sm">
-								Share with the church and pray for each other.
-								{group.joined ? "" : " Join to take part."}
+								A message board: share a request and tap 🙏 to pray for others.
 							</span>
 						</span>
 						<ChevronRight className="size-5 shrink-0" aria-hidden="true" />

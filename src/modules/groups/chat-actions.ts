@@ -259,6 +259,9 @@ export async function postMessageFormAction(
 		});
 		// App notifications go out after the reply (docs/07 § 43).
 		after(() => notifyChatMessage(id).then(() => undefined));
+		// Sharing on Heart City Prayer turns its alerts on the first time, so
+		// you hear when people reply (docs/07 § 160). Muting stays muted.
+		await autoJoinBoard(user, str(formData, "groupId"));
 	} catch (err) {
 		const e = toActionError(err);
 		if (e.error.code === "UNKNOWN") throw err;
@@ -269,6 +272,18 @@ export async function postMessageFormAction(
 	}
 	refresh();
 	return { attempt: prev.attempt + 1, sent: Date.now() };
+}
+
+async function autoJoinBoard(user: AppUser, groupId: string) {
+	if (!user.personId) return;
+	const g = await db.group.findFirst({
+		where: { id: groupId, everyone: true, deletedAt: null },
+		select: {
+			members: { where: { personId: user.personId }, select: { id: true } },
+		},
+	});
+	if (!g || g.members.length) return;
+	await _joinChurchChat(user, { groupId }).catch(() => undefined);
 }
 
 export async function removeMessageFormAction(formData: FormData) {
@@ -370,8 +385,8 @@ export async function _joinChurchChat(
 export async function joinChurchChatFormAction(formData: FormData) {
 	const user = await getCurrentUser();
 	const groupId = str(formData, "groupId");
-	// Joined (or not): land on the group's own page (docs/07 § 84).
-	const to = `/my/groups/${encodeURIComponent(groupId)}`;
+	// Joined (or not): back to the Heart City Prayer board (docs/07 § 160).
+	const to = "/my/prayer/board";
 	let msg: string | null = null;
 	try {
 		await _joinChurchChat(
@@ -402,5 +417,5 @@ export async function leaveChurchChatFormAction(formData: FormData) {
 		await _leaveGroup(user, { groupId, personId: user.personId });
 	}
 	refresh();
-	redirect("/my");
+	redirect("/my/prayer/board");
 }

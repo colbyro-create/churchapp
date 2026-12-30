@@ -93,12 +93,14 @@ export async function notifyChatMessage(
 			poll: { select: { id: true } },
 			authorUserId: true,
 			author: { select: { firstName: true, lastName: true } },
-			group: { select: { name: true } },
+			group: { select: { name: true, everyone: true } },
 		},
 	});
 	if (!m) return { sent: 0 };
 	const userIds = await chatRecipientUserIds(m.groupId, m.authorUserId);
 	const payload = chatPayload({
+		// Heart City Prayer opens its own board (docs/07 § 160).
+		url: m.group.everyone ? "/my/prayer/board" : undefined,
 		groupId: m.groupId,
 		groupName: m.group.name,
 		authorName:

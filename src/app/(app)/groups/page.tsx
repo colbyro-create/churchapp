@@ -6,6 +6,7 @@ import {
 	CalendarRange,
 	Eye,
 	EyeOff,
+	HandHeart,
 	Link2,
 	Plus,
 	Search,
@@ -16,6 +17,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { pillLink } from "@/components/big-tabs";
 import { Menu } from "@/components/menu";
 import { menuButton, menuItem } from "@/components/menu-item";
 import { PageHeader } from "@/components/page-header";
@@ -225,6 +227,27 @@ export default async function GroupsPage({
 						<span className="font-semibold">Set up group sessions</span> — like
 						Winter Groups, Jan 17 – Mar 14. Members sign up for each one.
 					</span>
+				</Link>
+			) : null}
+
+			{canManage ? (
+				<Link
+					href="/groups/prayer"
+					className="flex flex-wrap items-center gap-4 rounded-3xl border border-border bg-card p-4 hover:bg-muted"
+				>
+					<span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-hc-sun text-hc-deep">
+						<HandHeart className="size-6" aria-hidden />
+					</span>
+					<span className="min-w-48 flex-1">
+						<span className="block font-bold font-heading text-lg">
+							Heart City Prayer
+						</span>
+						<span className="block text-muted-foreground text-sm">
+							The church-wide prayer message board in the members app. Not a
+							group — its own settings.
+						</span>
+					</span>
+					<span className={pillLink}>Settings</span>
 				</Link>
 			) : null}
 

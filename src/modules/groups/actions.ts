@@ -299,6 +299,11 @@ export async function _deleteGroup(
 	const { groupId } = groupIdSchema.parse(input);
 	requirePermission(user, "group.manage");
 	const { group } = await requireGroup(groupId);
+	if (group.everyone) {
+		throw new ConflictError(
+			"The church prayer group can't be deleted. You can rename it or change its description instead.",
+		);
+	}
 	await db.$transaction(async (tx) => {
 		await tx.group.update({
 			where: { id: groupId },

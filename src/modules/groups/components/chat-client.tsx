@@ -44,8 +44,13 @@ export function ChatComposer({
 	scrollOnSend = true,
 	photos = false,
 	polls = true,
+	placeholder = "Write a message…",
+	sendLabel = "Send",
 }: {
 	groupId: string;
+	/** Words in the empty box (Heart City Prayer asks for a request). */
+	placeholder?: string;
+	sendLabel?: string;
 	/** The chat page jumps to the newest message; the group page stays put. */
 	scrollOnSend?: boolean;
 	/** Photo storage is set up (docs/07 § 115). */
@@ -140,7 +145,7 @@ export function ChatComposer({
 					required={!photo}
 					rows={2}
 					maxLength={MAX_MESSAGE_LENGTH}
-					placeholder={photo ? "Add a caption (optional)…" : "Write a message…"}
+					placeholder={photo ? "Add a caption (optional)…" : placeholder}
 					className="min-h-12 flex-1 resize-y rounded-2xl border border-input bg-transparent px-3 py-2 text-sm focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 					onKeyDown={(e) => {
 						if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
@@ -150,7 +155,7 @@ export function ChatComposer({
 				/>
 				<Button type="submit" disabled={pending || photoBusy} aria-label="Send">
 					<SendHorizontal className="size-4" aria-hidden />
-					<span className="hidden sm:inline">Send</span>
+					<span className="hidden sm:inline">{sendLabel}</span>
 				</Button>
 			</div>
 			{photos || polls ? (

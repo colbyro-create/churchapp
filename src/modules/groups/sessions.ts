@@ -357,6 +357,8 @@ export async function _setGroupSessions(
 	const f = z
 		.object({ groupId: id, sessionIds: z.array(id).max(50) })
 		.parse(input);
+	// Which sessions a group meets in is the church's call (docs/07 § 145).
+	requirePermission(user, "group.edit");
 	const { group } = await requireLead(user, f.groupId);
 	if (group.everyone) {
 		throw new ValidationError(

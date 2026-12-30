@@ -37,12 +37,10 @@ import {
 import { loadChatAccess } from "@/modules/groups/chat-access";
 import { leaveChurchChatFormAction } from "@/modules/groups/chat-actions";
 import { isChurchWideGroup } from "@/modules/groups/chat-queries";
-import { AutomationsForm } from "@/modules/groups/components/automation-forms";
 import { ChatComposer } from "@/modules/groups/components/chat-client";
 import { ChurchJoinPanel } from "@/modules/groups/components/church-join-panel";
 import { ConfirmSubmit } from "@/modules/groups/components/confirm-submit";
 import { EventList } from "@/modules/groups/components/event-views";
-import { LeaderGroupForm } from "@/modules/groups/components/group-form";
 import { GroupArt } from "@/modules/groups/components/member-cards";
 import { StatusBadge } from "@/modules/groups/components/member-ui";
 import { ResourceList } from "@/modules/groups/components/resource-views";
@@ -57,11 +55,7 @@ import {
 	getGroupUpdate,
 	recentChatMessages,
 } from "@/modules/groups/highlight-queries";
-import {
-	churchTodayKey,
-	getGroupAutomations,
-	getGroupForMember,
-} from "@/modules/groups/queries";
+import { churchTodayKey, getGroupForMember } from "@/modules/groups/queries";
 import { listGroupResources } from "@/modules/groups/resource-queries";
 import { dayLabel } from "@/modules/groups/session-rules";
 import {
@@ -102,7 +96,6 @@ export default async function MyGroupPage({
 		{ timezone },
 		resources,
 		chat,
-		automations,
 		update,
 		recent,
 		todayKey,
@@ -115,7 +108,6 @@ export default async function MyGroupPage({
 		getChurchPlace(),
 		listGroupResources(user, g.id),
 		loadChatAccess(user, g.id),
-		g.myStatus === "leader" ? getGroupAutomations(user, g.id) : null,
 		getGroupUpdate(user, g.id, now),
 		recentChatMessages(user, g.id, 3, now),
 		churchTodayKey(now),
@@ -153,6 +145,10 @@ export default async function MyGroupPage({
 	const staffLink = !manage && can(user, "group.view");
 	const canJoin = g.family.filter((f) => f.status === null);
 	const joined = g.family.filter((f) => f.status !== null);
+	// Already in (member or leader): no "Ask to join / Who's joining" box.
+	const selfIn = joined.some(
+		(f) => f.isSelf && (f.status === "member" || f.status === "leader"),
+	);
 	const askFirst = g.enrollment.open && g.enrollment.mode === "request";
 	const heroMeta = [
 		g.scheduleText,
@@ -521,7 +517,11 @@ export default async function MyGroupPage({
 								>
 									<span className="flex items-center gap-2">
 										<span className="font-medium">
-											{f.isSelf ? "You" : f.name}
+											{f.isSelf
+												? f.status === "pending"
+													? "You"
+													: "You\u2019re in this group"
+												: f.name}
 										</span>
 										<StatusBadge status={f.status} />
 									</span>
@@ -544,7 +544,8 @@ export default async function MyGroupPage({
 						</ul>
 					) : null}
 
-					{canJoin.length === 0 ? null : g.visibility === "private" ? (
+					{canJoin.length === 0 || selfIn ? null : g.visibility ===
+						"private" ? (
 						<p className="text-muted-foreground text-sm">
 							A leader adds people to this group.
 						</p>
@@ -631,9 +632,19 @@ export default async function MyGroupPage({
 
 			{insider && g.roster ? (
 				<section className="hc-card flex flex-col gap-2 p-5">
-					<h2 className="font-extrabold font-heading text-lg">
-						Who&apos;s in this group
-					</h2>
+					<div className="flex flex-wrap items-end justify-between gap-2">
+						<h2 className="font-extrabold font-heading text-lg">
+							Who&apos;s in this group
+						</h2>
+						{manage && g.visibility !== "private" ? (
+							<Link
+								href={`/my/groups/${g.id}/qr`}
+								className="font-semibold text-hc-accent text-sm hover:underline"
+							>
+								Invite link &amp; QR code
+							</Link>
+						) : null}
+					</div>
 					<RosterList
 						members={g.roster}
 						hidden={g.hiddenChildren}
@@ -644,77 +655,13 @@ export default async function MyGroupPage({
 				</section>
 			) : null}
 
-			{manage ? (
-				<section className="hc-card flex flex-col gap-3 p-5">
-					<div>
-						<h2 className="font-extrabold font-heading text-lg">
-							Group details
-						</h2>
-						<p className="text-muted-foreground text-xs">
-							You lead this group, so you can change how it meets and who can
-							join. The church office handles the name and picture.
-						</p>
-					</div>
-					{g.visibility !== "private" ? (
-						<Link
-							href={`/my/groups/${g.id}/qr`}
-							className="self-start rounded-xl border border-border px-3 py-1.5 font-semibold text-hc-accent text-sm hover:bg-accent"
-						>
-							Invite link &amp; QR code
-						</Link>
-					) : null}
-					<LeaderGroupForm
-						v={{
-							id: g.id,
-							name: g.name,
-							groupTypeId: g.typeId ?? "",
-							description: g.description ?? "",
-							contactEmail: g.contactEmail ?? "",
-							showLeaders: g.showLeaders,
-							showSchedule: g.showSchedule,
-							meetsEvery: g.meetsEvery,
-							meetsDay: g.meetsDay,
-							meetsStart: g.meetsStart,
-							meetsEnd: g.meetsEnd,
-							schedule: g.schedule,
-							locationType: g.locationType,
-							location: g.location,
-							address: g.address,
-							virtualUrl: g.virtualUrl,
-							joinMode: g.joinMode,
-							closedMessage: g.closedMessage,
-							autoCloseOn: g.autoCloseOn,
-							closeAtCount: g.closeAtCount,
-							alertAtCount: g.alertAtCount,
-							visibility: g.visibility,
-							membersConfidential: g.membersConfidential,
-						}}
-					/>
-				</section>
-			) : null}
-
-			{automations ? (
-				<section className="hc-card flex flex-col gap-3 p-5">
-					<div>
-						<h2 className="font-extrabold font-heading text-lg">
-							Welcome &amp; requests
-						</h2>
-						<p className="text-muted-foreground text-xs">
-							Greet new people automatically, and hear about requests to join
-							right away.
-						</p>
-					</div>
-					<AutomationsForm groupId={g.id} v={automations} />
-				</section>
-			) : null}
-
 			{sessionPanel ? (
 				<GroupSessionsPanel
 					groupId={g.id}
 					panel={sessionPanel}
 					back={back}
 					tone="warm"
-					canTick
+					canTick={false}
 				/>
 			) : null}
 		</main>

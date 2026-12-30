@@ -14,7 +14,10 @@ import {
 	_unassignPerson,
 } from "@/modules/service-planning/assignments/actions";
 import { _addPlanItem } from "@/modules/service-planning/items/actions";
-import { _setPlanNeed } from "@/modules/service-planning/plans-actions";
+import {
+	_setPlanNeed,
+	_stepPlanNeed,
+} from "@/modules/service-planning/plans-actions";
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import {
 	_addPosition,
@@ -222,6 +225,16 @@ describe("team leaders run their own team", () => {
 			personId: "seed-person-mike",
 		});
 		await _setPlanNeed(pat, { planId, positionId: VOCALS, needed: 3 });
+		// + / − from the members-app Leaders page (docs/07 § 151).
+		expect(
+			await _stepPlanNeed(pat, { planId, positionId: VOCALS, delta: 1 }),
+		).toEqual({ needed: 4 });
+		expect(
+			await _stepPlanNeed(pat, { planId, positionId: VOCALS, delta: -1 }),
+		).toEqual({ needed: 3 });
+		await expect(
+			_stepPlanNeed(pat, { planId, positionId: kidsPosition, delta: 1 }),
+		).rejects.toBeInstanceOf(ForbiddenError);
 		await expect(
 			_setPlanNeed(pat, { planId, positionId: kidsPosition, needed: 2 }),
 		).rejects.toBeInstanceOf(ForbiddenError);

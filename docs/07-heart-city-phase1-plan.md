@@ -2431,3 +2431,8 @@ Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot s
 - `/my/serving/blockouts`: choose a **month** from a drop-down (the next 12 months), then tap that month's Sundays (plus any other day with a service plan). Taps in several months are kept, the drop-down shows "(N picked)", one **Save** adds them all. Days already marked are crossed out.
 - Each picked day is its own one-day blockout (`_addBlockoutDays`, perm `blockout.edit`; days already covered are skipped). The old first-day / last-day form stays folded under "Other dates or a longer trip".
 - Pure `blockoutDayChoices` / `dayBlocked` in `scheduling/rules.ts`; `blockoutDayList` in `queries.ts`; client `scheduling/components/sunday-picker.tsx`. No new tables or perms.
+
+## 151. Needed + / − on the members-app Leaders schedule (Dec 30, 2026)
+
+- Serving → Leaders → Schedule has a **Needed** button beside Full grid / Week cards. Tap it and every position on every week gets **− N +** (week cards: "2 needed"; full grid: the number in each box). Tap **Done** to go back to normal (boxes open the fill page again).
+- `_stepPlanNeed` (`service-planning/plans-actions.ts`): ±1 on `service_plan_needs` (no row = 1), kept 0–50, same check as `_setPlanNeed` (`serviceplan.assign`, or a leader of that position's team). `stepPlanNeedFormAction` may return to `/my/serving/...` pages. No new tables or perms.

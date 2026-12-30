@@ -10,8 +10,11 @@ import {
 	ChevronDown,
 	ChevronRight,
 	Lock,
+	Minus,
+	Plus,
 	Search,
 	Settings,
+	Users,
 	X,
 } from "lucide-react";
 import type { Metadata } from "next";
@@ -45,6 +48,7 @@ import {
 	leaderTeams,
 	myLedTeams,
 } from "@/modules/scheduling/team-queries";
+import { stepPlanNeedFormAction } from "@/modules/service-planning/plans-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Leaders" };
@@ -86,6 +90,7 @@ export default async function LeadersPage({
 		q?: string;
 		msg?: string;
 		done?: string;
+		needs?: string;
 	}>;
 }) {
 	const user = await getCurrentUser();
@@ -118,12 +123,21 @@ export default async function LeadersPage({
 	const view: View =
 		sp.view === "team" ? "team" : sp.view === "grid" ? "grid" : "schedule";
 	const weeks = LEAD_WEEK_CHOICES.find((w) => String(w) === sp.weeks) ?? 4;
-	const link = (o: { team?: string; view?: View; weeks?: number }) => {
+	// "Needed" mode shows + / − on every week (docs/07 § 151).
+	const needs = sp.needs === "1";
+	const link = (o: {
+		team?: string;
+		view?: View;
+		weeks?: number;
+		needs?: boolean;
+	}) => {
 		const q = new URLSearchParams({ team: o.team ?? team.id });
 		const v = o.view ?? view;
 		if (v !== "schedule") q.set("view", v);
 		const w = o.weeks ?? weeks;
 		if (w !== 4 && v !== "team") q.set("weeks", String(w));
+		if ((o.needs ?? (o.team ? false : needs)) && v !== "team")
+			q.set("needs", "1");
 		return `/my/serving/team?${q}`;
 	};
 	const logos = await signedImageUrls(led.map((t) => t.iconImageKey));
@@ -204,6 +218,7 @@ export default async function LeadersPage({
 					grid={view === "grid"}
 					weeks={weeks}
 					link={link}
+					needs={needs}
 				/>
 			)}
 			{mine.some((t) => t.id === team.id) || can(user, "team.manage") ? (
@@ -239,12 +254,15 @@ function ScheduleView({
 	grid,
 	weeks,
 	link,
+	needs,
 }: {
 	m: LeadMatrix | null;
 	grid: boolean;
 	weeks: number;
-	link: (o: { view?: View; weeks?: number }) => string;
+	link: (o: { view?: View; weeks?: number; needs?: boolean }) => string;
+	needs: boolean;
 }) {
+	const here = link({});
 	const controls = (
 		<div className="flex flex-wrap items-center gap-2">
 			{LEAD_WEEK_CHOICES.map((w) => (
@@ -258,11 +276,25 @@ function ScheduleView({
 				</Link>
 			))}
 			<Link
+				href={link({ needs: !needs })}
+				aria-current={needs ? "true" : undefined}
+				className={`${chip(needs)} ml-auto`}
+			>
+				<Users className="mr-1.5 size-4" aria-hidden="true" />
+				{needs ? "Done" : "Needed"}
+			</Link>
+			<Link
 				href={link({ view: grid ? "schedule" : "grid" })}
-				className={`${chip(false)} ml-auto`}
+				className={chip(false)}
 			>
 				{grid ? "Week cards" : "Full grid"}
 			</Link>
+			{needs ? (
+				<p className="w-full text-muted-foreground text-sm">
+					Tap + or − to change how many people you need for each position that
+					week.
+				</p>
+			) : null}
 		</div>
 	);
 	if (!m?.positions.length) {
@@ -288,7 +320,7 @@ function ScheduleView({
 		return (
 			<>
 				{controls}
-				<FullGrid m={m} fill={fill} />
+				<FullGrid m={m} fill={fill} needs={needs} here={here} />
 			</>
 		);
 	}
@@ -333,8 +365,21 @@ function ScheduleView({
 						</div>
 						<ul className="flex flex-col gap-1 text-sm">
 							{w.rows.map((r) => (
-								<li key={r.position} className="flex gap-2">
+								<li
+									key={r.position}
+									className="flex flex-wrap items-center gap-2"
+								>
 									<span className="font-semibold">{r.position}:</span>
+									{needs ? (
+										<NeedStepper
+											planId={w.planId}
+											positionId={r.positionId}
+											position={r.position}
+											day={w.day}
+											needed={r.needed}
+											here={here}
+										/>
+									) : null}
 									<span className="min-w-0 flex-1">
 										{r.names.join(", ")}
 										{r.open ? (
@@ -365,9 +410,13 @@ function ScheduleView({
 function FullGrid({
 	m,
 	fill,
+	needs,
+	here,
 }: {
 	m: LeadMatrix;
 	fill: (planId: string) => string;
+	needs: boolean;
+	here: string;
 }) {
 	return (
 		<>
@@ -410,35 +459,68 @@ function FullGrid({
 									const c = m.cells[`${p.id}:${pos.id}`];
 									return (
 										<td key={p.id} className="p-1 align-top">
-											<Link
-												href={fill(p.id)}
-												className={`flex min-h-12 flex-col gap-0.5 rounded-xl p-2 ${
-													c && c.open > 0
-														? "border border-hc-teal/60 border-dashed"
-														: "bg-black/5 dark:bg-white/10"
-												}`}
-												aria-label={`${pos.name}, ${p.when}`}
-											>
-												{c?.people.map((person, i) => (
-													<span
-														// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
-														key={i}
-														className={`flex items-center gap-1 ${
-															person.status === "declined"
-																? "text-muted-foreground line-through"
-																: ""
-														}`}
-													>
-														<StatusMark status={person.status} />
-														<span className="truncate">{person.name}</span>
-													</span>
-												))}
-												{c && c.open > 0 ? (
-													<span className="font-semibold text-hc-accent text-xs">
-														{c.open} open
-													</span>
-												) : null}
-											</Link>
+											{needs ? (
+												<div className="flex min-h-12 flex-col gap-1 rounded-xl bg-black/5 p-2 dark:bg-white/10">
+													<NeedStepper
+														planId={p.id}
+														positionId={pos.id}
+														position={pos.name}
+														day={p.when}
+														needed={c?.needed ?? 1}
+														here={here}
+														compact
+													/>
+													{c?.people.map((person, i) => (
+														<span
+															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+															key={i}
+															className={`flex items-center gap-1 ${
+																person.status === "declined"
+																	? "text-muted-foreground line-through"
+																	: ""
+															}`}
+														>
+															<StatusMark status={person.status} />
+															<span className="truncate">{person.name}</span>
+														</span>
+													))}
+													{c && c.open > 0 ? (
+														<span className="font-semibold text-hc-accent text-xs">
+															{c.open} open
+														</span>
+													) : null}
+												</div>
+											) : (
+												<Link
+													href={fill(p.id)}
+													className={`flex min-h-12 flex-col gap-0.5 rounded-xl p-2 ${
+														c && c.open > 0
+															? "border border-hc-teal/60 border-dashed"
+															: "bg-black/5 dark:bg-white/10"
+													}`}
+													aria-label={`${pos.name}, ${p.when}`}
+												>
+													{c?.people.map((person, i) => (
+														<span
+															// biome-ignore lint/suspicious/noArrayIndexKey: names can repeat
+															key={i}
+															className={`flex items-center gap-1 ${
+																person.status === "declined"
+																	? "text-muted-foreground line-through"
+																	: ""
+															}`}
+														>
+															<StatusMark status={person.status} />
+															<span className="truncate">{person.name}</span>
+														</span>
+													))}
+													{c && c.open > 0 ? (
+														<span className="font-semibold text-hc-accent text-xs">
+															{c.open} open
+														</span>
+													) : null}
+												</Link>
+											)}
 										</td>
 									);
 								})}
@@ -717,5 +799,69 @@ function RosterGroup({
 			</h4>
 			<ul className="flex flex-col divide-y divide-border">{children}</ul>
 		</section>
+	);
+}
+
+/** − 2 + : how many people a position needs that week (docs/07 § 151). */
+function NeedStepper({
+	planId,
+	positionId,
+	position,
+	day,
+	needed,
+	here,
+	compact,
+}: {
+	planId: string;
+	positionId: string;
+	position: string;
+	day: string;
+	needed: number;
+	here: string;
+	/** Grid boxes: just the number. */
+	compact?: boolean;
+}) {
+	return (
+		<form
+			action={stepPlanNeedFormAction}
+			className="inline-flex items-center gap-1"
+		>
+			<input type="hidden" name="planId" value={planId} />
+			<input type="hidden" name="positionId" value={positionId} />
+			<input type="hidden" name="back" value={here} />
+			<button
+				type="submit"
+				name="delta"
+				value="-1"
+				disabled={needed <= 0}
+				aria-label={`Need one fewer ${position} on ${day}`}
+				className="grid size-11 place-items-center rounded-full border border-border bg-white disabled:opacity-40 dark:bg-black"
+			>
+				<Minus className="size-4" aria-hidden="true" />
+			</button>
+			<span
+				className={`text-center font-semibold tabular-nums ${compact ? "min-w-6 text-base" : "min-w-14 text-sm"}`}
+				aria-live="polite"
+			>
+				{compact ? (
+					<>
+						{needed}
+						<span className="sr-only"> needed</span>
+					</>
+				) : (
+					`${needed} needed`
+				)}
+			</span>
+			<button
+				type="submit"
+				name="delta"
+				value="1"
+				disabled={needed >= 50}
+				aria-label={`Need one more ${position} on ${day}`}
+				className="grid size-11 place-items-center rounded-full border border-border bg-white disabled:opacity-40 dark:bg-black"
+			>
+				<Plus className="size-4" aria-hidden="true" />
+			</button>
+		</form>
 	);
 }

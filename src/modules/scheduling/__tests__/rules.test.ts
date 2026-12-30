@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
 	blockedOn,
+	blockoutDayChoices,
 	blockoutProblem,
 	claimAllowed,
 	claimedLine,
 	DECLINE_MODES,
+	dayBlocked,
 	declineEmail,
 	declineLine,
 	eligibleForSpot,
@@ -287,5 +289,21 @@ describe("covering a spot (docs/07 § 48)", () => {
 			"open_to_team",
 			"auto",
 		]);
+	});
+});
+
+describe("blockoutDayChoices (docs/07 § 150)", () => {
+	it("every Sunday from today, plus other service days in range", () => {
+		// 2026-12-30 is a Wednesday; first Sunday is Jan 3.
+		expect(
+			blockoutDayChoices("2026-12-30", 3, ["2027-01-06", "2027-03-01"]),
+		).toEqual(["2027-01-03", "2027-01-06", "2027-01-10", "2027-01-17"]);
+		// Today is a Sunday: it counts.
+		expect(blockoutDayChoices("2027-01-03", 1)).toEqual(["2027-01-03"]);
+	});
+	it("dayBlocked checks ranges", () => {
+		const r = [{ startsOn: "2027-01-02", endsOn: "2027-01-04" }];
+		expect(dayBlocked("2027-01-03", r)).toBe(true);
+		expect(dayBlocked("2027-01-05", r)).toBe(false);
 	});
 });

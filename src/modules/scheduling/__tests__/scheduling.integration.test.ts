@@ -16,6 +16,7 @@ import { listMyAssignments } from "@/modules/service-planning/assignments/querie
 import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import {
 	_addBlockout,
+	_addBlockoutDays,
 	_addPosition,
 	_addVolunteer,
 	_createTeam,
@@ -30,6 +31,7 @@ import {
 	sendScheduled,
 } from "../notify";
 import {
+	blockoutDayList,
 	getSchedulingBoard,
 	getTeam,
 	listMyBlockouts,
@@ -238,6 +240,18 @@ describe("blockouts", () => {
 		]);
 		await _removeBlockout(member, { id: b.id });
 		expect(await listMyBlockouts(member)).toEqual([]);
+	});
+
+	it("tap Sundays: one blockout per day, marked days skipped (§ 150)", async () => {
+		const b = await _addBlockoutDays(member, { days: [soon, later] });
+		expect(b).toEqual({ added: 2 });
+		expect(await _addBlockoutDays(member, { days: [soon] })).toEqual({
+			added: 0,
+		});
+		const list = await blockoutDayList(member);
+		expect(list.length).toBeGreaterThanOrEqual(26);
+		expect(list.every((d) => d.day >= isoDay(new Date()))).toBe(true);
+		await expect(_addBlockoutDays(member, { days: [] })).rejects.toBeTruthy();
 	});
 
 	it("not someone else's", async () => {

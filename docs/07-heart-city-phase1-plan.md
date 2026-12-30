@@ -2417,3 +2417,17 @@ Pastor (Dec 30, 2026): adding a leader or member to a serve team used a long pic
 ## 148. Join a team: every card starts as just "Ask to join"
 
 Pastor (Dec 30, 2026): on members Serving → Join a team, teams with one spot showed the family list ("Who's asking to serve?") right away, while others showed only Ask to join. Now when you have family to pick from, every card shows only **Ask to join**. Tapping it opens who's asking (you, your spouse, children 18 and under greyed out), the spot to pick if there's more than one, and the optional note, then **Ask to join** sends it. People without family still get the one-tap button. Cards are much shorter. No server change.
+
+## 149. Members-app Leaders page tidy-up (Dec 30, 2026)
+
+- The "Positions, settings and the full schedule" card at the top of Serving → Leaders is gone. A plain **Team settings** row sits at the very bottom instead and opens that team's Settings tab in the leader app (`/services/teams/<id>?tab=settings`); shown to the team's leaders and to `team.manage`.
+- Schedule tab unchanged (4 / 8 / 12 weeks / full grid already covers the full schedule).
+- Team tab: **Asking to join** and **Add someone** sit side by side on iPad/computer (stacked on phones); the roster is grouped like the leader app — **Leaders** first, then one box per position with a count. Each person in a position has an ✕ to take them off that position (adults only; children stay "Youth volunteer" and are changed by staff).
+- `getLeadTeam` adds `leaders` and `byPosition`. No new perms.
+- Headcounts (checked, no change): `attendance.count` is admin, staff, people on the event's counting team (e.g. Ushers), and leaders given Check-ins: Edit.
+
+## 150. Dates I can't serve = pick Sundays (Dec 30, 2026)
+
+- `/my/serving/blockouts`: choose a **month** from a drop-down (the next 12 months), then tap that month's Sundays (plus any other day with a service plan). Taps in several months are kept, the drop-down shows "(N picked)", one **Save** adds them all. Days already marked are crossed out.
+- Each picked day is its own one-day blockout (`_addBlockoutDays`, perm `blockout.edit`; days already covered are skipped). The old first-day / last-day form stays folded under "Other dates or a longer trip".
+- Pure `blockoutDayChoices` / `dayBlocked` in `scheduling/rules.ts`; `blockoutDayList` in `queries.ts`; client `scheduling/components/sunday-picker.tsx`. No new tables or perms.

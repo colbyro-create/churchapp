@@ -22,6 +22,20 @@ export const addPositionSchema = z.object({ teamId: id, name });
 export const renamePositionSchema = z.object({ id, name });
 export const volunteerSchema = z.object({ positionId: id, personId: id });
 
+/** Several single days at once (docs/07 § 150). */
+export const addBlockoutDaysSchema = z.object({
+	days: z
+		.array(dayKey)
+		.min(1, "Tap at least one date.")
+		.max(60, "Pick fewer dates at a time."),
+	note: z
+		.string()
+		.trim()
+		.max(200, "Keep the note short.")
+		.optional()
+		.transform((v) => v || null),
+});
+
 export const addBlockoutSchema = z.object({
 	/** Leave out for your own. */
 	personId: id.optional(),

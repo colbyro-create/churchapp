@@ -3,14 +3,23 @@
 //   • Schedule — one card per week ("5 of 7 filled", a bar, who's on each
 //     position, Fill), or the Full grid.
 //   • Team — people asking to join (Accept / Decline), add someone by
-//     name, and the roster with Remove.
+//     name (side by side), then the roster grouped Leaders + each position.
+//   • Team settings at the bottom opens the leader app (docs/07 § 149).
 // Nobody 18 or under is named to leaders; children are changed by staff.
-import { ChevronDown, ChevronRight, Lock, Search } from "lucide-react";
+import {
+	ChevronDown,
+	ChevronRight,
+	Lock,
+	Search,
+	Settings,
+	X,
+} from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { can } from "@/lib/auth/permissions";
 import { signedImageUrls } from "@/lib/storage/image-url";
 import { Notices } from "@/modules/congregation/components/notices";
 import {
@@ -156,21 +165,6 @@ export default async function LeadersPage({
 					<h2 className="font-bold font-heading text-xl">{team.name}</h2>
 				</div>
 			)}
-			{mine.some((t) => t.id === team.id) ? (
-				// Team leaders can also run their team in the leader app (§ 95).
-				<Link
-					href={`/services/teams/${team.id}`}
-					className="hc-card flex items-center gap-3 p-4 font-semibold"
-				>
-					<span className="flex-1">
-						Positions, settings and the full schedule
-						<span className="block font-normal text-muted-foreground text-sm">
-							Open {team.name} on a bigger screen
-						</span>
-					</span>
-					<ChevronRight className="size-5 text-hc-accent" aria-hidden="true" />
-				</Link>
-			) : null}
 			<nav
 				aria-label="Leader view"
 				className="grid grid-cols-2 gap-1 rounded-full bg-black/5 p-1 dark:bg-white/10"
@@ -212,6 +206,28 @@ export default async function LeadersPage({
 					link={link}
 				/>
 			)}
+			{mine.some((t) => t.id === team.id) || can(user, "team.manage") ? (
+				// Settings live in the leader app (docs/07 § 149).
+				<Link
+					href={`/services/teams/${team.id}?tab=settings`}
+					className="hc-card mt-2 flex items-center gap-3 p-4"
+				>
+					<Settings
+						className="size-5 text-muted-foreground"
+						aria-hidden="true"
+					/>
+					<span className="min-w-0 flex-1">
+						<span className="block font-semibold">Team settings</span>
+						<span className="block text-muted-foreground text-sm">
+							Opens {team.name} in the leader app
+						</span>
+					</span>
+					<ChevronRight
+						className="size-5 text-muted-foreground"
+						aria-hidden="true"
+					/>
+				</Link>
+			) : null}
 		</main>
 	);
 }
@@ -474,133 +490,143 @@ function TeamView({
 	const onTeam = new Set(m.roster.map((r) => r.personId));
 	return (
 		<>
-			<section className="flex flex-col gap-3">
-				<h3 className="font-bold font-heading text-lg">
-					Asking to join{" "}
-					<span className="font-normal text-muted-foreground">
-						{m.requests.length}
-					</span>
-				</h3>
-				{m.requests.length ? (
-					m.requests.map((r) => (
-						<div key={r.id} className="hc-card flex flex-col gap-2 p-4">
-							<div className="flex items-center gap-3">
-								<Avatar name={r.personName} />
-								<div className="min-w-0 flex-1">
-									<p className="font-semibold">{r.personName}</p>
-									<p className="text-muted-foreground text-sm">
-										{r.positionName} · asked{" "}
-										{r.createdAt.toLocaleDateString("en-US", {
-											month: "short",
-											day: "numeric",
-										})}
-									</p>
+			<div className="grid items-start gap-4 md:grid-cols-2">
+				<section className="hc-card flex flex-col gap-3 p-4">
+					<h3 className="font-bold font-heading text-lg">
+						Asking to join{" "}
+						<span className="font-normal text-muted-foreground">
+							{m.requests.length}
+						</span>
+					</h3>
+					{m.requests.length ? (
+						m.requests.map((r) => (
+							<div
+								key={r.id}
+								className="flex flex-col gap-2 border-border border-t pt-3"
+							>
+								<div className="flex items-center gap-3">
+									<Avatar name={r.personName} />
+									<div className="min-w-0 flex-1">
+										<p className="font-semibold">{r.personName}</p>
+										<p className="text-muted-foreground text-sm">
+											{r.positionName} · asked{" "}
+											{r.createdAt.toLocaleDateString("en-US", {
+												month: "short",
+												day: "numeric",
+											})}
+										</p>
+									</div>
+								</div>
+								{r.note ? <p className="text-sm">“{r.note}”</p> : null}
+								<div className="flex gap-2">
+									{(["1", "0"] as const).map((a) => (
+										<form key={a} action={decideServeRequestFormAction}>
+											<input type="hidden" name="id" value={r.id} />
+											<input type="hidden" name="approve" value={a} />
+											<input type="hidden" name="back" value={here} />
+											<Button
+												type="submit"
+												variant={a === "1" ? "default" : "outline"}
+											>
+												{a === "1" ? "Accept" : "Decline"}
+											</Button>
+										</form>
+									))}
 								</div>
 							</div>
-							{r.note ? <p className="text-sm">“{r.note}”</p> : null}
-							<div className="flex gap-2">
-								{(["1", "0"] as const).map((a) => (
-									<form key={a} action={decideServeRequestFormAction}>
-										<input type="hidden" name="id" value={r.id} />
-										<input type="hidden" name="approve" value={a} />
-										<input type="hidden" name="back" value={here} />
-										<Button
-											type="submit"
-											variant={a === "1" ? "default" : "outline"}
-										>
-											{a === "1" ? "Accept" : "Decline"}
-										</Button>
-									</form>
-								))}
-							</div>
-						</div>
-					))
-				) : (
-					<p className="text-muted-foreground text-sm">
-						Nobody is waiting right now.
-					</p>
-				)}
-				{m.youthRequests ? (
-					<p className="text-muted-foreground text-sm">
-						{m.youthRequests} more from{" "}
-						{m.youthRequests === 1 ? "a young person" : "young people"} — the
-						church office will look at {m.youthRequests === 1 ? "it" : "them"}.
-					</p>
-				) : null}
-			</section>
-
-			<section className="flex flex-col gap-3">
-				<h3 className="font-bold font-heading text-lg">Add someone</h3>
-				<form method="get" action="/my/serving/team" className="flex gap-2">
-					<input type="hidden" name="team" value={m.team.id} />
-					<input type="hidden" name="view" value="team" />
-					<label htmlFor="lead-q" className="sr-only">
-						Search people by name
-					</label>
-					<Input
-						id="lead-q"
-						name="q"
-						defaultValue={q}
-						placeholder="Search people by name…"
-						minLength={LEAD_SEARCH_MIN}
-						maxLength={60}
-						autoComplete="off"
-					/>
-					<Button type="submit" variant="outline" aria-label="Search">
-						<Search className="size-4" aria-hidden="true" />
-					</Button>
-				</form>
-				{!m.positions.length ? (
-					<p className="text-muted-foreground text-sm">
-						This team has no positions yet. Ask the church office to add some,
-						then you can add people.
-					</p>
-				) : q.trim().length >= LEAD_SEARCH_MIN ? (
-					m.found.length ? (
-						<ul className="flex flex-col gap-2">
-							{m.found.map((p) => (
-								<li key={p.id} className="hc-card p-3">
-									<form
-										action={leadAddVolunteerFormAction}
-										className="flex flex-wrap items-center gap-2"
-									>
-										<input type="hidden" name="personId" value={p.id} />
-										<input type="hidden" name="back" value={here} />
-										<Avatar name={p.name} />
-										<span className="min-w-0 flex-1 font-semibold">
-											{p.name}
-											{onTeam.has(p.id) ? (
-												<span className="block font-normal text-muted-foreground text-xs">
-													Already on this team
-												</span>
-											) : null}
-										</span>
-										<label htmlFor={`pos-${p.id}`} className="sr-only">
-											Position
-										</label>
-										<select
-											id={`pos-${p.id}`}
-											name="positionId"
-											className="h-11 rounded-full border border-input bg-transparent px-3 text-base"
-										>
-											{m.positions.map((pos) => (
-												<option key={pos.id} value={pos.id}>
-													{pos.name}
-												</option>
-											))}
-										</select>
-										<Button type="submit">Add</Button>
-									</form>
-								</li>
-							))}
-						</ul>
+						))
 					) : (
 						<p className="text-muted-foreground text-sm">
-							No adults found named “{q.trim()}”.
+							Nobody is waiting right now.
 						</p>
-					)
-				) : null}
-			</section>
+					)}
+					{m.youthRequests ? (
+						<p className="text-muted-foreground text-sm">
+							{m.youthRequests} more from{" "}
+							{m.youthRequests === 1 ? "a young person" : "young people"} — the
+							church office will look at {m.youthRequests === 1 ? "it" : "them"}
+							.
+						</p>
+					) : null}
+				</section>
+
+				<section className="hc-card flex flex-col gap-3 p-4">
+					<h3 className="font-bold font-heading text-lg">Add someone</h3>
+					<form method="get" action="/my/serving/team" className="flex gap-2">
+						<input type="hidden" name="team" value={m.team.id} />
+						<input type="hidden" name="view" value="team" />
+						<label htmlFor="lead-q" className="sr-only">
+							Search people by name
+						</label>
+						<Input
+							id="lead-q"
+							name="q"
+							defaultValue={q}
+							placeholder="Search people by name…"
+							minLength={LEAD_SEARCH_MIN}
+							maxLength={60}
+							autoComplete="off"
+						/>
+						<Button type="submit" variant="outline" aria-label="Search">
+							<Search className="size-4" aria-hidden="true" />
+						</Button>
+					</form>
+					{!m.positions.length ? (
+						<p className="text-muted-foreground text-sm">
+							This team has no positions yet. Ask the church office to add some,
+							then you can add people.
+						</p>
+					) : q.trim().length >= LEAD_SEARCH_MIN ? (
+						m.found.length ? (
+							<ul className="flex flex-col gap-2">
+								{m.found.map((p) => (
+									<li key={p.id} className="border-border border-t pt-2">
+										<form
+											action={leadAddVolunteerFormAction}
+											className="flex flex-col gap-2"
+										>
+											<input type="hidden" name="personId" value={p.id} />
+											<input type="hidden" name="back" value={here} />
+											<div className="flex items-center gap-3">
+												<Avatar name={p.name} />
+												<span className="min-w-0 flex-1 font-semibold">
+													{p.name}
+													{onTeam.has(p.id) ? (
+														<span className="block font-normal text-muted-foreground text-xs">
+															Already on this team
+														</span>
+													) : null}
+												</span>
+											</div>
+											<div className="flex gap-2">
+												<label htmlFor={`pos-${p.id}`} className="sr-only">
+													Position
+												</label>
+												<select
+													id={`pos-${p.id}`}
+													name="positionId"
+													className="h-11 min-w-0 flex-1 rounded-full border border-input bg-transparent px-3 text-base"
+												>
+													{m.positions.map((pos) => (
+														<option key={pos.id} value={pos.id}>
+															{pos.name}
+														</option>
+													))}
+												</select>
+												<Button type="submit">Add</Button>
+											</div>
+										</form>
+									</li>
+								))}
+							</ul>
+						) : (
+							<p className="text-muted-foreground text-sm">
+								No adults found named “{q.trim()}”.
+							</p>
+						)
+					) : null}
+				</section>
+			</div>
 
 			<section className="flex flex-col gap-3">
 				<h3 className="font-bold font-heading text-lg">
@@ -609,56 +635,87 @@ function TeamView({
 						{m.roster.length} {m.roster.length === 1 ? "person" : "people"}
 					</span>
 				</h3>
-				{m.roster.length ? (
-					<ul className="flex flex-col gap-2">
-						{m.roster.map((r) => (
-							<li
-								key={r.personId}
-								className="hc-card flex flex-wrap items-center gap-3 p-3"
-							>
-								<Avatar name={r.name} youth={r.youth} />
-								<span className="min-w-0 flex-1">
-									<span className="block font-semibold">{r.name}</span>
-									<span className="block text-muted-foreground text-sm">
-										{r.positions.map((p) => p.name).join(", ")}
-									</span>
-								</span>
-								{r.youth ? null : (
-									<details className="group relative">
-										<summary className="inline-flex h-11 cursor-pointer list-none items-center rounded-full border border-border px-4 font-semibold text-sm [&::-webkit-details-marker]:hidden">
-											Remove
-										</summary>
-										<div className="hc-card absolute top-full right-0 z-20 mt-2 flex min-w-56 flex-col gap-1 p-2 shadow-lg">
-											{r.positions.map((p) => (
-												<form key={p.id} action={leadRemoveVolunteerFormAction}>
-													<input type="hidden" name="positionId" value={p.id} />
-													<input
-														type="hidden"
-														name="personId"
-														value={r.personId}
-													/>
-													<input type="hidden" name="back" value={here} />
-													<ConfirmSubmit
-														message={`Take ${r.name} off ${p.name}? Weeks they're already scheduled stay as they are.`}
-														variant="ghost"
-														className="w-full justify-start"
-													>
-														Off {p.name}
-													</ConfirmSubmit>
-												</form>
-											))}
-										</div>
-									</details>
-								)}
+				<div className="grid items-start gap-4 md:grid-cols-2">
+					<RosterGroup title="Leaders" count={m.leaders.length}>
+						{m.leaders.length ? (
+							m.leaders.map((l) => (
+								<li key={l.personId} className="flex items-center gap-3 py-2">
+									<Avatar name={l.name} />
+									<span className="min-w-0 flex-1 font-semibold">{l.name}</span>
+								</li>
+							))
+						) : (
+							<li className="py-2 text-muted-foreground text-sm">
+								No leaders yet.
 							</li>
-						))}
-					</ul>
-				) : (
-					<p className="text-muted-foreground text-sm">
-						Nobody on this team yet. Search above to add someone.
-					</p>
-				)}
+						)}
+					</RosterGroup>
+					{m.byPosition.map((pos) => (
+						<RosterGroup
+							key={pos.id}
+							title={pos.name}
+							count={pos.people.length}
+						>
+							{pos.people.length ? (
+								pos.people.map((r) => (
+									<li key={r.personId} className="flex items-center gap-3 py-2">
+										<Avatar name={r.name} youth={r.youth} />
+										<span className="min-w-0 flex-1 font-semibold">
+											{r.name}
+										</span>
+										{r.youth ? null : (
+											<form action={leadRemoveVolunteerFormAction}>
+												<input type="hidden" name="positionId" value={pos.id} />
+												<input
+													type="hidden"
+													name="personId"
+													value={r.personId}
+												/>
+												<input type="hidden" name="back" value={here} />
+												<ConfirmSubmit
+													message={`Take ${r.name} off ${pos.name}? Weeks they're already scheduled stay as they are.`}
+													variant="ghost"
+													className="size-11 p-0"
+												>
+													<X className="size-4" aria-hidden="true" />
+													<span className="sr-only">
+														Take {r.name} off {pos.name}
+													</span>
+												</ConfirmSubmit>
+											</form>
+										)}
+									</li>
+								))
+							) : (
+								<li className="py-2 text-muted-foreground text-sm">
+									No one yet. Use Add someone above.
+								</li>
+							)}
+						</RosterGroup>
+					))}
+				</div>
 			</section>
 		</>
+	);
+}
+
+/** One box of the roster: Leaders, or a position (docs/07 § 149). */
+function RosterGroup({
+	title,
+	count,
+	children,
+}: {
+	title: string;
+	count: number;
+	children: React.ReactNode;
+}) {
+	return (
+		<section className="hc-card flex flex-col p-4">
+			<h4 className="font-bold font-heading">
+				{title}{" "}
+				<span className="font-normal text-muted-foreground">{count}</span>
+			</h4>
+			<ul className="flex flex-col divide-y divide-border">{children}</ul>
+		</section>
 	);
 }

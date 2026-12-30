@@ -43,6 +43,7 @@ import {
 import { addToRoster } from "./roster-add";
 import { blockoutProblem, claimAllowed, shortName } from "./rules";
 import {
+	addBlockoutDaysSchema,
 	addBlockoutSchema,
 	addPositionSchema,
 	claimSpotSchema,
@@ -791,6 +792,39 @@ export async function addBlockoutFormAction(formData: FormData) {
 			endsOn: str(formData, "endsOn") || str(formData, "startsOn"),
 			note: str(formData, "note"),
 		}),
+	);
+}
+
+/** Tap the Sundays you can't serve (docs/07 § 150): one blockout per day. */
+export async function _addBlockoutDays(user: AppUser, input: unknown) {
+	const v = addBlockoutDaysSchema.parse(input);
+	const days = [...new Set(v.days)].sort();
+	const mine = user.personId
+		? await db.blockout.findMany({
+				where: { personId: user.personId },
+				select: { startsOn: true, endsOn: true },
+			})
+		: [];
+	let added = 0;
+	for (const day of days) {
+		const d = dayDate(day);
+		if (mine.some((b) => b.startsOn <= d && d <= b.endsOn)) continue;
+		await _addBlockout(user, {
+			startsOn: day,
+			endsOn: day,
+			note: v.note ?? undefined,
+		});
+		added += 1;
+	}
+	return { added };
+}
+
+export async function addBlockoutDaysFormAction(formData: FormData) {
+	const days = formData
+		.getAll("day")
+		.filter((x): x is string => typeof x === "string");
+	return run(formData, "/my/serving/blockouts", (u) =>
+		_addBlockoutDays(u, { days, note: str(formData, "note") }),
 	);
 }
 

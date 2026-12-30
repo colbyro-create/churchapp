@@ -287,6 +287,14 @@ export type LeadTeamManage = {
 	}[];
 	/** Name search results (adults with a record), when asked. */
 	found: { id: string; name: string }[];
+	/** Team leaders (always adults), for the "Leaders" group. */
+	leaders: { personId: string; name: string }[];
+	/** Everyone, grouped by position like the leader app (docs/07 § 149). */
+	byPosition: {
+		id: string;
+		name: string;
+		people: { personId: string; name: string; youth: boolean }[];
+	}[];
 };
 
 /** Minimum letters before a leader's name search runs. */
@@ -303,7 +311,7 @@ export async function getLeadTeam(
 	if (!team) return null;
 	const seeMinors = can(user, "people.read_minors");
 	const q = search.trim().slice(0, 60);
-	const [positions, requests, found] = await Promise.all([
+	const [positions, requests, found, leaderRows] = await Promise.all([
 		db.teamPosition.findMany({
 			where: { defaultMinistryId: teamId, isActive: true },
 			orderBy: { name: "asc" },
@@ -377,6 +385,14 @@ export async function getLeadTeam(
 					},
 				})
 			: Promise.resolve([]),
+		db.teamLeader.findMany({
+			where: { ministryId: teamId, person: { deletedAt: null } },
+			select: {
+				person: {
+					select: { id: true, firstName: true, nickname: true, lastName: true },
+				},
+			},
+		}),
 	]);
 	const roster = new Map<string, LeadTeamManage["roster"][number]>();
 	for (const pos of positions) {
@@ -420,5 +436,25 @@ export async function getLeadTeam(
 			.filter((p) => !isProtectedMinor(p.birthdate, now))
 			.slice(0, 8)
 			.map((p) => ({ id: p.id, name: nameOf(p) })),
+		leaders: leaderRows
+			.map((l) => ({ personId: l.person.id, name: nameOf(l.person) }))
+			.sort((a, b) => a.name.localeCompare(b.name)),
+		byPosition: positions.map((pos) => ({
+			id: pos.id,
+			name: pos.name,
+			people: pos.volunteers
+				.map(({ person }) => {
+					const youth = isProtectedMinor(person.birthdate, now);
+					return {
+						personId: person.id,
+						name: youth && !seeMinors ? "Youth volunteer" : nameOf(person),
+						youth,
+					};
+				})
+				.sort(
+					(a, b) =>
+						Number(a.youth) - Number(b.youth) || a.name.localeCompare(b.name),
+				),
+		})),
 	};
 }

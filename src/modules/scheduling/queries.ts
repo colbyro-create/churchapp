@@ -16,8 +16,10 @@ import { neededFor, openCount } from "@/modules/service-planning/plan-rules";
 import { positionInType, teamIdsForType } from "./matrix";
 import {
 	blockedOn,
+	blockoutDayChoices,
 	type CandidateFacts,
 	type DeclineMode,
+	dayBlocked,
 	optionLabel,
 	RECENT_DAYS,
 	scheduleWarnings,
@@ -788,6 +790,47 @@ export async function listMyBlockouts(user: Viewer): Promise<BlockoutRow[]> {
 		startsOn: dayKey(r.startsOn),
 		endsOn: dayKey(r.endsOn),
 		note: r.note,
+	}));
+}
+
+/** How many weeks of Sundays the blockout page offers: a year (§ 150). */
+export const BLOCKOUT_WEEKS = 53;
+
+/**
+ * Days to tap on "Dates I can't serve": every Sunday for a year, plus
+ * other days that have a service plan. `blocked` = already marked.
+ */
+export async function blockoutDayList(
+	user: Viewer,
+): Promise<{ day: string; blocked: boolean }[]> {
+	const today = await churchTodayKey();
+	const until = new Date(`${addDays(today, BLOCKOUT_WEEKS * 7 + 1)}T00:00:00Z`);
+	const [plans, mine] = await Promise.all([
+		db.servicePlan.findMany({
+			where: {
+				deletedAt: null,
+				event: {
+					deletedAt: null,
+					startsAt: { gte: new Date(`${today}T00:00:00Z`), lt: until },
+				},
+			},
+			take: 200,
+			select: {
+				event: {
+					select: { startsAt: true, campus: { select: { timezone: true } } },
+				},
+			},
+		}),
+		listMyBlockouts(user),
+	]);
+	const planDays = plans.map((p) =>
+		p.event.startsAt.toLocaleDateString("en-CA", {
+			timeZone: p.event.campus.timezone,
+		}),
+	);
+	return blockoutDayChoices(today, BLOCKOUT_WEEKS, planDays).map((day) => ({
+		day,
+		blocked: dayBlocked(day, mine),
 	}));
 }
 

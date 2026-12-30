@@ -71,7 +71,7 @@ export default async function LooksPage({
 	return (
 		<main className="flex w-full flex-col gap-6">
 			<PageHeader
-				back={{ href: "/slides", label: "Present" }}
+				back={{ href: "/slides", label: "Presentation" }}
 				title="Slide looks"
 				description="Pick the look once — every song, verse and sermon point follows it."
 			/>

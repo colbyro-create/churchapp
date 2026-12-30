@@ -17,7 +17,7 @@ export default async function TracksPage() {
 	return (
 		<main className="flex w-full flex-col gap-6">
 			<PageHeader
-				back={{ href: "/slides", label: "Present" }}
+				back={{ href: "/slides", label: "Presentation" }}
 				title="Tracks link"
 				description="Press play on the multitracks and the words follow. Your tracks computer (e.g. Playback) sends MIDI cues; Present moves the slides."
 			/>

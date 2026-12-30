@@ -67,7 +67,7 @@ export default async function MediaLibraryPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: "/slides", label: "Present" }}
+				back={{ href: "/slides", label: "Presentation" }}
 				title="Media library"
 				description="Pictures and videos you use week after week. They show up in Heart City Present's left panel, ready to go on screen."
 				actions={

@@ -17,7 +17,7 @@ export default async function ButtonsPage() {
 	return (
 		<main className="flex w-full flex-col gap-6">
 			<PageHeader
-				back={{ href: "/slides", label: "Present" }}
+				back={{ href: "/slides", label: "Presentation" }}
 				title="Show buttons"
 				description="Big buttons for Sunday in Present's Show mode. One tap does each step in order — like Walk-in, Worship or Sermon."
 			/>

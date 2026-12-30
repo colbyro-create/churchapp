@@ -271,6 +271,8 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **Prayer group always there (§ 159):** `ensureChurchPrayerGroup()` (in `listChurchChats`) restores/makes `church-prayer`; it can't be deleted.
 
+**Production (§ 162):** Present is back (`PRESENT_IN_LEADER_APP = true`) as the **Production** section `/production` = Lighting half + Presentation half (`/slides` titled Presentation). Lighting: `/production/lighting` console (Web Serial → USB DMX box: Enttec Pro or Open DMX; looks fade, master, blackout, per-light slider + colour) and `/production/lighting/setup` (fixtures + addresses, clash check); `present_settings.lighting` JSON; `present/lighting.ts` (pure), `components/dmx.ts`, `lighting-db.ts`; `present.view` runs, `present.edit` saves; no new perms.
+
 **Events page (§ 161):** members `/my/events` = featured event card on top → You're going → Sign up now → full-month church calendar with event names in each day (`month-cal.ts` `planMonth`, `MonthCalendar`, `?month=`); Week strip / dots calendar removed; no new perms.
 
 **Prayer board (§ 160):** Heart City Prayer is a message board, not a group: members `/my/prayer/board` (share box, newest first, big 🙏 I'm praying → `notifyPraying` alert to the author, no text), adults take part without joining, joining = alerts (`_setPrayerAlerts`); hidden from the Groups tab and the leader `/groups` table; leader settings `/groups/prayer` (`group.manage`); old group addresses redirect; `src/modules/groups/prayer-board*.ts`; no new perms.
@@ -305,7 +307,7 @@ If a decision would take more than **~30 minutes to reverse later** — schema s
 
 **This-computer media (§ 130):** operator media strip **This computer** tab reads a folder on the Sunday Mac (Chrome/Edge File System Access, handle in IndexedDB, files via `blob:` links, nothing uploaded); `present/local-folder.ts` (pure) + `components/local-folder.ts` (`useLocalFolder`); no DB change, no new perms.
 
-**Present hidden (§ 131):** `PRESENT_IN_LEADER_APP = false` in `src/lib/features.ts` hides Present from the leader app (menus, tiles, Slides buttons); `/present` and `/slides` still work by address; flip to true to bring it back.
+**Present hidden (§ 131, undone in § 162):** `PRESENT_IN_LEADER_APP = false` in `src/lib/features.ts` hides Present from the leader app (menus, tiles, Slides buttons); `/present` and `/slides` still work by address; flip to true to bring it back.
 
 **Present Show mode (§ 132):** operator Show / Edit switch; Show buttons (`present_settings.macros`, `macros.ts`, `/slides/buttons`); named screens + screen setups (`present_settings.screens`, `screens.ts` `frameForScreen`, `/slides/screens`); stage layouts Singers / Band / Pastor + message to the stage; `present.edit` saves; no new perms.
 

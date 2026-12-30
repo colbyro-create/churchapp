@@ -27,7 +27,7 @@ export default async function SongsPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: "/slides", label: "Present" }}
+				back={{ href: "/slides", label: "Presentation" }}
 				title="Songs"
 				description="Lyrics live here once. Every service that uses a song gets its slides from it."
 				actions={

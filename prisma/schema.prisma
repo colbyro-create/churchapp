@@ -3521,6 +3521,8 @@ model PresentSettings {
   macros            Json?
   /// Tracks link: MIDI cues from the multitracks computer (docs/07 § 133); see midi.ts.
   midi              Json?
+  /// Production → Lighting (docs/07 § 162): lights + saved looks; see lighting.ts.
+  lighting          Json?
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   defaultBackdrop PresentBackdrop? @relation(fields: [defaultBackdropId], references: [id], onDelete: SetNull)

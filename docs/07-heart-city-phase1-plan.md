@@ -2501,3 +2501,15 @@ The pastor found the Week / Month calendar confusing (mostly empty days, a month
 - **Church calendar** = `MonthCalendar` (`congregation/components/month-calendar.tsx`) from pure `congregation/month-cal.ts` `planMonth` (reuses `calendar/layout.ts` `layoutWeek`): Sunday-first month grid, every timed event as a coloured chip with name + time ("· sign up" when it takes sign-ups), all-day / multi-day events as bars across the week, today's date in coral. Nothing hidden behind "+N more" — busy days just get taller. Tap an event to open it. ‹ › and Today flip months via `?month=YYYY-MM` (months before this one aren't offered). Edge to edge on phones. "Add to my calendar" kept.
 - Only Public events show (same `listPublicEvents` as before) — Private events in the leader share graphic never appear here.
 - Removed the old `church-calendar.tsx` (Week strip / Month dots) and `event-days.ts`. No schema change, no new permissions. Tests: `month-cal.test.ts`.
+
+## § 162 — Production section: Lighting + Presentation
+
+The pastor asked to bring Present back into the leader app, renamed **Production**, split into two halves: the lighting program and the presentation software. Their lights run from a **USB DMX box on the Sunday computer**.
+
+- `PRESENT_IN_LEADER_APP = true`; the section is now **Production** (`/production`, side menu / Home tiles / Browse; `/slides` pages count as Production). The Settings access area reads "Production (lighting + slides)" — same `present` grant, same perms.
+- **`/production`** = two halves: **Lighting** (lights + looks count, look chips, Open lighting console, Set up lights) and **Presentation** (next service: Run slides / Edit slides, Quick show, everything else → `/slides`, now titled "Presentation").
+- **Lighting console** `/production/lighting` (`present.view`): connect the DMX box (Web Serial in Chrome / Edge; Enttec DMX USB Pro or Open DMX-style FTDI cable, chosen and remembered per computer; reconnects by itself next visit), Master, Blackout (B), look buttons (tap = fade over the look's seconds, keys 1–9, Shift = instant), a slider + quick colours + any-colour picker per light, All on / All off. Live levels kept on that computer so a reload doesn't drop the lights. Safari / iPad = preview only (set up and save looks).
+- **Looks** (`present.edit`): Save what's showing as a new look, Update the current look, rename / fade seconds / button colour / move / delete.
+- **Set up lights** `/production/lighting/setup` (`present.edit`): name, kind (dimmer; RGB; RGBW; dimmer+RGB; dimmer+RGBW), DMX address, group; "How many" adds several at the next free addresses; clashing / past-512 channels are flagged and refused; audited `lighting.fixtures_saved`.
+- Data: `present_settings.lighting` JSON (fixtures + looks; each save replaces only its half). Pure `present/lighting.ts` (channel values, white from shared colour, 512-channel frame, cross-fades, Pro / Open packets, patch checks); browser `components/dmx.ts`; server `lighting-db.ts` + `lighting-actions.ts`. No new permissions.
+- Next (not built): fire a look from a slide / service item, so the lights follow the slides.

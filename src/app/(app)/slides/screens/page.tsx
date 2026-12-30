@@ -17,7 +17,7 @@ export default async function ScreensPage() {
 	return (
 		<main className="flex w-full flex-col gap-6">
 			<PageHeader
-				back={{ href: "/slides", label: "Present" }}
+				back={{ href: "/slides", label: "Presentation" }}
 				title="Screens"
 				description="Name every screen at church and choose what each one shows. A screen setup changes them all with one tap."
 			/>

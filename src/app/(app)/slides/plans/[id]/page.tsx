@@ -83,7 +83,7 @@ export default async function SlidesPage({
 	return (
 		<main className="flex w-full flex-col gap-5">
 			<PageHeader
-				back={{ href: "/slides", label: "Present" }}
+				back={{ href: "/slides", label: "Presentation" }}
 				title={`Slides · ${deck.title}`}
 				description={deck.when}
 				actions={

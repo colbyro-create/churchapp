@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
 	buildFrame,
+	cleanLevel,
 	DRIVER_LABEL,
 	DRIVERS,
 	type Driver,
@@ -180,7 +181,7 @@ export function LightingConsole({
 		const out: Record<string, Level> = {};
 		for (const f of fixtures) {
 			const l = levels[f.id];
-			if (l && l.i > 0) out[f.id] = { i: Math.round(l.i), c: l.c };
+			if (l && (l.i > 0 || l.ax != null)) out[f.id] = cleanLevel(l);
 		}
 		return out;
 	}

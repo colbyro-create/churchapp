@@ -75,9 +75,19 @@ export default async function ProductionPage() {
 					)}
 					<div className="mt-auto flex flex-wrap gap-2">
 						<Button asChild className="bg-white text-hc-deep hover:bg-white/90">
+							<Link href="/lights">
+								<Lightbulb className="size-4" aria-hidden="true" />
+								Open HC Lights
+							</Link>
+						</Button>
+						<Button
+							asChild
+							variant="outline"
+							className="border-white/30 bg-transparent text-white hover:bg-white/10"
+						>
 							<Link href="/production/lighting">
 								<Sliders className="size-4" aria-hidden="true" />
-								Open lighting console
+								Simple console
 							</Link>
 						</Button>
 						{edit ? (

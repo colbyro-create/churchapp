@@ -8,7 +8,9 @@ import { disconnectTestDb, resetTestDb } from "@/test/setup-db";
 import {
 	_saveLightFixtures,
 	_saveLightLooks,
+	_saveLightSpots,
 	getLighting,
+	getLightPlanItems,
 } from "../lighting-db";
 
 const base = {
@@ -108,6 +110,44 @@ describe("lighting saves", () => {
 		await expect(getLighting(viewer)).resolves.toEqual({
 			fixtures: [],
 			looks: [],
+			spots: [],
 		});
+	});
+});
+
+describe("HC Lights spots (§ 163)", () => {
+	const mover = { ...wash, id: "mv1", name: "MB1", kind: "mover", address: 10 };
+	it("editors save spots; they drop lights that are gone and survive other saves", async () => {
+		await _saveLightFixtures(admin, { fixtures: [mover] });
+		await _saveLightSpots(admin, {
+			spots: [
+				{
+					id: "sp1",
+					name: "Back wall",
+					aims: { mv1: { ax: 40, ay: 20 }, gone: { ax: 1, ay: 1 } },
+				},
+			],
+		});
+		let l = await getLighting(admin);
+		expect(l.spots).toEqual([
+			{ id: "sp1", name: "Back wall", aims: { mv1: { ax: 40, ay: 20 } } },
+		]);
+		await _saveLightLooks(admin, { looks: [] });
+		await _saveLightFixtures(admin, {
+			fixtures: [{ ...mover, x: 100, y: 200 }],
+		});
+		l = await getLighting(admin);
+		expect(l.spots).toHaveLength(1);
+		expect(l.fixtures[0]).toMatchObject({ x: 100, y: 200 });
+	});
+
+	it("viewers can't save spots; members can't read a plan's order", async () => {
+		await expect(_saveLightSpots(viewer, { spots: [] })).rejects.toBeInstanceOf(
+			ForbiddenError,
+		);
+		await expect(
+			getLightPlanItems(member, "seed-plan-1"),
+		).rejects.toBeInstanceOf(ForbiddenError);
+		await expect(getLightPlanItems(viewer, "nope")).resolves.toEqual([]);
 	});
 });

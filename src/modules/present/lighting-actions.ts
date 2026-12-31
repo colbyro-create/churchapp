@@ -7,7 +7,11 @@ import { revalidatePath } from "next/cache";
 import { type ActionResult, toActionError } from "@/lib/actions/result";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import type { LightingSettings } from "./lighting";
-import { _saveLightFixtures, _saveLightLooks } from "./lighting-db";
+import {
+	_saveLightFixtures,
+	_saveLightLooks,
+	_saveLightSpots,
+} from "./lighting-db";
 
 async function call<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
 	try {
@@ -22,7 +26,10 @@ export async function saveLightFixturesAction(
 ): Promise<ActionResult<LightingSettings>> {
 	const user = await getCurrentUser();
 	const r = await call(() => _saveLightFixtures(user, { fixtures }));
-	if (r.ok) revalidatePath("/production", "layout");
+	if (r.ok) {
+		revalidatePath("/production", "layout");
+		revalidatePath("/lights");
+	}
 	return r;
 }
 
@@ -31,6 +38,18 @@ export async function saveLightLooksAction(
 ): Promise<ActionResult<LightingSettings>> {
 	const user = await getCurrentUser();
 	const r = await call(() => _saveLightLooks(user, { looks }));
-	if (r.ok) revalidatePath("/production", "layout");
+	if (r.ok) {
+		revalidatePath("/production", "layout");
+		revalidatePath("/lights");
+	}
+	return r;
+}
+
+export async function saveLightSpotsAction(
+	spots: unknown[],
+): Promise<ActionResult<LightingSettings>> {
+	const user = await getCurrentUser();
+	const r = await call(() => _saveLightSpots(user, { spots }));
+	if (r.ok) revalidatePath("/lights");
 	return r;
 }

@@ -84,12 +84,12 @@ export const SECTIONS: {
 	},
 	{
 		key: "present",
-		label: "Present",
-		href: "/slides",
+		label: "Production",
+		href: "/production",
 		icon: Presentation,
-		match: ["/slides"],
+		match: ["/production", "/slides"],
 		chip: SECTION_CHIP,
-		blurb: "Slides, songs and media",
+		blurb: "Lighting and presentation",
 	},
 	{
 		key: "groups",
@@ -232,11 +232,11 @@ export const MODULE_TILES: ModuleTile[] = [
 	},
 	{
 		key: "present",
-		label: "Present",
-		description: "Slides, songs and media for Sunday",
+		label: "Production",
+		description: "Lighting and presentation for Sunday",
 		icon: Presentation,
 		chip: SECTION_CHIP,
-		href: "/slides",
+		href: "/production",
 	},
 	{
 		key: "account",
@@ -390,8 +390,14 @@ export const PAGE_TITLES: {
 		chip: SECTION_CHIP,
 	},
 	{
+		prefix: "/production",
+		title: "Production",
+		icon: Presentation,
+		chip: SECTION_CHIP,
+	},
+	{
 		prefix: "/slides",
-		title: "Present",
+		title: "Production",
 		icon: Presentation,
 		chip: SECTION_CHIP,
 	},

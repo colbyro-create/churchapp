@@ -33,7 +33,7 @@ import { getQuickTitle, listPresentPlans } from "@/modules/present/queries";
 import { comingUp, QUICK_SHOW_ID } from "@/modules/present/quick";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Present" };
+export const metadata: Metadata = { title: "Presentation" };
 
 export default async function PresentHomePage({
 	searchParams,
@@ -108,7 +108,8 @@ export default async function PresentHomePage({
 	return (
 		<main className="flex w-full flex-col gap-6">
 			<PageHeader
-				title="Present"
+				back={{ href: "/production", label: "Production" }}
+				title="Presentation"
 				description="Slides for Sunday: run a service, get its slides ready, and keep the songs and media everyone shares."
 				actions={
 					<Button asChild>

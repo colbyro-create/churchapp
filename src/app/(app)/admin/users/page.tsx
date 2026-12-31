@@ -65,7 +65,7 @@ const MODULE_LABEL: Record<(typeof APP_MODULES)[number], string> = {
 	groups: "Groups",
 	prayer: "Prayer requests",
 	checkins: "Check-ins & attendance",
-	present: "Heart City Present",
+	present: "Production (lighting + slides)",
 	kids: "Kids lessons",
 };
 

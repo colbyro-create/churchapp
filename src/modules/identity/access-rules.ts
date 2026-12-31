@@ -32,7 +32,7 @@ export const AREA_LABEL: Record<AppModule, string> = {
 	services: "Services",
 	prayer: "Prayer requests",
 	kids: "Kids lessons",
-	present: "Heart City Present",
+	present: "Production (lighting + slides)",
 };
 
 /** Levels offered per area (Present has only two). */
@@ -95,9 +95,9 @@ export function choiceHelp(area: AppModule, c: AreaChoice): string {
 			"Also add each week's lesson, files and links for parents.",
 		],
 		present: [
-			"Open Present and run the slides.",
-			"Also build slides, edit songs and upload media.",
-			"Also build slides, edit songs and upload media.",
+			"Run the slides and the lights on Sunday.",
+			"Also build slides, edit songs, upload media and set up lights and looks.",
+			"Also build slides, edit songs, upload media and set up lights and looks.",
 		],
 	};
 	const [v, e, m] = things[area];

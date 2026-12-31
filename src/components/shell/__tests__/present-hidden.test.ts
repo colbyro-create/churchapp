@@ -1,29 +1,35 @@
-// Present is hidden from the leader app for now (docs/07 § 131).
+// Present is back in the leader app as the Production section (docs/07 §§ 131, 162).
 import { describe, expect, it } from "vitest";
 import type { AppUser } from "@/lib/auth/get-current-user";
-import { can } from "@/lib/auth/permissions";
 import { PRESENT_IN_LEADER_APP } from "@/lib/features";
 import { allowedModules, leaderSections } from "../module-access";
+import { SECTIONS } from "../nav-config";
 
-const admin: AppUser = {
+const user = (role: AppUser["role"], grants?: AppUser["grants"]): AppUser => ({
 	id: "u",
 	clerkId: null,
-	role: "admin",
+	role,
 	firstName: "A",
 	lastName: "B",
 	email: "a@test.local",
 	campusId: "campus-main",
 	personId: "p",
-};
+	grants,
+});
 
-describe("Present hidden from the leader app", () => {
-	it("is off, so no section even for admins", () => {
-		expect(PRESENT_IN_LEADER_APP).toBe(false);
-		expect(allowedModules(admin).present).toBe(false);
-		expect(leaderSections(admin)).not.toContain("present");
-		expect(leaderSections(admin)).toContain("services");
+describe("Production section", () => {
+	it("is on and called Production, opening /production", () => {
+		expect(PRESENT_IN_LEADER_APP).toBe(true);
+		const s = SECTIONS.find((x) => x.key === "present");
+		expect(s?.label).toBe("Production");
+		expect(s?.href).toBe("/production");
+		expect(s?.match).toContain("/slides");
 	});
-	it("keeps Present access itself (the Present site still works)", () => {
-		expect(can(admin, "present.view")).toBe(true);
+	it("shows for admins and Production viewers, not plain leaders", () => {
+		expect(leaderSections(user("admin"))).toContain("present");
+		expect(allowedModules(user("leader", { present: "view" })).present).toBe(
+			true,
+		);
+		expect(allowedModules(user("leader")).present).toBe(false);
 	});
 });

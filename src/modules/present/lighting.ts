@@ -15,6 +15,8 @@ export const FIXTURE_KINDS = [
 	"rgbw",
 	"drgb",
 	"drgbw",
+	"mover",
+	"haze",
 ] as const;
 export type FixtureKind = (typeof FIXTURE_KINDS)[number];
 
@@ -24,6 +26,8 @@ export const KIND_LABEL: Record<FixtureKind, string> = {
 	rgbw: "Colour light — Red, Green, Blue, White (4 channels)",
 	drgb: "Colour light — Dimmer, Red, Green, Blue (4 channels)",
 	drgbw: "Colour light — Dimmer, Red, Green, Blue, White (5 channels)",
+	mover: "Moving light — Pan, Tilt, Dimmer, Red, Green, Blue (6 channels)",
+	haze: "Haze machine (1 channel)",
 };
 
 const CHANNELS: Record<FixtureKind, number> = {
@@ -32,6 +36,8 @@ const CHANNELS: Record<FixtureKind, number> = {
 	rgbw: 4,
 	drgb: 4,
 	drgbw: 5,
+	mover: 6,
+	haze: 1,
 };
 
 export function channelCount(kind: FixtureKind): number {
@@ -39,8 +45,17 @@ export function channelCount(kind: FixtureKind): number {
 }
 
 export function hasColour(kind: FixtureKind): boolean {
-	return kind !== "dimmer";
+	return kind !== "dimmer" && kind !== "haze";
 }
+
+/** Lights that can be aimed (docs/07 § 163). */
+export function isMover(kind: FixtureKind): boolean {
+	return kind === "mover";
+}
+
+/** Size of the room picture on HC Lights; light positions use these units. */
+export const ROOM_W = 900;
+export const ROOM_H = 720;
 
 export type Fixture = {
 	id: string;
@@ -50,10 +65,42 @@ export type Fixture = {
 	kind: FixtureKind;
 	/** Optional heading on the console, e.g. "Stage" or "House". */
 	group: string;
+	/** Spot on the HC Lights room picture (0–ROOM_W, 0–ROOM_H); unset = not placed. */
+	x?: number;
+	y?: number;
 };
 
-/** One light's setting: brightness 0–100 and a colour (ignored by dimmers). */
-export type Level = { i: number; c: string };
+/** Moves a light can make on its own (docs/07 § 163). */
+export const EFFECTS = ["solid", "fade", "pulse", "strobe", "chase"] as const;
+export type Effect = (typeof EFFECTS)[number];
+export const EFFECT_LABEL: Record<Effect, string> = {
+	solid: "Solid",
+	fade: "Fade",
+	pulse: "Pulse",
+	strobe: "Strobe",
+	chase: "Chase",
+};
+
+/**
+ * One light's setting: brightness 0–100 and a colour (ignored by dimmers).
+ * Optional: a move (fx) with its speed (sp, 0–100) and, for moving lights,
+ * where it points on the aim picture (ax across, ay down, each 0–100).
+ */
+export type Level = {
+	i: number;
+	c: string;
+	fx?: Effect;
+	sp?: number;
+	ax?: number;
+	ay?: number;
+};
+
+/** A saved place for moving lights to point ("Back wall", "Crowd"…). */
+export type Spot = {
+	id: string;
+	name: string;
+	aims: Record<string, { ax: number; ay: number }>;
+};
 
 export type Look = {
 	id: string;
@@ -66,9 +113,14 @@ export type Look = {
 	levels: Record<string, Level>;
 };
 
-export type LightingSettings = { fixtures: Fixture[]; looks: Look[] };
+export type LightingSettings = {
+	fixtures: Fixture[];
+	looks: Look[];
+	spots: Spot[];
+};
 
 export const MAX_FIXTURES = 96;
+export const MAX_SPOTS = 40;
 export const MAX_LOOKS = 60;
 export const MAX_FADE = 30;
 
@@ -81,11 +133,28 @@ export const fixtureSchema = z.object({
 	address: z.coerce.number().int().min(1).max(UNIVERSE),
 	kind: z.enum(FIXTURE_KINDS),
 	group: z.string().trim().max(30).default(""),
+	x: z.number().min(0).max(ROOM_W).optional(),
+	y: z.number().min(0).max(ROOM_H).optional(),
 });
 
+const pct = z.coerce.number().min(0).max(100);
+
 export const levelSchema = z.object({
-	i: z.coerce.number().min(0).max(100),
+	i: pct,
 	c: z.string().regex(HEX).default("#ffffff"),
+	fx: z.enum(EFFECTS).optional(),
+	sp: pct.optional(),
+	ax: pct.optional(),
+	ay: pct.optional(),
+});
+
+export const spotSchema = z.object({
+	id: idSchema,
+	name: z.string().trim().min(1, "Give the spot a name.").max(30),
+	aims: z.record(z.string(), z.object({ ax: pct, ay: pct })).default({}),
+});
+export const spotsInputSchema = z.object({
+	spots: z.array(spotSchema).max(MAX_SPOTS),
 });
 
 export const lookSchema = z.object({
@@ -110,6 +179,7 @@ export function normalizeLighting(raw: unknown): LightingSettings {
 	const obj = (raw && typeof raw === "object" ? raw : {}) as {
 		fixtures?: unknown;
 		looks?: unknown;
+		spots?: unknown;
 	};
 	const fixtures: Fixture[] = [];
 	const seen = new Set<string>();
@@ -129,7 +199,35 @@ export function normalizeLighting(raw: unknown): LightingSettings {
 		looks.push(cleanLook(r.data, seen));
 		if (looks.length >= MAX_LOOKS) break;
 	}
-	return { fixtures, looks };
+	const spots: Spot[] = [];
+	const spotIds = new Set<string>();
+	for (const sp of Array.isArray(obj.spots) ? obj.spots : []) {
+		const r = spotSchema.safeParse(sp);
+		if (!r.success || spotIds.has(r.data.id)) continue;
+		spotIds.add(r.data.id);
+		spots.push(cleanSpot(r.data, seen));
+		if (spots.length >= MAX_SPOTS) break;
+	}
+	return { fixtures, looks, spots };
+}
+
+/** Keep only aims for lights that still exist. */
+export function cleanSpot(spot: Spot, fixtureIds: Set<string>): Spot {
+	const aims: Spot["aims"] = {};
+	for (const [id, a] of Object.entries(spot.aims)) {
+		if (fixtureIds.has(id)) aims[id] = { ax: round(a.ax), ay: round(a.ay) };
+	}
+	return { ...spot, aims };
+}
+
+/** A level with numbers rounded and empty extras dropped. */
+export function cleanLevel(lv: Level): Level {
+	const out: Level = { i: round(lv.i), c: lv.c.toLowerCase() };
+	if (lv.fx && lv.fx !== "solid") out.fx = lv.fx;
+	if (out.fx && lv.sp != null) out.sp = round(lv.sp);
+	if (lv.ax != null) out.ax = round(lv.ax);
+	if (lv.ay != null) out.ay = round(lv.ay);
+	return out;
 }
 
 /** Keep only levels for lights that still exist; round the numbers. */
@@ -137,7 +235,7 @@ export function cleanLook(look: Look, fixtureIds: Set<string>): Look {
 	const levels: Record<string, Level> = {};
 	for (const [id, lv] of Object.entries(look.levels)) {
 		if (!fixtureIds.has(id)) continue;
-		levels[id] = { i: round(lv.i), c: lv.c.toLowerCase() };
+		levels[id] = cleanLevel(lv);
 	}
 	return {
 		...look,
@@ -195,7 +293,15 @@ export function fixtureValues(
 	const scale = (level ? level.i / 100 : 0) * (master / 100);
 	const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
 	if (kind === "dimmer") return [byte(255 * scale)];
-	const [r, g, b] = hexToRgb(level?.c ?? "#ffffff");
+	// Haze ignores master and blackout: it is not a light.
+	if (kind === "haze") return [byte(255 * (level ? level.i / 100 : 0))];
+	if (kind === "mover") {
+		const [pan, tilt] = aimToPanTilt(level?.ax ?? 50, level?.ay ?? 35);
+		const [r, g, b] = scale > 0 ? hexToRgb(level?.c ?? "#ffffff") : [0, 0, 0];
+		return [pan, tilt, byte(255 * scale), r, g, b];
+	}
+	// Off = every channel 0, even on lights with their own dimmer channel.
+	const [r, g, b] = scale > 0 ? hexToRgb(level?.c ?? "#ffffff") : [0, 0, 0];
 	if (kind === "rgb") return [r, g, b].map((v) => byte(v * scale));
 	if (kind === "drgb") return [byte(255 * scale), r, g, b];
 	const w = Math.min(r, g, b);
@@ -212,9 +318,11 @@ export function buildFrame(
 	blackout = false,
 ): Uint8Array {
 	const frame = new Uint8Array(UNIVERSE);
-	if (blackout) return frame;
+	// Blackout = no light, but moving lights hold their aim and haze keeps
+	// running, so nothing swings round when the lights come back.
+	const m = blackout ? 0 : master;
 	for (const f of fixtures) {
-		const vals = fixtureValues(f.kind, levels[f.id], master);
+		const vals = fixtureValues(f.kind, levels[f.id], m);
 		vals.forEach((v, k) => {
 			const ch = f.address - 1 + k;
 			// Two lights on one channel: the brighter wins (patch warns).
@@ -252,7 +360,18 @@ export function mixLevels(
 		const hex = [mix(r1, r2), mix(g1, g2), mix(b1, b2)]
 			.map((v) => v.toString(16).padStart(2, "0"))
 			.join("");
-		out[f.id] = { i: mix(from.i, to.i), c: `#${hex}` };
+		const lv: Level = { i: mix(from.i, to.i), c: `#${hex}` };
+		// The move switches over at the start; aims glide.
+		const fx = k > 0 ? to.fx : from.fx;
+		if (fx) {
+			lv.fx = fx;
+			lv.sp = (k > 0 ? to.sp : from.sp) ?? 50;
+		}
+		if (from.ax != null || to.ax != null) {
+			lv.ax = mix(from.ax ?? 50, to.ax ?? from.ax ?? 50);
+			lv.ay = mix(from.ay ?? 50, to.ay ?? from.ay ?? 50);
+		}
+		out[f.id] = lv;
 	}
 	return out;
 }
@@ -322,4 +441,227 @@ export function groupFixtures(
 /** Short new id for a light or a look. */
 export function newId(prefix: string): string {
 	return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// ---- HC Lights (docs/07 § 163) -------------------------------------------
+
+/**
+ * Aim picture → pan and tilt bytes. Until a light has been "taught the room"
+ * this is a straight line over the middle half of pan and most of tilt, so a
+ * drag never whips a light right round.
+ */
+export function aimToPanTilt(ax: number, ay: number): [number, number] {
+	const clamp = (v: number) => Math.max(0, Math.min(100, v));
+	const pan = Math.round(64 + clamp(ax) * 1.28);
+	const tilt = Math.round(20 + clamp(ay) * 2.1);
+	return [pan, tilt];
+}
+
+/**
+ * Where a moving light points: its saved aim, or — before it has one —
+ * straight out from where it hangs, a little above the middle of the back
+ * wall, so dots never start on top of each other.
+ */
+export function aimOf(
+	f: Fixture,
+	lv: Level | undefined,
+): { ax: number; ay: number } {
+	if (lv?.ax != null && lv.ay != null) return { ax: lv.ax, ay: lv.ay };
+	const across = f.x != null ? (f.x / ROOM_W) * 100 : 50;
+	return { ax: Math.round(25 + across * 0.5), ay: 35 };
+}
+
+/**
+ * How bright (0–1) a light's move makes it at this moment. `index`/`count`
+ * place the light in its group so a chase runs along them.
+ */
+export function effectFactor(
+	fx: Effect | undefined,
+	speed: number | undefined,
+	ms: number,
+	index = 0,
+	count = 1,
+): number {
+	if (!fx || fx === "solid") return 1;
+	const sp = Math.max(0, Math.min(100, speed ?? 50)) / 100;
+	if (fx === "fade") {
+		// Slow breathing between 15% and full: 8 s … 1.5 s a cycle.
+		const period = 8000 - sp * 6500;
+		const ph = ((ms + index * 300) % period) / period;
+		return 0.15 + 0.85 * (0.5 - 0.5 * Math.cos(ph * 2 * Math.PI));
+	}
+	if (fx === "pulse") {
+		// Quick swell then drop: 1.6 s … 0.3 s a beat.
+		const period = 1600 - sp * 1300;
+		const ph = (ms % period) / period;
+		return Math.max(0.05, 1 - ph);
+	}
+	if (fx === "strobe") {
+		// 2 … 12 flashes a second, short on-time.
+		const hz = 2 + sp * 10;
+		const ph = ((ms / 1000) * hz) % 1;
+		return ph < 0.3 ? 1 : 0;
+	}
+	// chase: one light at a time along the group.
+	const n = Math.max(1, count);
+	const step = 700 - sp * 600;
+	const lit = Math.floor(ms / step) % n;
+	return lit === index ? 1 : 0.08;
+}
+
+/** Levels with every move worked out for this moment (for DMX + the picture). */
+export function liveLevels(
+	fixtures: Fixture[],
+	levels: Record<string, Level>,
+	ms: number,
+): Record<string, Level> {
+	const byGroup = new Map<string, Fixture[]>();
+	for (const f of fixtures) {
+		byGroup.set(f.group, [...(byGroup.get(f.group) ?? []), f]);
+	}
+	const out: Record<string, Level> = {};
+	for (const f of fixtures) {
+		const lv = levels[f.id];
+		if (!lv) continue;
+		if (!lv.fx || lv.fx === "solid" || f.kind === "haze") {
+			out[f.id] = lv;
+			continue;
+		}
+		const group = (byGroup.get(f.group) ?? [f]).filter(
+			(g) => levels[g.id]?.fx === lv.fx,
+		);
+		const idx = Math.max(
+			0,
+			group.findIndex((g) => g.id === f.id),
+		);
+		const k = effectFactor(lv.fx, lv.sp, ms, idx, group.length);
+		out[f.id] = { ...lv, i: lv.i * k };
+	}
+	return out;
+}
+
+/** True when any light is doing a move (the page then ticks ~30 times a second). */
+export function anyMoving(levels: Record<string, Level>): boolean {
+	return Object.values(levels).some((l) => l.fx && l.fx !== "solid" && l.i > 0);
+}
+
+export const AIM_MODES = ["together", "fan", "mirror"] as const;
+export type AimMode = (typeof AIM_MODES)[number];
+export const AIM_MODE_LABEL: Record<AimMode, string> = {
+	together: "Together",
+	fan: "Fan out",
+	mirror: "Mirror",
+};
+
+type Aim = { ax: number; ay: number };
+const clampAim = (a: Aim): Aim => ({
+	ax: Math.round(Math.max(0, Math.min(100, a.ax))),
+	ay: Math.round(Math.max(0, Math.min(100, a.ay))),
+});
+
+/**
+ * Where every chosen moving light points after one is dragged to `to`.
+ *   together — they all shift by the same amount, keeping their spacing.
+ *   fan      — they line up evenly across, centred on the finger.
+ *   mirror   — lights on the same side follow; the other side mirrors.
+ * `movers` should be in left-to-right order on the stage.
+ */
+export function moveAims(
+	mode: AimMode,
+	movers: Fixture[],
+	aims: Record<string, Aim>,
+	draggedId: string,
+	to: Aim,
+): Record<string, Aim> {
+	const out: Record<string, Aim> = {};
+	const from = aims[draggedId] ?? { ax: 50, ay: 50 };
+	if (mode === "together") {
+		const dx = to.ax - from.ax;
+		const dy = to.ay - from.ay;
+		for (const f of movers) {
+			const a = aims[f.id] ?? { ax: 50, ay: 50 };
+			out[f.id] = clampAim({ ax: a.ax + dx, ay: a.ay + dy });
+		}
+		return out;
+	}
+	if (mode === "fan") {
+		const n = movers.length;
+		const gap = n > 1 ? Math.min(18, 70 / (n - 1)) : 0;
+		const start = to.ax - (gap * (n - 1)) / 2;
+		movers.forEach((f, i) => {
+			out[f.id] = clampAim({ ax: start + gap * i, ay: to.ay });
+		});
+		return out;
+	}
+	const centre = ROOM_W / 2;
+	const dragged = movers.find((f) => f.id === draggedId);
+	const left = (dragged?.x ?? centre) < centre;
+	for (const f of movers) {
+		const same = (f.x ?? centre) < centre === left;
+		out[f.id] = clampAim(same ? to : { ax: 100 - to.ax, ay: to.ay });
+	}
+	return out;
+}
+
+/**
+ * Heart City's room as first set up (names and places from the old lighting
+ * program). Kinds and addresses are guesses until they are checked against
+ * the real lights; Set up lights changes any of them.
+ */
+type Starter = Pick<Fixture, "name" | "kind" | "group" | "x" | "y">;
+export function heartCityRoom(): Starter[] {
+	const out: Starter[] = [];
+	const add = (
+		names: string[],
+		kind: FixtureKind,
+		group: string,
+		at: (i: number) => [number, number],
+	) =>
+		names.forEach((name, i) => {
+			const [x, y] = at(i);
+			out.push({ name, kind, group, x, y });
+		});
+	add(["MH1", "MH2", "MH3", "MH4"], "mover", "Top movers", (i) => [
+		330 + i * 80,
+		58,
+	]);
+	add(["MB5", "MB2"], "mover", "Side movers", (i) => [150, 150 + i * 100]);
+	add(["MB3", "MB4"], "mover", "Side movers", (i) => [750, 150 + i * 100]);
+	add(["LBP16", "P3", "LBP14", "LBP13"], "rgbw", "Side trusses", (i) => [
+		58 + i * 8,
+		130 + i * 70,
+	]);
+	add(["LBP1", "LBP2", "LBP4", "LBP3"], "rgbw", "Side trusses", (i) => [
+		842 - i * 8,
+		130 + i * 70,
+	]);
+	add(["SB1", "SB2", "SB3"], "rgb", "Strip bars", (i) => [226, 148 + i * 72]);
+	add(["SB4", "SB5", "SB6"], "rgb", "Strip bars", (i) => [674, 148 + i * 72]);
+	add(
+		["LBP12", "LBP11", "LBP10", "LBP7", "LBP6", "LBP5"],
+		"rgbw",
+		"Front truss",
+		(i) => [230 + i * 88, 420],
+	);
+	add(["MB7", "MB1", "MB8", "MB6"], "mover", "Floor movers", (i) => [
+		240 + i * 124,
+		505,
+	]);
+	add(["LBP19", "LBP18", "LBP15"], "rgbw", "Floor pars", (i) => [
+		302 + i * 124,
+		505,
+	]);
+	add(["F1"], "haze", "Haze", () => [686, 505]);
+	add(["L1"], "rgb", "Drums", () => [769, 537]);
+	add(["B3", "B5", "B1", "B4"], "dimmer", "House", (i) => [190 + i * 173, 656]);
+	return out;
+}
+
+/** The starter room as real lights, numbered one after another from channel 1. */
+export function starterFixtures(): Fixture[] {
+	const list: Fixture[] = [];
+	for (const s of heartCityRoom()) {
+		list.push({ ...s, id: newId("fx"), address: nextAddress(list, s.kind) });
+	}
+	return list;
 }

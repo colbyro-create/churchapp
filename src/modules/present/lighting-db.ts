@@ -1,8 +1,9 @@
-// Production → Lighting (docs/07 § 162): saving the church's lights and looks.
+// Production → Lighting (docs/07 §§ 162–163): saving the church's lights,
+// looks and spots.
 //   present.view — open the console and run the lights.
 //   present.edit — set up lights and save looks.
-// Lights and looks share one JSON value on present_settings; each save
-// replaces only its own half, so the setup page and the console don't
+// Lights, looks and spots share one JSON value on present_settings; each
+// save replaces only its own part, so the setup page and the console don't
 // undo each other.
 
 import "server-only";
@@ -14,11 +15,13 @@ import { requirePermission } from "@/lib/auth/permissions";
 import { db } from "@/lib/db";
 import {
 	cleanLook,
+	cleanSpot,
 	fixturesInputSchema,
 	type LightingSettings,
 	looksInputSchema,
 	normalizeLighting,
 	patchProblems,
+	spotsInputSchema,
 } from "./lighting";
 
 export async function getLighting(user: AppUser): Promise<LightingSettings> {
@@ -62,6 +65,7 @@ export async function _saveLightFixtures(user: AppUser, input: unknown) {
 	const next: LightingSettings = {
 		fixtures: v.fixtures,
 		looks: now.looks.map((l) => cleanLook(l, ids)),
+		spots: now.spots.map((sp) => cleanSpot(sp, ids)),
 	};
 	await write(next);
 	await audit({
@@ -89,7 +93,40 @@ export async function _saveLightLooks(user: AppUser, input: unknown) {
 	const next: LightingSettings = {
 		fixtures: now.fixtures,
 		looks: looks.map((l) => cleanLook(l, ids)),
+		spots: now.spots,
 	};
 	await write(next);
 	return next;
+}
+
+/** Replace the saved spots for moving lights (docs/07 § 163). */
+export async function _saveLightSpots(user: AppUser, input: unknown) {
+	requirePermission(user, "present.edit");
+	const v = spotsInputSchema.parse(input);
+	const now = await current();
+	const ids = new Set(now.fixtures.map((f) => f.id));
+	const seen = new Set<string>();
+	const spots = v.spots.filter((sp) => {
+		if (seen.has(sp.id)) return false;
+		seen.add(sp.id);
+		return true;
+	});
+	const next: LightingSettings = {
+		fixtures: now.fixtures,
+		looks: now.looks,
+		spots: spots.map((sp) => cleanSpot(sp, ids)),
+	};
+	await write(next);
+	return next;
+}
+
+/** A plan's order of service for the HC Lights left side (docs/07 § 163). */
+export async function getLightPlanItems(user: AppUser, planId: string) {
+	requirePermission(user, "present.view");
+	const rows = await db.servicePlanItem.findMany({
+		where: { planId, plan: { deletedAt: null } },
+		orderBy: { orderIndex: "asc" },
+		select: { id: true, title: true, itemType: true },
+	});
+	return rows.map((r) => ({ id: r.id, title: r.title, type: r.itemType }));
 }
